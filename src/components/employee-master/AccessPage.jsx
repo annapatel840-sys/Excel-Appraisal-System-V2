@@ -219,21 +219,21 @@ function buildModel(data, pending, today, cycleName, location) {
   function effScreen(p, key) {
     const s = byKey(SCREENS, key), r = effRole(p).role;
     if (!canLogIn(p) || !r) return { v: "none", src: !canLogIn(p) ? "cannot log in" : "no role" };
-    if (s && s.hrOnly) {
-      const locationHrScreens = ["employeeMaster", "hrDashboard", "feedbackRatingMaster", "designationMaster", "letters", "payroll", "access"];
-      return { v: r === "hr" || (r === "locationHr" && locationHrScreens.includes(key)) ? "edit" : "none", src: "locked", locked: true };
-    }
-    const o = ovFor(p.empId).filter((x) => x.type === "screen" && x.key === key)[0];
+    if (key === "access") return { v: r === "hr" ? "edit" : "none", src: "locked", locked: true };
+    const permissionRole = r === "locationHr" ? "hr" : r;
+    if (s && s.hrOnly) return { v: permissionRole === "hr" ? "edit" : "none", src: "locked", locked: true };
+    const o = r === "locationHr" ? null : ovFor(p.empId).filter((x) => x.type === "screen" && x.key === key)[0];
     if (o) return { v: o.value, src: "override", ov: o };
-    return { v: cur("screen", r, key) || "none", src: "role", role: r };
+    return { v: cur("screen", permissionRole, key) || "none", src: "role", role: permissionRole };
   }
   function effAction(p, key) {
     const a = byKey(ACTIONS, key), r = effRole(p).role;
     if (!canLogIn(p) || !r) return { v: false, src: !canLogIn(p) ? "cannot log in" : "no role" };
-    if (a && a.fixed) return { v: !!cur("action", r, key), src: "locked", locked: true, role: r };
-    const o = ovFor(p.empId).filter((x) => x.type === "action" && x.key === key)[0];
+    const permissionRole = r === "locationHr" ? "hr" : r;
+    if (a && a.fixed) return { v: !!cur("action", permissionRole, key), src: "locked", locked: true, role: permissionRole };
+    const o = r === "locationHr" ? null : ovFor(p.empId).filter((x) => x.type === "action" && x.key === key)[0];
     if (o) return { v: o.value, src: "override", ov: o };
-    return { v: !!cur("action", r, key), src: "role", role: r };
+    return { v: !!cur("action", permissionRole, key), src: "role", role: permissionRole };
   }
   function limitsFor(role, ovs) {
     const lim = {}, seen = {};
@@ -253,8 +253,9 @@ function buildModel(data, pending, today, cycleName, location) {
     return lim;
   }
   function effField(p, key) {
-    const r = effRole(p).role, ovs = ovFor(p.empId);
-    const lim = limitsFor(r, ovs), f = byKey(FIELDS, key);
+    const r = effRole(p).role, permissionRole = r === "locationHr" ? "hr" : r;
+    const ovs = r === "locationHr" ? [] : ovFor(p.empId);
+    const lim = limitsFor(permissionRole, ovs), f = byKey(FIELDS, key);
     const kind = f ? f.kind : "";
     const o = ovs.filter((x) => x.type === "field" && x.key === (kind === "pair" ? f.pairOf : key))[0];
     return { v: lim[key], src: kind === "calc" ? "calculated" : kind === "pair" ? "pair" : o ? "override" : "role", ov: o, role: r };
