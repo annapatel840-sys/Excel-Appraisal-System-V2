@@ -5255,7 +5255,11 @@ module.exports = async function (req, res) {
         "Select a valid, non-archived appraisal cycle.",
       );
     }
-    if (selectedCycleStatusForWrite !== "active" && !isHR(a.user)) {
+    if (
+      selectedCycleStatusForWrite !== "active" &&
+      !isHR(a.user) &&
+      a?.role !== "locationHr"
+    ) {
       throw new access.HttpError(
         403,
         "Closed appraisal cycles are read-only for Tech-Ed and Comp Manager.",
