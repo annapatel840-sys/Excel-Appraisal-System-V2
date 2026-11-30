@@ -554,7 +554,7 @@ app.get(
     const ap = apps(req);
     const a = await A.check(ap.user, ap.admin);
     if (a.denied) throw a.denied;
-    if (!["hr", "techEd", "compMgr"].includes(a.role))
+    if (!["hr", "techEd", "compMgr", "locationHr"].includes(a.role))
       throw new HttpError(403, "You do not have access to the request queue.");
     // The active-cycle lookup and the AccessLog scan are independent: read them together.
     const [activeCycleValue, rows] = await Promise.all([
