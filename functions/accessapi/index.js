@@ -557,8 +557,35 @@ app.get(
     if (!["hr", "techEd", "compMgr", "locationHr"].includes(a.role))
       throw new HttpError(403, "You do not have access to the request queue.");
     // The active-cycle lookup and the AccessLog scan are independent: read them together.
+    const activeCyclePromise = a.role === "locationHr"
+      ? (async () => {
+          const zcql = ap.admin.zcql();
+          const [cycles, locations] = await Promise.all([
+            selectAll(zcql, A.SETTINGS.cycle.table),
+            selectAll(zcql, "Location_Master").catch(() => []),
+          ]);
+          const assigned = String(a.scope?.location || "").trim().toLowerCase();
+          const locationRow = locations.find((row) =>
+            String(row.location_name || "").trim().toLowerCase() === assigned ||
+            String(row.location_code || "").trim().toLowerCase() === assigned
+          );
+          const aliases = new Set([
+            assigned,
+            String(locationRow?.location_name || "").trim().toLowerCase(),
+            String(locationRow?.location_code || "").trim().toLowerCase(),
+            String(locationRow?.ROWID || locationRow?.rowid || "").trim().toLowerCase(),
+          ].filter(Boolean));
+          const cfg = A.SETTINGS.cycle;
+          const matches = cycles.filter((cycle) =>
+            String(cycle[cfg.statusColumn] || "").trim().toLowerCase() === String(cfg.activeValue).toLowerCase() &&
+            aliases.has(String(cycle.location || cycle.cycle_location || cycle.cycleLocation || "").trim().toLowerCase())
+          );
+          matches.sort((left, right) => String(right.CREATEDTIME || right.createdtime || "").localeCompare(String(left.CREATEDTIME || left.createdtime || "")));
+          return matches[0] ? String(matches[0].ROWID || matches[0].rowid || "") : "";
+        })()
+      : A.activeCycleId(ap.admin.zcql());
     const [activeCycleValue, rows] = await Promise.all([
-      A.activeCycleId(ap.admin.zcql()),
+      activeCyclePromise,
       selectAll(ap.admin.zcql(), T.log),
     ]);
     const activeCycleId = String(activeCycleValue || "").trim();
