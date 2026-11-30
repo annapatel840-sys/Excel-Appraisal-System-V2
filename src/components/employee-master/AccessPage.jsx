@@ -1144,7 +1144,7 @@ function QuickCheck({ M, qc, setQc, sel, shown, setShown }) {
 /* =====================================================================
    Right side panel
    ===================================================================== */
-function SidePanel({ M, sel, onPick, onClear, onNewOv, onToggleRemove, onTab, qcProps }) {
+function SidePanel({ M, sel, onPick, onClear, onNewOv, onToggleRemove, onTab, qcProps, readOnly = false }) {
   const [q, setQ] = useState("");
   const [open, setOpen] = useState(false);
   const boxRef = useRef(null);
@@ -1187,12 +1187,12 @@ function SidePanel({ M, sel, onPick, onClear, onNewOv, onToggleRemove, onTab, qc
         {M.ovFor(p.empId).map((o) => (
           <div className="ov" key={o.id}>
             <span>{M.ovText(o)}{o.to ? " · till " + fmtD(o.to) : <> · <span className="flag a">No end date</span></>}</span>
-            <button type="button" className="btn sm" onClick={() => onToggleRemove(o.id)}>Remove</button>
+            {!readOnly && <button type="button" className="btn sm" onClick={() => onToggleRemove(o.id)}>Remove</button>}
           </div>
         ))}
-        <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
+        {!readOnly && <div style={{ display: "flex", gap: 8, marginTop: 10, flexWrap: "wrap" }}>
           <button type="button" className="btn sm" onClick={() => onNewOv(false, p.empId)}>+ Override</button>
-        </div>
+        </div>}
       </div>
     );
   }
