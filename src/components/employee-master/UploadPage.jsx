@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import * as XLSX from "xlsx";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { useCatalystUser } from "@/lib/catalyst-auth";
+import { useAccess } from "@/lib/access-store";
 import {
   FIELD_DEFS,
   fetchAllEmployeeMasterEmployees,
@@ -407,12 +408,15 @@ const downloadErrorLog = (errors, name) =>
 
 export function UploadPage({ handlers = {}, initialScreen = "", initialCycleId = "", modalOnly = false, onClose }) {
   const user = useCatalystUser();
-  const role = String(user?.role || "")
+  const access = useAccess();
+  const role = String(access.role || user?.role || user?.role_details?.role_name || "")
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
-  const isHR = role === "hr" || role === "appadministrator";
-  const canPayroll = role === "hr" || role === "compmanager";
+  // Location HR has the same operational upload permissions as Global HR.
+  // The payroll API still enforces the assigned-location boundary.
+  const isHR = ["hr", "globalhr", "appadministrator", "locationhr"].includes(role);
+  const canPayroll = isHR || role === "compmanager" || role === "compmgr";
   const roleName = user?.name || user?.email || "—";
 
   const [schemaTables, setSchemaTables] = useState([]);
