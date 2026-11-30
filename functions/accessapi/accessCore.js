@@ -509,7 +509,7 @@ async function loadDelegation(zcql, cycleIds) {
     const empId = String(r[e.empId] || '').trim();
     if (!empId) return;
     const p = { empId, rowId: String(r.ROWID || r.rowid || '').trim() };
-    const loc = norm(r.location || r.emp_location || '');
+    const loc = norm(r.location || r.location_name || r.emp_location || r.system_location || '');
     if (loc) { (out.locationEmpIds[loc] = out.locationEmpIds[loc] || []).push(empId); if (p.rowId) (out.locationRowIds[loc] = out.locationRowIds[loc] || []).push(p.rowId); }
     byId.set(norm(empId), p);
     if (p.rowId) { byRowId.set(p.rowId, p); out.rowIdOf[norm(empId)] = p.rowId; }
@@ -795,7 +795,7 @@ async function get(cat, opts, context) {
   const isLocationHr = String(catalystRole || '').trim().toLowerCase() === 'location hr';
   let assignedLocation = '';
   if (isLocationHr) {
-    if (!person || !person.rowId) throw fail(403, 'Your Location HR account must match an active Employee Master record. Please contact Global HR.');
+    if (!person || !person.rowId || !person.active) throw fail(403, 'Your Location HR account must match an active Employee Master record. Please contact Global HR.');
     const assignments = await selectAll(z, SETTINGS.locationHr.table);
     const assignment = assignments.find((row) => {
       const value = row[SETTINGS.locationHr.employeeId];
