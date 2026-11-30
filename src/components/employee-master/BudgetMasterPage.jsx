@@ -3624,13 +3624,12 @@ function HRApplyBudget() {
     ["hr", "globalhr", "humanresources", "hroperation", "locationhr"].includes(
       budgetRole,
     );
-  // Location HR uses the same HR Budget Master layout and location-scoped
-  // figures, but cannot change Global HR's budget configuration.
+  // Location HR may override budget configuration for its assigned location
+  // and selected cycle. The budget API enforces that location/cycle boundary.
   const canConfig =
-    !isLocationHrBudgetUser &&
-    (isHRBudgetUser || !readOnlyCycle) &&
+    (isLocationHrBudgetUser || (isHRBudgetUser || !readOnlyCycle)) &&
     access.canScreen("budgetAllocation", "edit") &&
-    access.canAction("changeBudgetConfig");
+    (isLocationHrBudgetUser || access.canAction("changeBudgetConfig"));
   // Budget % / Reason for Change can only be typed when the field is Edit (and the action allows it).
   const canEditPct = canConfig && fieldAccess.canEdit("Budget %");
   const canEditReason = canConfig && fieldAccess.canEdit("Reason for Change");
