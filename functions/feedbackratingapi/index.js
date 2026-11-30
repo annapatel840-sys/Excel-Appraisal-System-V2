@@ -172,6 +172,9 @@ function shapeFeedback(row, masterByRowId, masterByEmpId, cycleById) {
     ccm: text(col(row, "Comp_Manager")) || text(master.comp_manager),
     te: text(col(row, "Tech_ED")) || text(master.appraiser_tech_ed),
     batch: text(col(row, "Upload_Batch")),
+    // Employee location is authoritative for Location HR scope, including
+    // records linked to an All Locations appraisal cycle.
+    employeeLocation: text(col(master, "location", "work_location", "location_name", "office_location", "base_location", "system_location", "emp_location")),
   };
 }
 
@@ -273,6 +276,10 @@ async function routeRequest(req, res, identity, resource, a) {
       const cycleById = new Map(data.cycles.map((cycle) => [String(cycle.id), cycle]));
       data.rows = data.rows.filter((row) => {
         if (!access.inScope(a, row.id)) return false;
+        // Do not allow an All Locations cycle to bypass employee-level scope.
+        const employeeAliases = aliases(row.employeeLocation || "");
+        const employeeMatches = [...assignedAliases].some((alias) => employeeAliases.has(alias));
+        if (!employeeMatches) return false;
         const cycle = cycleById.get(String(row.cid || ""));
         return Boolean(cycle && matchesLocation(cycle));
       });
