@@ -5226,12 +5226,15 @@ async function updateEmployee(req, res) {
       // Only HR changes an assignment directly. Everyone else raises a
       // Delegation request, which HR approves (accessapi). A direct change
       // would also move salary visibility to whoever is named.
-      if (a.role !== "hr") {
+      if (a.role !== "hr" && a.role !== "locationHr") {
         throw new access.HttpError(
           403,
           "Only HR can change Delegation directly. Raise a Delegation request instead.",
         );
       }
+      // Location HR may perform the same delegation update, but only for an
+      // employee in the location assigned to that Location HR account.
+      if (a.role === "locationHr") requireInScope(a, [empId]);
     } else {
       requireAnyScreen(a, EDIT_SCREENS, "edit");
       requireEditableColumns(a, changedColumns);
@@ -5288,7 +5291,7 @@ async function updateEmployee(req, res) {
     );
   }
   // "Close For Tech-ED" (latest mark in the cycle remarks): Tech-ED and Comp Manager are read-only; HR can still edit.
-  if (selectedCycleStatus === "active" && a?.role !== "hr") {
+  if (selectedCycleStatus === "active" && !["hr", "locationHr"].includes(a?.role)) {
     const cycleRemarks = String(currentCycle?.remarks ?? "");
     if (
       cycleRemarks.lastIndexOf("Tech-ED close:") >
