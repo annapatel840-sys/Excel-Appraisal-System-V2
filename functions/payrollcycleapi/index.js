@@ -7463,8 +7463,8 @@ async function handleBulkState(req, res, identity, tables) {
 async function routeRequest(req, res, identity, resource, a) {
   const writeDeadline = Date.now() + WRITE_TIME_LIMIT_MS;
   const enforced = Boolean(a && a.enforced);
-  if (a?.role === "locationHr" && ((resource === "locations" && req.method === "POST") || resource.startsWith("cycles/") || resource === "generate-sheet" || resource === "sheet-status" || resource === "undo" || resource === "import"))
-    throw new access.HttpError(403, "This operation is reserved for Global HR.");
+  // Location Master is global configuration. Cycle, eligibility, payroll and
+  // Appraisal Sheet operations are allowed to Location HR and scoped below.
   access.guard(a, () => requirePayrollAccess(a, resource, req.method));
 
   const isCycleWrite = resource.startsWith("cycles/") && req.method !== "GET";
@@ -7601,6 +7601,14 @@ async function routeRequest(req, res, identity, resource, a) {
   if (resource === "sheet-status" && req.method === "GET") {
     const cycleId = String(query.cycleId || query.cycle_id || "").trim();
     if (!cycleId) throw new ApiError("Appraisal cycle ID is required.", 400);
+    if (a?.role === "locationHr") {
+      const [cycleRows, locationRows] = await Promise.all([getAllRows(tables.cycles), getAllRows(tables.locations)]);
+      const selected = cycleRows.map(normalizeCycle).find((item) => item.id === cycleId);
+      const assignedAliases = locationAliases(a.scope?.location || "", locationRows);
+      const cycleAliases = selected ? locationAliases(selected.location || "", locationRows) : new Set();
+      if (!selected || ![...assignedAliases].some((alias) => cycleAliases.has(alias)))
+        throw new access.HttpError(403, "You can view Appraisal Sheet status only for your assigned location.");
+    }
     let rows = null;
     let reason = "";
     if (tables.zcql) {
@@ -7982,10 +7990,17 @@ async function routeRequest(req, res, identity, resource, a) {
     const body = await readBody(req);
     const cycleId = String(body.cycleId || body.cycle_id || "").trim();
     if (!cycleId) throw new ApiError("Appraisal cycle ID is required.", 400);
-    const cycles = (await getAllRows(tables.cycles)).map(normalizeCycle);
+    const [cycleRows, locationRows] = await Promise.all([getAllRows(tables.cycles), a?.role === "locationHr" ? getAllRows(tables.locations) : Promise.resolve([])]);
+    const cycles = cycleRows.map(normalizeCycle);
     const cycle = cycles.find((item) => item.id === cycleId);
     if (!cycle)
       throw new ApiError("The selected appraisal cycle was not found.", 404);
+    if (a?.role === "locationHr") {
+      const assignedAliases = locationAliases(a.scope?.location || "", locationRows);
+      const cycleAliases = locationAliases(cycle.location || "", locationRows);
+      if (![...assignedAliases].some((alias) => cycleAliases.has(alias)))
+        throw new access.HttpError(403, "You can generate Appraisal Sheet only for your assigned location.");
+    }
     const result = await generateAppraisalSheet(
       tables,
       cycle,
@@ -8604,6 +8619,27 @@ async function routeRequest(req, res, identity, resource, a) {
     const cycleRows = await getAllRows(tables.cycles);
     const cycles = cycleRows.map(normalizeCycle);
     const existing = cycles.find((cycle) => cycle.id === id);
+    if (a?.role === "locationHr") {
+      const assigned = String(a.scope?.location || "").trim();
+      if (!assigned) throw new access.HttpError(403, "No location is assigned to your Location HR account.");
+      const locationRows = await getAllRows(tables.locations);
+      const assignedAliases = locationAliases(assigned, locationRows);
+      const sameAssignedLocation = (raw) => {
+        const candidateAliases = locationAliases(raw || "", locationRows);
+        return Boolean(raw) && [...assignedAliases].some((alias) => candidateAliases.has(alias));
+      };
+      const actionName = resource.split("/")[1] || "";
+      if (actionName === "create") {
+        if (body.location && !sameAssignedLocation(body.location))
+          throw new access.HttpError(403, "Location HR can create cycles only for the assigned location.");
+        body.location = assigned;
+      } else {
+        if (!existing || !sameAssignedLocation(existing.location))
+          throw new access.HttpError(403, "You can manage cycles only in your assigned location.");
+        if (body.location && !sameAssignedLocation(body.location))
+          throw new access.HttpError(403, "A Location HR cycle cannot be moved outside the assigned location.");
+      }
+    }
     const validDate = (value) => {
       if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
       const date = new Date(`${value}T00:00:00.000Z`);
