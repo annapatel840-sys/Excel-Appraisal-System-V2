@@ -726,6 +726,31 @@ async function get(cat, opts) {
     }).sort((left, right) => Number(right.ROWID || right.rowid || 0) - Number(left.ROWID || left.rowid || 0))[0];
     assignedLocation = String(assignment && assignment[SETTINGS.locationHr.location] || '').trim();
     if (!assignedLocation) throw fail(403, 'No location is assigned to your Location HR account. Contact Global HR.');
+    // This function normally skips the delegation roster for cold-start speed.
+    // Location HR still needs an employee scope, so build only the location index.
+    if (!base.deleg.locationEmpIds || !Object.keys(base.deleg.locationEmpIds).length) {
+      const [locationMasters, locationRows] = await Promise.all([
+        selectAll(z, SETTINGS.employeeMaster.table),
+        selectAll(z, "Location_Master").catch(() => []),
+      ]);
+      const refText = (value) => value && typeof value === 'object'
+        ? String(value.ROWID || value.rowid || value.id || value.value || value.location_name || '').trim()
+        : String(value || '').trim();
+      locationMasters.forEach((row) => {
+        const empId = String(row[SETTINGS.employeeMaster.empId] || '').trim();
+        const rowId = String(row.ROWID || row.rowid || '').trim();
+        if (!empId) return;
+        const raw = norm(refText(row.location || row.location_name || row.emp_location || row.system_location || ''));
+        const match = locationRows.find((item) =>
+          [item.ROWID, item.rowid, item.location_name, item.location_code, item.name, item.code].some((v) => norm(v) === raw)
+        );
+        const keys = Array.from(new Set([raw, norm(match && (match.location_name || match.name)), norm(match && (match.location_code || match.code)), norm(match && (match.ROWID || match.rowid))].filter(Boolean)));
+        keys.forEach((key) => {
+          (base.deleg.locationEmpIds[key] = base.deleg.locationEmpIds[key] || []).push(empId);
+          if (rowId) (base.deleg.locationRowIds[key] = base.deleg.locationRowIds[key] || []).push(rowId);
+        });
+      });
+    }
   }
   const viaCatalyst = b.from === 'Catalyst role' || b.from === 'Catalyst bootstrap';
   if (!viaCatalyst) {
