@@ -16,6 +16,7 @@ const TABLES = {
   employeeMaster: "74008000000035727", // Employee_Master
   cycles: "74008000000034190",         // Appraisal_Cycle_Master
   audit: "74008000000034940",          // Appraisal_Audit
+  locations: "74008000000022481",       // Location_Master
 };
 const PAGE_SIZE = 200;
 const CYCLE_TYPES = ["Annual", "Mid-Year", "Exceptional", "New Joiner"];
@@ -106,6 +107,7 @@ function shapeCycle(row) {
   return {
     id: rowId(row),
     name,
+    location: text(row.location || row.location_name),
     type: text(row.cycle_type) || cycleTypeOf(name),
     status: archived ? "Archived" : text(row.status) || "Upcoming",
     effective: isoDate(row.effective_date || row.start_date),
@@ -248,7 +250,32 @@ async function routeRequest(req, res, identity, resource, a) {
   if (resource === "feedback" && req.method === "GET") {
     const data = await getFeedbackData(adminApp, getQuery(req));
     if (a?.role === "locationHr") {
-      data.rows = data.rows.filter((row) => access.inScope(a, row.id));
+      const locationRows = await getAllRows(adminApp.datastore().table(TABLES.locations));
+      const key = (raw) => text(raw).toLowerCase().replace(/[^a-z0-9]/g, "");
+      const aliases = (raw) => {
+        const wanted = key(raw);
+        const match = locationRows.find((row) => [
+          row.location_name, row.location_code, row.ROWID, row.rowid, row.name, row.code,
+        ].some((value) => key(value) === wanted));
+        return new Set([raw, match?.location_name, match?.location_code, match?.ROWID || match?.rowid].map(key).filter(Boolean));
+      };
+      const assignedAliases = aliases(a.scope?.location || "");
+      const matchesLocation = (cycle) => {
+        const location = text(cycle?.location);
+        if (!location || ["all", "all locations"].includes(location.toLowerCase())) return true;
+        const cycleAliases = aliases(location);
+        return [...assignedAliases].some((alias) => cycleAliases.has(alias));
+      };
+      const cycleById = new Map(data.cycles.map((cycle) => [String(cycle.id), cycle]));
+      data.rows = data.rows.filter((row) => {
+        if (!access.inScope(a, row.id)) return false;
+        const cycle = cycleById.get(String(row.cid || ""));
+        return Boolean(cycle && matchesLocation(cycle));
+      });
+      data.cycles = data.cycles.filter((cycle) => {
+        const location = text(cycle.location);
+        return location && !["all", "all locations"].includes(location.toLowerCase()) && matchesLocation(cycle);
+      });
       data.batches = [];
     }
     return sendJson(res, 200, { success: true, data });
