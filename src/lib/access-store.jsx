@@ -200,8 +200,7 @@ export function AccessProvider({ children }) {
 
     const screenLevel = (key) => {
       if (!ok) return "edit";
-      // Location HR can open the scoped Appraisal Sheet, Detailed Screen and Bulk Edit routes.
-      // Budget screens remain view-only through the server-side role rules.
+      // Location HR receives Global HR's operational screen permissions; API scope remains location-bound.
       const level = resolveScreenLevel(screens, key);
       if (level !== "edit") return level;
       if (cycleLocked && !CYCLE_CLOSED_KEEP_SCREENS.has(key)) return "view";
