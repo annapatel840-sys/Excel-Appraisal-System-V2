@@ -7474,10 +7474,7 @@ async function handleBulkState(req, res, identity, tables) {
 async function routeRequest(req, res, identity, resource, a) {
   const writeDeadline = Date.now() + WRITE_TIME_LIMIT_MS;
   const enforced = Boolean(a && a.enforced);
-  // Location Master is global configuration; Location HR cannot create or
-  // change the system-wide location catalogue. Other HR operations are scoped below.
-  if (a?.role === "locationHr" && resource === "locations" && req.method === "POST")
-    throw new access.HttpError(403, "Only Global HR can manage the Location Master.");
+  // Location Master writes are checked against the caller's assigned row below.
   access.guard(a, () => requirePayrollAccess(a, resource, req.method));
 
   const isCycleWrite = resource.startsWith("cycles/") && req.method !== "GET";
@@ -8089,6 +8086,20 @@ async function routeRequest(req, res, identity, resource, a) {
       });
     }
     const rows = await getAllRows(tables.locations);
+    if (a?.role === "locationHr") {
+      if (!locationId) throw new access.HttpError(403, "Location HR can update only its assigned Location Master record.");
+      const existingLocation = rows.find((row) => String(row.ROWID || row.rowid || row.id || "") === locationId);
+      const assignedAliases = locationAliases(a.scope?.location || "", rows);
+      const existingAliases = existingLocation
+        ? locationAliases(existingLocation.location_name || existingLocation.location_code || existingLocation.ROWID || existingLocation.rowid, rows)
+        : new Set();
+      if (!existingLocation || ![...assignedAliases].some((alias) => existingAliases.has(alias)))
+        throw new access.HttpError(403, "You can update only your assigned Location Master record.");
+      if (
+        String(existingLocation.location_name || "").trim().toLowerCase() !== locationName.toLowerCase() ||
+        String(existingLocation.location_code || "").trim().toLowerCase() !== locationCode.toLowerCase()
+      ) throw new access.HttpError(403, "Location HR cannot rename or recode its assigned location.");
+    }
     const duplicate = rows.find((row) => {
       const rowId = String(row.ROWID || row.rowid || row.id || "");
       if (locationId && rowId === locationId) return false;
