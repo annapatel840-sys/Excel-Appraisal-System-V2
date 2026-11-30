@@ -1195,6 +1195,11 @@ function normalizeCycle(row) {
     [true, 1, "true", "1", "yes"].includes(
       typeof value === "string" ? value.trim().toLowerCase() : value,
     );
+  const rawLocation = row.location ?? row.location_name ?? row.cycle_location;
+  const location = rawLocation && typeof rawLocation === "object"
+    ? rawLocation.location_name || rawLocation.location_code || rawLocation.name ||
+      rawLocation.display_value || rawLocation.value || rawLocation.ROWID || rawLocation.rowid || rawLocation.id || ""
+    : rawLocation;
   return {
     id,
     sourceRowId,
@@ -1213,7 +1218,7 @@ function normalizeCycle(row) {
     process: row.process || "",
     cancelReason: row.cancel_reason || cancelReasonFromRemarks(row),
     // "" (saved before locations existed) is shown and treated as All Locations.
-    location: String(row.location || "").trim() || ALL_LOCATIONS,
+    location: String(location || "").trim() || ALL_LOCATIONS,
   };
 }
 
