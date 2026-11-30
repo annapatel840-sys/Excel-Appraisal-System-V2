@@ -53,7 +53,7 @@
    --------------------------------------------------------------------- */
 const SETTINGS = {
   // Catalyst roles always treated as HR Admin (first login before set-up).
-  bootstrapHrRoles: ['App Administrator'],
+  bootstrapHrRoles: ['App Administrator', 'Global HR'],
 
   employeeMaster: {
     table: 'Employee_Master',
@@ -633,6 +633,8 @@ const live = (o) => !o.to || o.to >= today();
    Effective access of one person
    --------------------------------------------------------------------- */
 function baseRoleOf(roles, person, catalystRole, deleg) {
+  const catalystKey = String(catalystRole || '').trim().toLowerCase();
+  if (catalystKey === 'hr' || catalystKey === 'global hr') return { role: 'hr', from: 'Catalyst role' };
   const cr = roles.find((r) => r.source === 'catalyst' && !r.retired && r.catalystRole && catalystRole && r.catalystRole.toLowerCase() === String(catalystRole).toLowerCase());
   if (cr) return { role: cr.key, from: 'Catalyst role' };
   if (catalystRole && SETTINGS.bootstrapHrRoles.indexOf(catalystRole) > -1) return { role: 'hr', from: 'Catalyst bootstrap' };
