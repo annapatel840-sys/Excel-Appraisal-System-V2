@@ -673,39 +673,34 @@ function accessOf(C, roles, m, person, roleKey, ovs) {
   const mine = ovs.filter(live);
   const ro = mine.find((o) => o.type === 'role' && roles.some((r) => r.key === o.value && !r.retired));
   const role = ro ? ro.value : roleKey;
-  const screens = {}, actions = {}, lim = {};
+  // Location HR inherits Global HR's operational permissions. Its role identity
+  // remains locationHr so every API continues to enforce the assigned-location scope.
+  // Access administration is the sole Global-HR-only screen.
+  const permissionRole = role === 'locationHr' ? 'hr' : role;
   C.screens.forEach((s) => {
     if (!role) { screens[s.key] = 'none'; return; }
-    if (s.hrOnly) {
-      const locationHrScreens = new Set(['employeeMaster', 'hrDashboard', 'feedbackRatingMaster', 'letters', 'payroll', 'access']);
-      screens[s.key] = role === 'hr' || (role === 'locationHr' && locationHrScreens.has(s.key)) ? 'edit' : 'none';
-      return;
-    }
-    if (role === 'locationHr' && s.key === 'dashboard') { screens[s.key] = 'view'; return; }
-    if (role === 'locationHr' && ['appraisalSheet', 'detailScreen', 'bulkEditScreen'].includes(s.key)) { screens[s.key] = 'edit'; return; }
-    if (role === 'locationHr' && s.key === 'delegation') { screens[s.key] = 'view'; return; }
-    if (role === 'locationHr' && s.key === 'designationMaster') { screens[s.key] = 'view'; return; }
+    if (s.key === 'access') { screens[s.key] = role === 'hr' ? 'edit' : 'none'; return; }
+    if (s.hrOnly) { screens[s.key] = permissionRole === 'hr' ? 'edit' : 'none'; return; }
     const o = mine.find((x) => x.type === 'screen' && x.key === s.key);
-    screens[s.key] = o && LEVELS.indexOf(o.value) > -1 ? o.value : m.screens[role][s.key];
+    screens[s.key] = o && LEVELS.indexOf(o.value) > -1 ? o.value : m.screens[permissionRole][s.key];
   });
   C.actions.forEach((a) => {
     if (!role) { actions[a.key] = false; return; }
     const o = a.fixed ? null : mine.find((x) => x.type === 'action' && x.key === a.key);
-    actions[a.key] = o ? !!o.value : (role === 'locationHr' && a.key === 'bulkEdit' ? true : !!m.actions[role][a.key]);
+    actions[a.key] = o ? !!o.value : !!m.actions[permissionRole][a.key];
   });
-  C.fields.forEach((f) => { if (f.kind !== 'calc' && f.kind !== 'pair') lim[f.key] = role ? (m.fields[role][f.key] || 'read') : 'hidden'; });
+  C.fields.forEach((f) => { if (f.kind !== 'calc' && f.kind !== 'pair') lim[f.key] = role ? (m.fields[permissionRole][f.key] || 'read') : 'hidden'; });
   mine.forEach((o) => {
     if (o.type === 'field' && lim[o.key] !== undefined && LIMITS.indexOf(o.value) > -1 && !(C.fieldBy[o.key].kind !== 'input' && o.value === 'edit')) lim[o.key] = o.value;
   });
   resolveFields(C, lim);
   // Location rules of this role (a personal screen override still wins over them).
   const locScreens = {};
-  const lr = role && m.locScreens ? m.locScreens[role] : null;
+  const lr = permissionRole && m.locScreens ? m.locScreens[permissionRole] : null;
   if (lr) Object.keys(lr).forEach((loc) => {
     const out = {};
     Object.keys(lr[loc]).forEach((k) => {
-      const locationHrCoreScreen = role === 'locationHr' && ['dashboard', 'appraisalSheet', 'detailScreen', 'bulkEditScreen'].includes(k);
-      if (!locationHrCoreScreen && !mine.find((x) => x.type === 'screen' && x.key === k)) out[k] = lr[loc][k];
+      if (!mine.find((x) => x.type === 'screen' && x.key === k)) out[k] = lr[loc][k];
     });
     if (Object.keys(out).length) locScreens[loc] = out;
   });
