@@ -394,10 +394,12 @@ async function findTemplate(app, id) {
   return null;
 }
 
-async function sendDocx(app, res, id, ver) {
+async function sendDocx(app, res, id, ver, allowedLocation = "") {
   if (!ID_RE.test(id)) throw fail(400, "The template id is not valid.");
   const found = await findTemplate(app, id);
   if (!found) throw fail(404, "Template not found.");
+  if (allowedLocation && text(found.loc?.name).toLowerCase() !== text(allowedLocation).toLowerCase())
+    throw fail(403, "You can access templates only for your assigned location.");
   let key = text(found.row.docx_key);
   let file = text(found.row.docx_file);
   let bucketName = text(found.row.bucket);
@@ -583,7 +585,7 @@ async function authorize(req, level) {
       actor = "";
     }
   }
-  return { adminApp, actor: text(actor) || "unknown" };
+  return { adminApp, actor: text(actor) || "unknown", role: a.role, assignedLocation: a.assignedLocation || a.scope?.location || "" };
 }
 
 // Location_Master is a handful of rows read by almost every request: keep it for a minute
@@ -669,16 +671,25 @@ async function handle(req, res) {
       return sendJson(res, 405, { success: false, message: "Method not allowed." });
     }
     const tAuth = Date.now();
-    const { adminApp, actor } = await authorize(req, req.method === "GET" ? "view" : "edit");
+    const { adminApp, actor, role, assignedLocation } = await authorize(req, req.method === "GET" ? "view" : "edit");
+    const isLocationHr = role === "locationHr";
+    if (isLocationHr && !assignedLocation) throw fail(403, "No location is assigned to your Location HR account.");
     console.log("lettersapi: login and access check took", Date.now() - tAuth, "ms");
 
     if (req.method === "GET") {
       const q = new URL(req.url, "https://x").searchParams;
       const view = q.get("view") || "templates";
-      if (view === "docx") return await sendDocx(adminApp, res, text(q.get("id")), q.get("ver"));
+      if (isLocationHr) {
+        const requestedLocation = text(q.get("location"));
+        if (requestedLocation && requestedLocation.toLowerCase() !== assignedLocation.toLowerCase())
+          throw fail(403, "You can access only your assigned location: " + assignedLocation + ".");
+        q.set("location", assignedLocation);
+      }
+      if (view === "docx") return await sendDocx(adminApp, res, text(q.get("id")), q.get("ver"), isLocationHr ? assignedLocation : "");
       if (view === "cycles") {
         // Active cycles (id + location) for the Letters screen, without going through payrollcycleapi.
-        return sendJson(res, 200, { success: true, data: await lettersSheet.loadCycles(adminApp) });
+        const cycles = await lettersSheet.loadCycles(adminApp);
+        return sendJson(res, 200, { success: true, data: isLocationHr ? cycles.filter((cycle) => text(cycle.location).toLowerCase() === assignedLocation.toLowerCase()) : cycles });
       }
       if (view === "sheet") {
         // People of one cycle + location, read from Appraisal_Sheet in time-budgeted chunks.
@@ -716,6 +727,14 @@ async function handle(req, res) {
     }
 
     const payload = await readBody(req);
+    if (isLocationHr) {
+      if (["saveFields", "clearState", "setActive"].includes(String(payload.action || "")))
+        throw fail(403, "This Letters action is reserved for Global HR.");
+      if (payload.location && text(payload.location).toLowerCase() !== assignedLocation.toLowerCase())
+        throw fail(403, "You can change Letters only for your assigned location.");
+      payload.location = assignedLocation;
+      if (payload.template && typeof payload.template === "object") payload.template.location = assignedLocation;
+    }
     if (payload.action === "saveTemplate") {
       return sendJson(res, 200, { success: true, data: await saveTemplate(adminApp, actor, payload) });
     }
