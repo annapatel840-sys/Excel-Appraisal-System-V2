@@ -2006,9 +2006,7 @@ async function calculateBudgetBases(
   );
   const cycleAliasesFor = (cycle) => {
     const name = cycleNameOf(cycle);
-    const location = String(
-      firstValue(cycle, ["location", "cycle_location", "cycleLocation"]) || "",
-    ).trim();
+    const location = locationText(firstValue(cycle, ["location", "cycle_location", "cycleLocation"]));
     return [
       cycleIdOf(cycle),
       firstValue(cycle, [
@@ -2041,6 +2039,15 @@ async function calculateBudgetBases(
       .trim()
       .toLowerCase()
       .replace(/[^a-z0-9]/g, "");
+  const locationText = (raw) => {
+    if (raw && typeof raw === "object") {
+      return String(
+        raw.location_name || raw.location_code || raw.name ||
+        raw.display_value || raw.value || raw.ROWID || raw.rowid || raw.id || "",
+      ).trim();
+    }
+    return String(raw || "").trim();
+  };
   const locationAliases = new Set(
     hasLocationSelection && !allLocationsSelected
       ? [requestedLocation].map(normalizeLocationKey).filter(Boolean)
@@ -2101,12 +2108,7 @@ async function calculateBudgetBases(
       cycleTypeOfBudgetCycle(cycle) !== requestedCycleType.toLowerCase()
     )
       return false;
-    const cycleLocation = String(
-      firstValue(cycle, ["location", "cycle_location", "cycleLocation"]) ||
-        "All",
-    )
-      .trim()
-      .toLowerCase();
+    const cycleLocation = (locationText(firstValue(cycle, ["location", "cycle_location", "cycleLocation"])) || "All").toLowerCase();
     const normalizedCycleLocation =
       !cycleLocation || ["all", "all locations"].includes(cycleLocation)
         ? "all"
@@ -2152,13 +2154,7 @@ async function calculateBudgetBases(
       )
       .sort((a, b) => cycleRank(b) - cycleRank(a))[0] ||
     null;
-  const activeCycleLocation = String(
-    firstValue(activeSheetCycle, [
-      "location",
-      "cycle_location",
-      "cycleLocation",
-    ]) || "",
-  ).trim();
+  const activeCycleLocation = locationText(firstValue(activeSheetCycle, ["location", "cycle_location", "cycleLocation"]));
   const activeCycleIsLocationScoped =
     Boolean(activeCycleLocation) &&
     !["all", "all locations"].includes(activeCycleLocation.toLowerCase());
@@ -2285,13 +2281,7 @@ async function calculateBudgetBases(
     (activeCycleIsLocationScoped ||
       (hasLocationSelection && !allLocationsSelected))
   ) {
-    const cycleLocation = String(
-      firstValue(activeSheetCycle, [
-        "location",
-        "cycle_location",
-        "cycleLocation",
-      ]) || "",
-    ).trim();
+    const cycleLocation = locationText(firstValue(activeSheetCycle, ["location", "cycle_location", "cycleLocation"]));
     const currentName = cycleNameOf(activeSheetCycle);
     const canonicalName = currentName
       .toLowerCase()
@@ -2299,13 +2289,7 @@ async function calculateBudgetBases(
       ? currentName.slice(cycleLocation.length + 3)
       : currentName;
     const sourceCycle = cycleRows.find((candidate) => {
-      const candidateLocation = String(
-        firstValue(candidate, [
-          "location",
-          "cycle_location",
-          "cycleLocation",
-        ]) || "",
-      ).trim();
+      const candidateLocation = locationText(firstValue(candidate, ["location", "cycle_location", "cycleLocation"]));
       const candidateLocationKey = normalizeLocationKey(candidateLocation);
       const candidateIsUnscoped =
         !candidateLocation ||
@@ -2421,9 +2405,7 @@ async function calculateBudgetBases(
     } else if (fallbackLocation) {
       employeeLocationAliases.add(normalizeLocationKey(fallbackLocation));
     }
-    const candidateLocation = normalizeLocationKey(
-      firstValue(cycle, ["location", "cycle_location", "cycleLocation"]) || "",
-    );
+    const candidateLocation = normalizeLocationKey(locationText(firstValue(cycle, ["location", "cycle_location", "cycleLocation"])));
     return (
       !candidateLocation ||
       ["all", "alllocations"].includes(candidateLocation) ||
@@ -2433,10 +2415,7 @@ async function calculateBudgetBases(
   const previousCycleFor = (cycleId, employeeMasterRow = {}) => {
     const current = currentCycleFor(cycleId);
     if (!current) return null;
-    const currentLocation = String(
-      firstValue(current, ["location", "cycle_location", "cycleLocation"]) ||
-        "",
-    ).trim();
+    const currentLocation = locationText(firstValue(current, ["location", "cycle_location", "cycleLocation"]));
     const currentName = cycleNameOf(current);
     const canonicalName =
       currentLocation &&
@@ -2449,15 +2428,7 @@ async function calculateBudgetBases(
     // source cycle. Reuse that same-year source before considering older cycles.
     if (currentLocation && canonicalName) {
       const sameYearSource = cycleRows.find((candidate) => {
-        const candidateLocation = String(
-          firstValue(candidate, [
-            "location",
-            "cycle_location",
-            "cycleLocation",
-          ]) || "",
-        )
-          .trim()
-          .toLowerCase();
+        const candidateLocation = locationText(firstValue(candidate, ["location", "cycle_location", "cycleLocation"])).toLowerCase();
         const candidateIsUnscoped =
           !candidateLocation ||
           ["all", "all locations", "alllocations"].includes(candidateLocation);
@@ -2643,9 +2614,7 @@ async function calculateBudgetBases(
     !location || ["all", "all locations", "alllocations"].includes(location);
   const parityCanonicalName = (cycle) => {
     const name = cycleNameOf(cycle);
-    const location = String(
-      firstValue(cycle, ["location", "cycle_location", "cycleLocation"]) || "",
-    ).trim();
+    const location = locationText(firstValue(cycle, ["location", "cycle_location", "cycleLocation"]));
     const prefix = location ? location + " - " : "";
     if (prefix && name.toLowerCase().startsWith(prefix.toLowerCase()))
       return name.slice(prefix.length).trim().toLowerCase();
