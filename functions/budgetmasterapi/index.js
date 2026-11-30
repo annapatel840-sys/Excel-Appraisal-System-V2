@@ -4919,7 +4919,8 @@ module.exports = async function (req, res) {
       );
       if (a?.role === "locationHr") {
         const activeRef = cycleReference(calculatedBundle.active_appraisal_cycle_id || "").trim().toLowerCase();
-        const activeName = String(displayCycleId || "").trim().toLowerCase();
+        const activeCycleForBundle = (sourceRows.cycleRows || []).find((cycle) => cycleIdOf(cycle) === String(calculatedBundle.active_appraisal_cycle_id || ""));
+        const activeName = cycleNameOf(activeCycleForBundle || {}).trim().toLowerCase();
         const belongsToAssignedCycle = (row) => {
           const ref = cycleReference(value(row, "appraisal_cycle_id") || value(row, "cycle_id")).trim().toLowerCase();
           return Boolean(ref && (ref === activeRef || (activeName && ref === activeName)));
