@@ -121,9 +121,10 @@ const locationAliases = (value, locations = []) => {
   const key = normalizedLocationValue(value);
   const match = locations.find(
     (location) =>
-      normalizedLocationValue(location.location_name || location.name) ===
-        key ||
-      normalizedLocationValue(location.location_code || location.code) === key,
+      [
+        location.location_name, location.name, location.location_code,
+        location.code, location.ROWID, location.rowid,
+      ].some((candidate) => normalizedLocationValue(candidate) === key),
   );
   return new Set(
     [
