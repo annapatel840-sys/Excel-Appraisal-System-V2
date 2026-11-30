@@ -146,12 +146,14 @@ function buildModel(data, pending, today, cycleName, location) {
     return f && (f.kind === "input" || f.kind === "master" || f.kind === "upload") ? "read" : undefined;
   }
   function saved(kind, role, key) {
+    if (role === "locationHr") return saved(kind, "hr", key);
     const g = kind === "screen" ? "screens" : kind === "action" ? "actions" : "fields";
     if (matrix[g] && matrix[g][role]) return matrix[g][role][key];
     if (isNewRole(role)) return newRoleDefault(kind, key);
     return undefined;
   }
   function cur(kind, role, key) {
+    if (role === "locationHr") return cur(kind, "hr", key);
     const p = pending[kind + "|" + role + "|" + key];
     return p ? p.to : saved(kind, role, key);
   }
@@ -163,12 +165,14 @@ function buildModel(data, pending, today, cycleName, location) {
     return Object.keys(rows).find((k) => k.trim().toLowerCase() === want);
   };
   function savedLoc(role, key, loc) {
+    if (role === "locationHr") return savedLoc("hr", key, loc);
     if (!loc) return "none";
     const k = locKeyOf(role, loc);
     const v = k ? matrix.locScreens[role][k][key] : undefined;
     return v !== undefined ? v : saved("screen", role, key);
   }
   function curLoc(role, key, loc) {
+    if (role === "locationHr") return curLoc("hr", key, loc);
     if (!loc) return "none";
     const p = pending["screen|" + role + "|" + key + "@@" + loc];
     return p ? p.to : savedLoc(role, key, loc);
@@ -423,7 +427,7 @@ function ScreensTab({ M, pending, location, setLocVal, onRetire, onAddRole, loca
         ) : (
           <>
             {rs.map((r) => (
-              <td key={r.key}><Seg value={M.curLoc(r.key, s.key, location)} savedValue={M.savedLoc(r.key, s.key, location)} disabled={!location} onSet={(o) => setLocVal(r.key, s.key, o)} /></td>
+              <td key={r.key}><Seg value={M.curLoc(r.key, s.key, location)} savedValue={M.savedLoc(r.key, s.key, location)} disabled={!location || r.key === "locationHr"} onSet={(o) => setLocVal(r.key, s.key, o)} /></td>
             ))}
             <td />
           </>
@@ -466,7 +470,7 @@ function ActionsTab({ M, setVal, onRetire }) {
         <td>{a.label}{a.fixed && <span className="note">🔒 {a.fixed}</span>}</td>
         {rs.map((r) => {
           const v = !!M.cur("action", r.key, a.key), sv = !!M.saved("action", r.key, a.key);
-          if (a.fixed) return <td key={r.key} className="lock">{v ? "Yes" : "No"}</td>;
+          if (a.fixed || r.key === "locationHr") return <td key={r.key} className="lock">{v ? "Yes" : "No"}{r.key === "locationHr" ? " (same as Global HR)" : ""}</td>;
           return <td key={r.key}><YesNo value={v} savedValue={sv} onSet={(to) => setVal("action", r.key, a.key, to)} /></td>;
         })}
       </tr>,
@@ -551,7 +555,7 @@ function FieldsTab({ M, setVal, onRetire, filt, setFilt, location }) {
                   return (
                     <td key={r.key}>
                       <span className={"cell" + (v !== sv ? " chg" : "")}>
-                        <select className={"lim lim-" + v} value={v} disabled={!!lockedRoles[r.key]} title={lockedRoles[r.key] ? screenDef.label + " is None for this role at " + location : undefined} onChange={(e) => setVal("field", r.key, f.key, e.target.value)}>
+                        <select className={"lim lim-" + v} value={v} disabled={!!lockedRoles[r.key] || r.key === "locationHr"} title={r.key === "locationHr" ? "Location HR inherits Global HR field permissions" : lockedRoles[r.key] ? screenDef.label + " is None for this role at " + location : undefined} onChange={(e) => setVal("field", r.key, f.key, e.target.value)}>
                           {opts.map((o) => <option key={o} value={o}>{LIMIT_LABEL[o]}</option>)}
                         </select>
                       </span>
