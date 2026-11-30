@@ -835,7 +835,8 @@ function inScope(a, rowOrEmpId) {
   if (a.scope.all) return true;
   let set = scopeSets.get(a.scope);
   if (!set) { set = new Set((a.scope.empIds || []).concat(a.scope.rowIds || []).map(norm)); scopeSets.set(a.scope, set); }
-  const id = rowOrEmpId && typeof rowOrEmpId === 'object' ? (rowOrEmpId.emp_id != null ? rowOrEmpId.emp_id : rowOrEmpId.empId) : rowOrEmpId;
+  const rawId = rowOrEmpId && typeof rowOrEmpId === 'object' ? (rowOrEmpId.emp_id != null ? rowOrEmpId.emp_id : rowOrEmpId.empId) : rowOrEmpId;
+  const id = rawId && typeof rawId === 'object' ? (rawId.ROWID || rawId.rowid || rawId.emp_id || rawId.employee_id || rawId.id || rawId.value) : rawId;
   const k = norm(id);
   return !!k && set.has(k);
 }
