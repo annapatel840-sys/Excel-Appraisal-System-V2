@@ -129,7 +129,7 @@ function buildModel(data, pending, today, cycleName, location) {
   const pendList = Object.values(pending);
 
   // roles(): includes pending new roles, excludes retired (incl. pending retire)
-  const activeRoles = savedRoles.filter((r) => !r.retired && !pending["roleRetire|" + r.key] && r.key !== "locationHr" && (!isLocationHr || ["techEd", "compMgr"].includes(r.key)));
+  const activeRoles = savedRoles.filter((r) => !r.retired && !pending["roleRetire|" + r.key] && (!isLocationHr || ["techEd", "compMgr"].includes(r.key)));
   pendList.forEach((p) => { if (p.kind === "roleAdd") activeRoles.push(p.role); });
   const allRoles = savedRoles.concat(pendList.filter((p) => p.role).map((p) => p.role));
   const roleOf = (key) => { let r = null; allRoles.forEach((x) => { if (x.key === key) r = x; }); return r; };
