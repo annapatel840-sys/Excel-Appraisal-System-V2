@@ -164,18 +164,24 @@ function defaultPayrollColumnWidth(column) {
 const PAYROLL_PAGE_SIZE = 50;
 
 export function PayrollDataPage({ disableUpload = false } = {}) {
-  const canAudit = useAccess().canAction("viewAudit");
+  const access = useAccess();
+  const canAudit = access.canAction("viewAudit");
   // Fields tab (Access screen) limits for this screen: a column set to Hidden is not shown.
   const fieldAccess = useScreenFields("payrollMaster");
   const signedInUser = useCatalystUser();
-  const snapshotScope = String(
-    signedInUser?.email ||
-      signedInUser?.id ||
-      signedInUser?.user_id ||
-      "anonymous",
-  )
-    .trim()
-    .toLowerCase();
+  const snapshotScope =
+    String(
+      signedInUser?.email ||
+        signedInUser?.id ||
+        signedInUser?.user_id ||
+        "anonymous",
+    )
+      .trim()
+      .toLowerCase() +
+    "::" +
+    (access.role === "locationHr"
+      ? String(access.scope?.location || access.assignedLocation || "unassigned").trim().toLowerCase()
+      : "all-locations");
   const payrollSnapshotKey = masterSnapshotKey(snapshotScope, "payroll");
   const [stored, setStored] = useState([]);
   const [audit, setAudit] = useState([]);
