@@ -71,6 +71,10 @@
 .ckx .ck-ptabs button { background: none; border: 0; border-bottom: 3px solid transparent; padding: 9px 16px; font-size: 14px; font-weight: 600; color: #6b7280; cursor: pointer; }
 .ckx .ck-ptabs button.on { border-bottom-color: #1d3b5e; font-weight: 800; color: #1d3b5e; }
 .ckx .cks { max-width: 860px; font-size: 14.5px; }
+/* What to show + Guidelines: two cards side by side, using the free width on the right */
+.ckx .cks.ck-two { max-width: 1400px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.ckx .cks.ck-two .ckc { margin-bottom: 0; }
+@media (max-width: 1000px) { .ckx .cks.ck-two { grid-template-columns: minmax(0, 1fr); } }
 .ckx .ckc { border: 1px solid var(--line); border-radius: 18px; margin-bottom: 20px; overflow: hidden; background: #fff; box-shadow: 0 1px 3px rgba(16, 42, 67, .08); }
 .ckx .ckh { display: flex; align-items: center; gap: 8px; padding: 16px 22px; font-weight: 800; font-size: 18px; color: #1e3a5f; }
 .ckx .ckb { padding: 20px 22px; }

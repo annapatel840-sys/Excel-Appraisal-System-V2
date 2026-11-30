@@ -719,7 +719,7 @@ function SettingsPage(props) {
           <button key={k} type="button" className={pt === k ? "on" : ""} onClick={() => ui.setPtab(k)}>{l}</button>
         ))}
       </div>
-      <div className="cks">
+      <div className={`cks${pt === "flags" ? "" : " ck-two"}`}>
         {pt === "flags" ? <FlagsSettings {...props} /> : null}
         {pt === "cards" ? <CardsSettings {...props} /> : null}
         {pt === "guide" ? <GuideSettings {...props} /> : null}
