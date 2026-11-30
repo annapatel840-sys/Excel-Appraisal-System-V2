@@ -129,7 +129,9 @@ function buildModel(data, pending, today, cycleName, location) {
   const pendList = Object.values(pending);
 
   // roles(): includes pending new roles, excludes retired (incl. pending retire)
-  const activeRoles = savedRoles.filter((r) => !r.retired && !pending["roleRetire|" + r.key] && (!isLocationHr || ["techEd", "compMgr"].includes(r.key)));
+  // Keep the full Global HR role catalogue visible to Location HR.
+  // Its write scope is restricted separately to Tech-ED/Comp Manager screen cells.
+  const activeRoles = savedRoles.filter((r) => !r.retired && !pending["roleRetire|" + r.key]);
   pendList.forEach((p) => { if (p.kind === "roleAdd") activeRoles.push(p.role); });
   const allRoles = savedRoles.concat(pendList.filter((p) => p.role).map((p) => p.role));
   const roleOf = (key) => { let r = null; allRoles.forEach((x) => { if (x.key === key) r = x; }); return r; };
@@ -1515,7 +1517,10 @@ export default function AccessPage() {
             )}
           </div>
           {msg && <div className={"msg " + (msg.ok ? "ok" : "err")}>{msg.text}</div>}
-          <div className={"body" + (isLocationHr && tab !== "screens" ? " access-locationhr-readonly" : "")}>
+          <div
+            className={"body" + (isLocationHr && tab !== "screens" ? " access-locationhr-readonly" : "")}
+            inert={isLocationHr && tab !== "screens"}
+          >
             {isLocationHr && tab !== "screens" && <div className="msg">View only for Location HR. Only Tech-ED and Comp Manager screen permissions can be changed.</div>}
             {body}
           </div>
