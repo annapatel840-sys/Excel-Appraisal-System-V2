@@ -7474,12 +7474,14 @@ async function handleBulkState(req, res, identity, tables) {
 async function routeRequest(req, res, identity, resource, a) {
   const writeDeadline = Date.now() + WRITE_TIME_LIMIT_MS;
   const enforced = Boolean(a && a.enforced);
-  // Location Master is global configuration. Cycle, eligibility, payroll and
-  // Appraisal Sheet operations are allowed to Location HR and scoped below.
+  // Location Master is global configuration; Location HR cannot create or
+  // change the system-wide location catalogue. Other HR operations are scoped below.
+  if (a?.role === "locationHr" && resource === "locations" && req.method === "POST")
+    throw new access.HttpError(403, "Only Global HR can manage the Location Master.");
   access.guard(a, () => requirePayrollAccess(a, resource, req.method));
 
   const isCycleWrite = resource.startsWith("cycles/") && req.method !== "GET";
-  if (!enforced && isCycleWrite && !isHR(identity.user)) {
+  if (!enforced && isCycleWrite && !isHR(identity.user) && roleName(identity.user) !== "location hr") {
     return sendJson(res, 403, {
       success: false,
       message: "HR role is required to administer appraisal cycles.",
@@ -8624,7 +8626,7 @@ async function routeRequest(req, res, identity, resource, a) {
   }
 
   if (resource.startsWith("cycles/") && req.method === "POST") {
-    if (!enforced && !isHR(identity.user)) {
+    if (!enforced && !isHR(identity.user) && roleName(identity.user) !== "location hr") {
       return sendJson(res, 403, {
         success: false,
         message: "HR role is required to administer appraisal cycles.",
