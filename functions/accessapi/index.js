@@ -1160,62 +1160,14 @@ app.get(
       row.assignedLocation = p && p.rowId ? (locationByEmployeeRowId.get(String(p.rowId)) || "") : "";
       if (!row.name || row.name === row.empId) row.name = u.name || row.name;
     });
-    let scopedPeople = Object.values(people);
-    let scopedOverrides = overrides.filter((o) => !bool(o.removed));
-    let scopedLog = log;
-    let responseRoles = roles;
-    let responseMatrix = m;
-    if (me.role === "locationHr") {
-      const normalizeLocation = (value) => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-      const assigned = normalizeLocation(me.assignedLocation);
-      const locationRows = await selectAll(zcql, "Location_Master").catch(() => []);
-      const locationAliases = new Set([assigned]);
-      const matchedLocation = locationRows.find((row) =>
-        [row.location_name, row.location_code, row.ROWID, row.rowid].some((value) =>
-          normalizeLocation(value) === assigned
-        )
-      );
-      if (matchedLocation) {
-        [matchedLocation.location_name, matchedLocation.location_code, matchedLocation.ROWID, matchedLocation.rowid]
-          .forEach((value) => { const key = normalizeLocation(value); if (key) locationAliases.add(key); });
-      }
-      const inAssignedLocation = (person) => {
-        const location = normalizeLocation(person.assignedLocation || person.location);
-        return Boolean(location && locationAliases.has(location));
-      };
-      scopedPeople = scopedPeople.filter(inAssignedLocation);
-      const allowedIds = new Set(scopedPeople.map((person) => norm(person.empId)));
-      const allowedEmails = new Set(scopedPeople.map((person) => String(person.email || "").toLowerCase()).filter(Boolean));
-      scopedOverrides = scopedOverrides.filter((row) => allowedIds.has(norm(row.emp_id)));
-      const allowedRoles = new Set(["techEd", "compMgr"]);
-      responseRoles = roles.filter((role) => allowedRoles.has(role.key));
-      const keepRoleData = (source) => Object.fromEntries(
-        [...allowedRoles].map((key) => [key, source && source[key] || {}])
-      );
-      const roleRowIds = (source) => Object.fromEntries(
-        Object.entries(source || {}).filter(([key]) => [...allowedRoles].some((role) => key.startsWith(role + "|")))
-      );
-      responseMatrix = {
-        screens: keepRoleData(m.screens),
-        actions: keepRoleData(m.actions),
-        fields: keepRoleData(m.fields),
-        locScreens: Object.fromEntries([...allowedRoles].map((role) => [
-          role,
-          m.locScreens?.[role]?.[me.assignedLocation] || {},
-        ])),
-        rowids: {
-          screen: roleRowIds(m.rowids?.screen),
-          action: roleRowIds(m.rowids?.action),
-          field: roleRowIds(m.rowids?.field),
-        },
-        locRowids: { screen: roleRowIds(m.locRowids?.screen) },
-      };
-      scopedLog = log.filter((entry) => {
-        const target = String(entry.target || "").toLowerCase();
-        return (allowedRoles.has(entry.role) || allowedEmails.has(target)) &&
-          (allowedIds.has(norm(entry.target)) || allowedEmails.has(target));
-      });
-    }
+    // Location HR must see the same complete Users, role matrix, Actions,
+    // Fields, Overrides and Audit data as Global HR. The only difference is
+    // write authorization, enforced separately in POST /apply.
+    const scopedPeople = Object.values(people);
+    const scopedOverrides = overrides.filter((o) => !bool(o.removed));
+    const scopedLog = log;
+    const responseRoles = roles;
+    const responseMatrix = m;
     scopedOverrides.forEach((o) => add(o.emp_id));
 
     send(res, {
