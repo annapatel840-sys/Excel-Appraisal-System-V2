@@ -239,7 +239,7 @@ async function routeRequest(req, res, identity, resource, a) {
   // The Feedback & Rating tab belongs to the HR Operations "employeeMaster"
   // screen (see HR_TAB_SCREENS in src/lib/access-store.jsx). View is enough.
   access.guard(a, () => access.requireScreen(a, "employeeMaster", "view"));
-  if (!enforced && !isHR(identity.user)) {
+  if (!enforced && !isHR(identity.user) && a?.role !== "locationHr") {
     return sendJson(res, 403, { success: false, message: "HR role is required for Feedback & Rating." });
   }
 
@@ -247,6 +247,10 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "feedback" && req.method === "GET") {
     const data = await getFeedbackData(adminApp, getQuery(req));
+    if (a?.role === "locationHr") {
+      data.rows = data.rows.filter((row) => access.inScope(a, row.id));
+      data.batches = [];
+    }
     return sendJson(res, 200, { success: true, data });
   }
 
