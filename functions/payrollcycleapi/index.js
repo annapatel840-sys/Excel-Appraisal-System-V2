@@ -7457,6 +7457,8 @@ async function handleBulkState(req, res, identity, tables) {
 async function routeRequest(req, res, identity, resource, a) {
   const writeDeadline = Date.now() + WRITE_TIME_LIMIT_MS;
   const enforced = Boolean(a && a.enforced);
+  if (a?.role === "locationHr" && ((resource === "locations" && req.method === "POST") || resource.startsWith("cycles/") || resource === "generate-sheet" || resource === "sheet-status"))
+    throw new access.HttpError(403, "This operation is reserved for Global HR.");
   access.guard(a, () => requirePayrollAccess(a, resource, req.method));
 
   const isCycleWrite = resource.startsWith("cycles/") && req.method !== "GET";
@@ -8327,6 +8329,11 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "validate" && req.method === "POST") {
     const body = await readBody(req);
+    if (a?.role === "locationHr") {
+      const assigned = String(a.scope?.location || "").trim();
+      if (body.location && String(body.location).trim().toLowerCase() !== assigned.toLowerCase()) throw new access.HttpError(403, "You can upload payroll only for your assigned location.");
+      body.location = assigned;
+    }
     // The table rows validateUpload passes on to commit are not sent back.
     const {
       masterRows: _masterRows,
@@ -8338,6 +8345,11 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "commit" && req.method === "POST") {
     const body = await readBody(req);
+    if (a?.role === "locationHr") {
+      const assigned = String(a.scope?.location || "").trim();
+      if (body.location && String(body.location).trim().toLowerCase() !== assigned.toLowerCase()) throw new access.HttpError(403, "You can upload payroll only for your assigned location.");
+      body.location = assigned;
+    }
     const result = await validateUpload(tables, body);
     const batchId = String(body.batchId || "").trim();
     // Commit is intentionally retry-safe. If the browser retries the same batch
