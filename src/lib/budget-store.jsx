@@ -941,9 +941,9 @@ export function BudgetProvider({ children }) {
     [employeeRows, sheetOnlyRows, sheetById],
   );
   const locationEmployeeRows = useMemo(() => {
-    if (isAllLocations(selectedLocation)) return employeeRowsWithSheet;
+    if (isAllLocations(effectiveBudgetLocation)) return employeeRowsWithSheet;
     const withLocation = employeeRows.filter((row) => locationOfRow(row));
-    const matched = new Set(filterByLocation(withLocation, selectedLocation));
+    const matched = new Set(filterByLocation(withLocation, effectiveBudgetLocation));
     const base = employeeRows
       .filter((row) => !locationOfRow(row) || matched.has(row))
       .map(withSheetValues);
@@ -954,7 +954,7 @@ export function BudgetProvider({ children }) {
     employeeRowsWithSheet,
     sheetOnlyRows,
     sheetById,
-    selectedLocation,
+    effectiveBudgetLocation,
   ]);
 
   const rows = useMemo(
@@ -1600,7 +1600,7 @@ export function BudgetProvider({ children }) {
         budgetCompManagerTransferOptions,
         employeeRows: employeeRowsWithSheet,
         locationEmployeeRows,
-        selectedLocation,
+        selectedLocation: effectiveBudgetLocation,
         techEdOwners,
         budgetWarning,
         employeeCounts,
