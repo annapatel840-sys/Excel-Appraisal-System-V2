@@ -674,8 +674,21 @@ async function handle(req, res) {
     const { adminApp, actor, role, assignedLocation, scope } = await authorize(req, req.method === "GET" ? "view" : "edit");
     const isLocationHr = role === "locationHr";
     if (isLocationHr && !assignedLocation) throw fail(403, "No location is assigned to your Location HR account.");
+    const locationRows = isLocationHr ? await readAll(adminApp, "Location_Master") : [];
+    const locationKey = (raw) => text(raw).toLowerCase().replace(/[^a-z0-9]/g, "");
+    const locationAliases = (raw) => {
+      const key = locationKey(raw);
+      const match = locationRows.find((row) => [
+        row.location_name, row.location_code, row.ROWID, row.rowid, row.name, row.code,
+      ].some((value) => locationKey(value) === key));
+      return new Set([raw, match?.location_name, match?.location_code, match?.ROWID || match?.rowid].map(locationKey).filter(Boolean));
+    };
+    const assignedAliases = isLocationHr ? locationAliases(assignedLocation) : new Set();
     const allowedLocationCycles = isLocationHr
-      ? (await lettersSheet.loadCycles(adminApp)).filter((cycle) => text(cycle.location).toLowerCase() === assignedLocation.toLowerCase())
+      ? (await lettersSheet.loadCycles(adminApp)).filter((cycle) => {
+          const cycleAliases = locationAliases(cycle.location);
+          return [...assignedAliases].some((alias) => cycleAliases.has(alias));
+        })
       : null;
     const allowedLocationCycleIds = isLocationHr ? new Set(allowedLocationCycles.map((cycle) => String(cycle.id))) : null;
     console.log("lettersapi: login and access check took", Date.now() - tAuth, "ms");
