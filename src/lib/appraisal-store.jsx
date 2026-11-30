@@ -4893,7 +4893,7 @@ export function AppraisalProvider({ children }) {
     [
       locationRows,
       rows,
-      selectedLocation: effectiveLocation,
+      effectiveLocation,
       cycleStatus,
       readOnlyCycle,
       audit,
