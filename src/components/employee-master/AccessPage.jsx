@@ -414,7 +414,7 @@ function ScreensTab({ M, pending, location, setLocVal, onRetire, onAddRole, loca
   const retiring = Object.values(pending).filter((p) => p.kind === "roleRetire");
   let g = null;
   const rows = [];
-  M.SCREENS.forEach((s) => {
+  M.SCREENS.filter((s) => String(s.label || "").trim().toLowerCase() !== "hr operations").forEach((s) => {
     if (s.group !== g) { g = s.group; rows.push(<tr className="grp" key={"g-" + g}><td colSpan={rs.length + 2}>{g}</td></tr>); }
     rows.push(
       <tr key={s.key}>
