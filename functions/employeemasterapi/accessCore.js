@@ -456,10 +456,11 @@ async function loadDelegation(zcql, cycleIds) {
   // COMP_MANAGER_TRANSFER START
   const transferHistoryRows = await selectAll(z, "Comp_Manager_Transfer_History").catch(() => []);
   // COMP_MANAGER_TRANSFER END
-  const [allDelegationRows, masterRows, sheetRows] = await Promise.all([
+  const [allDelegationRows, masterRows, sheetRows, locationRows] = await Promise.all([
     activeCycleSet.size ? selectAll(z, d.table) : Promise.resolve([]),
     selectAll(z, e.table),
     selectAll(z, s.table),
+    selectAll(z, "Location_Master").catch(() => []),
   ]);
   // A lookup value as text: Catalyst may return a ROWID or an object. Defined
   // before cycleOf, which uses it straight away (a later const throws
@@ -509,8 +510,21 @@ async function loadDelegation(zcql, cycleIds) {
     const empId = String(r[e.empId] || '').trim();
     if (!empId) return;
     const p = { empId, rowId: String(r.ROWID || r.rowid || '').trim() };
-    const loc = norm(r.location || r.location_name || r.emp_location || r.system_location || '');
-    if (loc) { (out.locationEmpIds[loc] = out.locationEmpIds[loc] || []).push(empId); if (p.rowId) (out.locationRowIds[loc] = out.locationRowIds[loc] || []).push(p.rowId); }
+    const rawLocation = norm(lookupText(r.location || r.location_name || r.emp_location || r.system_location || ''));
+    const locationMatch = locationRows.find((item) =>
+      [item.ROWID, item.rowid, item.location_name, item.location_code, item.name, item.code]
+        .some((value) => norm(value) === rawLocation)
+    );
+    const locationKeys = Array.from(new Set([
+      rawLocation,
+      norm(locationMatch && (locationMatch.location_name || locationMatch.name)),
+      norm(locationMatch && (locationMatch.location_code || locationMatch.code)),
+      norm(locationMatch && (locationMatch.ROWID || locationMatch.rowid)),
+    ].filter(Boolean)));
+    locationKeys.forEach((loc) => {
+      (out.locationEmpIds[loc] = out.locationEmpIds[loc] || []).push(empId);
+      if (p.rowId) (out.locationRowIds[loc] = out.locationRowIds[loc] || []).push(p.rowId);
+    });
     byId.set(norm(empId), p);
     if (p.rowId) { byRowId.set(p.rowId, p); out.rowIdOf[norm(empId)] = p.rowId; }
     const email = String(r[e.email] || '').trim().toLowerCase();
