@@ -4706,8 +4706,6 @@ module.exports = async function (req, res) {
     if (method === "OPTIONS") return sendJson(res, 200, { success: true });
 
     const a = await checkAccess(req);
-    if (a?.role === "locationHr" && method !== "GET")
-      throw new access.HttpError(403, "Location HR can view budget information only.");
     if (a?.role === "locationHr") {
       const assigned = String(a.scope?.location || "").trim();
       const requestUrl = new URL(String(req.url || "/"), "http://local");
@@ -5109,6 +5107,37 @@ module.exports = async function (req, res) {
       body.appraisal_cycle_id || body.cycle_id || "",
     ).trim();
     const requestedCycleKey = requestedCycleId.toLowerCase();
+    // Location HR may perform the same budget operations as Global HR, but
+    // only against a cycle belonging to its assigned location.
+    const assignedLocation = a?.role === "locationHr"
+      ? String(a.scope?.location || "").trim()
+      : "";
+    const locationRowsForWrite = assignedLocation
+      ? await getAllRows(app, "Location_Master")
+      : [];
+    const normalizeLocationKey = (raw) => String(raw || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    const aliasesForLocation = (raw) => {
+      const key = normalizeLocationKey(raw);
+      const row = locationRowsForWrite.find((item) => [
+        firstValue(item, ["location_name", "name", "location"]),
+        firstValue(item, ["location_code", "code", "short_code"]),
+        idOf(item),
+      ].some((candidate) => normalizeLocationKey(candidate) === key));
+      return new Set([
+        raw,
+        row && firstValue(row, ["location_name", "name", "location"]),
+        row && firstValue(row, ["location_code", "code", "short_code"]),
+        row && idOf(row),
+      ].map(normalizeLocationKey).filter(Boolean));
+    };
+    const assignedLocationAliases = assignedLocation ? aliasesForLocation(assignedLocation) : new Set();
+    const cycleIsInAssignedLocation = (cycle) => {
+      if (!assignedLocation) return true;
+      const cycleLocation = String(firstValue(cycle || {}, ["location", "cycle_location", "cycleLocation"]) || "").trim();
+      if (!cycleLocation || ["all", "all locations"].includes(cycleLocation.toLowerCase())) return false;
+      const cycleAliases = aliasesForLocation(cycleLocation);
+      return [...assignedLocationAliases].some((alias) => cycleAliases.has(alias));
+    };
     const cycleHasBudgetMasterForWrite = (cycle) =>
       [cycleIdOf(cycle), cycleNameOf(cycle)].some((ref) =>
         budgetCycleRefsForWrite.has(
@@ -5161,8 +5190,12 @@ module.exports = async function (req, res) {
             )
               .trim()
               .toLowerCase() === "active" &&
-            cycleHasBudgetMasterForWrite(cycle),
+            cycleHasBudgetMasterForWrite(cycle) &&
+            cycleIsInAssignedLocation(cycle),
         ) || null;
+    if (assignedLocation && selectedCycleForWrite && !cycleIsInAssignedLocation(selectedCycleForWrite)) {
+      throw new access.HttpError(403, "You can manage budgets only for cycles in your assigned location: " + assignedLocation + ".");
+    }
     const selectedCycleIdForWrite = selectedCycleForWrite
       ? cycleIdOf(selectedCycleForWrite)
       : "";
