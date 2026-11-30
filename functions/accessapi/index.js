@@ -565,6 +565,7 @@ app.get(
             selectAll(zcql, "Location_Master").catch(() => []),
           ]);
           const assigned = String(a.scope?.location || "").trim().toLowerCase();
+          const requestedCycleType = String(new URL(req.url, "https://x").searchParams.get("cycleType") || "").trim().toLowerCase();
           const locationRow = locations.find((row) =>
             String(row.location_name || "").trim().toLowerCase() === assigned ||
             String(row.location_code || "").trim().toLowerCase() === assigned
@@ -578,7 +579,8 @@ app.get(
           const cfg = A.SETTINGS.cycle;
           const matches = cycles.filter((cycle) =>
             String(cycle[cfg.statusColumn] || "").trim().toLowerCase() === String(cfg.activeValue).toLowerCase() &&
-            aliases.has(String(cycle.location || cycle.cycle_location || cycle.cycleLocation || "").trim().toLowerCase())
+            aliases.has(String(cycle.location || cycle.cycle_location || cycle.cycleLocation || "").trim().toLowerCase()) &&
+            (!requestedCycleType || String(cycle.cycle_type || cycle.cycleType || "").trim().toLowerCase() === requestedCycleType)
           );
           matches.sort((left, right) => String(right.CREATEDTIME || right.createdtime || "").localeCompare(String(left.CREATEDTIME || left.createdtime || "")));
           return matches[0] ? String(matches[0].ROWID || matches[0].rowid || "") : "";
