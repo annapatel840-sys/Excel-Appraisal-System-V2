@@ -19,6 +19,7 @@ import { loadDesignationMaster } from "@/lib/designation-master-api";
 import {
   filterByLocation,
   isAllLocations,
+  matchesCycleLocation,
   useSelectedLocation,
 } from "@/lib/location-store";
 import { matchesCycleType, useSelectedCycleType } from "@/lib/cycle-type-store";
@@ -144,9 +145,7 @@ const cycleStatusOf = (c) => norm(c?.status ?? c?.cycle_status);
 // Same location rule as the header cycle label (current-cycle.js): a cycle with
 // no location belongs to "All"; a named location only sees its own cycle.
 function cycleMatchesLocation(cycle, selected) {
-  const raw = norm(cycle?.location);
-  const cl = !raw || raw === "all" || raw === "all locations" ? "all" : raw;
-  return isAllLocations(selected) ? cl === "all" : cl === norm(selected);
+  return matchesCycleLocation(cycle, selected);
 }
 function pickCycle(cycles, selected, selectedType) {
   const mine = (Array.isArray(cycles) ? cycles : []).filter(
