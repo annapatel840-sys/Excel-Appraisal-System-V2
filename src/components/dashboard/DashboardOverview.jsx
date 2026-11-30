@@ -987,7 +987,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   };
 
   /* ---- title row ---- */
-  const isHR = effectiveId === "hr";
+  const isHR = access.role === "hr" || access.role === "locationHr" || effectiveId === "hr";
   const dl = cycleInfo?.end ? daysUntil(cycleInfo.end) : null;
   const canOpenCycle =
     isHR && access.canScreen(HR_TAB_SCREENS["appraisal-cycle"]);
