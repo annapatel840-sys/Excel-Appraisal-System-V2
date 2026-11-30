@@ -3506,9 +3506,13 @@ export function AppraisalProvider({ children }) {
   const access = useAccess();
   const [selectedLocation] = useSelectedLocation();
   const [selectedCycleType] = useSelectedCycleType();
+  const isLocationHr =
+    access.role === "locationHr" ||
+    String(authenticatedUser?.role || authenticatedUser?.role_details?.role_name || "")
+      .trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "locationhr";
   const effectiveLocation =
-    access.role === "locationHr"
-      ? String(access.scope?.location || access.assignedLocation || selectedLocation || "All")
+    isLocationHr
+      ? String(access.scope?.location || access.assignedLocation || "Location HR")
       : selectedLocation;
   // Set during render (not in an effect) so the Appraisal Sheet, which mounts
   // before this provider's effects run, already reads the right place.
