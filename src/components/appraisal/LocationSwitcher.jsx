@@ -1,3 +1,4 @@
+import { useEffect } from "react";
 import { LocationMasterControl } from "@/components/employee-master/LocationMasterControl";
 import { useSelectedLocation } from "@/lib/location-store";
 import { useAccess } from "@/lib/access-store";
@@ -16,6 +17,12 @@ export function LocationSwitcher({ isVertical }) {
   const access = useAccess();
   const isLocationHr = access.role === "locationHr";
   const assignedLocation = String(access.scope?.location || selectedLocation || "").trim();
+  useEffect(() => {
+    if (isLocationHr && assignedLocation && String(selectedLocation || "").trim().toLowerCase() !== assignedLocation.toLowerCase()) {
+      setSelectedLocation(assignedLocation);
+      setSelectedCycleType(DEFAULT_CYCLE_TYPE);
+    }
+  }, [isLocationHr, assignedLocation, selectedLocation, setSelectedLocation, setSelectedCycleType]);
   const [selectedCycleType, setSelectedCycleType] = useSelectedCycleType();
 
   return (
