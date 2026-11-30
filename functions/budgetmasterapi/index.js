@@ -4917,6 +4917,7 @@ module.exports = async function (req, res) {
         sourceRows.masterEmployeeRows || [],
         sourceRows.appraisalRows || [],
       );
+      let responseTechEdOwners = techEdOwners;
       if (a?.role === "locationHr") {
         const activeRef = cycleReference(calculatedBundle.active_appraisal_cycle_id || "").trim().toLowerCase();
         const activeCycleForBundle = (sourceRows.cycleRows || []).find((cycle) => cycleIdOf(cycle) === String(calculatedBundle.active_appraisal_cycle_id || ""));
@@ -4929,6 +4930,13 @@ module.exports = async function (req, res) {
         bundle.techEd = (bundle.techEd || []).filter(belongsToAssignedCycle);
         bundle.compManager = (bundle.compManager || []).filter(belongsToAssignedCycle);
         bundle.transferCompManager = (bundle.transferCompManager || []).filter(belongsToAssignedCycle);
+        const rosterTechEd = new Set((bundle.employeeRoster || []).flatMap((employee) => [
+          ownerKey(employee.appraiser_tech_ed),
+          ownerKey(employee.appraiser_tech_ed_appraisal_sheet),
+        ]).filter(Boolean));
+        responseTechEdOwners = techEdOwners.filter((owner) => [
+          owner.employee_id, owner.row_id, owner.ROWID, owner.assignment, owner.name, owner.email, owner.email_id,
+        ].some((value) => rosterTechEd.has(ownerKey(value))));
       }
       bundle.transferCompManager = (bundle.transferCompManager || []).map(
         (row) => {
@@ -5094,9 +5102,9 @@ module.exports = async function (req, res) {
         techEd: bundle.techEd,
         compManager: bundle.compManager,
         compManagerTransferOptions: bundle.transferCompManager || [],
-        techEdOwners,
+        techEdOwners: responseTechEdOwners,
         employeeRoster: bundle.employeeRoster || [],
-        techEdCount: techEdOwners.length,
+        techEdCount: responseTechEdOwners.length,
         diagnostics: calculatedBundle.diagnostics || null,
         timing: { stages: budgetStages, writes: { ...WRITE_STATS } },
         active_appraisal_cycle_id:
