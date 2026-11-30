@@ -732,8 +732,9 @@ async function createRoster(req, res, table, employeesTable, afterWrite, a) {
     const outside = incoming.filter((record) => {
       const empId = String(record?.emp_id || "").trim().toLowerCase();
       const existing = existingByEmpId.get(empId);
-      if (existing) return !access.inScope(a, existing.emp_id || existing.ROWID || existing.rowid);
+      if (existing && !access.inScope(a, existing.emp_id || existing.ROWID || existing.rowid)) return true;
       const recordLocation = record?.location || record?.location_name || record?.location_code || record?.work_location || "";
+      if (!recordLocation && existing) return false;
       const recordAliases = aliasesFor(recordLocation);
       return !assignedAliases.size || ![...assignedAliases].some((alias) => recordAliases.has(alias));
     });
