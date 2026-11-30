@@ -179,9 +179,13 @@ export function BudgetProvider({ children }) {
   const [selectedCycleType] = useSelectedCycleType();
   // Location HR always loads the assigned location, even if the shared header
   // still displays All Locations. Global HR continues using the header choice.
+  const isLocationHr =
+    access.role === "locationHr" ||
+    String(authenticatedUser?.role || authenticatedUser?.role_details?.role_name || "")
+      .trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "locationhr";
   const effectiveBudgetLocation =
-    access.role === "locationHr"
-      ? String(access.scope?.location || access.assignedLocation || selectedLocation || "All")
+    isLocationHr
+      ? String(access.scope?.location || access.assignedLocation || "Location HR")
       : String(selectedLocation || "All");
   const budgetSnapshotScope =
     budgetCacheScope +
