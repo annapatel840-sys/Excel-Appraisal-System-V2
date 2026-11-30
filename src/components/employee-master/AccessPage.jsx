@@ -586,6 +586,7 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, delegationHelper, users
         <select value={filt.peopleRole} onChange={(e) => setFilt({ peopleRole: e.target.value })}>
           <option value="">All roles</option>
           {rs.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+          {!rs.some((r) => r.key === "locationHr") && <option value="locationHr">Location HR</option>}
           <option value="_attn">Needs attention</option>
         </select>
         <button type="button" className="btn sm" onClick={onExport}>Export (CSV)</button>
