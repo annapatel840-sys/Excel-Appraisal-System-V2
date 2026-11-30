@@ -1052,7 +1052,7 @@ app.get(
       });
       return;
     }
-    const me = await requireHR(ap);
+    const me = accessMe;
     const [C, roles, cycleId, emRows, users] = await Promise.all([
       A.loadCatalog(zcql),
       A.loadRoles(zcql),
