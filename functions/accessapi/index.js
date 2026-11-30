@@ -1033,6 +1033,7 @@ app.get(
       send(res, {
         version: v.version,
         me: accessMe.user,
+        accessRole: accessMe.role,
         assignedLocation: accessMe.assignedLocation,
         catalog: { screens: C.screens, actions: [], fields: [] },
         roles: roles.filter((r) => allowedRoles.includes(r.key)).map((r) => ({
@@ -1174,6 +1175,7 @@ app.get(
       build: "upload-only-fields-2026-11-24",
       version: v.version,
       me: me.user,
+      accessRole: me.role,
       cycleId,
       today: today(),
       catalog: { screens: C.screens, actions: C.actions, fields: C.fields },
