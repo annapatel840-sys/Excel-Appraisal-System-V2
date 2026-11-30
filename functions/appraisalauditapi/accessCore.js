@@ -670,6 +670,7 @@ function baseRoleOf(roles, person, catalystRole, deleg) {
   return { role: '', from: 'No role' };
 }
 function accessOf(C, roles, m, person, roleKey, ovs) {
+  const screens = {}, actions = {}, lim = {};
   const mine = ovs.filter(live);
   const ro = roleKey === 'locationHr' ? null : mine.find((o) => o.type === 'role' && roles.some((r) => r.key === o.value && !r.retired));
   const role = ro ? ro.value : roleKey;
