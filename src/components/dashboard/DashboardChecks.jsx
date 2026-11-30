@@ -970,7 +970,6 @@ export function DashboardChecks({ exportRef }) {
           {HK ? <HikeChart S={S} hikes={C.hike} cfg={cfg} flt={flt} setFlt={setFlt} hx={hx} setHx={(f) => { setHx(f); setShow(25); }} setCfg={setCfg} /> : CKMO[curId] ? <MeasureChart card={curId} S={S} cfg={cfg} flt={flt} setFlt={setFlt} setCfg={setCfg} /> : <CountChart card={curId} S={S} rows={C[curId] || []} cfg={cfg} flt={flt} setFlt={setFlt} setCfg={setCfg} />}
           {HK ? <FlagCards hikes={C.hike} n={nScope} cfg={cfg} fc={fc} setFc={setFc} /> : null}
           <ExtraCharts card={curId} S={S} rows={C[curId] || []} cfg={cfg} />
-          {HK ? <div style={{ marginTop: 12 }}><button className="btn" type="button" onClick={() => setPage("set")}>Settings: what to check in Hike</button></div> : null}
 
           <div className="ck-sec"><span className="cap">{cur.title} · {list.length} people</span><span className="ck-line" /></div>
           {HK ? (
