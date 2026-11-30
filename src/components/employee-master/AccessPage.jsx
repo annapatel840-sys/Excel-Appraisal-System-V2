@@ -477,7 +477,7 @@ function ActionsTab({ M, setVal, onRetire, readOnly = false }) {
         <td>{a.label}{a.fixed && <span className="note">🔒 {a.fixed}</span>}</td>
         {rs.map((r) => {
           const v = !!M.cur("action", r.key, a.key), sv = !!M.saved("action", r.key, a.key);
-          if (a.fixed || r.key === "locationHr" || readOnly) return <td key={r.key} className="lock">{v ? "Yes" : "No"}{r.key === "locationHr" ? " (same as Global HR)" : ""}</td>;
+          if (a.fixed || r.key === "locationHr" || (readOnly && !["techEd", "compMgr"].includes(r.key))) return <td key={r.key} className="lock">{v ? "Yes" : "No"}{r.key === "locationHr" ? " (same as Global HR)" : ""}</td>;
           return <td key={r.key}><YesNo value={v} savedValue={sv} onSet={(to) => setVal("action", r.key, a.key, to)} /></td>;
         })}
       </tr>,
@@ -562,7 +562,7 @@ function FieldsTab({ M, setVal, onRetire, filt, setFilt, location, readOnly = fa
                   return (
                     <td key={r.key}>
                       <span className={"cell" + (v !== sv ? " chg" : "")}>
-                        <select className={"lim lim-" + v} value={v} disabled={readOnly || !!lockedRoles[r.key] || r.key === "locationHr"} title={r.key === "locationHr" ? "Location HR inherits Global HR field permissions" : lockedRoles[r.key] ? screenDef.label + " is None for this role at " + location : undefined} onChange={(e) => setVal("field", r.key, f.key, e.target.value)}>
+                        <select className={"lim lim-" + v} value={v} disabled={(readOnly && !["techEd", "compMgr"].includes(r.key)) || !!lockedRoles[r.key] || r.key === "locationHr"} title={r.key === "locationHr" ? "Location HR inherits Global HR field permissions" : lockedRoles[r.key] ? screenDef.label + " is None for this role at " + location : undefined} onChange={(e) => setVal("field", r.key, f.key, e.target.value)}>
                           {opts.map((o) => <option key={o} value={o}>{LIMIT_LABEL[o]}</option>)}
                         </select>
                       </span>
