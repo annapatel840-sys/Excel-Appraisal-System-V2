@@ -1337,7 +1337,7 @@ module.exports = async (req, res) => {
       }
 
       // HR / dry-run only: include what the table contains (see getHistory).
-      const diag = !a.enforced || a.role === "hr" ? {} : null;
+      const diag = !a.enforced || ["hr", "locationHr"].includes(a.role) ? {} : null;
 
       const history = await getHistory(app, table, empId, diag);
       const cycleLookupApp = catalyst.initialize(req, { scope: "admin" });
