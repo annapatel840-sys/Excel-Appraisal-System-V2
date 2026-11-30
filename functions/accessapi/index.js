@@ -204,10 +204,9 @@ async function requireHR(ap) {
   return me;
 }
 async function requireHRorLocationHR(ap) {
-  const me = await A.get(ap.user, ap.admin);
-  if (!["hr", "locationHr"].includes(me.role))
-    throw new HttpError(403, "Only Global HR or an assigned Location HR can manage screen permissions.");
-  return me;
+  // Access administration is Global HR-only. Location HR inherits operational
+  // permissions but cannot manage users, roles, assignments or access rules.
+  return requireHR(ap);
 }
 async function insertMany(table, rows) {
   const out = [];
@@ -554,7 +553,7 @@ app.get(
     const ap = apps(req);
     const a = await A.check(ap.user, ap.admin);
     if (a.denied) throw a.denied;
-    if (!["hr", "techEd", "compMgr", "locationHr"].includes(a.role))
+    if (!["hr", "techEd", "compMgr"].includes(a.role))
       throw new HttpError(403, "You do not have access to the request queue.");
     // The active-cycle lookup and the AccessLog scan are independent: read them together.
     const activeCyclePromise = a.role === "locationHr"
@@ -1041,7 +1040,7 @@ app.get(
   "/admin/state",
   asyncRoute(async (req, res) => {
     const ap = apps(req);
-    const accessMe = await requireHRorLocationHR(ap);
+    const accessMe = await requireHR(ap);
     const zcql = ap.admin.zcql();
     if (accessMe.role === "locationHr") {
       const [C, roles, v] = await Promise.all([
@@ -1269,10 +1268,8 @@ app.post(
   "/apply",
   asyncRoute(async (req, res) => {
     const ap = apps(req);
-    const me = await A.get(ap.user, ap.admin);
-    const isLocationHr = me.role === "locationHr";
-    if (me.role !== "hr" && !isLocationHr)
-      throw new HttpError(403, "Only Global HR or an assigned Location HR can change screen permissions.");
+    const me = await requireHR(ap);
+    const isLocationHr = false;
     const zcql = ap.admin.zcql();
     const body = req.body || {};
     const reason = String(body.reason || "").trim();
