@@ -3524,7 +3524,9 @@ export function AppraisalProvider({ children }) {
   // no status/eligibility restriction is applied to their employee data.
   const isHRUser =
     access.role === "hr" ||
-    String(authenticatedUser?.role || "").trim().toLowerCase() === "hr";
+    access.role === "locationHr" ||
+    String(authenticatedUser?.role || "").trim().toLowerCase() === "hr" ||
+    String(authenticatedUser?.role_details?.role_name || "").trim().toLowerCase() === "location hr";
 
   const rosterCacheScope = String(authenticatedUser?.email || authenticatedUser?.id || authenticatedUser?.user_id || "anonymous").trim().toLowerCase();
   const [rows, setRows] = useState([]);
