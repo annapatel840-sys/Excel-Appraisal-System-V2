@@ -34,7 +34,7 @@ const FIELD_SCREEN_OPTIONS = [
   ["employeeMaster", "Employee Master"], ["cycleMaster", "Appraisal Cycle Master"], ["locationMaster", "Location Master"],
   ["budgetMaster", "Budget Master"], ["payrollMaster", "Payroll Master"], ["feedbackRating", "Feedback & Rating Master"],
   ["designationMaster", "Designation Master"], ["eligibility", "Eligibility List"], ["payrollUpload", "Upload"],
-  ["historicalImport", "Historical Import"], ["teamChanges", "Team Changes"],
+  ["Historical Import"], ["teamChanges", "Team Changes"],
   ["budgetDistribution", "Budget Distribution"], ["delegation", "Delegation"], ["letters", "Letters"],
 ];
 // Fields-tab screen -> the screen it is under on the Screens tab (for the per-location lock).
@@ -218,7 +218,7 @@ function buildModel(data, pending, today, cycleName, location) {
     const s = byKey(SCREENS, key), r = effRole(p).role;
     if (!canLogIn(p) || !r) return { v: "none", src: !canLogIn(p) ? "cannot log in" : "no role" };
     if (s && s.hrOnly) {
-      const locationHrScreens = ["employeeMaster", "hrDashboard", "feedbackRatingMaster", "designationMaster", "historicalImport", "letters", "payroll", "access"];
+      const locationHrScreens = ["employeeMaster", "hrDashboard", "feedbackRatingMaster", "designationMaster", "letters", "payroll", "access"];
       return { v: r === "hr" || (r === "locationHr" && locationHrScreens.includes(key)) ? "edit" : "none", src: "locked", locked: true };
     }
     const o = ovFor(p.empId).filter((x) => x.type === "screen" && x.key === key)[0];
