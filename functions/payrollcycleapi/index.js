@@ -7902,10 +7902,19 @@ async function routeRequest(req, res, identity, resource, a) {
   if (resource === "eligibility" && req.method === "POST") {
     const body = await readBody(req);
     if (a && a.role === "locationHr") {
-      const assigned = String(a.assignedLocation || a.scope?.location || "").trim().toLowerCase();
-      const requested = String(body.location || "").trim().toLowerCase();
-      if (!assigned || (requested && requested !== assigned))
+      const assigned = String(a.assignedLocation || a.scope?.location || "").trim();
+      const requested = String(body.location || "").trim();
+      if (!assigned || (requested && !locationAliases(requested, await getAllRows(tables.locations)).has(normalizedLocationValue(assigned))))
         throw new access.HttpError(403, "You can update Eligibility only for your assigned location.");
+      const cycleId = String(body.cycleId || body.cycle_id || body.appraisal_cycle_id ||
+        (Array.isArray(body.records) && body.records[0] && (body.records[0].appraisal_cycle_id || body.records[0].cycle_id)) || "").trim();
+      if (!cycleId) throw new access.HttpError(400, "Appraisal cycle ID is required.");
+      const [cycleRows, locationRows] = await Promise.all([getAllRows(tables.cycles), getAllRows(tables.locations)]);
+      const selectedCycle = cycleRows.map(normalizeCycle).find((item) => item.id === cycleId);
+      const assignedAliases = locationAliases(assigned, locationRows);
+      const cycleAliases = selectedCycle ? locationAliases(selectedCycle.location || "", locationRows) : new Set();
+      if (!selectedCycle || ![...assignedAliases].some((alias) => cycleAliases.has(alias)))
+        throw new access.HttpError(403, "You can update Eligibility only for a cycle in your assigned location.");
       const touched = (Array.isArray(body.records) ? body.records : [body]).map((row) => String(row?.emp_id || row?.empId || row?.employee_id || "").trim()).filter(Boolean);
       const outside = touched.filter((id) => !access.inScope(a, id));
       if (outside.length) throw new access.HttpError(403, "You cannot update employees outside your assigned location: " + outside.join(", ") + ".");
