@@ -521,7 +521,7 @@ async function loadDelegation(zcql, cycleIds) {
       if (rawKey) locationKeys.add(rawKey);
       const candidates = new Set([
         rawKey,
-        ...String(rawLocation).split(/[\\s,;|/()\\[\\]{}-]+/).map(norm),
+        ...String(rawLocation).split(/[\s,;|\/()\[\]{}-]+/).map(norm),
       ].filter(Boolean));
       locationRows.forEach((item) => {
         const aliases = [
