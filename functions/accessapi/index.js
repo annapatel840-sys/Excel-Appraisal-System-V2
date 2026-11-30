@@ -1239,7 +1239,10 @@ app.post(
   "/apply",
   asyncRoute(async (req, res) => {
     const ap = apps(req);
-    const me = await requireHR(ap);
+    const me = await A.get(ap.user, ap.admin);
+    const isLocationHr = me.role === "locationHr";
+    if (me.role !== "hr" && !isLocationHr)
+      throw new HttpError(403, "Only Global HR or an assigned Location HR can change screen permissions.");
     const zcql = ap.admin.zcql();
     const body = req.body || {};
     const reason = String(body.reason || "").trim();
@@ -1273,6 +1276,14 @@ app.post(
     changes.forEach((c, i) => {
       c = c || {};
       const where = "Change " + (i + 1) + ": ";
+      if (isLocationHr) {
+        if (c.kind !== "screen")
+          throw new HttpError(403, where + "Location HR can change only Tech-ED and Comp Manager screen permissions.");
+        if (!["techEd", "compMgr"].includes(String(c.role || "")))
+          throw new HttpError(403, where + "Location HR can edit only Tech-ED and Comp Manager permissions.");
+        if (String(c.location || "").trim().toLowerCase() !== String(me.assignedLocation || "").trim().toLowerCase())
+          throw new HttpError(403, where + "You can change permissions only for your assigned location.");
+      }
       if (c.kind === "roleAdd") {
         const r = c.role || {};
         const label = String(r.label || "").trim(),
