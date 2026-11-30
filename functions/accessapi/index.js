@@ -1043,43 +1043,6 @@ app.get(
     const ap = apps(req);
     const accessMe = await requireHRorLocationHR(ap);
     const zcql = ap.admin.zcql();
-    if (accessMe.role === "locationHr") {
-      const [C, roles, v] = await Promise.all([
-        A.loadCatalog(zcql),
-        A.loadRoles(zcql),
-        A.getVersion(zcql),
-      ]);
-      const m = await A.loadMatrix(zcql, C, roles);
-      const allowedRoles = ["techEd", "compMgr"];
-      const keep = (source) => Object.fromEntries(allowedRoles.map((key) => [key, source && source[key] || {}]));
-      const matrix = {
-        screens: keep(m.screens),
-        actions: keep(m.actions),
-        fields: keep(m.fields),
-        locScreens: keep(m.locScreens),
-      };
-      send(res, {
-        version: v.version,
-        me: accessMe.user,
-        accessRole: accessMe.role,
-        assignedLocation: accessMe.assignedLocation,
-        catalog: { screens: C.screens, actions: [], fields: [] },
-        roles: roles.filter((r) => allowedRoles.includes(r.key)).map((r) => ({
-          key: r.key, label: r.label, source: r.source, catalystRole: r.catalystRole,
-          seesAll: false, fixed: true, retired: false,
-        })),
-        matrix,
-        people: [],
-        usersLoaded: true,
-        deleg: { techEd: {}, compMgr: {} },
-        listCycleId: "",
-        listCycleActive: false,
-        listDeleg: { techEd: {}, compMgr: {} },
-        overrides: [],
-        log: [],
-      });
-      return;
-    }
     const me = accessMe;
     const [C, roles, cycleId, emRows, users] = await Promise.all([
       A.loadCatalog(zcql),
@@ -1088,7 +1051,7 @@ app.get(
       selectAll(zcql, SETTINGS.employeeMaster.table),
       catalystUsers(ap.admin),
     ]);
-    await syncCatalystRoles(ap.admin, roles, users, me.user.email);
+    if (me.role !== "locationHr") await syncCatalystRoles(ap.admin, roles, users, me.user.email);
     // People are listed for the cycle chosen on the screen (?cycle=), else the Active one.
     // Effective access still uses the Active cycle only (deleg).
     const askedCycle = String((req.query && req.query.cycle) || "").trim();
@@ -1132,6 +1095,7 @@ app.get(
         .replace(/\\s+/g, " ")
         .trim();
     Object.values(em).forEach((p) => {
+      p.assignedLocation = String(p.location || "").trim();
       if (p.email) emByEmail[p.email] = p;
       const nameKey = personNameKey(p.name);
       if (!nameKey) return;
@@ -1196,8 +1160,63 @@ app.get(
       row.assignedLocation = p && p.rowId ? (locationByEmployeeRowId.get(String(p.rowId)) || "") : "";
       if (!row.name || row.name === row.empId) row.name = u.name || row.name;
     });
-    const ovs = overrides.filter((o) => !bool(o.removed));
-    ovs.forEach((o) => add(o.emp_id));
+    let scopedPeople = Object.values(people);
+    let scopedOverrides = overrides.filter((o) => !bool(o.removed));
+    let scopedLog = log;
+    let responseRoles = roles;
+    let responseMatrix = m;
+    if (me.role === "locationHr") {
+      const normalizeLocation = (value) => String(value || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+      const assigned = normalizeLocation(me.assignedLocation);
+      const locationRows = await selectAll(zcql, "Location_Master").catch(() => []);
+      const locationAliases = new Set([assigned]);
+      const matchedLocation = locationRows.find((row) =>
+        [row.location_name, row.location_code, row.ROWID, row.rowid].some((value) =>
+          normalizeLocation(value) === assigned
+        )
+      );
+      if (matchedLocation) {
+        [matchedLocation.location_name, matchedLocation.location_code, matchedLocation.ROWID, matchedLocation.rowid]
+          .forEach((value) => { const key = normalizeLocation(value); if (key) locationAliases.add(key); });
+      }
+      const inAssignedLocation = (person) => {
+        const location = normalizeLocation(person.assignedLocation || person.location);
+        return Boolean(location && locationAliases.has(location));
+      };
+      scopedPeople = scopedPeople.filter(inAssignedLocation);
+      const allowedIds = new Set(scopedPeople.map((person) => norm(person.empId)));
+      const allowedEmails = new Set(scopedPeople.map((person) => String(person.email || "").toLowerCase()).filter(Boolean));
+      scopedOverrides = scopedOverrides.filter((row) => allowedIds.has(norm(row.emp_id)));
+      const allowedRoles = new Set(["techEd", "compMgr"]);
+      responseRoles = roles.filter((role) => allowedRoles.has(role.key));
+      const keepRoleData = (source) => Object.fromEntries(
+        [...allowedRoles].map((key) => [key, source && source[key] || {}])
+      );
+      const roleRowIds = (source) => Object.fromEntries(
+        Object.entries(source || {}).filter(([key]) => [...allowedRoles].some((role) => key.startsWith(role + "|")))
+      );
+      responseMatrix = {
+        screens: keepRoleData(m.screens),
+        actions: keepRoleData(m.actions),
+        fields: keepRoleData(m.fields),
+        locScreens: Object.fromEntries([...allowedRoles].map((role) => [
+          role,
+          m.locScreens?.[role]?.[me.assignedLocation] || {},
+        ])),
+        rowids: {
+          screen: roleRowIds(m.rowids?.screen),
+          action: roleRowIds(m.rowids?.action),
+          field: roleRowIds(m.rowids?.field),
+        },
+        locRowids: { screen: roleRowIds(m.locRowids?.screen) },
+      };
+      scopedLog = log.filter((entry) => {
+        const target = String(entry.target || "").toLowerCase();
+        return (allowedRoles.has(entry.role) || allowedEmails.has(target)) &&
+          (allowedIds.has(norm(entry.target)) || allowedEmails.has(target));
+      });
+    }
+    scopedOverrides.forEach((o) => add(o.emp_id));
 
     send(res, {
       build: "upload-only-fields-2026-11-24",
@@ -1207,7 +1226,7 @@ app.get(
       cycleId,
       today: today(),
       catalog: { screens: C.screens, actions: C.actions, fields: C.fields },
-      roles: roles.map((r) => ({
+      roles: responseRoles.map((r) => ({
         key: r.key,
         label: r.label,
         source: r.source,
@@ -1216,14 +1235,14 @@ app.get(
         fixed: !!r.fixed,
         retired: !!r.retired,
       })),
-      matrix: m,
-      people: Object.values(people),
+      matrix: responseMatrix,
+      people: scopedPeople,
       usersLoaded: users !== null, // false = Catalyst user list could not be read
       deleg: { techEd: deleg.techEd, compMgr: deleg.compMgr },
       listCycleId,
       listCycleActive: !!cycleId && listCycleId === cycleId,
       listDeleg: { techEd: shown.techEd, compMgr: shown.compMgr },
-      overrides: ovs.map((o) => ({
+      overrides: scopedOverrides.map((o) => ({
         id: String(o.ROWID),
         empId: o.emp_id,
         type: o.ov_type,
@@ -1234,7 +1253,7 @@ app.get(
         by: o.set_by || "",
         at: String(o.set_at || "").slice(0, 10),
       })),
-      log: log
+      log: scopedLog
         .filter(
           (l) => !String(l.kind || "").startsWith(DELEGATION_REQUEST_PREFIX),
         )
