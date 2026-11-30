@@ -2921,7 +2921,7 @@ app.post(
     const me = await requireHR(ap);
     const body = req.body || {};
     const email = String(body.email || "").trim().toLowerCase();
-    const location = String(body.location || "").trim();
+    let location = String(body.location || "").trim();
     if (!email || email.length > 254)
       throw new HttpError(422, "Choose a Location HR user.");
     const users = await catalystUsers(ap.admin);
@@ -2931,6 +2931,16 @@ app.post(
     const masters = await selectAll(ap.admin.zcql(), SETTINGS.employeeMaster.table);
     const employee = masters.find((row) => String(row[SETTINGS.employeeMaster.email] || "").trim().toLowerCase() === email);
     const employeeRowId = String(employee && (employee.ROWID || employee.rowid) || "").trim();
+    if (location) {
+      const locations = await selectAll(ap.admin.zcql(), "Location_Master");
+      const matchedLocation = locations.find((row) =>
+        String(row.location_name || "").trim().toLowerCase() === location.toLowerCase() ||
+        String(row.location_code || "").trim().toLowerCase() === location.toLowerCase()
+      );
+      if (!matchedLocation || String(matchedLocation.status || "Active").trim().toLowerCase() === "inactive")
+        throw new HttpError(422, "Choose an active location from Location Master.");
+      location = String(matchedLocation.location_name || matchedLocation.location_code || "").trim();
+    }
     if (!employeeRowId)
       throw new HttpError(422, "This Location HR login must match an Employee Master record before a location can be assigned.");
     const table = ap.admin.datastore().table("74008000000568347");
