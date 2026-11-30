@@ -597,6 +597,7 @@ function accessOf(C, roles, m, person, roleKey, ovs) {
       return;
     }
     if (role === 'locationHr' && s.key === 'delegation') { screens[s.key] = 'view'; return; }
+    if (role === 'locationHr' && s.key === 'appraisalSheet') { screens[s.key] = 'view'; return; }
     const o = mine.find((x) => x.type === 'screen' && x.key === s.key);
     screens[s.key] = o && LEVELS.indexOf(o.value) > -1 ? o.value : m.screens[role][s.key];
   });
