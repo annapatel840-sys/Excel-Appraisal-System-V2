@@ -10,6 +10,7 @@ import {
 } from "react";
 
 import { useCatalystUser } from "@/lib/catalyst-auth";
+import { useAccess } from "@/lib/access-store";
 import { useAppraisal } from "@/lib/appraisal-store";
 import { useViewAs, currentUserMatchesManager } from "@/lib/view-as-store";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
@@ -148,6 +149,7 @@ async function fetchAllEligibleEmployees(cacheScope, location, cycleType) {
 
 export function BudgetProvider({ children }) {
   const authenticatedUser = useCatalystUser();
+  const access = useAccess();
   const { effectiveId, actualId } = useViewAs();
   const isCompManagerPreview =
     effectiveId === "compmanager" && actualId === "teched";
@@ -248,12 +250,16 @@ export function BudgetProvider({ children }) {
       );
     });
 
-  const roleText = String(currentUser.role || "")
+  const roleText = String(access.role || currentUser.role || "")
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
+  // Location HR receives the Global HR budget view over its assigned-location
+  // dataset; budgetmasterapi remains responsible for enforcing that scope.
   const isHR =
     roleText === "hr" ||
+    roleText === "globalhr" ||
+    roleText === "locationhr" ||
     roleText === "humanresources" ||
     roleText === "hroperation";
   const isCompManagerLogin =
