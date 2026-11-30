@@ -1226,6 +1226,7 @@ export default function AccessPage() {
   const catalystUser = useCatalystUser();
   const accessCacheId = String(catalystUser?.email || catalystUser?.email_id || "").trim().toLowerCase();
   const [data, setData] = useState(null);
+  const [assigningEmail, setAssigningEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [dataVer, setDataVer] = useState({ version: 0, from: "" });
   const [enforced, setEnforced] = useState(null);
