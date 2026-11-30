@@ -7643,7 +7643,11 @@ async function routeRequest(req, res, identity, resource, a) {
     const queryCycleType = String(query.cycleType || query.cycle_type || "")
       .trim()
       .toLowerCase();
-    const requestedLocation = String(query.location || "")
+    // Location HR must always resolve Eligibility against its assigned location,
+// regardless of a stale/global location value sent by the client.
+    const requestedLocation = String(
+      a?.role === "locationHr" ? (a.scope?.location || "") : (query.location || ""),
+    )
       .trim()
       .toLowerCase();
     const allLocationsSelected =
@@ -7730,6 +7734,11 @@ async function routeRequest(req, res, identity, resource, a) {
       if (exact) targetCycles = [exact];
     }
     const cycle = targetCycles[0] || null;
+    // A supplied cycle ID is authoritative for ordinary users, but Location HR
+    // must never read another location's Eligibility List through a stale cycle selection.
+    if (a?.role === "locationHr" && cycle && !cycleMatchesRequestedLocation(cycle)) {
+      throw new access.HttpError(403, "You can access Eligibility List only for your assigned location.");
+    }
     // If activation was correctly blocked, HR may still open the Eligibility
     // step from the Upcoming cycle. Surface the same payroll prerequisite
     // instead of returning an apparently empty/healthy list.
