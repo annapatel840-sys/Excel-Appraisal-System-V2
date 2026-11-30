@@ -315,7 +315,7 @@ async function loadRoles(zcql) {
   rows.forEach((r) => {
     const base = by[r.role_key] || { key: r.role_key, source: 'catalyst', fixed: false };
     by[r.role_key] = Object.assign(base, {
-      label: r.label || base.label, catalystRole: base.source === 'catalyst' ? (base.key === 'hr' ? base.catalystRole : (r.catalyst_role || base.catalystRole)) : undefined,
+      label: base.key === 'locationHr' ? 'Location HR' : (r.label || base.label), catalystRole: base.source === 'catalyst' ? (base.key === 'hr' || base.key === 'locationHr' ? base.catalystRole : (r.catalyst_role || base.catalystRole)) : undefined,
       seesAll: base.key === 'hr' ? true : bool(r.sees_all), retired: base.fixed ? false : bool(r.retired), rowid: r.ROWID
     });
   });
@@ -676,16 +676,17 @@ function accessOf(C, roles, m, person, roleKey, ovs) {
       screens[s.key] = role === 'hr' || (role === 'locationHr' && locationHrScreens.has(s.key)) ? 'edit' : 'none';
       return;
     }
+    if (role === 'locationHr' && s.key === 'dashboard') { screens[s.key] = 'view'; return; }
+    if (role === 'locationHr' && ['appraisalSheet', 'detailScreen', 'bulkEditScreen'].includes(s.key)) { screens[s.key] = 'edit'; return; }
     if (role === 'locationHr' && s.key === 'delegation') { screens[s.key] = 'view'; return; }
     if (role === 'locationHr' && s.key === 'designationMaster') { screens[s.key] = 'view'; return; }
-    if (role === 'locationHr' && s.key === 'appraisalSheet') { screens[s.key] = 'view'; return; }
     const o = mine.find((x) => x.type === 'screen' && x.key === s.key);
     screens[s.key] = o && LEVELS.indexOf(o.value) > -1 ? o.value : m.screens[role][s.key];
   });
   C.actions.forEach((a) => {
     if (!role) { actions[a.key] = false; return; }
     const o = a.fixed ? null : mine.find((x) => x.type === 'action' && x.key === a.key);
-    actions[a.key] = o ? !!o.value : !!m.actions[role][a.key];
+    actions[a.key] = o ? !!o.value : (role === 'locationHr' && a.key === 'bulkEdit' ? true : !!m.actions[role][a.key]);
   });
   C.fields.forEach((f) => { if (f.kind !== 'calc' && f.kind !== 'pair') lim[f.key] = role ? (m.fields[role][f.key] || 'read') : 'hidden'; });
   mine.forEach((o) => {
@@ -697,7 +698,10 @@ function accessOf(C, roles, m, person, roleKey, ovs) {
   const lr = role && m.locScreens ? m.locScreens[role] : null;
   if (lr) Object.keys(lr).forEach((loc) => {
     const out = {};
-    Object.keys(lr[loc]).forEach((k) => { if (!mine.find((x) => x.type === 'screen' && x.key === k)) out[k] = lr[loc][k]; });
+    Object.keys(lr[loc]).forEach((k) => {
+      const locationHrCoreScreen = role === 'locationHr' && ['dashboard', 'appraisalSheet', 'detailScreen', 'bulkEditScreen'].includes(k);
+      if (!locationHrCoreScreen && !mine.find((x) => x.type === 'screen' && x.key === k)) out[k] = lr[loc][k];
+    });
     if (Object.keys(out).length) locScreens[loc] = out;
   });
   return { role, roleOverride: !!ro, screens, actions, fields: lim, locScreens, teams: mine.filter((o) => o.type === 'team').map((o) => o.key) };
