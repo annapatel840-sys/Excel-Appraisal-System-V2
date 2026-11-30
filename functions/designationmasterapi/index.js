@@ -362,7 +362,7 @@ async function authorize(req, method, rulesOnly = false) {
       actor = "";
     }
   }
-  return { adminApp, actor: text(actor) || "unknown" };
+  return { adminApp, actor: text(actor) || "unknown", role: a.role, assignedLocation: a.assignedLocation || a.scope?.location || "" };
 }
 
 /* ---------- cycle ---------- */
@@ -1258,7 +1258,11 @@ module.exports = async function designationMasterApi(req, res) {
     } catch (e) {
       rulesOnly = false;
     }
-    const { adminApp, actor } = await authorize(req, req.method, rulesOnly);
+    const { adminApp, actor, role, assignedLocation } = await authorize(req, req.method, rulesOnly);
+    if (role === "locationHr") {
+      if (!assignedLocation) throw fail(403, "No location is assigned to your Location HR account.");
+      location = assignedLocation;
+    }
 
     if (req.method === "GET") {
       const cycle = await getActiveCycle(adminApp, { location, allowClosed: true });
@@ -1272,6 +1276,7 @@ module.exports = async function designationMasterApi(req, res) {
     }
 
     const payload = await readBody(req);
+    if (role === "locationHr") payload.location = assignedLocation;
     // HR keeps the same Designation Master operations on Closed cycles until Archive.
     const cycle = await getActiveCycle(adminApp, {
       cycleId: payload.cycleId,
