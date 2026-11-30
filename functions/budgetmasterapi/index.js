@@ -4711,8 +4711,21 @@ module.exports = async function (req, res) {
       const requestUrl = new URL(String(req.url || "/"), "http://local");
       const requestParams = req.queryParams || req.query || {};
       const requested = String(requestParams.location || requestUrl.searchParams.get("location") || "").trim();
-      if (!assigned || (requested && requested.toLowerCase() !== assigned.toLowerCase()))
-        throw new access.HttpError(403, "You can view budget information only for your assigned location.");
+      const locationRows = await getAllRows(catalyst.initialize(req, { scope: "admin" }), "Location_Master");
+      const key = (raw) => String(raw || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+      const aliases = (raw) => {
+        const wanted = key(raw);
+        const row = locationRows.find((item) => [
+          firstValue(item, ["location_name", "name", "location"]),
+          firstValue(item, ["location_code", "code", "short_code"]),
+          idOf(item),
+        ].some((candidate) => key(candidate) === wanted));
+        return new Set([raw, row && firstValue(row, ["location_name", "name", "location"]), row && firstValue(row, ["location_code", "code", "short_code"]), row && idOf(row)].map(key).filter(Boolean));
+      };
+      const assignedAliases = aliases(assigned);
+      const requestedAliases = requested ? aliases(requested) : assignedAliases;
+      if (!assigned || ![...assignedAliases].some((alias) => requestedAliases.has(alias)))
+        throw new access.HttpError(403, "You can access budget information only for your assigned location.");
     }
     requireBudgetScreen(a, method === "GET" ? "view" : "edit");
 
@@ -4904,6 +4917,18 @@ module.exports = async function (req, res) {
         sourceRows.masterEmployeeRows || [],
         sourceRows.appraisalRows || [],
       );
+      if (a?.role === "locationHr") {
+        const activeRef = cycleReference(calculatedBundle.active_appraisal_cycle_id || "").trim().toLowerCase();
+        const activeName = String(displayCycleId || "").trim().toLowerCase();
+        const belongsToAssignedCycle = (row) => {
+          const ref = cycleReference(value(row, "appraisal_cycle_id") || value(row, "cycle_id")).trim().toLowerCase();
+          return Boolean(ref && (ref === activeRef || (activeName && ref === activeName)));
+        };
+        bundle.master = (bundle.master || []).filter(belongsToAssignedCycle);
+        bundle.techEd = (bundle.techEd || []).filter(belongsToAssignedCycle);
+        bundle.compManager = (bundle.compManager || []).filter(belongsToAssignedCycle);
+        bundle.transferCompManager = (bundle.transferCompManager || []).filter(belongsToAssignedCycle);
+      }
       bundle.transferCompManager = (bundle.transferCompManager || []).map(
         (row) => {
           const rawOwner = String(row.comp_manager || "").trim();
