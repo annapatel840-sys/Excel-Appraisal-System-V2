@@ -6320,6 +6320,7 @@ module.exports = async function (req, res) {
       if (
         resource === "distribution" &&
         a.role !== "hr" &&
+        a.role !== "locationHr" &&
         [
           "percentage",
           "budget_base",
