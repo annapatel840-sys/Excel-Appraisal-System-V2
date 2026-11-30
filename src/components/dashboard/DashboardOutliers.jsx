@@ -32,6 +32,7 @@ import {
   starterFlags,
 } from "@/lib/dashboard-flags";
 import { go, YearMenu } from "./DashboardOverview";
+import { useAccess } from "@/lib/access-store";
 
 /* "Outliers To Review": people who match a flag. Flags are data rows (see Flag Setup),
    not code. Past-cycle flags look at the cycles picked in Compare With. */
@@ -274,7 +275,8 @@ function FlagSetup({ api, onBack }) {
 
 export function DashboardOutliers({ rows, dims, effectiveId, api, catSlot, compareCycles, cmp, onCmpChange, prev, canOpenSheet }) {
   const { setup, setSetup, peers, setPeers, dimBy, bucketIndex, ctx, cutsFor } = api;
-  const isHr = effectiveId === "hr";
+  const access = useAccess();
+  const isHr = effectiveId === "hr" || access.role === "locationHr";
   const [cat, setCat] = useState("");
   const [sel, setSel] = useState([]);
   const [mode, setMode] = useState("any");
