@@ -506,17 +506,36 @@ async function loadDelegation(zcql, cycleIds) {
     const empId = String(r[e.empId] || '').trim();
     if (!empId) return;
     const p = { empId, rowId: String(r.ROWID || r.rowid || '').trim() };
-    const rawLocation = norm(lookupText(r.location || r.location_name || r.emp_location || r.system_location || ''));
-    const locationMatch = locationRows.find((item) =>
-      [item.ROWID, item.rowid, item.location_name, item.location_code, item.name, item.code]
-        .some((value) => norm(value) === rawLocation)
-    );
-    const locationKeys = Array.from(new Set([
-      rawLocation,
-      norm(locationMatch && (locationMatch.location_name || locationMatch.name)),
-      norm(locationMatch && (locationMatch.location_code || locationMatch.code)),
-      norm(locationMatch && (locationMatch.ROWID || locationMatch.rowid)),
-    ].filter(Boolean)));
+    // Employee_Master has used several location columns across imports.
+    // Index every populated alias so Location HR scope resolves whether a row
+    // stores the location name, code, Location_Master ROWID, or a combined label.
+    const rawLocationValues = [
+      r.location,
+      r.work_location,
+      r.location_name,
+      r.location_code,
+      r.emp_location,
+      r.system_location,
+      r.workLocation,
+    ].map(lookupText).filter(Boolean);
+    const locationKeys = new Set();
+    rawLocationValues.forEach((rawLocation) => {
+      const rawKey = norm(rawLocation);
+      if (rawKey) locationKeys.add(rawKey);
+      const candidates = new Set([
+        rawKey,
+        ...String(rawLocation).split(/[\\s,;|/()\\[\\]{}-]+/).map(norm),
+      ].filter(Boolean));
+      locationRows.forEach((item) => {
+        const aliases = [
+          item.ROWID, item.rowid, item.location_name, item.location_code,
+          item.name, item.code, item.location,
+        ].map(norm).filter(Boolean);
+        if (aliases.some((alias) => candidates.has(alias))) {
+          aliases.forEach((alias) => locationKeys.add(alias));
+        }
+      });
+    });
     locationKeys.forEach((loc) => {
       (out.locationEmpIds[loc] = out.locationEmpIds[loc] || []).push(empId);
       if (p.rowId) (out.locationRowIds[loc] = out.locationRowIds[loc] || []).push(p.rowId);
@@ -811,7 +830,10 @@ async function get(cat, opts, context) {
       const rowId = value && typeof value === 'object' ? (value.ROWID || value.rowid || value.id || value.value) : value;
       return String(rowId || '').trim() === person.rowId;
     }).sort((left, right) => Number(right.ROWID || right.rowid || 0) - Number(left.ROWID || left.rowid || 0))[0];
-    assignedLocation = String(assignment && assignment[SETTINGS.locationHr.location] || '').trim();
+    const assignedLocationValue = assignment && assignment[SETTINGS.locationHr.location];
+    assignedLocation = assignedLocationValue && typeof assignedLocationValue === 'object'
+      ? String(assignedLocationValue.ROWID || assignedLocationValue.rowid || assignedLocationValue.id || assignedLocationValue.value || assignedLocationValue.display_value || assignedLocationValue.name || '').trim()
+      : String(assignedLocationValue || '').trim();
     if (!assignedLocation) throw fail(403, 'No location is assigned to your Location HR account. Contact Global HR.');
   }
   const viaCatalyst = b.from === 'Catalyst role' || b.from === 'Catalyst bootstrap';
