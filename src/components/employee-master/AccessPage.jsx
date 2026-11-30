@@ -23,7 +23,7 @@ const LIMIT_LABEL = { edit: "Edit", read: "Read", hidden: "Hidden" };
 const STRICT = { edit: 0, read: 1, hidden: 2 };
 const LEVEL_LABEL = { none: "None", view: "View", edit: "Edit" };
 const KIND_LABEL = { input: "Input", master: "Master", upload: "Upload only", calc: "Calculated", pair: "Paired" };
-const CACHE_KEY = "accessData.v6";
+const CACHE_KEY = "accessData.v7";
 const EMPTY_DELEG = { techEd: {}, compMgr: {} };
 
 // Fields tab screen dropdown, in HR Operations order. A field with a group (screen key) belongs to
@@ -1273,10 +1273,13 @@ export default function AccessPage() {
 
   const loadData = useCallback(async (force) => {
     const cache = readCache(accessCacheId);
+    const catalystRoleName = String(catalystUser?.role_details?.role_name || catalystUser?.role || "").trim().toLowerCase();
+    const isCatalystLocationHr = catalystRoleName === "location hr";
     try {
       const v = await getVersion();
       noteEnforced(v.enforced);
-      if (!force && !listCycleRef.current && cache && cache.data && cache.version === v.version) {
+      // Location HR must fetch the full Access payload; never reuse a pre-fix partial session cache.
+      if (!isCatalystLocationHr && !force && !listCycleRef.current && cache && cache.data && cache.version === v.version) {
         setData(cache.data);
         setDataVer({ version: v.version, from: "from copy, nothing downloaded" });
         return;
@@ -1300,7 +1303,7 @@ export default function AccessPage() {
     } finally {
       setLoading(false);
     }
-  }, [noteEnforced, showMsg, accessCacheId]);
+  }, [noteEnforced, showMsg, accessCacheId, catalystUser]);
 
   const loadCycles = useCallback(async () => {
     try {
