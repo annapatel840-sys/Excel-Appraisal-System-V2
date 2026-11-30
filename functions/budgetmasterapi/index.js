@@ -2607,12 +2607,38 @@ async function calculateBudgetBases(
   );
   const parityYearOf = (cycle) =>
     (cycleNameOf(cycle).match(/(?:19|20)\d{2}/) || [""])[0];
+  const parityLocationText = (raw) => {
+    if (raw && typeof raw === "object") {
+      return String(
+        raw.location_name || raw.location_code || raw.name ||
+        raw.display_value || raw.value || raw.ROWID || raw.rowid || raw.id || "",
+      ).trim();
+    }
+    return String(raw || "").trim();
+  };
   const parityLocationOf = (cycle) =>
-    String(
-      firstValue(cycle, ["location", "cycle_location", "cycleLocation"]) || "",
-    )
-      .trim()
-      .toLowerCase();
+    parityLocationText(firstValue(cycle, ["location", "cycle_location", "cycleLocation"])).toLowerCase();
+  const parityLocationAliases = (raw) => {
+    const value = parityLocationText(raw);
+    if (!value) return new Set();
+    const key = (item) => normalizeLocationKey(item);
+    const candidates = new Set([
+      key(value),
+      ...value.split(/[\s,;|\/()\[\]{}-]+/).map(key),
+    ].filter(Boolean));
+    const aliases = new Set(candidates);
+    locationRows.forEach((location) => {
+      const rowAliases = [
+        firstValue(location, ["location_name", "name", "location"]),
+        firstValue(location, ["location_code", "code", "short_code"]),
+        idOf(location),
+      ].map(key).filter(Boolean);
+      if (rowAliases.some((alias) => candidates.has(alias))) {
+        rowAliases.forEach((alias) => aliases.add(alias));
+      }
+    });
+    return aliases;
+  };
   const parityIsUnscoped = (location) =>
     !location || ["all", "all locations", "alllocations"].includes(location);
   const parityCanonicalName = (cycle) => {
@@ -2657,25 +2683,26 @@ async function calculateBudgetBases(
     );
   };
   const parityEmployeeLocations = (masterRow) => {
-    const aliases = [
+    const aliases = new Set();
+    [
       "location",
       "location_name",
       "location_code",
       "work_location",
-    ]
-      .map((field) =>
-        String(firstValue(masterRow, [field]) || "")
-          .trim()
-          .toLowerCase(),
-      )
-      .filter(Boolean);
-    if (aliases.length) return aliases;
-    return parityCurrentLocation ? [parityCurrentLocation] : [];
+      "emp_location",
+      "system_location",
+    ].forEach((field) => {
+      parityLocationAliases(firstValue(masterRow, [field])).forEach((alias) => aliases.add(alias));
+    });
+    if (aliases.size) return aliases;
+    return parityLocationAliases(parityCurrentLocation);
   };
   const parityLocationMatches = (cycle, masterRow) => {
     const location = parityLocationOf(cycle);
     if (parityIsUnscoped(location)) return true;
-    return parityEmployeeLocations(masterRow).includes(location);
+    const cycleAliases = parityLocationAliases(location);
+    const employeeAliases = parityEmployeeLocations(masterRow);
+    return [...cycleAliases].some((alias) => employeeAliases.has(alias));
   };
   // employee key -> Map(cycle id -> latest payroll row of that cycle)
   const parityPayrollByEmployee = new Map();
