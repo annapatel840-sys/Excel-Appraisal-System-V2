@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { loadFeedbackRating } from "@/lib/feedback-rating-api";
 import { useCatalystUser } from "@/lib/catalyst-auth";
+import { useAccess } from "@/lib/access-store";
 import { masterSnapshotKey, readMasterSnapshot, writeMasterSnapshot } from "@/lib/roster-snapshot";
 import { FeedbackRatingMasterPage } from "./FeedbackRatingMasterPage";
 
@@ -8,7 +9,13 @@ import { FeedbackRatingMasterPage } from "./FeedbackRatingMasterPage";
 export function FeedbackRatingMasterContainer() {
   const [state, setState] = useState({ cycles: [], rows: [], batches: [], loading: true, error: "" });
   const signedInUser = useCatalystUser();
-  const snapshotScope = String(signedInUser?.email || signedInUser?.id || signedInUser?.user_id || "anonymous").trim().toLowerCase();
+  const access = useAccess();
+  const snapshotScope =
+    String(signedInUser?.email || signedInUser?.id || signedInUser?.user_id || "anonymous").trim().toLowerCase() +
+    "::" +
+    (access.role === "locationHr"
+      ? String(access.scope?.location || access.assignedLocation || "unassigned").trim().toLowerCase()
+      : "all-locations");
   const feedbackSnapshotKey = masterSnapshotKey(snapshotScope, "feedback");
 
   useEffect(() => {
