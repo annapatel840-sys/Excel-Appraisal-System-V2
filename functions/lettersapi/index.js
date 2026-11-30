@@ -718,8 +718,17 @@ async function handle(req, res) {
         let cycleIds = parseCycles(q.get("cycles"));
         if (isLocationHr) {
           const cycles = await lettersSheet.loadCycles(adminApp);
-          const allowedIds = new Set(cycles.filter((cycle) => text(cycle.location).toLowerCase() === assignedLocation.toLowerCase()).map((cycle) => String(cycle.id)));
-          if (cycleIds.some((id) => !allowedIds.has(String(id)))) throw fail(403, "The selected appraisal cycle is outside your assigned location.");
+          const allowedCycles = cycles.filter((cycle) => text(cycle.location).toLowerCase() === assignedLocation.toLowerCase());
+          const allowedById = new Map(allowedCycles.map((cycle) => [String(cycle.id), cycle]));
+          if (cycleIds.length) {
+            cycleIds = cycleIds.map((cycle) => {
+              const match = allowedById.get(String(cycle && cycle.id || ""));
+              if (!match) throw fail(403, "The selected appraisal cycle is outside your assigned location.");
+              return { ...cycle, location: assignedLocation };
+            });
+          } else {
+            cycleIds = allowedCycles;
+          }
         }
         return sendJson(res, 200, { success: true, data: await lettersState.loadState(adminApp, cycleIds) });
       }
