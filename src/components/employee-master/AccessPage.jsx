@@ -485,7 +485,7 @@ function ActionsTab({ M, setVal, onRetire, readOnly = false }) {
   });
   return (
     <table>
-      <thead><tr><th>Action</th><RoleHeads M={M} onRetire={onRetire} /></tr></thead>
+      <thead><tr><th>Action</th><RoleHeads M={M} onRetire={onRetire} readOnly={readOnly} /></tr></thead>
       <tbody>{rows}</tbody>
     </table>
   );
@@ -541,7 +541,7 @@ function FieldsTab({ M, setVal, onRetire, filt, setFilt, location, readOnly = fa
         <div className="msg">{screenDef.label} is None for {lockedLabels.join(", ")} at {location}, so those fields are view-only here.</div>
       )}
       <table>
-        <thead><tr><th>Field</th><th>Kind</th><RoleHeads M={M} onRetire={onRetire} /></tr></thead>
+        <thead><tr><th>Field</th><th>Kind</th><RoleHeads M={M} onRetire={onRetire} readOnly={readOnly} /></tr></thead>
         <tbody>
           {list.map((f) => {
             const pairItem = f.kind === "pair" ? byKey(M.FIELDS, f.pairOf) : null;
