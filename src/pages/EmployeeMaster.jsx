@@ -5367,16 +5367,13 @@ export function EmployeeMaster() {
         // Exceptional imports are an employee-selection list, not an
         // eligibility-status update. Resolve IDs against active Employee
         // Master records and create cycle-specific Eligibility_List rows.
-        let masterEmployees = eligibilityMasterEmployees;
-        if (!masterEmployees.length) {
-          setEligibilityLoading(true);
-          masterEmployees = await fetchAllEmployeeMasterEmployees({
-            status: "active",
-            location: locationFilter === "All" ? "" : locationFilter,
-          });
-          setEligibilityMasterEmployees(masterEmployees);
-          setEligibilityLoading(false);
-        }
+        setEligibilityLoading(true);
+        const masterEmployees = await fetchAllEmployeeMasterEmployees({
+          status: "active",
+          location: locationFilter === "All" ? "" : locationFilter,
+        });
+        setEligibilityMasterEmployees(masterEmployees);
+        setEligibilityLoading(false);
 
         const activeMaster = masterEmployees.filter(
           (employee) => String(employee.status || "").trim().toLowerCase() === "active",
