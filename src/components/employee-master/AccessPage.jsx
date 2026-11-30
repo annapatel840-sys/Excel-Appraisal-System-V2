@@ -12,6 +12,7 @@ import {
   getCycles,
   getDelegation,
   getVersion,
+  saveLocationHrAssignment,
 } from "@/lib/access-admin-api";
 import { LocationMasterControl } from "@/components/employee-master/LocationMasterControl";
 import "./access-page.css";
@@ -111,6 +112,7 @@ function roleClass(roleObj, key) {
    ===================================================================== */
 function buildModel(data, pending, today, cycleName, location) {
   const SCREENS = (data?.catalog?.screens || []).filter((s) => s.key !== "changeMismatch");
+  const isLocationHr = data?.accessRole === "locationHr";
   const ACTIONS = data?.catalog?.actions || [];
   const FIELDS = (data?.catalog?.fields || []).map((f) => ({ ...f, deps: Array.isArray(f.deps) ? f.deps : [] }));
   const savedRoles = data?.roles || [];
@@ -125,7 +127,7 @@ function buildModel(data, pending, today, cycleName, location) {
   const pendList = Object.values(pending);
 
   // roles(): includes pending new roles, excludes retired (incl. pending retire)
-  const activeRoles = savedRoles.filter((r) => !r.retired && !pending["roleRetire|" + r.key]);
+  const activeRoles = savedRoles.filter((r) => !r.retired && !pending["roleRetire|" + r.key] && (!isLocationHr || ["techEd", "compMgr"].includes(r.key)));
   pendList.forEach((p) => { if (p.kind === "roleAdd") activeRoles.push(p.role); });
   const allRoles = savedRoles.concat(pendList.filter((p) => p.role).map((p) => p.role));
   const roleOf = (key) => { let r = null; allRoles.forEach((x) => { if (x.key === key) r = x; }); return r; };
@@ -212,7 +214,10 @@ function buildModel(data, pending, today, cycleName, location) {
   function effScreen(p, key) {
     const s = byKey(SCREENS, key), r = effRole(p).role;
     if (!canLogIn(p) || !r) return { v: "none", src: !canLogIn(p) ? "cannot log in" : "no role" };
-    if (s && s.hrOnly) return { v: r === "hr" ? "edit" : "none", src: "locked", locked: true };
+    if (s && s.hrOnly) {
+      const locationHrScreens = ["employeeMaster", "hrDashboard", "feedbackRatingMaster", "designationMaster", "historicalImport", "letters", "payroll", "access"];
+      return { v: r === "hr" || (r === "locationHr" && locationHrScreens.includes(key)) ? "edit" : "none", src: "locked", locked: true };
+    }
     const o = ovFor(p.empId).filter((x) => x.type === "screen" && x.key === key)[0];
     if (o) return { v: o.value, src: "override", ov: o };
     return { v: cur("screen", r, key) || "none", src: "role", role: r };
@@ -394,7 +399,7 @@ function Modal({ title, onClose, children }) {
 /* =====================================================================
    Tabs
    ===================================================================== */
-function ScreensTab({ M, pending, location, setLocVal, onRetire, onAddRole }) {
+function ScreensTab({ M, pending, location, setLocVal, onRetire, onAddRole, locationHr }) {
   const rs = M.roles();
   const retiring = Object.values(pending).filter((p) => p.kind === "roleRetire");
   let g = null;
@@ -429,7 +434,7 @@ function ScreensTab({ M, pending, location, setLocVal, onRetire, onAddRole }) {
           <th>Screen</th>
           <RoleHeads M={M} onRetire={onRetire} />
           <th style={{ textAlign: "right" }}>
-            <span className="addrole" role="button" tabIndex={0} onClick={onAddRole} onKeyDown={(e) => { if (e.key === "Enter") onAddRole(); }}>+ Add Role</span>
+            {!locationHr && <span className="addrole" role="button" tabIndex={0} onClick={onAddRole} onKeyDown={(e) => { if (e.key === "Enter") onAddRole(); }}>+ Add Role</span>}
             {retiring.map((p) => (
               <span className="rtools" key={p.key}>
                 Retiring {M.roleLabel(p.key)} <button type="button" onClick={() => onRetire(p.key)}>Undo</button>
@@ -557,7 +562,7 @@ function FieldsTab({ M, setVal, onRetire, filt, setFilt, location }) {
   );
 }
 
-function PeopleTab({ M, filt, setFilt, onPick, onExport, delegationHelper, usersLoaded }) {
+function PeopleTab({ M, filt, setFilt, onPick, onExport, delegationHelper, usersLoaded, onAssignLocation, assigningEmail }) {
   const rs = M.roles();
   const q = filt.peopleSearch.toLowerCase();
   // User tab = every login user of the application (Catalyst app users).
@@ -582,7 +587,7 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, delegationHelper, users
         <span className="hint">{list.length} {list.length === 1 ? "user" : "users"}. To change who is a Tech-ED / Comp Manager, change Delegation. HR Admin and added roles are given in Catalyst.</span>
       </div>
       <table>
-        <thead><tr><th>User</th><th>Role</th><th>Role From</th><th>Team</th><th>Overrides</th><th>Flags</th></tr></thead>
+        <thead><tr><th>User</th><th>Role</th><th>Role From</th><th>Team</th><th>Assigned Location</th><th>Overrides</th><th>Flags</th></tr></thead>
         <tbody>
           {list.map((p) => {
             const er = M.effRole(p), fl = M.flagsOf(p), t = M.teamOf(p), n = M.ovFor(p.empId).length;
@@ -592,12 +597,13 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, delegationHelper, users
                 <td><RoleBadge M={M} roleKey={er.role} /></td>
                 <td style={{ fontSize: 12 }}>{er.from}</td>
                 <td style={{ fontSize: 12 }}>{t.txt}{t.extra && t.extra.length ? " · + " + t.extra.join(", ") : ""}</td>
+                <td onClick={(e) => e.stopPropagation()}>{String(p.catalystRole || "").trim().toLowerCase() === "location hr" ? <LocationMasterControl value={p.assignedLocation || ""} onChange={(location) => onAssignLocation(p.email, location)} showAllLocations={false} allowEmpty ariaLabel={"Assigned location for " + p.email} /> : "—"}{assigningEmail === p.email && <span className="note">Saving…</span>}</td>
                 <td>{n || ""}</td>
                 <td>{fl.map((x) => <span key={x[0]}><Flag f={x} /> </span>)}</td>
               </tr>
             );
           })}
-          {!list.length && <tr><td colSpan={6} className="empty">{usersLoaded === false ? "Could not read the login users from Catalyst." : "No user matches."}</td></tr>}
+          {!list.length && <tr><td colSpan={7} className="empty">{usersLoaded === false ? "Could not read the login users from Catalyst." : "No user matches."}</td></tr>}
         </tbody>
       </table>
     </>
@@ -1257,6 +1263,7 @@ export default function AccessPage() {
       const d = await getAdminState(listCycleRef.current);
       noteEnforced(d.enforced);
       const snap = {
+        accessRole: d.accessRole || "", assignedLocation: d.assignedLocation || "",
         catalog: d.catalog || { screens: [], actions: [], fields: [] },
         roles: d.roles || [], matrix: d.matrix || { screens: {}, actions: {}, fields: {} },
         people: d.people || [], deleg: d.deleg || EMPTY_DELEG, overrides: d.overrides || [], log: d.log || [],
@@ -1299,6 +1306,13 @@ export default function AccessPage() {
     setListCycle(cyc.list[0].id);
     loadData(true);
   }, [cyc, loadData]);
+
+  useEffect(() => {
+    if (data?.accessRole === "locationHr" && data.assignedLocation) {
+      setSystemLocation(data.assignedLocation);
+      setTab("screens");
+    }
+  }, [data?.accessRole, data?.assignedLocation]);
 
   const cycleName = (cyc.list.find((c) => c.id === cyc.activeId) || {}).name || "";
   const M = useMemo(() => buildModel(data, pending, today, cycleName, systemLocation), [data, pending, today, cycleName, systemLocation]);
@@ -1387,6 +1401,20 @@ export default function AccessPage() {
     }
   };
 
+  const assignLocation = async (email, location) => {
+    if (!email || assigningEmail) return;
+    setAssigningEmail(email);
+    try {
+      await saveLocationHrAssignment(email, location);
+      showMsg("Location assignment saved for " + email + ".", true);
+      await loadData(true);
+    } catch (err) {
+      showMsg(err?.message || "Could not save Location HR assignment.");
+    } finally {
+      setAssigningEmail("");
+    }
+  };
+
   const exportPeople = () => {
     const rows = [["Employee ID", "Name", "Email", "Role", "Role from", "Team", "Overrides", "Flags"]];
     M.people.filter((p) => p.catalystUser).forEach((p) => {
@@ -1405,18 +1433,20 @@ export default function AccessPage() {
   };
 
   const nPending = Object.keys(pending).length;
+  const isLocationHr = data?.accessRole === "locationHr";
+  const visibleTabs = isLocationHr ? TABS.filter((t) => t.key === "screens") : TABS;
   const tabDef = byKey(TABS, tab);
   const lastLog = M.log[0];
 
   let body;
   if (!data) body = <div className="empty">{loading ? "Loading access settings…" : "Access settings could not be loaded."}</div>;
-  else if (tab === "screens") body = <ScreensTab M={M} pending={pending} location={systemLocation} setLocVal={setLocVal} onRetire={onRetire} onAddRole={() => setModal({ type: "role" })} />;
+  else if (tab === "screens") body = <ScreensTab M={M} pending={pending} location={systemLocation} setLocVal={setLocVal} onRetire={onRetire} onAddRole={() => setModal({ type: "role" })} locationHr={isLocationHr} />;
   else if (tab === "actions") body = <ActionsTab M={M} setVal={setVal} onRetire={onRetire} />;
   else if (tab === "fields") body = <FieldsTab M={M} setVal={setVal} onRetire={onRetire} filt={filt} setFilt={setFilt} location={systemLocation} />;
   else if (tab === "people") {
     body = (
       <PeopleTab
-        M={M} filt={filt} setFilt={setFilt} onPick={onPick} onExport={exportPeople} usersLoaded={data.usersLoaded}
+        M={M} filt={filt} setFilt={setFilt} onPick={onPick} onExport={exportPeople} usersLoaded={data.usersLoaded} onAssignLocation={assignLocation} assigningEmail={assigningEmail}
         delegationHelper={
           <DelegationHelper
             cyc={cyc}
@@ -1440,7 +1470,7 @@ export default function AccessPage() {
         <div className="card">
           <div className="chead"><span>{tabDef.title}</span><small>{tabDef.sub}</small></div>
           <div className="tabs">
-            {TABS.map((t) => {
+            {visibleTabs.map((t) => {
               const n = M.pendFor(t.key);
               const cnt = t.key === "overrides" ? M.activeOverrides().filter((o) => o.type !== "team").length : 0;
               return (
@@ -1450,7 +1480,7 @@ export default function AccessPage() {
                 </button>
               );
             })}
-            {(tab === "screens" || tab === "fields") && (
+            {!isLocationHr && (tab === "screens" || tab === "fields") && (
               <span className="acx-syslocation">
                 <span className="lbl">System Location</span>
                 <LocationMasterControl
@@ -1465,12 +1495,13 @@ export default function AccessPage() {
           </div>
           {msg && <div className={"msg " + (msg.ok ? "ok" : "err")}>{msg.text}</div>}
           <div className="body">{body}</div>
-          <div className="pend">
+          {!isLocationHr && <div className="pend">
             <span className={"cnt" + (nPending ? "" : " z")}>{nPending ? nPending + " pending change" + (nPending > 1 ? "s" : "") : "No pending changes"}</span>
             <input ref={reasonRef} placeholder="Reason for the change (saved in the audit trail)" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
             <button type="button" className="btn" onClick={discard} disabled={applying}>Discard</button>
             <button type="button" className="btn p" onClick={doApply} disabled={!nPending || applying}>{applying ? "Applying…" : "Apply"}</button>
-          </div>
+          </div>}
+          {isLocationHr && <div className="pend"><span className={"cnt" + (nPending ? "" : " z")}>{nPending ? nPending + " pending change(s)" : "No pending changes"}</span><input ref={reasonRef} placeholder="Reason for the change (saved in the audit trail)" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /><button type="button" className="btn" onClick={discard} disabled={applying}>Discard</button><button type="button" className="btn p" onClick={doApply} disabled={!nPending || applying}>{applying ? "Applying…" : "Apply"}</button></div>}
         </div>
 
         <SidePanel
