@@ -104,10 +104,14 @@ function cycleTypeOf(name) {
 function shapeCycle(row) {
   const archived = row.archived === true || row.archived === "true";
   const name = text(row.cycle_name || row.appraisal_year);
+  const rawLocation = row.location || row.location_name;
+  const location = rawLocation && typeof rawLocation === "object"
+    ? text(rawLocation.location_name || rawLocation.location_code || rawLocation.name || rawLocation.display_value || rawLocation.value || rawLocation.ROWID || rawLocation.rowid || rawLocation.id)
+    : text(rawLocation);
   return {
     id: rowId(row),
     name,
-    location: text(row.location || row.location_name),
+    location,
     type: text(row.cycle_type) || cycleTypeOf(name),
     status: archived ? "Archived" : text(row.status) || "Upcoming",
     effective: isoDate(row.effective_date || row.start_date),
