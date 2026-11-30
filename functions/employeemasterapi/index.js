@@ -667,7 +667,7 @@ const locationParam = String(a?.role === "locationHr" ? "" : (url.searchParams.g
 // CREATE / IMPORT EMPLOYEE MASTER
 // ============================================================
 
-async function createRoster(req, res, table, employeesTable, afterWrite) {
+async function createRoster(req, res, table, employeesTable, afterWrite, a) {
   const body = await readRequestBody(req);
 
   const rawIncoming = Array.isArray(body.employees)
@@ -715,6 +715,20 @@ async function createRoster(req, res, table, employeesTable, afterWrite) {
       }
     }
   });
+
+  if (a?.role === "locationHr") {
+    const assigned = String(a.scope?.location || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    const outside = incoming.filter((record) => {
+      const empId = String(record?.emp_id || "").trim().toLowerCase();
+      const existing = existingByEmpId.get(empId);
+      if (existing) return !access.inScope(a, existing.emp_id || existing.ROWID || existing.rowid);
+      const recordLocation = String(record?.location || record?.location_name || record?.location_code || record?.work_location || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+      return !assigned || !recordLocation || recordLocation !== assigned;
+    });
+    if (outside.length) {
+      throw new access.HttpError(403, "Employee Master upload can include only employees in your assigned location. New employees must have the assigned location set.");
+    }
+  }
 
   // Employee Master is the source of truth for roster imports. A new
   // Employee Master ID does not need to exist in Employees first; the
@@ -1163,8 +1177,7 @@ module.exports = async function (req, res) {
 
     // POST imports Employee_Master records.
     if (req.method === "POST") {
-      if (a?.role === "locationHr") throw new access.HttpError(403, "Only Global HR can add new Employee Master records.");
-      await createRoster(req, res, table, employeesTable, afterWrite);
+      await createRoster(req, res, table, employeesTable, afterWrite, a);
       return;
     }
 
