@@ -1016,12 +1016,12 @@ app.get(
     const accessMe = await requireHRorLocationHR(ap);
     const zcql = ap.admin.zcql();
     if (accessMe.role === "locationHr") {
-      const [C, roles, m, v] = await Promise.all([
+      const [C, roles, v] = await Promise.all([
         A.loadCatalog(zcql),
         A.loadRoles(zcql),
-        A.loadMatrix(zcql, await A.loadCatalog(zcql), await A.loadRoles(zcql)),
         A.getVersion(zcql),
       ]);
+      const m = await A.loadMatrix(zcql, C, roles);
       const allowedRoles = ["techEd", "compMgr"];
       const keep = (source) => Object.fromEntries(allowedRoles.map((key) => [key, source && source[key] || {}]));
       const matrix = {
