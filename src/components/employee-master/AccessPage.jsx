@@ -1515,10 +1515,7 @@ export default function AccessPage() {
             )}
           </div>
           {msg && <div className={"msg " + (msg.ok ? "ok" : "err")}>{msg.text}</div>}
-          <div
-            className={"body" + (isLocationHr && tab !== "screens" ? " access-locationhr-readonly" : "")}
-            inert={isLocationHr && tab !== "screens"}
-          >
+          <div className={"body" + (isLocationHr && tab !== "screens" ? " access-locationhr-readonly" : "")}>
             {isLocationHr && tab !== "screens" && <div className="msg">View only for Location HR. Only Tech-ED and Comp Manager screen permissions can be changed.</div>}
             {body}
           </div>
@@ -1531,11 +1528,12 @@ export default function AccessPage() {
           {isLocationHr && <div className="pend"><span className={"cnt" + (nPending ? "" : " z")}>{nPending ? nPending + " pending change(s)" : "No pending changes"}</span><input ref={reasonRef} placeholder="Reason for the change (saved in the audit trail)" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /><button type="button" className="btn" onClick={discard} disabled={applying}>Discard</button><button type="button" className="btn p" onClick={doApply} disabled={!nPending || applying}>{applying ? "Applying…" : "Apply"}</button></div>}
         </div>
 
-        {!isLocationHr && <SidePanel
+        <SidePanel
           M={M} sel={sel} onPick={onPick} onClear={onClearSel} onTab={onTab} onToggleRemove={onToggleRemove}
           onNewOv={(team, empId) => setModal({ type: "ov", teamOnly: team, empId: empId || sel })}
           qcProps={{ qc, setQc, shown: qcShown, setShown: setQcShown }}
-        />}
+          readOnly={isLocationHr}
+        />
       </div>
 
       {!isLocationHr && modal?.type === "ov" && <OverrideModal M={M} empId={modal.empId} teamOnly={modal.teamOnly} today={today} onSave={saveOv} onClose={() => setModal(null)} />}
