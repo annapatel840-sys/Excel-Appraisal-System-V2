@@ -596,7 +596,10 @@ async function getRoster(req, res, table, a) {
   const limit = Math.min(100, Math.max(1, limitValue || 20));
   const search = String(url.searchParams.get("search") || "").trim().toLowerCase();
   const statusParam = String(url.searchParams.get("status") || "").trim().toLowerCase();
-  const locationParam = String(a?.role === "locationHr" ? (a.scope?.location || "") : (url.searchParams.get("location") || "")).trim().toLowerCase();
+  // Location HR is already restricted by the alias-aware Employee_Master scope below.
+// Do not apply a second raw-string location comparison here: assigned location may be
+// a Location Master name while Employee_Master stores its code (or vice versa).
+const locationParam = String(a?.role === "locationHr" ? "" : (url.searchParams.get("location") || "")).trim().toLowerCase();
 
   // Employee_Master is a persistent master, not a per-cycle staging table.
   // Older imports may have created duplicate rows for the same business ID.
