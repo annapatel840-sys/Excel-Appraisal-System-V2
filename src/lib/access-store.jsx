@@ -200,8 +200,8 @@ export function AccessProvider({ children }) {
 
     const screenLevel = (key) => {
       if (!ok) return "edit";
-      // The HR dashboard reads its scoped Appraisal Sheet snapshot, but Location HR must not open the Appraisal Sheet screen itself.
-      if (me?.role === "locationHr" && ["appraisalSheet", "budgetAllocation", "budgetDistribution"].includes(key)) return "none";
+      // Location HR can open the scoped Appraisal Sheet, Detailed Screen and Bulk Edit routes.
+      // Budget screens remain view-only through the server-side role rules.
       const level = resolveScreenLevel(screens, key);
       if (level !== "edit") return level;
       if (cycleLocked && !CYCLE_CLOSED_KEEP_SCREENS.has(key)) return "view";
