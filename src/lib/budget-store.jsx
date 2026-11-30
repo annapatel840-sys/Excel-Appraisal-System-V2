@@ -177,12 +177,16 @@ export function BudgetProvider({ children }) {
     .toLowerCase();
   const [selectedLocation] = useSelectedLocation();
   const [selectedCycleType] = useSelectedCycleType();
+  // Location HR always loads the assigned location, even if the shared header
+  // still displays All Locations. Global HR continues using the header choice.
+  const effectiveBudgetLocation =
+    access.role === "locationHr"
+      ? String(access.scope?.location || access.assignedLocation || selectedLocation || "All")
+      : String(selectedLocation || "All");
   const budgetSnapshotScope =
     budgetCacheScope +
     "::" +
-    String(selectedLocation || "All")
-      .trim()
-      .toLowerCase() +
+    effectiveBudgetLocation.trim().toLowerCase() +
     "::" +
     selectedCycleType.toLowerCase();
   const initialBudget = useMemo(
@@ -433,7 +437,7 @@ export function BudgetProvider({ children }) {
         // Do not gate budget refresh on the appraisal roster. The Appraisal
         // provider loads/caches the roster independently; waiting here delays
         // first paint on both Sheet and Detailed Screen and couples two requests.
-        const requestLocation = String(selectedLocation || "All");
+        const requestLocation = effectiveBudgetLocation;
         const budgetUrl = new URL(catalystFunctionUrl("budgetmasterapi"));
         budgetUrl.searchParams.set("_ts", String(Date.now()));
         budgetUrl.searchParams.set("location", requestLocation);
@@ -733,7 +737,7 @@ export function BudgetProvider({ children }) {
       budgetCacheScope,
       budgetSnapshotScope,
       initialBudget,
-      selectedLocation,
+      effectiveBudgetLocation,
       selectedCycleType,
     ],
   );
