@@ -747,12 +747,12 @@ async function handle(req, res) {
 
     const payload = await readBody(req);
     if (isLocationHr) {
-      if (["saveFields", "clearState", "setActive"].includes(String(payload.action || "")))
-        throw fail(403, "This Letters action is reserved for Global HR.");
       if (payload.location && text(payload.location).toLowerCase() !== assignedLocation.toLowerCase())
         throw fail(403, "You can change Letters only for your assigned location.");
       payload.location = assignedLocation;
       if (payload.template && typeof payload.template === "object") payload.template.location = assignedLocation;
+      if (payload.cycleId && !allowedLocationCycleIds.has(String(payload.cycleId)))
+        throw fail(403, "The selected appraisal cycle is outside your assigned location.");
     }
     if (payload.action === "saveTemplate") {
       return sendJson(res, 200, { success: true, data: await saveTemplate(adminApp, actor, payload) });
