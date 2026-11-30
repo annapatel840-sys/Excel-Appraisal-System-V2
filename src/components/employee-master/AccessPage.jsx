@@ -1224,7 +1224,7 @@ function SidePanel({ M, sel, onPick, onClear, onNewOv, onToggleRemove, onTab, qc
 export default function AccessPage() {
   const today = useMemo(todayStr, []);
   const catalystUser = useCatalystUser();
-  const accessCacheId = String(catalystUser?.email || catalystUser?.email_id || "").trim().toLowerCase();
+  const accessCacheId = [catalystUser?.email || catalystUser?.email_id || "", catalystUser?.role || catalystUser?.role_details?.role_name || "", catalystUser?.location || ""].map((value) => String(value || "").trim().toLowerCase()).join("|");
   const [data, setData] = useState(null);
   const [assigningEmail, setAssigningEmail] = useState("");
   const [loading, setLoading] = useState(true);
