@@ -1243,7 +1243,7 @@ function isTechEd(user) {
 }
 
 function canAccessPayroll(user) {
-  return isHR(user) || roleName(user) === "comp. manager" || isTechEd(user);
+  return isHR(user) || roleName(user) === "location hr" || roleName(user) === "comp. manager" || isTechEd(user);
 }
 
 function getCurrentUserMatchValues(user) {
@@ -7508,6 +7508,14 @@ async function routeRequest(req, res, identity, resource, a) {
   const adminApp = catalyst.initialize(req, { scope: "admin" });
   const tables = await requirePayrollTables(adminApp);
   const query = getQuery(req);
+  if (a && a.role === "locationHr") {
+    const assigned = String(a.assignedLocation || a.scope?.location || "").trim();
+    if (!assigned) throw new access.HttpError(403, "No location is assigned to your Location HR account.");
+    const requested = String(query.location || "").trim();
+    if (requested && requested.toLowerCase() !== assigned.toLowerCase())
+      throw new access.HttpError(403, "You can access only your assigned location: " + assigned + ".");
+    query.location = assigned;
+  }
   const actor = identity.name || identity.email;
 
   if (resource === "mynotes") {
@@ -7850,6 +7858,15 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "eligibility" && req.method === "POST") {
     const body = await readBody(req);
+    if (a && a.role === "locationHr") {
+      const assigned = String(a.assignedLocation || a.scope?.location || "").trim().toLowerCase();
+      const requested = String(body.location || "").trim().toLowerCase();
+      if (!assigned || (requested && requested !== assigned))
+        throw new access.HttpError(403, "You can update Eligibility only for your assigned location.");
+      const touched = (Array.isArray(body.records) ? body.records : [body]).map((row) => String(row?.emp_id || row?.empId || row?.employee_id || "").trim()).filter(Boolean);
+      const outside = touched.filter((id) => !access.inScope(a, id));
+      if (outside.length) throw new access.HttpError(403, "You cannot update employees outside your assigned location: " + outside.join(", ") + ".");
+    }
     // Access -> Fields -> Eligibility List: every change here changes Eligibility; a reason
     // also needs the Reason field.
     {
@@ -8276,7 +8293,7 @@ async function routeRequest(req, res, identity, resource, a) {
         )
       : null;
 
-    const visibleRows = enforced
+    const visibleRows = enforced || a?.role === "locationHr"
       ? rows.filter((row) => access.inScope(a, row))
       : assignedEmpIds
         ? rows.filter((row) =>
