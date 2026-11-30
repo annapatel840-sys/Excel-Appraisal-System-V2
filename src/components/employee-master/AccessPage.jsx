@@ -1515,7 +1515,10 @@ export default function AccessPage() {
             )}
           </div>
           {msg && <div className={"msg " + (msg.ok ? "ok" : "err")}>{msg.text}</div>}
-          <div className={"body" + (isLocationHr && tab !== "screens" ? " access-locationhr-readonly" : "")}>
+          <div
+            className={"body" + (isLocationHr && tab !== "screens" ? " access-locationhr-readonly" : "")}
+            inert={isLocationHr && tab !== "screens"}
+          >
             {isLocationHr && tab !== "screens" && <div className="msg">View only for Location HR. Only Tech-ED and Comp Manager screen permissions can be changed.</div>}
             {body}
           </div>
