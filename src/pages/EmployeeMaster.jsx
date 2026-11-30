@@ -5360,22 +5360,92 @@ export function EmployeeMaster() {
     }
 
     try {
-      let sourceEmployees = eligibilityEmployees;
+      const rows = await readFile(file);
+      const isExceptional = eligibilityCycleType.trim().toLowerCase() === "exceptional";
 
+      if (isExceptional) {
+        // Exceptional imports are an employee-selection list, not an
+        // eligibility-status update. Resolve IDs against active Employee
+        // Master records and create cycle-specific Eligibility_List rows.
+        let masterEmployees = eligibilityMasterEmployees;
+        if (!masterEmployees.length) {
+          setEligibilityLoading(true);
+          masterEmployees = await fetchAllEmployeeMasterEmployees({
+            status: "active",
+            location: locationFilter === "All" ? "" : locationFilter,
+          });
+          setEligibilityMasterEmployees(masterEmployees);
+          setEligibilityLoading(false);
+        }
+
+        const activeMaster = masterEmployees.filter(
+          (employee) => String(employee.status || "").trim().toLowerCase() === "active",
+        );
+        const listedIds = new Set(
+          eligibilityEmployees.map((employee) => normalizeEmpId(employee.empId)),
+        );
+        const seenIds = new Set();
+        const changes = [];
+        let alreadyListed = 0;
+        let notFound = 0;
+
+        rows.forEach((row) => {
+          const empId = getImportedEmpId(row);
+          if (!empId) return;
+          const key = normalizeEmpId(empId);
+          if (!key || seenIds.has(key)) return;
+          seenIds.add(key);
+
+          if (listedIds.has(key)) {
+            alreadyListed += 1;
+            return;
+          }
+
+          const employee = activeMaster.find(
+            (item) => normalizeEmpId(item.empId) === key,
+          );
+          if (!employee) {
+            notFound += 1;
+            return;
+          }
+
+          changes.push({
+            empId: employee.empId,
+            name: employee.name || "",
+            isNew: true,
+            fields: { Eligible: "Yes", Reason: "Exceptional cycle" },
+            diffs: [{ field: "Eligibility", from: "Not in list", to: "Eligible" }],
+          });
+        });
+
+        const warnings = [
+          "Exceptional import adds active employees from Employee Master to this cycle's Eligibility List. Employee Master data is not changed.",
+        ];
+        if (alreadyListed) {
+          warnings.push(`${alreadyListed} employee(s) were skipped because they are already in this cycle's Eligibility List.`);
+        }
+        if (notFound) {
+          warnings.push(`${notFound} employee ID(s) were skipped because no active matching Employee Master record was found in this location.`);
+        }
+
+        setPendingImportType("eligibility");
+        setPreviewChanges(changes);
+        setPreviewWarnings(warnings);
+        setPreviewOpen(true);
+        return;
+      }
+
+      let sourceEmployees = eligibilityEmployees;
       if (sourceEmployees.length === 0) {
         setEligibilityLoading(true);
-
         const firstPage = await fetchEligibilityEmployees({
           page: 1,
           limit: 100,
           search: "",
           location: locationFilter,
         });
-
         sourceEmployees = Array.isArray(firstPage?.data) ? firstPage.data : [];
-
         const totalPages = Number(firstPage?.pagination?.totalPages) || 1;
-
         for (let page = 2; page <= totalPages; page += 1) {
           const result = await fetchEligibilityEmployees({
             page,
@@ -5384,21 +5454,16 @@ export function EmployeeMaster() {
             cycleId: firstPage?.cycle?.cycleId || "",
             location: locationFilter,
           });
-
           sourceEmployees = sourceEmployees.concat(
             Array.isArray(result?.data) ? result.data : [],
           );
         }
-
         setEligibilityEmployees(sourceEmployees);
         eligibilityLoadedKeyRef.current = "loaded";
         setEligibilityLoading(false);
       }
 
-      const rows = await readFile(file);
-
       const changes = buildEligibilityImportChanges(rows, sourceEmployees);
-
       setPendingImportType("eligibility");
       setPreviewChanges(changes);
       setPreviewWarnings([
@@ -5407,12 +5472,7 @@ export function EmployeeMaster() {
       setPreviewOpen(true);
     } catch (error) {
       setEligibilityLoading(false);
-
-      showBanner(
-        "Import failed",
-        error?.message || "Unable to read the file.",
-        true,
-      );
+      showBanner("Import failed", error?.message || "Unable to read the file.", true);
     }
   };
 
@@ -5963,6 +6023,60 @@ export function EmployeeMaster() {
     }
 
     if (pendingImportType === "eligibility") {
+      if (eligibilityCycleType.trim().toLowerCase() === "exceptional") {
+        try {
+          const result = await updateEligibilityRecords(
+            previewChanges.map((change) => ({
+              empId: change.empId,
+              eligible_status: "Eligible",
+              reason: "",
+              source: "Manual",
+            })),
+            eligibilityCycleId,
+            "Manual",
+          );
+          const savedRows = Array.isArray(result?.rows)
+            ? result.rows.filter((row) => row.ok)
+            : [];
+          const savedCount = Number(result?.saved ?? savedRows.length);
+          const failedCount = Number(result?.failed ?? Math.max(0, previewChanges.length - savedCount));
+
+          savedRows.forEach((row) => {
+            const change = previewChanges.find(
+              (item) => normalizeEmpId(item.empId) === normalizeEmpId(row.empId || row.emp_id),
+            );
+            addEligibilityAudit({
+              empId: change?.empId || row.empId || row.emp_id,
+              employeeName: change?.name || "",
+              oldValue: "Not in list",
+              newValue: "Eligible",
+            });
+          });
+
+          await reloadEligibilityRows();
+          closePreview();
+          if (failedCount > 0) {
+            showBanner(
+              "Exceptional eligibility import partially completed",
+              `${savedCount} employee(s) added to this cycle. ${failedCount} record(s) failed.`,
+              true,
+            );
+          } else {
+            showBanner(
+              "Exceptional eligibility imported",
+              `${savedCount} active Employee Master employee(s) added to this cycle's Eligibility List. Employee Master data was not changed.`,
+            );
+          }
+        } catch (error) {
+          showBanner(
+            "Exceptional eligibility import failed",
+            error?.message || "Unable to add imported employees to this cycle.",
+            true,
+          );
+        }
+        return;
+      }
+
       try {
         const results = await Promise.allSettled(
           previewChanges.map(async (change) => {
