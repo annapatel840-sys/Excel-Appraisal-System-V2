@@ -140,7 +140,7 @@ function col(row, ...names) {
 function referenceKeys(value) {
   if (value === undefined || value === null || value === "") return [];
   if (typeof value !== "object") return [String(value).trim()].filter(Boolean);
-  return ["ROWID", "rowid", "id", "ID", "value", "display_value", "emp_id", "employee_id", "cycle_id", "appraisal_cycle_id", "cycle_name", "appraisal_cycle_name"]
+  return ["location_name", "name", "location_code", "code", "ROWID", "rowid", "id", "ID", "value", "display_value", "emp_id", "employee_id", "cycle_id", "appraisal_cycle_id", "cycle_name", "appraisal_cycle_name"]
     .map((key) => value[key])
     .filter((item) => item !== undefined && item !== null && typeof item !== "object" && String(item).trim())
     .map((item) => String(item).trim());
