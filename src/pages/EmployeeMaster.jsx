@@ -4139,13 +4139,14 @@ export function EmployeeMaster() {
   const [statusFilter, setStatusFilter] = useState("All");
   // One location shared by every screen (see location-store.js).
   const [selectedLocationFilter, setSelectedLocationFilter] = useSelectedLocation();
+  const isLocationHr = access.role === "locationHr" || role === "locationhr";
   const locationFilter =
-    access.role === "locationHr"
-      ? String(access.scope?.location || access.assignedLocation || selectedLocationFilter || "All")
+    isLocationHr
+      ? String(access.scope?.location || access.assignedLocation || "Location HR")
       : selectedLocationFilter;
   // Location HR cannot switch the operational screens to another location.
   const setLocationFilter =
-    access.role === "locationHr" ? () => {} : setSelectedLocationFilter;
+    isLocationHr ? () => {} : setSelectedLocationFilter;
 
   const [rosterFilters, setRosterFilters] = useState({});
 
