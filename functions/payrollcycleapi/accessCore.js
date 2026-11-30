@@ -650,11 +650,12 @@ function accessOf(C, roles, m, person, roleKey, ovs) {
   C.screens.forEach((s) => {
     if (!role) { screens[s.key] = 'none'; return; }
     if (s.hrOnly) {
-      const locationHrScreens = new Set(['employeeMaster', 'hrDashboard', 'feedbackRatingMaster', 'designationMaster', 'letters', 'payroll', 'access']);
+      const locationHrScreens = new Set(['employeeMaster', 'hrDashboard', 'feedbackRatingMaster', 'letters', 'payroll', 'access']);
       screens[s.key] = role === 'hr' || (role === 'locationHr' && locationHrScreens.has(s.key)) ? 'edit' : 'none';
       return;
     }
     if (role === 'locationHr' && s.key === 'delegation') { screens[s.key] = 'view'; return; }
+    if (role === 'locationHr' && s.key === 'designationMaster') { screens[s.key] = 'view'; return; }
     if (role === 'locationHr' && s.key === 'appraisalSheet') { screens[s.key] = 'view'; return; }
     const o = mine.find((x) => x.type === 'screen' && x.key === s.key);
     screens[s.key] = o && LEVELS.indexOf(o.value) > -1 ? o.value : m.screens[role][s.key];
