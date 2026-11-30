@@ -191,7 +191,7 @@ function buildModel(data, pending, today, cycleName, location) {
   // Role of a person: Catalyst role first, then Delegation; then a role override
   function baseRole(p) {
     const catalystRole = String(p.catalystRole || "").trim().toLowerCase();
-    if (catalystRole === "location hr") return { role: "locationHr", from: "Catalyst role" };
+    if (catalystRole === "location hr" || catalystRole === "location hr admin") return { role: "locationHr", from: "Catalyst role" };
     if (catalystRole === "hr" || catalystRole === "global hr") return { role: "hr", from: "Catalyst role" };
     if (p.catalystRole) {
       let r = null;
@@ -603,7 +603,7 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, delegationHelper, users
                 <td><RoleBadge M={M} roleKey={er.role} /></td>
                 <td style={{ fontSize: 12 }}>{er.from}</td>
                 <td style={{ fontSize: 12 }}>{t.txt}{t.extra && t.extra.length ? " · + " + t.extra.join(", ") : ""}</td>
-                <td onClick={(e) => e.stopPropagation()}>{String(p.catalystRole || "").trim().toLowerCase() === "location hr" ? <><LocationMasterControl value={p.assignedLocation || ""} onChange={(location) => onAssignLocation(p.email, location)} showAllLocations={false} allowEmpty ariaLabel={"Assigned location for " + p.email} /><button type="button" className="btn sm" disabled={!p.assignedLocation || Boolean(assigningEmail)} onClick={() => onAssignLocation(p.email, "")}>Unassign</button></> : "—"}{assigningEmail === p.email && <span className="note">Saving…</span>}</td>
+                <td onClick={(e) => e.stopPropagation()}>{["location hr", "location hr admin"].includes(String(p.catalystRole || "").trim().toLowerCase()) ? <><LocationMasterControl value={p.assignedLocation || ""} onChange={(location) => onAssignLocation(p.email, location)} showAllLocations={false} allowEmpty ariaLabel={"Assigned location for " + p.email} /><button type="button" className="btn sm" disabled={!p.assignedLocation || Boolean(assigningEmail)} onClick={() => onAssignLocation(p.email, "")}>Unassign</button></> : "—"}{assigningEmail === p.email && <span className="note">Saving…</span>}</td>
                 <td>{n || ""}</td>
                 <td>{fl.map((x) => <span key={x[0]}><Flag f={x} /> </span>)}</td>
               </tr>
