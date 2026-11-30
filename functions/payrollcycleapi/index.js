@@ -8227,14 +8227,37 @@ async function routeRequest(req, res, identity, resource, a) {
     // gets the feedback of the employees in their own team, and no upload-batch
     // history (that belongs to the HR-only Feedback & Rating Master screen).
     if (a && a.scope && !a.scope.all) {
+      let visibleCycles = data.cycles;
+      let visibleFeedbackRows = data.rows.filter((row) => access.inScope(a, row.id));
+      if (a.role === "locationHr") {
+        const locationRows = await getAllRows(tables.locations);
+        const assignedAliases = locationAliases(a.scope?.location || "", locationRows);
+        const matchesLocation = (cycle) => {
+          const location = String(cycle?.location || "").trim();
+          if (!location || ["all", "all locations"].includes(location.toLowerCase())) return true;
+          const aliases = locationAliases(location, locationRows);
+          return [...assignedAliases].some((alias) => aliases.has(alias));
+        };
+        const cycleById = new Map((data.cycles || []).map((cycle) => [String(cycle.id || cycle.cycleId || ""), cycle]));
+        const cycleByName = new Map((data.cycles || []).map((cycle) => [String(cycle.name || cycle.cycleName || "").trim().toLowerCase(), cycle]));
+        visibleCycles = (data.cycles || []).filter((cycle) => {
+          const location = String(cycle?.location || "").trim();
+          return location && !["all", "all locations"].includes(location.toLowerCase()) && matchesLocation(cycle);
+        });
+        visibleFeedbackRows = visibleFeedbackRows.filter((row) => {
+          const ref = String(row.cycleId || row.appraisal_cycle_id || row.appraisal_cycle_name || row.cycle || "").trim();
+          const cycle = cycleById.get(ref) || cycleByName.get(ref.toLowerCase());
+          return Boolean(cycle && matchesLocation(cycle));
+        });
+      }
       return sendJson(
         res,
         200,
         {
           success: true,
           data: {
-            cycles: data.cycles,
-            rows: data.rows.filter((row) => access.inScope(a, row.id)),
+            cycles: visibleCycles,
+            rows: visibleFeedbackRows,
             batches: [],
           },
         },
