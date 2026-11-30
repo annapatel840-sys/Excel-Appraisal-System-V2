@@ -5,13 +5,14 @@ import { hikeAmount as calcHikeAmount } from "@/lib/appraisal-data";
 import { calcHikePct, isPromoted, pctOfBase, ratingOf } from "@/lib/dashboard-overview";
 import { DashboardOverview } from "./DashboardOverview";
 import { DashboardAnalysis } from "./DashboardAnalysis";
+import { DashboardChecks } from "./DashboardChecks";
 import { useScopedRows } from "./useScopedRows";
 import { useSelectedLocation } from "@/lib/location-store";
 import { fetchMyNotes, saveMyNote, useIsTechEdLogin } from "@/lib/my-notes-api";
 
 import "./overview.css";
 
-/* The home screen: a tab row under the app header (Overview | Dashboard) with
+/* The home screen: a tab row under the app header (Overview | Dashboard | Dashboard2) with
    "My notes" and "Menu" on the right, like the Home mock. The chosen tab is kept
    in the address (?tab=dashboard) so a refresh stays on it, and the "Compare With"
    cycles picked on one tab carry over to the other. */
@@ -19,6 +20,7 @@ import "./overview.css";
 const TABS = [
   ["overview", "Overview"],
   ["dashboard", "Dashboard"],
+  ["dashboard2", "Dashboard2"],
 ];
 const NOTES_KEY = "home_notes";
 
@@ -70,6 +72,8 @@ export function DashboardHome() {
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState("");
   const bar = useRef(null);
+  // Dashboard2 hands over what it lists, so Menu > Export to Excel exports that list.
+  const checksExport = useRef(null);
 
   const pick = (k) => {
     setTab(k);
@@ -163,15 +167,18 @@ export function DashboardHome() {
   const exportExcel = async () => {
     setPop(null);
     if (busy) return;
-    if (!rows.length) { setMsg("Nothing to export yet."); return; }
+    const checks = tab === "dashboard2" && checksExport.current ? checksExport.current() : null;
+    if (checks ? !checks.rows.length : !rows.length) { setMsg("Nothing to export yet."); return; }
     setBusy(true);
     try {
-      const n = await exportRowsToExcel({
-        filename: `Dashboard_${new Date().toISOString().slice(0, 10)}`,
-        sheetName: "Dashboard",
-        columns: EXPORT_COLUMNS,
-        rows,
-      });
+      const n = await exportRowsToExcel(
+        checks || {
+          filename: `Dashboard_${new Date().toISOString().slice(0, 10)}`,
+          sheetName: "Dashboard",
+          columns: EXPORT_COLUMNS,
+          rows,
+        },
+      );
       setMsg(`Exported ${n.toLocaleString("en-IN")} people.`);
     } catch (e) {
       setMsg(`Export failed: ${e?.message || e}`);
@@ -240,6 +247,8 @@ export function DashboardHome() {
 
       {tab === "overview" ? (
         <DashboardOverview cmp={cmp} onCmpChange={setCmp} />
+      ) : tab === "dashboard2" ? (
+        <DashboardChecks exportRef={checksExport} />
       ) : (
         <DashboardAnalysis cmp={cmp} onCmpChange={setCmp} />
       )}
