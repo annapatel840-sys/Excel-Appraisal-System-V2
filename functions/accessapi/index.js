@@ -1013,9 +1013,9 @@ app.get(
   "/admin/state",
   asyncRoute(async (req, res) => {
     const ap = apps(req);
-    const me = await requireHRorLocationHR(ap);
+    const accessMe = await requireHRorLocationHR(ap);
     const zcql = ap.admin.zcql();
-    if (me.role === "locationHr") {
+    if (accessMe.role === "locationHr") {
       const [C, roles, m, v] = await Promise.all([
         A.loadCatalog(zcql),
         A.loadRoles(zcql),
@@ -1032,8 +1032,8 @@ app.get(
       };
       send(res, {
         version: v.version,
-        me: me.user,
-        assignedLocation: me.assignedLocation,
+        me: accessMe.user,
+        assignedLocation: accessMe.assignedLocation,
         catalog: { screens: C.screens, actions: [], fields: [] },
         roles: roles.filter((r) => allowedRoles.includes(r.key)).map((r) => ({
           key: r.key, label: r.label, source: r.source, catalystRole: r.catalystRole,
