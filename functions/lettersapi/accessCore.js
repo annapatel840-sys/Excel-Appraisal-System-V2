@@ -135,7 +135,7 @@ const START_CATALOG = [
   scr('locationMaster', 'Location Master', HRO, true),
   scr('feedbackRatingMaster', 'Feedback & Rating Master', HRO, true),
   scr('designationMaster', 'Designation Master', HRO, true),
-  scr('historicalImport', 'Historical Import', HRO, true),
+  scr('Historical Import', HRO, true),
   scr('letters', 'Letters', HRO, true),
   scr('payroll', 'Payroll Data · Payroll Upload', HRO, true),
   scr('settings', 'Settings', HRO, true),
