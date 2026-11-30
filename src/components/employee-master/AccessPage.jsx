@@ -15,6 +15,7 @@ import {
   saveLocationHrAssignment,
 } from "@/lib/access-admin-api";
 import { LocationMasterControl } from "@/components/employee-master/LocationMasterControl";
+import { useCatalystUser } from "@/lib/catalyst-auth";
 import "./access-page.css";
 
 /* ---------- constants & helpers ---------- */
@@ -88,17 +89,18 @@ function byKey(list, k) {
   for (let i = 0; i < list.length; i++) if (list[i].key === k) return list[i];
   return null;
 }
-function readCache() {
+function readCache(userId) {
   try {
     const c = sessionStorage.getItem(CACHE_KEY);
-    return c ? JSON.parse(c) : null;
+    const parsed = c ? JSON.parse(c) : null;
+    return parsed && parsed.userId === userId ? parsed : null;
   } catch {
     return null;
   }
 }
-function writeCache(version, data) {
+function writeCache(version, data, userId) {
   try {
-    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ version, data }));
+    sessionStorage.setItem(CACHE_KEY, JSON.stringify({ version, data, userId }));
   } catch {
     /* storage blocked: keep working without a copy */
   }
@@ -127,7 +129,7 @@ function buildModel(data, pending, today, cycleName, location) {
   const pendList = Object.values(pending);
 
   // roles(): includes pending new roles, excludes retired (incl. pending retire)
-  const activeRoles = savedRoles.filter((r) => !r.retired && !pending["roleRetire|" + r.key] && (!isLocationHr || ["techEd", "compMgr"].includes(r.key)));
+  const activeRoles = savedRoles.filter((r) => !r.retired && !pending["roleRetire|" + r.key] && r.key !== "locationHr" && (!isLocationHr || ["techEd", "compMgr"].includes(r.key)));
   pendList.forEach((p) => { if (p.kind === "roleAdd") activeRoles.push(p.role); });
   const allRoles = savedRoles.concat(pendList.filter((p) => p.role).map((p) => p.role));
   const roleOf = (key) => { let r = null; allRoles.forEach((x) => { if (x.key === key) r = x; }); return r; };
@@ -188,6 +190,7 @@ function buildModel(data, pending, today, cycleName, location) {
   const delegFrom = "Delegation" + (cycleName ? " · " + cycleName : "");
   // Role of a person: Catalyst role first, then Delegation; then a role override
   function baseRole(p) {
+    if (String(p.catalystRole || "").trim().toLowerCase() === "location hr") return { role: "locationHr", from: "Catalyst role" };
     if (p.catalystRole) {
       let r = null;
       activeRoles.forEach((x) => { if (x.source === "catalyst" && x.catalystRole === p.catalystRole) r = x; });
@@ -1220,6 +1223,8 @@ function SidePanel({ M, sel, onPick, onClear, onNewOv, onToggleRemove, onTab, qc
    ===================================================================== */
 export default function AccessPage() {
   const today = useMemo(todayStr, []);
+  const catalystUser = useCatalystUser();
+  const accessCacheId = String(catalystUser?.email || catalystUser?.email_id || "").trim().toLowerCase();
   const [data, setData] = useState(null);
   const [loading, setLoading] = useState(true);
   const [dataVer, setDataVer] = useState({ version: 0, from: "" });
@@ -1251,7 +1256,7 @@ export default function AccessPage() {
   const listCycleRef = useRef("");
 
   const loadData = useCallback(async (force) => {
-    const cache = readCache();
+    const cache = readCache(accessCacheId);
     try {
       const v = await getVersion();
       noteEnforced(v.enforced);
@@ -1270,7 +1275,7 @@ export default function AccessPage() {
         listDeleg: d.listDeleg || d.deleg || EMPTY_DELEG, listCycleId: d.listCycleId || "", listCycleActive: d.listCycleActive !== false,
         usersLoaded: d.usersLoaded !== false,
       };
-      writeCache(d.version, snap);
+      writeCache(d.version, snap, accessCacheId);
       setData(snap);
       setDataVer({ version: d.version, from: "downloaded" });
     } catch (err) {
@@ -1279,7 +1284,7 @@ export default function AccessPage() {
     } finally {
       setLoading(false);
     }
-  }, [noteEnforced, showMsg]);
+  }, [noteEnforced, showMsg, accessCacheId]);
 
   const loadCycles = useCallback(async () => {
     try {
