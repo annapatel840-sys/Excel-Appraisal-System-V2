@@ -169,6 +169,10 @@ export function PayrollDataPage({ disableUpload = false } = {}) {
   // Fields tab (Access screen) limits for this screen: a column set to Hidden is not shown.
   const fieldAccess = useScreenFields("payrollMaster");
   const signedInUser = useCatalystUser();
+  const isLocationHr =
+    access.role === "locationHr" ||
+    String(signedInUser?.role || signedInUser?.role_details?.role_name || "")
+      .trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "locationhr";
   const snapshotScope =
     String(
       signedInUser?.email ||
@@ -179,8 +183,8 @@ export function PayrollDataPage({ disableUpload = false } = {}) {
       .trim()
       .toLowerCase() +
     "::" +
-    (access.role === "locationHr"
-      ? String(access.scope?.location || access.assignedLocation || "unassigned").trim().toLowerCase()
+    (isLocationHr
+      ? String(access.scope?.location || access.assignedLocation || "Location HR").trim().toLowerCase()
       : "all-locations");
   const payrollSnapshotKey = masterSnapshotKey(snapshotScope, "payroll");
   const [stored, setStored] = useState([]);
