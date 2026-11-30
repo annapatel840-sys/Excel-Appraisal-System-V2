@@ -661,6 +661,7 @@ const live = (o) => !o.to || o.to >= today();
 function baseRoleOf(roles, person, catalystRole, deleg) {
   const catalystKey = String(catalystRole || '').trim().toLowerCase();
   if (catalystKey === 'hr' || catalystKey === 'global hr') return { role: 'hr', from: 'Catalyst role' };
+  if (catalystKey === 'location hr' || catalystKey === 'location hr admin') return { role: 'locationHr', from: 'Catalyst role' };
   const cr = roles.find((r) => r.source === 'catalyst' && !r.retired && r.catalystRole && catalystRole && r.catalystRole.toLowerCase() === String(catalystRole).toLowerCase());
   if (cr) return { role: cr.key, from: 'Catalyst role' };
   if (catalystRole && SETTINGS.bootstrapHrRoles.indexOf(catalystRole) > -1) return { role: 'hr', from: 'Catalyst bootstrap' };
@@ -811,7 +812,8 @@ async function get(cat, opts, context) {
     if (!person.active) throw fail(403, 'You are inactive in the Employee Master. Please contact HR.');
   }
   const ovs = (person ? base.overridesBy[norm(person.empId)] : null) || base.overridesBy[norm(email)] || [];
-  const isLocationHr = String(catalystRole || '').trim().toLowerCase() === 'location hr';
+  const locationHrRoleName = String(catalystRole || '').trim().toLowerCase();
+  const isLocationHr = locationHrRoleName === 'location hr' || locationHrRoleName === 'location hr admin';
   let assignedLocation = '';
   if (isLocationHr) {
     if (!person || !person.rowId || !person.active) throw fail(403, 'Your Location HR account must match an active Employee Master record. Please contact Global HR.');
