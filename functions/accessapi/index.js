@@ -203,6 +203,12 @@ async function requireHR(ap) {
   if (me.role !== "hr") throw new HttpError(403, "Only HR Admin can do this.");
   return me;
 }
+async function requireHRorLocationHR(ap) {
+  const me = await A.get(ap.user, ap.admin);
+  if (!["hr", "locationHr"].includes(me.role))
+    throw new HttpError(403, "Only Global HR or an assigned Location HR can manage screen permissions.");
+  return me;
+}
 async function insertMany(table, rows) {
   const out = [];
   for (let i = 0; i < rows.length; i += BATCH) {
@@ -1007,8 +1013,45 @@ app.get(
   "/admin/state",
   asyncRoute(async (req, res) => {
     const ap = apps(req);
-    const me = await requireHR(ap);
+    const me = await requireHRorLocationHR(ap);
     const zcql = ap.admin.zcql();
+    if (me.role === "locationHr") {
+      const [C, roles, m, v] = await Promise.all([
+        A.loadCatalog(zcql),
+        A.loadRoles(zcql),
+        A.loadMatrix(zcql, await A.loadCatalog(zcql), await A.loadRoles(zcql)),
+        A.getVersion(zcql),
+      ]);
+      const allowedRoles = ["techEd", "compMgr"];
+      const keep = (source) => Object.fromEntries(allowedRoles.map((key) => [key, source && source[key] || {}]));
+      const matrix = {
+        screens: keep(m.screens),
+        actions: keep(m.actions),
+        fields: keep(m.fields),
+        locScreens: keep(m.locScreens),
+      };
+      send(res, {
+        version: v.version,
+        me: me.user,
+        assignedLocation: me.assignedLocation,
+        catalog: { screens: C.screens, actions: [], fields: [] },
+        roles: roles.filter((r) => allowedRoles.includes(r.key)).map((r) => ({
+          key: r.key, label: r.label, source: r.source, catalystRole: r.catalystRole,
+          seesAll: false, fixed: true, retired: false,
+        })),
+        matrix,
+        people: [],
+        usersLoaded: true,
+        deleg: { techEd: {}, compMgr: {} },
+        listCycleId: "",
+        listCycleActive: false,
+        listDeleg: { techEd: {}, compMgr: {} },
+        overrides: [],
+        log: [],
+      });
+      return;
+    }
+    const me = await requireHR(ap);
     const [C, roles, cycleId, emRows, users] = await Promise.all([
       A.loadCatalog(zcql),
       A.loadRoles(zcql),
@@ -1031,6 +1074,15 @@ app.get(
       selectAll(zcql, T.log),
     ]);
     const shown = listDeleg || deleg;
+    const locationAssignmentRows = await selectAll(zcql, "Location_HR_Details").catch(() => []);
+    const locationByEmployeeRowId = new Map();
+    locationAssignmentRows.forEach((row) => {
+      const value = row.employee_id;
+      const rowId = value && typeof value === "object"
+        ? (value.ROWID || value.rowid || value.id || value.value)
+        : value;
+      if (rowId) locationByEmployeeRowId.set(String(rowId).trim(), String(row.assigned_location || "").trim());
+    });
     delete m.rowids;
     delete m.locRowids;
 
@@ -1112,6 +1164,7 @@ app.get(
           .toLowerCase();
       row.catalystRole = u.role || "";
       row.catalystUser = true;
+      row.assignedLocation = p && p.rowId ? (locationByEmployeeRowId.get(String(p.rowId)) || "") : "";
       if (!row.name || row.name === row.empId) row.name = u.name || row.name;
     });
     const ovs = overrides.filter((o) => !bool(o.removed));
