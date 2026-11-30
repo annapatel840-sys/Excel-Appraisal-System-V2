@@ -285,9 +285,8 @@ export function AppraisalCycleMasterPage({
   // the universal header location used by operational screens.
   const [selectedCycleLocation, setSelectedCycleLocation] = useState(ALL_CYCLE_LOCATIONS);
   const canManageCycles =
-    String(user?.role || "")
-      .trim()
-      .toLowerCase() === "hr" && access.canScreen("cycleMaster", "edit");
+    (access.role === "hr" || access.role === "locationHr") &&
+    access.canScreen("cycleMaster", "edit");
   const canAudit = access.canAction("viewAudit");
   const DPROC = useMemo(
     () => ({ ...DEFAULT_PROCESS, ...(defaultProcess || {}) }),
