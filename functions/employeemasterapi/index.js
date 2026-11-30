@@ -984,6 +984,8 @@ async function updateRosterEmployee(req, res, table, employeesTable, afterWrite,
       message: "Employee " + empId + " not found in Employee_Master.",
     });
   }
+  if (a?.role === "locationHr" && !access.inScope(a, empId))
+    throw new access.HttpError(403, "You can update only employees in your assigned location.");
 
   const masterRowId = existingRow.ROWID || existingRow.rowid;
 
