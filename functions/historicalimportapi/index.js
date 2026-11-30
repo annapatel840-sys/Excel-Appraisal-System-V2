@@ -539,9 +539,9 @@ async function commitChunk(tables, body, actor, accessContext = null) {
   if (accessContext?.role === "locationHr") {
     checked.forEach((item) => {
       const master = context.masterByEmpId.get(norm(item.empId));
-      if (!master || !access.inScope(accessContext, master.emp_id || rowId(master))) {
+      if (master && !access.inScope(accessContext, master.emp_id || rowId(master))) {
         item.status = "error";
-        item.errors.push("Location HR can import only employees already assigned to its location.");
+        item.errors.push("Location HR can import only employees in its assigned location.");
         item.newEmployee = false;
       }
     });
@@ -556,6 +556,7 @@ async function commitChunk(tables, body, actor, accessContext = null) {
       emp_id: r.empId,
       emp_name: String(r.name || r.empId).slice(0, 30),
       emp_status: "Inactive",
+      ...(accessContext?.role === "locationHr" ? { location: cycle.location } : {}),
     })));
     slice.forEach((r, i) => context.masterByEmpId.set(norm(r.empId), created[i] || {}));
   }
@@ -865,9 +866,9 @@ module.exports = async function historicalImportApi(req, res) {
       if (accessContext?.role === "locationHr") {
         rows.forEach((item) => {
           const master = context.masterByEmpId.get(norm(item.empId));
-          if (!master || !access.inScope(accessContext, master.emp_id || rowId(master))) {
+          if (master && !access.inScope(accessContext, master.emp_id || rowId(master))) {
             item.status = "error";
-            item.errors.push("Location HR can import only employees already assigned to its location.");
+            item.errors.push("Location HR can import only employees in its assigned location.");
           }
         });
       }
