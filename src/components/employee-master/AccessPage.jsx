@@ -600,7 +600,7 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, delegationHelper, users
                 <td><RoleBadge M={M} roleKey={er.role} /></td>
                 <td style={{ fontSize: 12 }}>{er.from}</td>
                 <td style={{ fontSize: 12 }}>{t.txt}{t.extra && t.extra.length ? " · + " + t.extra.join(", ") : ""}</td>
-                <td onClick={(e) => e.stopPropagation()}>{String(p.catalystRole || "").trim().toLowerCase() === "location hr" ? <LocationMasterControl value={p.assignedLocation || ""} onChange={(location) => onAssignLocation(p.email, location)} showAllLocations={false} allowEmpty ariaLabel={"Assigned location for " + p.email} /> : "—"}{assigningEmail === p.email && <span className="note">Saving…</span>}</td>
+                <td onClick={(e) => e.stopPropagation()}>{String(p.catalystRole || "").trim().toLowerCase() === "location hr" ? <><LocationMasterControl value={p.assignedLocation || ""} onChange={(location) => onAssignLocation(p.email, location)} showAllLocations={false} allowEmpty ariaLabel={"Assigned location for " + p.email} /><button type="button" className="btn sm" disabled={!p.assignedLocation || Boolean(assigningEmail)} onClick={() => onAssignLocation(p.email, "")}>Unassign</button></> : "—"}{assigningEmail === p.email && <span className="note">Saving…</span>}</td>
                 <td>{n || ""}</td>
                 <td>{fl.map((x) => <span key={x[0]}><Flag f={x} /> </span>)}</td>
               </tr>
@@ -1510,15 +1510,15 @@ export default function AccessPage() {
           {isLocationHr && <div className="pend"><span className={"cnt" + (nPending ? "" : " z")}>{nPending ? nPending + " pending change(s)" : "No pending changes"}</span><input ref={reasonRef} placeholder="Reason for the change (saved in the audit trail)" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} /><button type="button" className="btn" onClick={discard} disabled={applying}>Discard</button><button type="button" className="btn p" onClick={doApply} disabled={!nPending || applying}>{applying ? "Applying…" : "Apply"}</button></div>}
         </div>
 
-        <SidePanel
+        {!isLocationHr && <SidePanel
           M={M} sel={sel} onPick={onPick} onClear={onClearSel} onTab={onTab} onToggleRemove={onToggleRemove}
           onNewOv={(team, empId) => setModal({ type: "ov", teamOnly: team, empId: empId || sel })}
           qcProps={{ qc, setQc, shown: qcShown, setShown: setQcShown }}
-        />
+        />}
       </div>
 
-      {modal?.type === "ov" && <OverrideModal M={M} empId={modal.empId} teamOnly={modal.teamOnly} today={today} onSave={saveOv} onClose={() => setModal(null)} />}
-      {modal?.type === "role" && <RoleModal M={M} onSave={saveRole} onClose={() => setModal(null)} />}
+      {!isLocationHr && modal?.type === "ov" && <OverrideModal M={M} empId={modal.empId} teamOnly={modal.teamOnly} today={today} onSave={saveOv} onClose={() => setModal(null)} />}
+      {!isLocationHr && modal?.type === "role" && <RoleModal M={M} onSave={saveRole} onClose={() => setModal(null)} />}
     </div>
   );
 }
