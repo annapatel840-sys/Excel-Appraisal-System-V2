@@ -438,7 +438,7 @@ function isHRUser(user) {
     .trim()
     .toLowerCase();
 
-  return role === "hr";
+  return role === "hr" || role === "global hr";
 }
 
 /* ============================================================
