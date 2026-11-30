@@ -231,6 +231,7 @@ function normalizeCycle(row) {
   return {
     id: rowId(row),
     name: String(row.cycle_name || "").trim(),
+    location: String(row.location || row.location_name || "").trim(),
     status: key === "active" ? "Active" : key === "closed" ? "Closed" : key === "upcoming" ? "Upcoming" : rawStatus,
     archived: isTruthy(row.archived),
     effective: String(row.effective_date || row.start_date || "").slice(0, 10),
@@ -264,7 +265,7 @@ async function assertLocationCycle(tables, a, cycle) {
   if (a?.role !== "locationHr") return;
   const assigned = String(a.scope?.location || "").trim();
   if (!assigned) throw new access.HttpError(403, "No location is assigned to your Location HR account.");
-  const locations = await getAllRows(tables.locations);
+  const locations = tables._locationRows || (tables._locationRows = await getAllRows(tables.locations));
   const key = (raw) => String(raw || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
   const aliases = (raw) => {
     const wanted = key(raw);
