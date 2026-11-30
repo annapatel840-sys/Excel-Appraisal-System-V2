@@ -8345,7 +8345,7 @@ async function routeRequest(req, res, identity, resource, a) {
       masterRows: _masterRows,
       payrollRows: _payrollRows,
       ...result
-    } = await validateUpload(tables, body);
+    } = await validateUpload(tables, body, a);
     return sendJson(res, 200, { success: true, data: result });
   }
 
