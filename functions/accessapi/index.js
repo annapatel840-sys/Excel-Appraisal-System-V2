@@ -2910,4 +2910,56 @@ app.post(
   ),
 );
 
+/* Global HR assigns system locations to Catalyst Location HR users.
+   employee_id is a lookup to Employee_Master and must contain that row's ROWID. */
+app.post(
+  "/location-hr/assignment",
+  asyncRoute(async (req, res) => {
+    const ap = apps(req);
+    const me = await requireHR(ap);
+    const body = req.body || {};
+    const email = String(body.email || "").trim().toLowerCase();
+    const location = String(body.location || "").trim();
+    if (!email || email.length > 254)
+      throw new HttpError(422, "Choose a Location HR user.");
+    const users = await catalystUsers(ap.admin);
+    const catalystUser = (users || []).find((u) => String(u.email || "").toLowerCase() === email);
+    if (!catalystUser || String(catalystUser.role || "").trim().toLowerCase() !== "location hr")
+      throw new HttpError(403, "Only Catalyst users with the Location HR role can be assigned.");
+    const masters = await selectAll(ap.admin.zcql(), SETTINGS.employeeMaster.table);
+    const employee = masters.find((row) => String(row[SETTINGS.employeeMaster.email] || "").trim().toLowerCase() === email);
+    const employeeRowId = String(employee && (employee.ROWID || employee.rowid) || "").trim();
+    if (!employeeRowId)
+      throw new HttpError(422, "This Location HR login must match an Employee Master record before a location can be assigned.");
+    const table = ap.admin.datastore().table("74008000000568347");
+    const rows = await selectAll(ap.admin.zcql(), "Location_HR_Details");
+    const existing = rows.find((row) => {
+      const value = row.employee_id;
+      const rowId = value && typeof value === "object"
+        ? (value.ROWID || value.rowid || value.id || value.value)
+        : value;
+      return String(rowId || "").trim() === employeeRowId;
+    });
+    if (!location) {
+      if (existing && existing.ROWID) await table.deleteRow(existing.ROWID);
+      await A.bumpVersion(ap.admin, me.user.email, "Location HR assignment removed");
+      send(res, { email, location: "" });
+      return;
+    }
+    const record = {
+      employee_id: employeeRowId,
+      assigned_location: location,
+      assigned_by: me.user.email || "",
+      updated_at: nowDT(),
+    };
+    if (existing && existing.ROWID) {
+      await table.updateRow(Object.assign({ ROWID: existing.ROWID }, record));
+    } else {
+      await table.insertRow(record);
+    }
+    await A.bumpVersion(ap.admin, me.user.email, "Location HR assigned to " + location);
+    send(res, { email, location });
+  }),
+);
+
 module.exports = app;
