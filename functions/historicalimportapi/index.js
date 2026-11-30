@@ -876,7 +876,11 @@ module.exports = async function historicalImportApi(req, res) {
       return sendJson(res, 200, { success: true, data: { cycleId: cycle.id, cycleName: cycle.name, summary: summarize(safeRows), rows: safeRows } });
     }
     if (resource === "commit" && method === "POST") {
-      return sendJson(res, 200, { success: true, data: await commitChunk(tables, await readBody(req), actor, accessContext) });
+      const result = await commitChunk(tables, await readBody(req), actor, accessContext);
+      if (result.createdEmployees > 0) {
+        await access.bumpVersion(catalyst.initialize(req, { scope: "admin" }), accessContext?.user?.email || "", "Historical Import added Employee Master records");
+      }
+      return sendJson(res, 200, { success: true, data: result });
     }
     if (resource === "undo" && method === "POST") {
       return sendJson(res, 200, { success: true, data: await undoBatch(tables, await readBody(req), actor, accessContext) });
