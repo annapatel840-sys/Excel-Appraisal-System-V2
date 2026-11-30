@@ -43,7 +43,10 @@ export function LocationSwitcher({ isVertical }) {
           <>
             <span className="app-header-location-trigger" aria-label="Assigned location">{assignedLocation}</span>
             <select
-              className="app-header-location-trigger"
+              className={cn(
+                "app-header-location-trigger h-7 rounded-md border border-white/30 bg-white px-2 text-[11px] font-medium text-[#102a43] outline-none focus:ring-2 focus:ring-white/40",
+                isVertical ? "w-full" : "min-w-[120px]",
+              )}
               aria-label="Cycle type"
               value={selectedCycleType}
               onChange={(event) => setSelectedCycleType(event.target.value)}
