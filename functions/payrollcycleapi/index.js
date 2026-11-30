@@ -8029,7 +8029,15 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "locations" && req.method === "GET") {
     const rows = await getAllRows(tables.locations);
-    const locations = rows
+    let locationRows = rows;
+    if (a?.role === "locationHr") {
+      const assignedAliases = locationAliases(a.scope?.location || "", rows);
+      locationRows = rows.filter((row) => {
+        const aliases = locationAliases(row.location_name || row.location_code || row.ROWID || row.rowid, rows);
+        return [...assignedAliases].some((alias) => aliases.has(alias));
+      });
+    }
+    const locations = locationRows
       .map((row) => ({
         id: String(row.ROWID || row.rowid || row.id || ""),
         location_name: String(row.location_name || "").trim(),
@@ -8229,7 +8237,20 @@ async function routeRequest(req, res, identity, resource, a) {
     );
     const cycles = cycleRowsForAudit.map(normalizeCycle);
     const cycleById = new Map(cycles.map((cycle) => [cycle.id, cycle]));
-    const entries = auditRows
+    const scopedAuditRows = a?.role === "locationHr"
+      ? auditRows.filter((row) => {
+          if (row.source === "cycle") {
+            const cycle = cycleById.get(String(row.batch_id || ""));
+            if (!cycle) return false;
+            const locationRows = cycleRowsForAudit.length ? await getAllRows(tables.locations) : [];
+            const assignedAliases = locationAliases(a.scope?.location || "", locationRows);
+            const cycleAliases = locationAliases(cycle.location || "", locationRows);
+            return [...assignedAliases].some((alias) => cycleAliases.has(alias));
+          }
+          return Boolean(row.emp_id && access.inScope(a, row.emp_id));
+        })
+      : auditRows;
+    const entries = scopedAuditRows
       .map((row) => {
         const details = auditDetails(row);
         const cycle = cycleById.get(String(row.batch_id || ""));
@@ -8258,8 +8279,17 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "history" && req.method === "GET") {
     const auditRows = await getAllRows(tables.audit);
-    const batches = auditRows
-      .filter((row) => row.source === "payroll_upload")
+    const scopedAuditRows = a?.role === "locationHr"
+      ? (() => {
+          return auditRows;
+        })()
+      : auditRows;
+    const batchRowsForScope = a?.role === "locationHr" ? await getAllRows(tables.payroll) : [];
+    const batches = scopedAuditRows
+      .filter((row) => row.source === "payroll_upload" && (
+        a?.role !== "locationHr" ||
+        batchRowsForScope.some((payrollRow) => String(payrollRow.source_batch || "") === String(row.batch_id || "") && access.inScope(a, payrollRow.emp_id || payrollRow.employee_id || payrollRow.ROWID || payrollRow.rowid))
+      ))
       .map((row) => {
         const details = auditDetails(row);
         return {
