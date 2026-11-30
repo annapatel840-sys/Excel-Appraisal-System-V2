@@ -4879,6 +4879,7 @@ async function getEmployees(req, res) {
   const locationScopedEmployees =
     locationValue && !["all", "all locations"].includes(locationValue)
       ? scopedEmployees.filter(function (employee) {
+          if (a?.role === "locationHr") return access.inScope(a, employee);
           return (
             String(employee.location || employee.work_location || "")
               .trim()
