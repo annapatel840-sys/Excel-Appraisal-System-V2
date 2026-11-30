@@ -247,7 +247,8 @@ const okDesg = (d) => text(d) !== "" && text(d) !== "—";
    ctx.historyOf(empId) -> history records (or null while not read yet)
    ctx.regCycles        earlier regular cycles, newest first: { key, name, when }
    ctx.excCycles        recent Exceptional cycles: { key }
-   ctx.cmPct            Map(comp manager -> budget % of base pay)                          */
+   ctx.cmPct            Map(comp manager -> budget % of base pay)
+   ctx.currentKey       key of the current appraisal cycle (cycleKeyOf)                    */
 export const buildPeople = (rows, ctx) =>
   rows.map((r) => {
     const b = base(r);
@@ -277,6 +278,18 @@ export const buildPeople = (rows, ctx) =>
     };
     p.yoe = p.tot;
     p.bp = ctx.cmPct ? ctx.cmPct.get(p.cm) ?? null : null;
+    // Past hike %: the hike in the person's OWN last appraisal cycle (the Appraisal Sheet's
+    // "Prev. Appraisal Cycle"). Same as the current cycle = a new joiner, so 0. null = not known.
+    p.lastHk = null;
+    const prevKey = cycleKeyOf(text(r.prevAppraisalCycle));
+    if (prevKey) {
+      if (ctx.currentKey && prevKey === ctx.currentKey) p.lastHk = 0;
+      else if (hist) {
+        const rec = findRecord(hist, prevKey);
+        const v = rec ? recordHikePct(rec) : null;
+        if (rec) p.lastHk = finite(v) ? v : 0;
+      }
+    }
     if (hist) {
       // The person's regular cycles, newest first, to read designation changes.
       const recs = (ctx.regCycles || []).map((c) => findRecord(hist, c.key));
@@ -430,7 +443,7 @@ export const ckHike = (cfg, S, roleId, defaults) => {
       tk,
       bad: null,
       key,
-      past: pv ? pv.hk : null,
+      past: p.lastHk,
       peer: ps && ps.n >= H.pe.min ? ps.m : null,
     });
   });

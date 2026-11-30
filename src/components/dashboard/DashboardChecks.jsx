@@ -780,7 +780,7 @@ export function DashboardChecks({ exportRef }) {
     return recent.length ? recent : exc.filter((c) => !c.when).slice(0, 2);
   }, [compareCycles, currentKey]);
 
-  const needHist = !!(cfg.on.promo || (cfg.on.none && cfg.red) || (cfg.on.hike && cfg.hk.paOn && cfg.hk.past !== "") || (cfg.on.bonus && cfg.types.ex));
+  const needHist = !!(cfg.on.promo || (cfg.on.none && cfg.red) || cfg.on.hike || (cfg.on.bonus && cfg.types.ex));
   const prev = usePreviousCycleData(rows, needHist);
 
   const cmPct = useMemo(() => {
@@ -802,9 +802,9 @@ export function DashboardChecks({ exportRef }) {
   }, [rows, budgetCtx]);
 
   const people = useMemo(
-    () => buildPeople(rows, { historyOf: prev.historyOf, regCycles, excCycles, cmPct }),
+    () => buildPeople(rows, { historyOf: prev.historyOf, regCycles, excCycles, cmPct, currentKey }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, regCycles, excCycles, cmPct, prev.progress.done, needHist],
+    [rows, regCycles, excCycles, cmPct, currentKey, prev.progress.done, needHist],
   );
   // Org and Tech-ED guideline %: the % set in Budget Master / Budget Distribution, else the
   // allocation as a % of the base pay of the people it covers.
