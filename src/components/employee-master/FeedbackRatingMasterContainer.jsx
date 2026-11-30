@@ -10,11 +10,15 @@ export function FeedbackRatingMasterContainer() {
   const [state, setState] = useState({ cycles: [], rows: [], batches: [], loading: true, error: "" });
   const signedInUser = useCatalystUser();
   const access = useAccess();
+  const isLocationHr =
+    access.role === "locationHr" ||
+    String(signedInUser?.role || signedInUser?.role_details?.role_name || "")
+      .trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "locationhr";
   const snapshotScope =
     String(signedInUser?.email || signedInUser?.id || signedInUser?.user_id || "anonymous").trim().toLowerCase() +
     "::" +
-    (access.role === "locationHr"
-      ? String(access.scope?.location || access.assignedLocation || "unassigned").trim().toLowerCase()
+    (isLocationHr
+      ? String(access.scope?.location || access.assignedLocation || "Location HR").trim().toLowerCase()
       : "all-locations");
   const feedbackSnapshotKey = masterSnapshotKey(snapshotScope, "feedback");
 
