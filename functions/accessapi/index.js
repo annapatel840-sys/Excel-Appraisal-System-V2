@@ -2955,8 +2955,18 @@ app.post(
       return String(rowId || "").trim() === employeeRowId;
     }).sort((left, right) => Number(right.ROWID || right.rowid || 0) - Number(left.ROWID || left.rowid || 0));
     const existing = matchingAssignments[0] || null;
+    const previousLocation = String(existing && existing.assigned_location || "").trim();
+    const writeAssignmentAudit = async (nextLocation) => {
+      await ap.admin.datastore().table(T.log).insertRow({
+        changed_at: nowDT(), changed_by: me.user.email || "", kind: "locationHrAssignment",
+        target: email, role: "Location HR", old_value: previousLocation, new_value: nextLocation,
+        reason: nextLocation ? "Global HR assigned Location HR location" : "Global HR removed Location HR location",
+        batch_id: "LHR" + Date.now(),
+      });
+    };
     if (!location) {
       for (const row of matchingAssignments) if (row.ROWID || row.rowid) await table.deleteRow(row.ROWID || row.rowid);
+      await writeAssignmentAudit("");
       await A.bumpVersion(ap.admin, me.user.email, "Location HR assignment removed");
       send(res, { email, location: "" });
       return;
@@ -2974,6 +2984,7 @@ app.post(
     } else {
       await table.insertRow(record);
     }
+    await writeAssignmentAudit(location);
     await A.bumpVersion(ap.admin, me.user.email, "Location HR assigned to " + location);
     send(res, { email, location });
   }),
