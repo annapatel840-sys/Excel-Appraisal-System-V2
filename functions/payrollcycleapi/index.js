@@ -8462,14 +8462,17 @@ async function routeRequest(req, res, identity, resource, a) {
       ? rows.filter((row) => {
           if (!access.inScope(a, row)) return false;
           if (a?.role !== "locationHr") return true;
-          const cycleRef = String(row.appraisal_cycle_id || row.cycle_id || row.appraisal_cycle_name || row.appraisal_year || "").trim();
-          const cycle = cycleById.get(cycleRef) || cycleById.get(cycleRef.toLowerCase()) || cycleByName.get(cycleRef.toLowerCase());
-          if (!cycle) return false;
-          const cycleLocation = String(cycle.location || "").trim();
-          if (!cycleLocation || ["all", "all locations"].includes(cycleLocation.toLowerCase())) return true;
+          // Always scope by the employee's Employee_Master location. Cycle
+          // location alone is insufficient because All Locations cycles contain
+          // employees from every country.
+          const employeeRef = row.emp_id && typeof row.emp_id === "object"
+            ? String(row.emp_id.ROWID ?? row.emp_id.rowid ?? row.emp_id.id ?? row.emp_id.value ?? "")
+            : String(row.emp_id || "").trim();
+          const employee = employeeById.get(employeeRef.toLowerCase());
+          if (!employee) return false;
           const assignedAliases = locationAliases(a.scope?.location || "", locationRows);
-          const cycleAliases = locationAliases(cycleLocation, locationRows);
-          return [...assignedAliases].some((alias) => cycleAliases.has(alias));
+          const employeeAliases = locationAliases(rawEmployeeLocation(employee), locationRows);
+          return [...assignedAliases].some((alias) => employeeAliases.has(alias));
         })
       : assignedEmpIds
         ? rows.filter((row) =>
