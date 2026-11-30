@@ -671,7 +671,7 @@ function baseRoleOf(roles, person, catalystRole, deleg) {
 }
 function accessOf(C, roles, m, person, roleKey, ovs) {
   const mine = ovs.filter(live);
-  const ro = mine.find((o) => o.type === 'role' && roles.some((r) => r.key === o.value && !r.retired));
+  const ro = roleKey === 'locationHr' ? null : mine.find((o) => o.type === 'role' && roles.some((r) => r.key === o.value && !r.retired));
   const role = ro ? ro.value : roleKey;
   // Location HR inherits Global HR's operational permissions. Its role identity
   // remains locationHr so every API continues to enforce the assigned-location scope.
@@ -825,7 +825,7 @@ async function get(cat, opts, context) {
     assignedLocation = String(assignment && assignment[SETTINGS.locationHr.location] || '').trim();
     if (!assignedLocation) throw fail(403, 'No location is assigned to your Location HR account. Contact Global HR.');
   }
-  const a = accessOf(base.C, base.roles, base.m, person, b.role, isLocationHr ? [] : ovs);
+  const a = accessOf(base.C, base.roles, base.m, person, b.role, ovs);
   if (!a.role) throw fail(403, 'You have no access to the Compensation tool. Please contact HR.');
   const ro = base.roles.find((r) => r.key === a.role);
   const requestedCycleId = String(context?.cycleId || context?.cycle_id || "").trim();
