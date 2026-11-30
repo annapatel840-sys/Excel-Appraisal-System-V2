@@ -4354,9 +4354,14 @@ async function generateAppraisalSheet(
         isBeforeCurrentCycle(candidateCycle) ||
         (isNewJoinerCycle(candidateCycle) && sourceYear === currentYear)) &&
       !isCancelledPayrollCycle(candidateCycle);
+    // Any earlier-year Exceptional cycle, not only last year's: an
+    // Exceptional raise two years back can still be the employee's latest
+    // finalized base pay (for example Exceptional 2027 -> Annual 2029 when
+    // the employee had no 2028 cycle).
     const priorExceptional =
       cycleTypeOf(candidateCycle.name) === "Exceptional" &&
-      Number(sourceYear) === Number(currentYear) - 1 &&
+      Number(sourceYear) > 0 &&
+      Number(sourceYear) < Number(currentYear) &&
       !isCancelledPayrollCycle(candidateCycle);
     const sameYearNewJoiner =
       isNewJoinerCycle(candidateCycle) &&
@@ -4457,17 +4462,47 @@ async function generateAppraisalSheet(
     const earlierNewJoiner = candidates
       .filter((item) => item.earlierNewJoiner)
       .sort(compareNewest)[0];
+    // Non-Exceptional cycles: the employee's most recently finalized earlier
+    // cycle wins, whatever its type (Annual, Exceptional, New Joiner). Order by
+    // the cycle-name year, then by when the cycle was last changed (an
+    // archived cycle's last change is its Archive), then effective date, then
+    // the payroll row time. Using the name year first keeps a later Historical
+    // Import of an old cycle from looking "newest".
+    const finalizedOrder = (a, b) => {
+      const ay = Number(cycleYear(a.cycle)) || 0;
+      const by = Number(cycleYear(b.cycle)) || 0;
+      return (
+        by - ay ||
+        String(b.cycle.changedAt || "").localeCompare(
+          String(a.cycle.changedAt || ""),
+        ) ||
+        String(b.cycle.effective || b.cycle.end || b.cycle.start || "").localeCompare(
+          String(a.cycle.effective || a.cycle.end || a.cycle.start || ""),
+        ) ||
+        b.rowTime.localeCompare(a.rowTime, undefined, { numeric: true })
+      );
+    };
+    const priorHistory = [
+      previousExceptional,
+      previousAnnual,
+      newJoiner,
+      olderAnnual,
+      earlierNewJoiner,
+      ...candidates.filter((item) => item.priorExceptional),
+    ]
+      .filter(Boolean)
+      .filter((item, index, list) => list.indexOf(item) === index)
+      .sort(finalizedOrder);
+    // A same-name shared (global) cycle upload keeps its place ahead of older
+    // Annual / New Joiner history, but a later Exceptional raise still wins,
+    // as before.
+    const latestIsExceptional =
+      priorHistory[0] && priorHistory[0].priorExceptional;
     const orderedSources = exceptionalCycle
       ? [sharedSource, exceptionalHistory, currentCyclePayroll]
-      : [
-          previousExceptional,
-          sharedSource,
-          previousAnnual,
-          newJoiner,
-          olderAnnual,
-          earlierNewJoiner,
-          currentCyclePayroll,
-        ];
+      : latestIsExceptional
+        ? [priorHistory[0], sharedSource, ...priorHistory, currentCyclePayroll]
+        : [sharedSource, ...priorHistory, currentCyclePayroll];
     // A higher-priority row that has no usable New Base Pay (for example a
     // placeholder row in another cycle) must not hide a valid row further down
     // the order, such as the employee's New Joiner payroll. Keep the original
