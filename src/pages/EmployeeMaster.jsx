@@ -616,8 +616,13 @@ import { useBudget } from "@/lib/budget-store";
 //   // UI gating only (the backend enforces authorization). Roster/status and
 //   // eligibility writes are for HR and App Administrator; others read only.
 //   const access = useAccess();
-//   const isRoleHR = ["hr", "globalhr", "locationhr", "appadministrator"].includes(role);
-  const isGlobalHR = ["hr", "globalhr", "appadministrator"].includes(role);
+//   const isRoleHR =
+    ["hr", "globalhr", "locationhr", "appadministrator"].includes(role) ||
+    access.role === "hr" ||
+    access.role === "locationHr";
+  const isGlobalHR =
+    ["hr", "globalhr", "appadministrator"].includes(role) ||
+    access.role === "hr";
 //   // With access rules (/me ok) a 'view' level makes the screen read-only.
 //   const canEditEmployees =
 //     isRoleHR && access.canScreen("employeeMaster", "edit");
@@ -626,7 +631,9 @@ import { useBudget } from "@/lib/budget-store";
 //   // rules, "view" makes the screen read-only; without them HR edits.
 //   const canEditScreen = (key) =>
 //     access.ok ? access.canScreen(key, "edit") : isRoleHR;
-//   const canUploadPayroll = ["hr", "globalhr", "locationhr", "compmanager"].includes(role);
+//   const canUploadPayroll =
+    ["hr", "globalhr", "locationhr", "compmanager"].includes(role) ||
+    access.role === "locationHr";
 //   // Mirrors payrollcycleapi canAccessPayroll (HR, Comp. Manager, Tech-Ed).
 //   const canViewPayroll = canUploadPayroll || isTechEd;
 //   // Which HR Operations tabs to show: access rules when /me answered,
