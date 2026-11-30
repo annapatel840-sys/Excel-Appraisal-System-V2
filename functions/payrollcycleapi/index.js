@@ -5434,7 +5434,7 @@ function mapPayroll(
   };
 }
 
-async function validateUpload(tables, body) {
+async function validateUpload(tables, body, accessContext = null) {
   const selectedCycleId = String(body.cycleId || "").trim();
   const sourceBatch = String(body.batchId || "").trim();
   const sourceFile = String(body.fileName || "");
@@ -5549,6 +5549,12 @@ async function validateUpload(tables, body) {
     }
 
     const master = masterByEmpId.get(empId.toLowerCase());
+    if (accessContext?.role === "locationHr") {
+      const assignedLocation = String(accessContext.scope?.location || "").trim().toLowerCase();
+      if (!master || !access.inScope(accessContext, empId)) errors.push("Employee is outside your assigned location.");
+      if (!rowCycle || !assignedLocation || String(rowCycle.location || "").trim().toLowerCase() !== assignedLocation)
+        errors.push("Payroll can be uploaded only into an appraisal cycle for your assigned location.");
+    }
     const masterRowId = String(master?.ROWID ?? master?.rowid ?? "").trim();
     const key = `${masterRowId || empId.toLowerCase()}|${rowCycle?.id || ""}`;
     if (seen.has(key))
@@ -7457,7 +7463,7 @@ async function handleBulkState(req, res, identity, tables) {
 async function routeRequest(req, res, identity, resource, a) {
   const writeDeadline = Date.now() + WRITE_TIME_LIMIT_MS;
   const enforced = Boolean(a && a.enforced);
-  if (a?.role === "locationHr" && ((resource === "locations" && req.method === "POST") || resource.startsWith("cycles/") || resource === "generate-sheet" || resource === "sheet-status"))
+  if (a?.role === "locationHr" && ((resource === "locations" && req.method === "POST") || resource.startsWith("cycles/") || resource === "generate-sheet" || resource === "sheet-status" || resource === "undo" || resource === "import"))
     throw new access.HttpError(403, "This operation is reserved for Global HR.");
   access.guard(a, () => requirePayrollAccess(a, resource, req.method));
 
@@ -8350,7 +8356,7 @@ async function routeRequest(req, res, identity, resource, a) {
       if (body.location && String(body.location).trim().toLowerCase() !== assigned.toLowerCase()) throw new access.HttpError(403, "You can upload payroll only for your assigned location.");
       body.location = assigned;
     }
-    const result = await validateUpload(tables, body);
+    const result = await validateUpload(tables, body, a);
     const batchId = String(body.batchId || "").trim();
     // Commit is intentionally retry-safe. If the browser retries the same batch
     // after a timeout, update/insert the same Employee + Cycle rows instead of
