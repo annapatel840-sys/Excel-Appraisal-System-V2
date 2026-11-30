@@ -5296,6 +5296,8 @@ module.exports = async function (req, res) {
       const requestedEmployeeIds = Array.isArray(body.employee_ids)
         ? body.employee_ids.map((id) => referenceText(id)).filter(Boolean)
         : [];
+      if (a?.role === "locationHr" && requestedEmployeeIds.some((employeeId) => !access.inScope(a, employeeId)))
+        throw new access.HttpError(403, "Budget transfers may include only employees in your assigned location.");
       if (
         !techEdId ||
         !sourceId ||
@@ -5570,14 +5572,16 @@ module.exports = async function (req, res) {
           (cycleOfSheet(row) === activeCycleIdForWrite ||
             cycleOfSheet(row).toLowerCase() === activeCycleNameForWrite) &&
           ownerKey(techOfSheet(row)) === ownerKey(techEdId) &&
-          ownerKey(compOfSheet(row)) === sourceKey,
+          ownerKey(compOfSheet(row)) === sourceKey &&
+          (a?.role !== "locationHr" || access.inScope(a, employeeIdOfSheet(row))),
       );
       const destinationTeamRows = sheetRows.filter(
         (row) =>
           (cycleOfSheet(row) === activeCycleIdForWrite ||
             cycleOfSheet(row).toLowerCase() === activeCycleNameForWrite) &&
           ownerKey(techOfSheet(row)) === ownerKey(techEdId) &&
-          ownerKey(compOfSheet(row)) === destinationKey,
+          ownerKey(compOfSheet(row)) === destinationKey &&
+          (a?.role !== "locationHr" || access.inScope(a, employeeIdOfSheet(row))),
       );
       // The browser roster may submit Employee_Master IDs, Catalyst ROWIDs,
       // or display labels. Match every stable identity for each Appraisal Sheet
