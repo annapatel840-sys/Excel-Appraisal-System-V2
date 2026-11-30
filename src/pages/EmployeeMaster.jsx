@@ -3990,7 +3990,8 @@ export function EmployeeMaster() {
   // UI gating only (the backend enforces authorization). Roster/status and
   // eligibility writes are for HR and App Administrator; others read only.
   const access = useAccess();
-  const isRoleHR = role === "hr" || role === "appadministrator";
+  const isRoleHR = ["hr", "globalhr", "locationhr", "appadministrator"].includes(role);
+  const isGlobalHR = ["hr", "globalhr", "appadministrator"].includes(role);
   // With access rules (/me ok) a 'view' level makes the screen read-only.
   const canEditEmployees =
     isRoleHR && access.canScreen("employeeMaster", "edit");
@@ -3999,7 +4000,7 @@ export function EmployeeMaster() {
   // rules, "view" makes the screen read-only; without them HR edits.
   const canEditScreen = (key) =>
     access.ok ? access.canScreen(key, "edit") : isRoleHR;
-  const canUploadPayroll = role === "hr" || role === "compmanager";
+  const canUploadPayroll = ["hr", "globalhr", "locationhr", "compmanager"].includes(role);
   // Mirrors payrollcycleapi canAccessPayroll (HR, Comp. Manager, Tech-Ed).
   const canViewPayroll = canUploadPayroll || isTechEd;
   // Which HR Operations tabs to show: access rules when /me answered,
@@ -4025,14 +4026,14 @@ export function EmployeeMaster() {
       if (tab === "payroll-upload") return access.canScreen("payroll", "edit");
       return access.canScreen(HR_TAB_SCREENS[tab] || "employeeMaster");
     }
-    if (tab === "location-master") return isRoleHR;
+    if (tab === "location-master") return isGlobalHR;
     // Without a loaded access matrix, Tech-Ed must still see only Delegation
     // inside Employee Master—not the roster or eligibility tabs.
     if (isTechEd) return tab === "delegation";
     if (tab === "roster" || tab === "eligibility") return true;
     if (tab === "payroll-data") return canViewPayroll;
     if (tab === "payroll-upload") return canUploadPayroll;
-    if (tab === "access") return isRoleHR;
+    if (tab === "access") return isGlobalHR;
     return !isTechEd;
   };
   const [allEmployees, setAllEmployees] = useState([]);
