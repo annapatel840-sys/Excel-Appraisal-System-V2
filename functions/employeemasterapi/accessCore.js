@@ -520,6 +520,12 @@ async function loadDelegation(zcql, cycleIds) {
       r.location_code,
       r.emp_location,
       r.system_location,
+      r.location_id,
+      r.work_location_id,
+      r.system_location_id,
+      r.emp_location_id,
+      r.locationId,
+      r.workLocationId,
       r.workLocation,
     ].map(lookupText).filter(Boolean);
     const locationKeys = new Set();
@@ -534,6 +540,7 @@ async function loadDelegation(zcql, cycleIds) {
         const aliases = [
           item.ROWID, item.rowid, item.location_name, item.location_code,
           item.name, item.code, item.location,
+          item.location_id, item.locationId,
         ].map(norm).filter(Boolean);
         if (aliases.some((alias) => candidates.has(alias))) {
           aliases.forEach((alias) => locationKeys.add(alias));
