@@ -33,7 +33,7 @@ const FIELD_SCREEN_OPTIONS = [
   ["appraisalSheet", "Appraisal Sheet"], ["detailScreen", "Detailed Screen"], ["bulkEdit", "Bulk Edit"],
   ["employeeMaster", "Employee Master"], ["cycleMaster", "Appraisal Cycle Master"], ["locationMaster", "Location Master"],
   ["budgetMaster", "Budget Master"], ["payrollMaster", "Payroll Master"], ["feedbackRating", "Feedback & Rating Master"],
-  ["designationMaster", "Designation Master"], ["eligibility", "Eligibility List"], ["payrollUpload", "Upload"],
+  ["Designation Master"], ["eligibility", "Eligibility List"], ["payrollUpload", "Upload"],
   ["Historical Import"], ["teamChanges", "Team Changes"],
   ["budgetDistribution", "Budget Distribution"], ["delegation", "Delegation"], ["letters", "Letters"],
 ];
