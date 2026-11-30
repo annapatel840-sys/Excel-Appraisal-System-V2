@@ -2943,6 +2943,8 @@ app.post(
     }
     if (!employeeRowId)
       throw new HttpError(422, "This Location HR login must match an Employee Master record before a location can be assigned.");
+    if (String(employee[SETTINGS.employeeMaster.status] || "").trim().toLowerCase() !== String(SETTINGS.employeeMaster.activeValue || "Active").trim().toLowerCase())
+      throw new HttpError(422, "Only an active Employee Master user can be assigned as Location HR.");
     const table = ap.admin.datastore().table("74008000000568347");
     const rows = await selectAll(ap.admin.zcql(), "Location_HR_Details");
     const matchingAssignments = rows.filter((row) => {
