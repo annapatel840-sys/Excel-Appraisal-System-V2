@@ -731,7 +731,7 @@ async function handle(req, res) {
               return { ...cycle, location: assignedLocation };
             });
           } else {
-            cycleIds = allowedCycles;
+            cycleIds = allowedLocationCycles;
           }
         }
         return sendJson(res, 200, { success: true, data: await lettersState.loadState(adminApp, cycleIds) });
@@ -775,7 +775,7 @@ async function handle(req, res) {
       if (isLocationHr) {
         const recipients = await readAll(adminApp, "Employee_Master");
         const recipient = recipients.find((row) => text(row.email_id || row.email).toLowerCase() === text(payload.to).toLowerCase());
-        if (!recipient || !require("./accessCore").inScope({ scope }, recipient.emp_id || recipient.ROWID || recipient.rowid))
+        if (!recipient || !access.inScope({ scope }, recipient.emp_id || recipient.ROWID || recipient.rowid))
           throw fail(403, "You can send Letters only to employees in your assigned location.");
       }
       return sendJson(res, 200, { success: true, data: await sendLetterMail(adminApp, actor, payload) });
