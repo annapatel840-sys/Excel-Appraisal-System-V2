@@ -5956,10 +5956,15 @@ module.exports = async function (req, res) {
       resource === "master" &&
       String(body.appraisal_cycle_id || "").trim()
     ) {
-      if (a.enforced && !Boolean(a.scope && a.scope.all) && !isHR(a.user)) {
-        throw new access.HttpError(403, "Only HR can update Budget Master.");
+      if (
+        a.enforced &&
+        !Boolean(a.scope && a.scope.all) &&
+        !isHR(a.user) &&
+        a.role !== "locationHr"
+      ) {
+        throw new access.HttpError(403, "Only HR or Location HR can update Budget Master.");
       }
-      if (!a.enforced) {
+      if (!a.enforced && a.role !== "locationHr") {
         const currentUser = await app.userManagement().getCurrentUser();
         if (!currentUser || !isHR(currentUser)) {
           return sendJson(res, 403, {
@@ -6017,7 +6022,9 @@ module.exports = async function (req, res) {
           "You can only configure your own Tech-Ed budget.",
         );
       }
-      access.guard(a, () => access.requireAction(a, "changeBudgetConfig"));
+      if (a?.role !== "locationHr") {
+        access.guard(a, () => access.requireAction(a, "changeBudgetConfig"));
+      }
       const existing = (await getAllRows(app, "Budget_Distribution")).find(
         (row) =>
           String(value(row, "appraisal_cycle_id")) === cycleId &&
