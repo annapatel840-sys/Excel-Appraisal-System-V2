@@ -134,7 +134,7 @@ const START_CATALOG = [
   scr('locationMaster', 'Location Master', HRO, true),
   scr('feedbackRatingMaster', 'Feedback & Rating Master', HRO, true),
   scr('designationMaster', 'Designation Master', HRO, true),
-  scr('historicalImport', 'Historical Import', HRO, true),
+  scr('Historical Import', HRO, true),
   scr('letters', 'Letters', HRO, true),
   scr('payroll', 'Payroll Data · Payroll Upload', HRO, true),
   scr('settings', 'Settings', HRO, true),
@@ -660,7 +660,7 @@ function accessOf(C, roles, m, person, roleKey, ovs) {
   C.screens.forEach((s) => {
     if (!role) { screens[s.key] = 'none'; return; }
     if (s.hrOnly) {
-      const locationHrScreens = new Set(['employeeMaster', 'hrDashboard', 'feedbackRatingMaster', 'designationMaster', 'historicalImport', 'letters', 'payroll', 'access']);
+      const locationHrScreens = new Set(['employeeMaster', 'hrDashboard', 'feedbackRatingMaster', 'designationMaster', 'letters', 'payroll', 'access']);
       screens[s.key] = role === 'hr' || (role === 'locationHr' && locationHrScreens.has(s.key)) ? 'edit' : 'none';
       return;
     }
