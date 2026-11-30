@@ -2326,7 +2326,7 @@ async function calculateBudgetBases(
             "location_name",
             "location_code",
           ]);
-        return locationAliases.has(normalizeLocationKey(rawEmployeeLocation));
+        return locationAliases.has(normalizeLocationKey(locationText(rawEmployeeLocation)));
       });
     }
   }
@@ -2375,9 +2375,14 @@ async function calculateBudgetBases(
       "work_location",
       "location_name",
       "location_code",
+      "emp_location",
+      "system_location",
+      "location_id",
+      "work_location_id",
+      "system_location_id",
     ]
       .map((field) =>
-        normalizeLocationKey(firstValue(employeeMasterRow, [field])),
+        normalizeLocationKey(locationText(firstValue(employeeMasterRow, [field]))),
       )
       .filter(Boolean);
     const employeeLocationAliases = new Set(masterLocationValues);
@@ -2660,6 +2665,9 @@ async function calculateBudgetBases(
       "work_location",
       "emp_location",
       "system_location",
+      "location_id",
+      "work_location_id",
+      "system_location_id",
     ].forEach((field) => {
       parityLocationAliases(firstValue(masterRow, [field])).forEach((alias) => aliases.add(alias));
     });
