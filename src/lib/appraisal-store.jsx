@@ -3506,12 +3506,16 @@ export function AppraisalProvider({ children }) {
   const access = useAccess();
   const [selectedLocation] = useSelectedLocation();
   const [selectedCycleType] = useSelectedCycleType();
+  const effectiveLocation =
+    access.role === "locationHr"
+      ? String(access.scope?.location || access.assignedLocation || selectedLocation || "All")
+      : selectedLocation;
   // Set during render (not in an effect) so the Appraisal Sheet, which mounts
   // before this provider's effects run, already reads the right place.
   configureLastEditSync({
     enabled: roleIdOf(authenticatedUser?.role) === "teched",
     getContext: () => ({
-      location: APPRAISAL_LOCATION || String(selectedLocation || ""),
+      location: APPRAISAL_LOCATION || String(effectiveLocation || ""),
       cycle: APPRAISAL_YEAR,
     }),
   });
@@ -3639,7 +3643,7 @@ export function AppraisalProvider({ children }) {
       // The employeesapi roster already includes current-cycle feedback
       // fields. Avoid a second full Feedback_And_Rating API request.
       const viewAs = getViewAsSelected();
-      const roster = await fetchAppraisalRoster({ viewAs, location: selectedLocation, cycleType: selectedCycleType });
+      const roster = await fetchAppraisalRoster({ viewAs, location: effectiveLocation, cycleType: selectedCycleType });
 
       if (requestId !== loadSeqRef.current) {
         return;
@@ -3647,7 +3651,7 @@ export function AppraisalProvider({ children }) {
 
       freshAppliedRef.current = true;
       loadedSnapshotKeyRef.current = snapshotKey(
-        `${rosterCacheScope}::${String(selectedLocation || "All").trim().toLowerCase()}::${selectedCycleType.toLowerCase()}`,
+        `${rosterCacheScope}::${String(effectiveLocation || "All").trim().toLowerCase()}::${selectedCycleType.toLowerCase()}`,
         viewAs,
       );
       showingSavedRef.current = false;
@@ -3656,7 +3660,7 @@ export function AppraisalProvider({ children }) {
       const activeCycle = roster.activeCycle;
       setCycleStatus(String(activeCycle?.status || ""));
       APPRAISAL_CYCLE_ID = String(activeCycle?.id || activeCycle?.ROWID || activeCycle?.rowid || "").trim();
-      APPRAISAL_LOCATION = String(activeCycle?.location || selectedLocation || "").trim();
+      APPRAISAL_LOCATION = String(activeCycle?.location || effectiveLocation || "").trim();
       APPRAISAL_YEAR = String(activeCycle?.name || activeCycle?.cycle_name || activeCycle?.appraisal_year || "").trim();
       if (!activeCycle || !APPRAISAL_YEAR) {
         setCycleStatus("");
@@ -3710,7 +3714,7 @@ export function AppraisalProvider({ children }) {
       }
     }
   // }, [isHRUser, updateRows]);
-  }, [isHRUser, updateRows, viewAsId, rosterCacheScope, selectedLocation, selectedCycleType]);
+  }, [isHRUser, updateRows, viewAsId, rosterCacheScope, effectiveLocation, selectedCycleType]);
 
   /* ==========================================================
   INITIAL EMPLOYEE LOAD
@@ -3729,7 +3733,7 @@ export function AppraisalProvider({ children }) {
   // Show the saved copy while the first roster loads. Same key as the roster
   // request: the signed-in user and the View-as choice it was loaded under.
   const sheetSnapshotKey = snapshotKey(
-    `${rosterCacheScope}::${String(selectedLocation || "All").trim().toLowerCase()}::${selectedCycleType.toLowerCase()}`,
+    `${rosterCacheScope}::${String(effectiveLocation || "All").trim().toLowerCase()}::${selectedCycleType.toLowerCase()}`,
     getViewAsSelected(),
   );
   useEffect(() => {
@@ -4849,15 +4853,15 @@ export function AppraisalProvider({ children }) {
   // Tech-ED / Comp Manager logins). The full list stays in rowsRef so saves,
   // imports and audit keep working on the complete data.
   const locationRows = useMemo(
-    () => filterByLocation(rows, selectedLocation),
-    [rows, selectedLocation],
+    () => filterByLocation(rows, effectiveLocation),
+    [rows, effectiveLocation],
   );
 
   const value = useMemo(
     () => ({
       rows: locationRows,
       allRows: rows,
-      selectedLocation,
+      selectedLocation: effectiveLocation,
       cycleStatus,
       readOnlyCycle,
       audit,
@@ -4885,7 +4889,7 @@ export function AppraisalProvider({ children }) {
     [
       locationRows,
       rows,
-      selectedLocation,
+      selectedLocation: effectiveLocation,
       cycleStatus,
       readOnlyCycle,
       audit,
