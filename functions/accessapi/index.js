@@ -1277,12 +1277,13 @@ app.post(
       c = c || {};
       const where = "Change " + (i + 1) + ": ";
       if (isLocationHr) {
-        if (c.kind !== "screen")
-          throw new HttpError(403, where + "Location HR can change only Tech-ED and Comp Manager screen permissions.");
+        if (!["screen", "action", "field"].includes(c.kind))
+          throw new HttpError(403, where + "Location HR can change only role permission settings.");
         if (!["techEd", "compMgr"].includes(String(c.role || "")))
           throw new HttpError(403, where + "Location HR can edit only Tech-ED and Comp Manager permissions.");
-        if (String(c.location || "").trim().toLowerCase() !== String(me.assignedLocation || "").trim().toLowerCase())
-          throw new HttpError(403, where + "You can change permissions only for your assigned location.");
+        if (c.kind === "screen" &&
+          String(c.location || "").trim().toLowerCase() !== String(me.assignedLocation || "").trim().toLowerCase())
+          throw new HttpError(403, where + "You can change screen permissions only for your assigned location.");
       }
       if (c.kind === "roleAdd") {
         const r = c.role || {};
