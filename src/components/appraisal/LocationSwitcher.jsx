@@ -14,6 +14,7 @@ import { cn } from "@/lib/utils";
  */
 export function LocationSwitcher({ isVertical }) {
   const [selectedLocation, setSelectedLocation] = useSelectedLocation();
+  const [selectedCycleType, setSelectedCycleType] = useSelectedCycleType();
   const access = useAccess();
   const isLocationHr = access.role === "locationHr";
   const assignedLocation = String(access.scope?.location || selectedLocation || "").trim();
@@ -23,7 +24,6 @@ export function LocationSwitcher({ isVertical }) {
       setSelectedCycleType(DEFAULT_CYCLE_TYPE);
     }
   }, [isLocationHr, assignedLocation, selectedLocation, setSelectedLocation, setSelectedCycleType]);
-  const [selectedCycleType, setSelectedCycleType] = useSelectedCycleType();
 
   return (
     <div
