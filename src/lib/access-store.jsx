@@ -142,7 +142,7 @@ async function loadMe(cacheId) {
 
 export function AccessProvider({ children }) {
   const user = useCatalystUser();
-  const cacheId = [user?.email || user?.email_id || user?.user_id || "me", user?.role || user?.role_details?.role_name || "", user?.location || ""].map((value) => String(value || "").trim().toLowerCase()).join("|");
+  const cacheId = [user?.email || user?.email_id || user?.user_id || "me", user?.role || "", user?.role_details?.role_name || "", user?.location || ""].map((value) => String(value || "").trim().toLowerCase()).join("|");
   const [state, setState] = useState({ loading: true, me: null, error: "" });
   const [nonce, setNonce] = useState(0);
   const [selectedLocation] = useSelectedLocation();
