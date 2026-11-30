@@ -698,7 +698,7 @@ async function handle(req, res) {
       const view = q.get("view") || "templates";
       if (isLocationHr) {
         const requestedLocation = text(q.get("location"));
-        if (requestedLocation && requestedLocation.toLowerCase() !== assignedLocation.toLowerCase())
+        if (requestedLocation && ![...locationAliases(requestedLocation)].some((alias) => assignedAliases.has(alias)))
           throw fail(403, "You can access only your assigned location: " + assignedLocation + ".");
         q.set("location", assignedLocation);
       }
@@ -760,7 +760,7 @@ async function handle(req, res) {
 
     const payload = await readBody(req);
     if (isLocationHr) {
-      if (payload.location && text(payload.location).toLowerCase() !== assignedLocation.toLowerCase())
+      if (payload.location && ![...locationAliases(payload.location)].some((alias) => assignedAliases.has(alias)))
         throw fail(403, "You can change Letters only for your assigned location.");
       payload.location = assignedLocation;
       if (payload.template && typeof payload.template === "object") payload.template.location = assignedLocation;
