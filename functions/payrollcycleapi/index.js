@@ -1233,7 +1233,7 @@ function roleName(user) {
 }
 
 function isHR(user) {
-  return roleName(user) === "hr";
+  return roleName(user) === "hr" || roleName(user) === "global hr";
 }
 
 function isTechEd(user) {
