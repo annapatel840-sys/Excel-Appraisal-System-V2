@@ -191,7 +191,7 @@ function buildModel(data, pending, today, cycleName, location) {
   // Role of a person: Catalyst role first, then Delegation; then a role override
   function baseRole(p) {
     const catalystRole = String(p.catalystRole || "").trim().toLowerCase();
-    if (catalystRole === "location hr" || catalystRole === "location hr admin") return { role: "locationHr", from: "Catalyst role" };
+    if (catalystRole === "location hr") return { role: "locationHr", from: "Catalyst role" };
     if (catalystRole === "hr" || catalystRole === "global hr") return { role: "hr", from: "Catalyst role" };
     if (p.catalystRole) {
       let r = null;
