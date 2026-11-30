@@ -422,7 +422,7 @@ function ScreensTab({ M, pending, location, setLocVal, onRetire, onAddRole, loca
         {s.hrOnly ? (
           <>
             <td><Seg value="edit" savedValue="edit" disabled /></td>
-            <td colSpan={rs.length} className="lock">HR only — locked</td>
+            <td colSpan={rs.length} className="lock">{s.key === "access" ? "Global HR only — locked" : "Global HR + Location HR — locked"}</td>
           </>
         ) : (
           <>
