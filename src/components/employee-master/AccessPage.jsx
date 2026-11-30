@@ -414,7 +414,12 @@ function ScreensTab({ M, pending, location, setLocVal, onRetire, onAddRole, loca
   const retiring = Object.values(pending).filter((p) => p.kind === "roleRetire");
   let g = null;
   const rows = [];
-  M.SCREENS.filter((s) => String(s.label || "").trim().toLowerCase() !== "hr operations").forEach((s) => {
+  // Access cannot be disabled from its own permissions screen. Keep it out of
+  // the editable catalogue for Global HR and Location HR alike.
+  M.SCREENS.filter((s) =>
+    String(s.label || "").trim().toLowerCase() !== "hr operations" &&
+    String(s.key || "").trim().toLowerCase() !== "access"
+  ).forEach((s) => {
     if (s.group !== g) { g = s.group; rows.push(<tr className="grp" key={"g-" + g}><td colSpan={rs.length + 2}>{g}</td></tr>); }
     rows.push(
       <tr key={s.key}>
@@ -427,7 +432,7 @@ function ScreensTab({ M, pending, location, setLocVal, onRetire, onAddRole, loca
         ) : (
           <>
             {rs.map((r) => (
-              <td key={r.key}><Seg value={M.curLoc(r.key, s.key, location)} savedValue={M.savedLoc(r.key, s.key, location)} disabled={!location || r.key === "locationHr"} onSet={(o) => setLocVal(r.key, s.key, o)} /></td>
+              <td key={r.key}><Seg value={M.curLoc(r.key, s.key, location)} savedValue={M.savedLoc(r.key, s.key, location)} disabled={!location || (locationHr ? !["techEd", "compMgr"].includes(r.key) : r.key === "locationHr")} onSet={(o) => setLocVal(r.key, s.key, o)} /></td>
             ))}
             <td />
           </>
@@ -1448,7 +1453,9 @@ export default function AccessPage() {
 
   const nPending = Object.keys(pending).length;
   const isLocationHr = data?.accessRole === "locationHr";
-  const visibleTabs = isLocationHr ? TABS.filter((t) => t.key === "screens") : TABS;
+  // Location HR can inspect every Access tab like Global HR. Only the Screens
+  // tab is editable, and its role columns are restricted to Tech-ED/Comp Manager.
+  const visibleTabs = TABS;
   const tabDef = byKey(TABS, tab);
   const lastLog = M.log[0];
 
@@ -1508,7 +1515,10 @@ export default function AccessPage() {
             )}
           </div>
           {msg && <div className={"msg " + (msg.ok ? "ok" : "err")}>{msg.text}</div>}
-          <div className="body">{body}</div>
+          <div className={"body" + (isLocationHr && tab !== "screens" ? " access-locationhr-readonly" : "")}>
+            {isLocationHr && tab !== "screens" && <div className="msg">View only for Location HR. Only Tech-ED and Comp Manager screen permissions can be changed.</div>}
+            {body}
+          </div>
           {!isLocationHr && <div className="pend">
             <span className={"cnt" + (nPending ? "" : " z")}>{nPending ? nPending + " pending change" + (nPending > 1 ? "s" : "") : "No pending changes"}</span>
             <input ref={reasonRef} placeholder="Reason for the change (saved in the audit trail)" maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} />
