@@ -585,7 +585,7 @@ async function authorize(req, level) {
       actor = "";
     }
   }
-  return { adminApp, actor: text(actor) || "unknown", role: a.role, assignedLocation: a.assignedLocation || a.scope?.location || "" };
+  return { adminApp, actor: text(actor) || "unknown", role: a.role, assignedLocation: a.assignedLocation || a.scope?.location || "", scope: a.scope || {} };
 }
 
 // Location_Master is a handful of rows read by almost every request: keep it for a minute
@@ -671,9 +671,13 @@ async function handle(req, res) {
       return sendJson(res, 405, { success: false, message: "Method not allowed." });
     }
     const tAuth = Date.now();
-    const { adminApp, actor, role, assignedLocation } = await authorize(req, req.method === "GET" ? "view" : "edit");
+    const { adminApp, actor, role, assignedLocation, scope } = await authorize(req, req.method === "GET" ? "view" : "edit");
     const isLocationHr = role === "locationHr";
     if (isLocationHr && !assignedLocation) throw fail(403, "No location is assigned to your Location HR account.");
+    const allowedLocationCycles = isLocationHr
+      ? (await lettersSheet.loadCycles(adminApp)).filter((cycle) => text(cycle.location).toLowerCase() === assignedLocation.toLowerCase())
+      : null;
+    const allowedLocationCycleIds = isLocationHr ? new Set(allowedLocationCycles.map((cycle) => String(cycle.id))) : null;
     console.log("lettersapi: login and access check took", Date.now() - tAuth, "ms");
 
     if (req.method === "GET") {
@@ -688,10 +692,12 @@ async function handle(req, res) {
       if (view === "docx") return await sendDocx(adminApp, res, text(q.get("id")), q.get("ver"), isLocationHr ? assignedLocation : "");
       if (view === "cycles") {
         // Active cycles (id + location) for the Letters screen, without going through payrollcycleapi.
-        const cycles = await lettersSheet.loadCycles(adminApp);
-        return sendJson(res, 200, { success: true, data: isLocationHr ? cycles.filter((cycle) => text(cycle.location).toLowerCase() === assignedLocation.toLowerCase()) : cycles });
+        const cycles = isLocationHr ? allowedLocationCycles : await lettersSheet.loadCycles(adminApp);
+        return sendJson(res, 200, { success: true, data: cycles });
       }
       if (view === "sheet") {
+        if (isLocationHr && !allowedLocationCycleIds.has(String(q.get("cycleId") || "")))
+          throw fail(403, "The selected appraisal cycle is outside your assigned location.");
         // People of one cycle + location, read from Appraisal_Sheet in time-budgeted chunks.
         // Only ONE such read per cycle and location runs at a time: a second ask (a retry, another
         // tab) is told to wait instead of piling more work onto the Data Store.
@@ -717,9 +723,7 @@ async function handle(req, res) {
       if (view === "state") {
         let cycleIds = parseCycles(q.get("cycles"));
         if (isLocationHr) {
-          const cycles = await lettersSheet.loadCycles(adminApp);
-          const allowedCycles = cycles.filter((cycle) => text(cycle.location).toLowerCase() === assignedLocation.toLowerCase());
-          const allowedById = new Map(allowedCycles.map((cycle) => [String(cycle.id), cycle]));
+          const allowedById = new Map(allowedLocationCycles.map((cycle) => [String(cycle.id), cycle]));
           if (cycleIds.length) {
             cycleIds = cycleIds.map((cycle) => {
               const match = allowedById.get(String(cycle && cycle.id || ""));
@@ -760,12 +764,20 @@ async function handle(req, res) {
       return sendJson(res, 200, { success: true, data: await lettersConfig.saveFields(adminApp, actor, payload) });
     }
     if (payload.action === "saveState") {
+      if (isLocationHr && !allowedLocationCycleIds.has(String(payload.cycleId || "")))
+        throw fail(403, "The selected appraisal cycle is outside your assigned location.");
       return sendJson(res, 200, { success: true, data: await lettersState.saveState(adminApp, actor, payload) });
     }
     if (payload.action === "clearState") {
       return sendJson(res, 200, { success: true, data: await lettersState.clearState(adminApp, payload) });
     }
     if (payload.action === "sendLetter") {
+      if (isLocationHr) {
+        const recipients = await readAll(adminApp, "Employee_Master");
+        const recipient = recipients.find((row) => text(row.email_id || row.email).toLowerCase() === text(payload.to).toLowerCase());
+        if (!recipient || !require("./accessCore").inScope({ scope }, recipient.emp_id || recipient.ROWID || recipient.rowid))
+          throw fail(403, "You can send Letters only to employees in your assigned location.");
+      }
       return sendJson(res, 200, { success: true, data: await sendLetterMail(adminApp, actor, payload) });
     }
     if (payload.action === "setActive") {
