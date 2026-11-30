@@ -612,8 +612,7 @@ app.get(
         (r) =>
           r.cycleId === activeCycleId &&
           (a.role === "hr" ||
-            String(r.byId).toLowerCase() ===
-              String(a.user.email || "").toLowerCase()),
+            (a.role === "locationHr" ? A.inScope(a, r.empId) : String(r.byId).toLowerCase() === String(a.user.email || "").toLowerCase())),
       )
       .sort((x, y) => String(y.on).localeCompare(String(x.on)));
     send(res, { requests });
