@@ -1869,10 +1869,6 @@ function EmployeePanel({
           })}
         </tbody>
       </table>
-
-      <div className="mt-3 text-[11px] text-[#6b7280]">
-        Saved in this browser.
-      </div>
     </div>
   );
 
