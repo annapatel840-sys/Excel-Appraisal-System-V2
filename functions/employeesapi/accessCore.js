@@ -817,7 +817,7 @@ async function get(cat, opts, context) {
     if (!person.active) throw fail(403, 'You are inactive in the Employee Master. Please contact HR.');
   }
   const ovs = (person ? base.overridesBy[norm(person.empId)] : null) || base.overridesBy[norm(email)] || [];
-  const a = accessOf(base.C, base.roles, base.m, person, b.role, ovs);
+  const a = accessOf(base.C, base.roles, base.m, person, b.role, isLocationHr ? [] : ovs);
   if (!a.role) throw fail(403, 'You have no access to the Compensation tool. Please contact HR.');
   const ro = base.roles.find((r) => r.key === a.role);
   const requestedCycleId = String(context?.cycleId || context?.cycle_id || "").trim();
