@@ -376,7 +376,7 @@ function Flag({ f }) {
   return <span className={"flag " + f[1]}>{f[0]}</span>;
 }
 
-function RoleHeads({ M, onRetire }) {
+function RoleHeads({ M, onRetire, readOnly = false }) {
   return M.roles().map((r) => {
     const isNew = M.isNewRole(r.key);
     return (
@@ -387,7 +387,7 @@ function RoleHeads({ M, onRetire }) {
           {r.source === "catalyst" ? "Catalyst role" + (r.catalystRole && r.catalystRole !== r.label ? ": " + r.catalystRole : "") : "Delegation"}
           {r.seesAll && r.key !== "hr" ? " · all employees" : ""}
         </span>
-        {!r.fixed && (
+        {!r.fixed && !readOnly && (
           <span className="rtools">
             <button type="button" onClick={() => onRetire(r.key)}>{isNew ? "Undo" : "Retire"}</button>
           </span>
@@ -449,7 +449,7 @@ function ScreensTab({ M, pending, location, setLocVal, onRetire, onAddRole, loca
       <thead>
         <tr>
           <th>Screen</th>
-          <RoleHeads M={M} onRetire={onRetire} />
+          <RoleHeads M={M} onRetire={onRetire} readOnly={locationHr} />
           <th style={{ textAlign: "right" }}>
             {!locationHr && <span className="addrole" role="button" tabIndex={0} onClick={onAddRole} onKeyDown={(e) => { if (e.key === "Enter") onAddRole(); }}>+ Add Role</span>}
             {retiring.map((p) => (
@@ -466,7 +466,7 @@ function ScreensTab({ M, pending, location, setLocVal, onRetire, onAddRole, loca
   );
 }
 
-function ActionsTab({ M, setVal, onRetire }) {
+function ActionsTab({ M, setVal, onRetire, readOnly = false }) {
   const rs = M.roles();
   let g = null;
   const rows = [];
@@ -477,7 +477,7 @@ function ActionsTab({ M, setVal, onRetire }) {
         <td>{a.label}{a.fixed && <span className="note">🔒 {a.fixed}</span>}</td>
         {rs.map((r) => {
           const v = !!M.cur("action", r.key, a.key), sv = !!M.saved("action", r.key, a.key);
-          if (a.fixed || r.key === "locationHr") return <td key={r.key} className="lock">{v ? "Yes" : "No"}{r.key === "locationHr" ? " (same as Global HR)" : ""}</td>;
+          if (a.fixed || r.key === "locationHr" || readOnly) return <td key={r.key} className="lock">{v ? "Yes" : "No"}{r.key === "locationHr" ? " (same as Global HR)" : ""}</td>;
           return <td key={r.key}><YesNo value={v} savedValue={sv} onSet={(to) => setVal("action", r.key, a.key, to)} /></td>;
         })}
       </tr>,
@@ -491,7 +491,7 @@ function ActionsTab({ M, setVal, onRetire }) {
   );
 }
 
-function FieldsTab({ M, setVal, onRetire, filt, setFilt, location }) {
+function FieldsTab({ M, setVal, onRetire, filt, setFilt, location, readOnly = false }) {
   const rs = M.roles();
   // A screen set to None for a role at the chosen System Location: its field cells stay visible
   // but can't be changed. Only for a chosen screen and a chosen location; HR-only screens are not
@@ -562,7 +562,7 @@ function FieldsTab({ M, setVal, onRetire, filt, setFilt, location }) {
                   return (
                     <td key={r.key}>
                       <span className={"cell" + (v !== sv ? " chg" : "")}>
-                        <select className={"lim lim-" + v} value={v} disabled={!!lockedRoles[r.key] || r.key === "locationHr"} title={r.key === "locationHr" ? "Location HR inherits Global HR field permissions" : lockedRoles[r.key] ? screenDef.label + " is None for this role at " + location : undefined} onChange={(e) => setVal("field", r.key, f.key, e.target.value)}>
+                        <select className={"lim lim-" + v} value={v} disabled={readOnly || !!lockedRoles[r.key] || r.key === "locationHr"} title={r.key === "locationHr" ? "Location HR inherits Global HR field permissions" : lockedRoles[r.key] ? screenDef.label + " is None for this role at " + location : undefined} onChange={(e) => setVal("field", r.key, f.key, e.target.value)}>
                           {opts.map((o) => <option key={o} value={o}>{LIMIT_LABEL[o]}</option>)}
                         </select>
                       </span>
@@ -579,7 +579,7 @@ function FieldsTab({ M, setVal, onRetire, filt, setFilt, location }) {
   );
 }
 
-function PeopleTab({ M, filt, setFilt, onPick, onExport, delegationHelper, usersLoaded, onAssignLocation, assigningEmail }) {
+function PeopleTab({ M, filt, setFilt, onPick, onExport, delegationHelper, usersLoaded, onAssignLocation, assigningEmail, readOnly = false }) {
   const rs = M.roles();
   const q = filt.peopleSearch.toLowerCase();
   // User tab = every login user of the application (Catalyst app users).
@@ -615,7 +615,7 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, delegationHelper, users
                 <td><RoleBadge M={M} roleKey={er.role} /></td>
                 <td style={{ fontSize: 12 }}>{er.from}</td>
                 <td style={{ fontSize: 12 }}>{t.txt}{t.extra && t.extra.length ? " · + " + t.extra.join(", ") : ""}</td>
-                <td onClick={(e) => e.stopPropagation()}>{String(p.catalystRole || "").trim().toLowerCase() === "location hr" ? <><LocationMasterControl value={p.assignedLocation || ""} onChange={(location) => onAssignLocation(p.email, location)} showAllLocations={false} allowEmpty ariaLabel={"Assigned location for " + p.email} /><button type="button" className="btn sm" disabled={!p.assignedLocation || Boolean(assigningEmail)} onClick={() => onAssignLocation(p.email, "")}>Unassign</button></> : "—"}{assigningEmail === p.email && <span className="note">Saving…</span>}</td>
+                <td onClick={(e) => e.stopPropagation()}>{String(p.catalystRole || "").trim().toLowerCase() === "location hr" ? (readOnly ? (p.assignedLocation || "—") : <><LocationMasterControl value={p.assignedLocation || ""} onChange={(location) => onAssignLocation(p.email, location)} showAllLocations={false} allowEmpty ariaLabel={"Assigned location for " + p.email} /><button type="button" className="btn sm" disabled={!p.assignedLocation || Boolean(assigningEmail)} onClick={() => onAssignLocation(p.email, "")}>Unassign</button></>) : "—"}{assigningEmail === p.email && <span className="note">Saving…</span>}</td>
                 <td>{n || ""}</td>
                 <td>{fl.map((x) => <span key={x[0]}><Flag f={x} /> </span>)}</td>
               </tr>
@@ -1467,12 +1467,12 @@ export default function AccessPage() {
   let body;
   if (!data) body = <div className="empty">{loading ? "Loading access settings…" : "Access settings could not be loaded."}</div>;
   else if (tab === "screens") body = <ScreensTab M={M} pending={pending} location={systemLocation} setLocVal={setLocVal} onRetire={onRetire} onAddRole={() => setModal({ type: "role" })} locationHr={isLocationHr} />;
-  else if (tab === "actions") body = <ActionsTab M={M} setVal={setVal} onRetire={onRetire} />;
-  else if (tab === "fields") body = <FieldsTab M={M} setVal={setVal} onRetire={onRetire} filt={filt} setFilt={setFilt} location={systemLocation} />;
+  else if (tab === "actions") body = <ActionsTab M={M} setVal={setVal} onRetire={onRetire} readOnly={isLocationHr} />;
+  else if (tab === "fields") body = <FieldsTab M={M} setVal={setVal} onRetire={onRetire} filt={filt} setFilt={setFilt} location={systemLocation} readOnly={isLocationHr} />;
   else if (tab === "people") {
     body = (
       <PeopleTab
-        M={M} filt={filt} setFilt={setFilt} onPick={onPick} onExport={exportPeople} usersLoaded={data.usersLoaded} onAssignLocation={assignLocation} assigningEmail={assigningEmail}
+        M={M} filt={filt} setFilt={setFilt} onPick={onPick} onExport={exportPeople} usersLoaded={data.usersLoaded} onAssignLocation={assignLocation} assigningEmail={assigningEmail} readOnly={isLocationHr}
         delegationHelper={
           <DelegationHelper
             cyc={cyc}
@@ -1520,11 +1520,7 @@ export default function AccessPage() {
             )}
           </div>
           {msg && <div className={"msg " + (msg.ok ? "ok" : "err")}>{msg.text}</div>}
-          <div
-            className={"body" + (isLocationHr && tab !== "screens" ? " access-locationhr-readonly" : "")}
-            inert={isLocationHr && tab !== "screens"}
-          >
-            {isLocationHr && tab !== "screens" && <div className="msg">View only for Location HR. Only Tech-ED and Comp Manager screen permissions can be changed.</div>}
+          <div className="body">
             {body}
           </div>
           {!isLocationHr && <div className="pend">
