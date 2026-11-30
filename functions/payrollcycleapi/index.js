@@ -7540,7 +7540,15 @@ async function routeRequest(req, res, identity, resource, a) {
   }
 
   if (resource === "cycles" && req.method === "GET") {
-    const cycles = (await getAllRows(tables.cycles)).map(normalizeCycle);
+    const cycleRows = await getAllRows(tables.cycles);
+    const locationRowsForCycles = a?.role === "locationHr" ? await getAllRows(tables.locations) : [];
+    const assignedLocationKey = normalizedLocationValue(query.location || a?.scope?.location || "");
+    const cycles = cycleRows
+      .map(normalizeCycle)
+      .filter((item) =>
+        a?.role !== "locationHr" ||
+        (assignedLocationKey && locationAliases(item.location, locationRowsForCycles).has(assignedLocationKey)),
+      );
     if (String(query.payrollReadiness || "") === "1") {
       const locationRows = await getAllRows(tables.locations);
       const requestedLocation = String(query.location || "")
