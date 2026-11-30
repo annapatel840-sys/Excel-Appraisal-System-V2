@@ -68,7 +68,7 @@ const isoDate = (v) => {
 
 /* ---------------- legacy role checks (used only while ACCESS_ENFORCE != true) ---------------- */
 const roleName = (user) => String(user?.role_details?.role_name || user?.role_name || "").trim().toLowerCase();
-const isHR = (user) => roleName(user) === "hr";
+const isHR = (user) => roleName(user) === "hr" || roleName(user) === "global hr";
 
 async function checkAccess(req) {
   const userApp = catalyst.initialize(req);
