@@ -82,24 +82,15 @@ const cycleLocationKey = (cycle) => {
     : value.toLowerCase();
 };
 const rawEmployeeLocation = (master) => {
-  const value =
-    master &&
-    (master.location ||
-      master.work_location ||
-      master.location_name ||
-      master.office_location ||
-      master.base_location);
+  const value = master && (
+    master.location || master.work_location || master.location_name ||
+    master.office_location || master.base_location || master.system_location ||
+    master.emp_location || master.location_code || master.location_id
+  );
+  const keys = ["location_name", "name", "location_code", "code", "ROWID", "rowid", "id", "value", "display_value"];
   if (value && typeof value === "object") {
-    return String(
-      value.location_name ||
-        value.name ||
-        value.location_code ||
-        value.code ||
-        value.ROWID ||
-        value.rowid ||
-        value.id ||
-        "",
-    ).trim();
+    for (const key of keys) if (value[key] !== undefined && value[key] !== null && String(value[key]).trim()) return String(value[key]).trim();
+    return "";
   }
   return String(value || "").trim();
 };
@@ -8460,15 +8451,13 @@ async function routeRequest(req, res, identity, resource, a) {
 
     const visibleRows = enforced || a?.role === "locationHr"
       ? rows.filter((row) => {
-          if (!access.inScope(a, row)) return false;
+          if (a?.role !== "locationHr" && !access.inScope(a, row)) return false;
           if (a?.role !== "locationHr") return true;
           // Always scope by the employee's Employee_Master location. Cycle
           // location alone is insufficient because All Locations cycles contain
           // employees from every country.
-          const employeeRef = row.emp_id && typeof row.emp_id === "object"
-            ? String(row.emp_id.ROWID ?? row.emp_id.rowid ?? row.emp_id.id ?? row.emp_id.value ?? "")
-            : String(row.emp_id || "").trim();
-          const employee = employeeById.get(employeeRef.toLowerCase());
+          const employeeRefs = lookupReferenceValues(row.emp_id);
+          const employee = employeeRefs.map((ref) => employeeById.get(ref.toLowerCase())).find(Boolean);
           if (!employee) return false;
           const assignedAliases = locationAliases(a.scope?.location || "", locationRows);
           const employeeAliases = locationAliases(rawEmployeeLocation(employee), locationRows);
