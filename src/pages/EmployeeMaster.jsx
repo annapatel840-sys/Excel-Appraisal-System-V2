@@ -4018,6 +4018,10 @@ export function EmployeeMaster() {
   // Which HR Operations tabs to show: access rules when /me answered,
   // otherwise the role-based rules used before access control.
   const isTabVisible = (tab) => {
+    // Access is a fixed HR Operations destination, not a configurable screen
+    // permission. Always expose it to Global HR and Location HR; AccessPage
+    // enforces Location HR's restricted Tech-ED/Comp Manager edit scope.
+    if (tab === "access") return isRoleHR;
     // Tech-Ed may open the existing Delegation screen without exposing the
     // other HR Operations tabs. DelegationScreen still applies action-level
     // permissions and routes Tech-Ed changes through HR approval.
