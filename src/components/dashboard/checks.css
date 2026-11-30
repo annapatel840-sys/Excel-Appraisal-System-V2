@@ -72,9 +72,9 @@
 .ckx .ck-ptabs button.on { border-bottom-color: #1d3b5e; font-weight: 800; color: #1d3b5e; }
 .ckx .cks { max-width: 860px; font-size: 14.5px; }
 /* What to show + Guidelines: two cards side by side, using the free width on the right */
-.ckx .cks.ck-two { max-width: 1400px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
+.ckx .cks.ck-two { max-width: none; width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; align-items: start; }
 .ckx .cks.ck-two .ckc { margin-bottom: 0; }
-@media (max-width: 1000px) { .ckx .cks.ck-two { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .ckx .cks.ck-two { grid-template-columns: minmax(0, 1fr); } }
 .ckx .ckc { border: 1px solid var(--line); border-radius: 18px; margin-bottom: 20px; overflow: hidden; background: #fff; box-shadow: 0 1px 3px rgba(16, 42, 67, .08); }
 .ckx .ckh { display: flex; align-items: center; gap: 8px; padding: 16px 22px; font-weight: 800; font-size: 18px; color: #1e3a5f; }
 .ckx .ckb { padding: 20px 22px; }
@@ -98,3 +98,8 @@
 .ckx .ck-fh { display: flex; align-items: center; gap: 14px; padding: 16px 20px; cursor: pointer; font-size: 15px; }
 .ckx .ck-fh b { color: #102a43; }
 .ckx .ck-fb { padding: 6px 24px 20px; border-top: 1px solid var(--line); font-size: 14.5px; }
+/* Dashboard2 (incl. settings page and its controls) uses Inter */
+.ckx, .ckx *, .ckmenu, .ckmenu * { font-family: Inter, "Segoe UI", Arial, sans-serif !important; }
+/* Read-only guideline values */
+.ckx .cks input.ck-ro { width: 96px; background: #f3f5f8; color: #1e3a5f; font-weight: 700; cursor: default; text-align: center; }
+.ckx .cks input.ck-ro:focus { outline: none; border-color: #c9d2df; }

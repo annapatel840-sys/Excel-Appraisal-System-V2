@@ -487,24 +487,14 @@ function CardsSettings({ cfg, set, setCfg, ui, role }) {
   );
 }
 
-function GuideSettings({ cfg, set, setCfg, people, defaults }) {
+function GuideSettings({ cfg, set, people, defaults }) {
   const H = cfg.hk;
   const tes = Array.from(new Set(people.map((p) => p.te))).sort();
   const cms = Array.from(new Set(people.map((p) => p.cm))).sort();
-  const cmDef = (cm) => { const p = people.find((x) => x.cm === cm); return p && p.bp !== null && p.bp !== undefined ? p.bp.toFixed(1) : ""; };
-  const put = (path, v) => {
-    const k = path.split(".");
-    setCfg((c) => {
-      if (k.length === 1) return v === "" ? c : setIn(c, `hk.${k[0]}`, v);
-      const cur = { ...c.hk[k[0]] };
-      if (v === "") delete cur[k[1]]; else cur[k[1]] = v;
-      return setIn(c, `hk.${k[0]}`, cur);
-    });
-  };
-  const gIn = (path, v, ph) => (
-    <input key={String(v)} type="number" step="any" defaultValue={v === undefined ? "" : v} placeholder={ph === undefined || ph === null ? "" : ph} style={{ width: 64 }}
-      onBlur={(e) => put(path, e.target.value === "" ? "" : parseFloat(e.target.value))} onKeyDown={(e) => { if (e.key === "Enter") e.currentTarget.blur(); }} />
-  );
+  const fmt = (v) => (v === null || v === undefined || !Number.isFinite(v) ? "" : v.toFixed(1));
+  const cmDef = (cm) => { const p = people.find((x) => x.cm === cm); return p ? fmt(p.bp) : ""; };
+  // Read-only: the value is the budget % worked out from the Budget Master, not typed in.
+  const ro = (v) => <input type="text" readOnly tabIndex={-1} className="ck-ro" value={v} placeholder="–" aria-readonly="true" />;
   return (
     <>
       <Card title="Guideline each role checks against" tint="#dbeafe">
@@ -517,15 +507,15 @@ function GuideSettings({ cfg, set, setCfg, people, defaults }) {
         {CKROLES.some(([rid]) => H.gl[rid].fixed) ? <label>Fixed % <NumIn value={H.fixed} onCommit={(v) => { const n = numOf(v); if (n !== null) set("hk.fixed", n); }} /></label> : null}
       </Card>
       <Card title="Guideline % (set by HR)" tint="#dbeafe">
-        <div className="mut" style={{ marginBottom: 8 }}>By default each guideline is the budget % applied. Type a value to replace it; leave blank to keep the budget.</div>
-        <div style={{ marginBottom: 8 }}><label><b>Organisation guideline</b> {gIn("org", H.org, defaults.org === null ? "" : defaults.org.toFixed(1))} %</label></div>
+        <div className="mut" style={{ marginBottom: 8 }}>Each guideline is the budget % applied, filled in automatically. These values are read only.</div>
+        <div style={{ marginBottom: 8 }}><label><b>Organisation guideline</b> {ro(fmt(defaults.org))} %</label></div>
         <div style={{ marginBottom: 8 }}>
           <b>Tech ED guideline</b> (given by HR)
-          {tes.map((n) => <div key={n} style={{ margin: "3px 0" }}><label>{n} {gIn(`tedO.${n}`, H.tedO[n], defaults.te[n] === undefined ? "" : defaults.te[n].toFixed(1))} %</label></div>)}
+          {tes.map((n) => <div key={n} style={{ margin: "3px 0" }}><label>{n} {ro(fmt(defaults.te[n]))} %</label></div>)}
         </div>
         <div>
           <b>Comp Manager guideline</b> (given by Tech ED)
-          {cms.map((n) => <div key={n} style={{ margin: "3px 0" }}><label>{n} {gIn(`cmO.${n}`, H.cmO[n], cmDef(n))} %</label></div>)}
+          {cms.map((n) => <div key={n} style={{ margin: "3px 0" }}><label>{n} {ro(cmDef(n))} %</label></div>)}
         </div>
       </Card>
     </>
