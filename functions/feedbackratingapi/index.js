@@ -137,10 +137,23 @@ function col(row, ...names) {
    ROWIDs; we translate them back to readable values.
    The feedback table has no RR% or YoE columns, so they come from Employee_Master:
    RR% as stored there, YoE Ratio = base pay in lakhs / total experience. */
+function referenceKeys(value) {
+  if (value === undefined || value === null || value === "") return [];
+  if (typeof value !== "object") return [String(value).trim()].filter(Boolean);
+  return ["ROWID", "rowid", "id", "ID", "value", "display_value", "emp_id", "employee_id", "cycle_id", "appraisal_cycle_id", "cycle_name", "appraisal_cycle_name"]
+    .map((key) => value[key])
+    .filter((item) => item !== undefined && item !== null && typeof item !== "object" && String(item).trim())
+    .map((item) => String(item).trim());
+}
+function locationValue(master) {
+  const raw = col(master, "location", "work_location", "location_name", "office_location", "base_location", "system_location", "emp_location", "location_code", "location_id");
+  return referenceKeys(raw)[0] || text(raw);
+}
 function shapeFeedback(row, masterByRowId, masterByEmpId, cycleById) {
-  const empKey = text(col(row, "emp_ID"));
-  const master = masterByRowId.get(empKey) || masterByEmpId.get(empKey.toLowerCase()) || {};
-  const cycleId = text(col(row, "appraisal_cycle_name"));
+  const empKeys = referenceKeys(col(row, "emp_ID"));
+  const master = empKeys.map((key) => masterByRowId.get(key) || masterByEmpId.get(key.toLowerCase())).find(Boolean) || {};
+  const cycleKeys = referenceKeys(col(row, "appraisal_cycle_name"));
+  const cycleId = cycleKeys.find((key) => cycleById.has(key)) || cycleKeys[0] || "";
   const cycle = cycleById.get(cycleId);
   const yesNo = text(col(row, "at_risk")).toLowerCase();
 
@@ -174,12 +187,7 @@ function shapeFeedback(row, masterByRowId, masterByEmpId, cycleById) {
     batch: text(col(row, "Upload_Batch")),
     // Employee location is authoritative for Location HR scope, including
     // records linked to an All Locations appraisal cycle.
-    employeeLocation: (() => {
-      const raw = col(master, "location", "work_location", "location_name", "office_location", "base_location", "system_location", "emp_location", "location_code", "location_id");
-      return raw && typeof raw === "object"
-        ? text(raw.location_name || raw.name || raw.location_code || raw.code || raw.ROWID || raw.rowid || raw.id || raw.value || raw.display_value)
-        : text(raw);
-    })(),
+    employeeLocation: locationValue(master),
   };
 }
 
@@ -280,13 +288,10 @@ async function routeRequest(req, res, identity, resource, a) {
       };
       const cycleById = new Map(data.cycles.map((cycle) => [String(cycle.id), cycle]));
       data.rows = data.rows.filter((row) => {
-        if (!access.inScope(a, row.id)) return false;
-        // Do not allow an All Locations cycle to bypass employee-level scope.
+        // Feedback employee IDs are resolved to Employee_Master before this
+        // point. Location is authoritative; cycle-level All must not broaden it.
         const employeeAliases = aliases(row.employeeLocation || "");
-        const employeeMatches = [...assignedAliases].some((alias) => employeeAliases.has(alias));
-        if (!employeeMatches) return false;
-        const cycle = cycleById.get(String(row.cid || ""));
-        return Boolean(cycle && matchesLocation(cycle));
+        return [...assignedAliases].some((alias) => employeeAliases.has(alias));
       });
       data.cycles = data.cycles.filter((cycle) => {
         const location = text(cycle.location);
