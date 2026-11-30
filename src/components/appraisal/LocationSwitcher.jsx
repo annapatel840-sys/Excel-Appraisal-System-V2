@@ -40,7 +40,19 @@ export function LocationSwitcher({ isVertical }) {
       >
         <span>Location · Cycle</span>
         {isLocationHr ? (
-          <span className="app-header-location-trigger" aria-label="Assigned location">{assignedLocation}</span>
+          <>
+            <span className="app-header-location-trigger" aria-label="Assigned location">{assignedLocation}</span>
+            <select
+              className="app-header-location-trigger"
+              aria-label="Cycle type"
+              value={selectedCycleType}
+              onChange={(event) => setSelectedCycleType(event.target.value)}
+            >
+              {CYCLE_TYPES.filter((type) => type !== "New Joiner").map((type) => (
+                <option key={type} value={type}>{type}</option>
+              ))}
+            </select>
+          </>
         ) : (
           <LocationMasterControl
             value={selectedLocation}
