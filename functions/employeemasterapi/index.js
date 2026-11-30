@@ -717,13 +717,25 @@ async function createRoster(req, res, table, employeesTable, afterWrite, a) {
   });
 
   if (a?.role === "locationHr") {
-    const assigned = String(a.scope?.location || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    const locationRows = await getAllRoster(
+      catalyst.initialize(req, { scope: "admin" }).datastore().table("74008000000022481"),
+    );
+    const locationKey = (raw) => String(raw || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    const aliasesFor = (raw) => {
+      const wanted = locationKey(raw);
+      const match = locationRows.find((row) => [
+        row.location_name, row.location_code, row.ROWID, row.rowid, row.name, row.code,
+      ].some((value) => locationKey(value) === wanted));
+      return new Set([raw, match?.location_name, match?.location_code, match?.ROWID || match?.rowid].map(locationKey).filter(Boolean));
+    };
+    const assignedAliases = aliasesFor(a.scope?.location || "");
     const outside = incoming.filter((record) => {
       const empId = String(record?.emp_id || "").trim().toLowerCase();
       const existing = existingByEmpId.get(empId);
       if (existing) return !access.inScope(a, existing.emp_id || existing.ROWID || existing.rowid);
-      const recordLocation = String(record?.location || record?.location_name || record?.location_code || record?.work_location || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-      return !assigned || !recordLocation || recordLocation !== assigned;
+      const recordLocation = record?.location || record?.location_name || record?.location_code || record?.work_location || "";
+      const recordAliases = aliasesFor(recordLocation);
+      return !assignedAliases.size || ![...assignedAliases].some((alias) => recordAliases.has(alias));
     });
     if (outside.length) {
       throw new access.HttpError(403, "Employee Master upload can include only employees in your assigned location. New employees must have the assigned location set.");
