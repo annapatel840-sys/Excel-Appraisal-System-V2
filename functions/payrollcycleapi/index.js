@@ -6005,7 +6005,7 @@ async function syncFeedbackToAppraisalSheet(
   };
 }
 
-async function importRows(tables, body, actor = "", writeDeadline = 0) {
+async function importRows(tables, body, actor = "", writeDeadline = 0, accessContext = null) {
   const screen = String(body.screen || "")
     .trim()
     .toLowerCase();
@@ -6045,6 +6045,13 @@ async function importRows(tables, body, actor = "", writeDeadline = 0) {
   }
   if (cycle?.archived)
     throw new ApiError("The selected cycle is archived.", 409);
+  if (accessContext?.role === "locationHr") {
+    const locationRows = await getAllRows(tables.locations);
+    const assignedAliases = locationAliases(accessContext.scope?.location || "", locationRows);
+    const cycleAliases = cycle ? locationAliases(cycle.location || "", locationRows) : new Set();
+    if (!cycle || ![...assignedAliases].some((alias) => cycleAliases.has(alias)))
+      throw new access.HttpError(403, "You can import only into a cycle in your assigned location.");
+  }
   if (
     ["fb", "sheet"].includes(screen) &&
     (!cycle ||
@@ -6119,6 +6126,10 @@ async function importRows(tables, body, actor = "", writeDeadline = 0) {
     );
 
   const employeeRows = await getAllRows(tables.employeeMaster);
+  if (accessContext?.role === "locationHr") {
+    const outside = records.map((record) => String(record?.empId || record?.emp_id || record?.employee_id || "").trim()).filter((empId) => empId && !access.inScope(accessContext, empId));
+    if (outside.length) throw new access.HttpError(403, "You can import only employees in your assigned location: " + [...new Set(outside)].join(", ") + ".");
+  }
   const employeeIds = new Set(
     employeeRows
       .map((row) =>
@@ -8538,7 +8549,8 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "import" && req.method === "POST") {
     const body = await readBody(req);
-    const result = await importRows(tables, body, actor, writeDeadline);
+    if (a?.role === "locationHr") body.location = a.scope?.location || "";
+    const result = await importRows(tables, body, actor, writeDeadline, a);
     return sendJson(res, 200, { success: true, data: result });
   }
 
@@ -8576,6 +8588,10 @@ async function routeRequest(req, res, identity, resource, a) {
     const batchRows = (await getAllRows(tables.payroll)).filter(
       (row) => String(row.source_batch || "") === batchId,
     );
+    if (a?.role === "locationHr") {
+      const outside = batchRows.filter((row) => !access.inScope(a, row.emp_id || row.employee_id || row.ROWID || row.rowid));
+      if (outside.length) throw new access.HttpError(403, "You can undo only payroll batches for employees in your assigned location.");
+    }
     if (batchRows.length !== succeeded) {
       throw new ApiError(
         "The batch no longer owns all of its inserted payroll rows, so it cannot be safely undone.",
