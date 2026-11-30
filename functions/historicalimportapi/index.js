@@ -35,6 +35,7 @@ const TABLES = {
   feedback: "74008000000022041",
   previousDelegation: "74008000000096255",
   cycles: "74008000000034190",
+  locations: "74008000000022481",
   audit: "74008000000034940",
 };
 const PAGE_SIZE = 200;
@@ -257,6 +258,28 @@ async function findPastCycle(tables, cycleId) {
     );
   }
   return cycle;
+}
+
+async function assertLocationCycle(tables, a, cycle) {
+  if (a?.role !== "locationHr") return;
+  const assigned = String(a.scope?.location || "").trim();
+  if (!assigned) throw new access.HttpError(403, "No location is assigned to your Location HR account.");
+  const locations = await getAllRows(tables.locations);
+  const key = (raw) => String(raw || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  const aliases = (raw) => {
+    const wanted = key(raw);
+    const row = locations.find((item) => [
+      item.location_name, item.location_code, item.ROWID, item.rowid, item.name, item.code,
+    ].some((candidate) => key(candidate) === wanted));
+    return new Set([raw, row?.location_name, row?.location_code, row?.ROWID || row?.rowid].map(key).filter(Boolean));
+  };
+  const assignedAliases = aliases(assigned);
+  const cycleLocation = String(cycle?.location || "").trim();
+  const cycleAliases = aliases(cycleLocation);
+  if (!cycleLocation || ["all", "all locations"].includes(cycleLocation.toLowerCase()) ||
+      ![...assignedAliases].some((alias) => cycleAliases.has(alias))) {
+    throw new access.HttpError(403, "Historical Import is available only for cycles in your assigned location.");
+  }
 }
 
 function fileType(type) {
@@ -495,9 +518,10 @@ function parseDetails(row) {
 
 /* ---------- Actions ---------- */
 
-async function commitChunk(tables, body, actor) {
+async function commitChunk(tables, body, actor, accessContext = null) {
   const def = fileType(body.type);
   const cycle = await findPastCycle(tables, body.cycleId);
+  await assertLocationCycle(tables, accessContext, cycle);
   const batchId = String(body.batchId || "").trim();
   if (!/^[A-Za-z0-9_-]{6,30}$/.test(batchId)) throw new ApiError("A valid import batch ID is required.");
   const records = readRecords(body, MAX_CHUNK_ROWS);
@@ -511,6 +535,16 @@ async function commitChunk(tables, body, actor) {
 
   const context = await loadContext(tables, def, cycle);
   const checked = checkRecords(def, records, cycle, context);
+  if (accessContext?.role === "locationHr") {
+    checked.forEach((item) => {
+      const master = context.masterByEmpId.get(norm(item.empId));
+      if (!master || !access.inScope(accessContext, master.emp_id || rowId(master))) {
+        item.status = "error";
+        item.errors.push("Location HR can import only employees already assigned to its location.");
+        item.newEmployee = false;
+      }
+    });
+  }
   const good = checked.filter((r) => r.status !== "error");
 
   // 1. Employees missing from Employee Master are added as Inactive.
@@ -673,13 +707,17 @@ function groupHistory(auditRows) {
     .sort((a, b) => (b.firstSeq > a.firstSeq ? 1 : b.firstSeq < a.firstSeq ? -1 : 0));
 }
 
-async function undoBatch(tables, body, actor) {
+async function undoBatch(tables, body, actor, accessContext = null) {
   const batchId = String(body.batchId || "").trim();
   if (!batchId) throw new ApiError("Choose an import to undo.");
   const auditRows = await getAllRows(tables.audit);
   const history = groupHistory(auditRows);
   const batch = history.find((b) => b.batchId === batchId);
   if (!batch) throw new ApiError("Import not found.", 404);
+  if (accessContext?.role === "locationHr") {
+    const cycle = (await getAllRows(tables.cycles)).map(normalizeCycle).find((item) => item.id === batch.cycleId);
+    await assertLocationCycle(tables, accessContext, cycle);
+  }
   if (batch.undone) throw new ApiError("This import has already been undone.", 409);
   // Undo restores values as they were before this import, so a later import
   // of the same data for the same cycle must be undone first.
@@ -737,15 +775,17 @@ async function requireHR(req) {
   const user = await userApp.userManagement().getCurrentUser();
   if (!user || !user.user_id) throw new ApiError("Sign in to continue.", 401);
   const actor = user.display_name || [user.first_name, user.last_name].filter(Boolean).join(" ") || user.email_id || "";
-  if (access.isEnforced()) {
-    const a = await access.check(userApp, catalyst.initialize(req, { scope: "admin" }));
-    // Only the HR role: other roles that see everyone (e.g. Org) are refused.
-    if (a && a.role === "hr") return actor;
-    throw new ApiError("Historical import is available to HR only.", 403);
+  let a = null;
+  try {
+    a = await access.check(userApp, catalyst.initialize(req, { scope: "admin" }));
+  } catch (error) {
+    if (access.isEnforced()) throw error;
   }
+  if (a && ["hr", "locationHr"].includes(a.role)) return { actor, accessContext: a };
   const role = roleName(user).replace(/[^a-z0-9]/g, "");
-  if (role === "hr" || role === "appadministrator") return actor;
-  throw new ApiError("Historical import is available to HR only.", 403);
+  if (!access.isEnforced() && (role === "hr" || role === "globalhr" || role === "appadministrator"))
+    return { actor, accessContext: a };
+  throw new ApiError("Historical import is available to Global HR and Location HR only.", 403);
 }
 
 /* ---------- Handler ---------- */
@@ -756,7 +796,7 @@ module.exports = async function historicalImportApi(req, res) {
     return res.end();
   }
   try {
-    const actor = await requireHR(req);
+    const { actor, accessContext } = await requireHR(req);
     const resource = String(getQuery(req).resource || "");
     const method = String(req.method || "GET").toUpperCase();
     const datastore = catalyst.initialize(req, { scope: "admin" }).datastore();
@@ -770,29 +810,59 @@ module.exports = async function historicalImportApi(req, res) {
       return sendJson(res, 200, { success: true, data: { types: data, maxRows: MAX_FILE_ROWS, chunkRows: MAX_CHUNK_ROWS } });
     }
     if (resource === "cycles" && method === "GET") {
-      const cycles = (await getAllRows(tables.cycles)).map(normalizeCycle).filter(isPastCycle)
+      let cycles = (await getAllRows(tables.cycles)).map(normalizeCycle).filter(isPastCycle)
         .sort((a, b) => String(b.effective || b.start).localeCompare(String(a.effective || a.start)));
+      if (accessContext?.role === "locationHr") {
+        const allowed = [];
+        for (const cycle of cycles) {
+          try { await assertLocationCycle(tables, accessContext, cycle); allowed.push(cycle); } catch (error) {
+            if (!(error instanceof access.HttpError)) throw error;
+          }
+        }
+        cycles = allowed;
+      }
       return sendJson(res, 200, { success: true, data: cycles });
     }
     if (resource === "history" && method === "GET") {
-      const history = groupHistory(await getAllRows(tables.audit))
-        .map(({ firstSeq, lastSeq, ...rest }) => rest);
+      let history = groupHistory(await getAllRows(tables.audit));
+      if (accessContext?.role === "locationHr") {
+        const allowedIds = new Set();
+        const cycles = (await getAllRows(tables.cycles)).map(normalizeCycle);
+        for (const cycle of cycles) {
+          try { await assertLocationCycle(tables, accessContext, cycle); allowedIds.add(cycle.id); } catch (error) {
+            if (!(error instanceof access.HttpError)) throw error;
+          }
+        }
+        history = history.filter((batch) => allowedIds.has(String(batch.cycleId || "")));
+      }
+      history = history.map(({ firstSeq, lastSeq, ...rest }) => rest);
       return sendJson(res, 200, { success: true, data: history });
     }
     if (resource === "validate" && method === "POST") {
       const body = await readBody(req);
       const def = fileType(body.type);
       const cycle = await findPastCycle(tables, body.cycleId);
+      await assertLocationCycle(tables, accessContext, cycle);
       const records = readRecords(body, MAX_FILE_ROWS);
-      const rows = checkRecords(def, records, cycle, await loadContext(tables, def, cycle))
-        .map(({ values, ...rest }) => rest);
-      return sendJson(res, 200, { success: true, data: { cycleId: cycle.id, cycleName: cycle.name, summary: summarize(rows), rows } });
+      const context = await loadContext(tables, def, cycle);
+      const rows = checkRecords(def, records, cycle, context);
+      if (accessContext?.role === "locationHr") {
+        rows.forEach((item) => {
+          const master = context.masterByEmpId.get(norm(item.empId));
+          if (!master || !access.inScope(accessContext, master.emp_id || rowId(master))) {
+            item.status = "error";
+            item.errors.push("Location HR can import only employees already assigned to its location.");
+          }
+        });
+      }
+      const safeRows = rows.map(({ values, ...rest }) => rest);
+      return sendJson(res, 200, { success: true, data: { cycleId: cycle.id, cycleName: cycle.name, summary: summarize(safeRows), rows: safeRows } });
     }
     if (resource === "commit" && method === "POST") {
-      return sendJson(res, 200, { success: true, data: await commitChunk(tables, await readBody(req), actor) });
+      return sendJson(res, 200, { success: true, data: await commitChunk(tables, await readBody(req), actor, accessContext) });
     }
     if (resource === "undo" && method === "POST") {
-      return sendJson(res, 200, { success: true, data: await undoBatch(tables, await readBody(req), actor) });
+      return sendJson(res, 200, { success: true, data: await undoBatch(tables, await readBody(req), actor, accessContext) });
     }
     return sendJson(res, 404, { success: false, message: "The requested operation was not found." });
   } catch (error) {
