@@ -174,7 +174,12 @@ function shapeFeedback(row, masterByRowId, masterByEmpId, cycleById) {
     batch: text(col(row, "Upload_Batch")),
     // Employee location is authoritative for Location HR scope, including
     // records linked to an All Locations appraisal cycle.
-    employeeLocation: text(col(master, "location", "work_location", "location_name", "office_location", "base_location", "system_location", "emp_location")),
+    employeeLocation: (() => {
+      const raw = col(master, "location", "work_location", "location_name", "office_location", "base_location", "system_location", "emp_location", "location_code", "location_id");
+      return raw && typeof raw === "object"
+        ? text(raw.location_name || raw.name || raw.location_code || raw.code || raw.ROWID || raw.rowid || raw.id || raw.value || raw.display_value)
+        : text(raw);
+    })(),
   };
 }
 
