@@ -8419,7 +8419,18 @@ async function routeRequest(req, res, identity, resource, a) {
       : null;
 
     const visibleRows = enforced || a?.role === "locationHr"
-      ? rows.filter((row) => access.inScope(a, row))
+      ? rows.filter((row) => {
+          if (!access.inScope(a, row)) return false;
+          if (a?.role !== "locationHr") return true;
+          const cycleRef = String(row.appraisal_cycle_id || row.cycle_id || row.appraisal_cycle_name || row.appraisal_year || "").trim();
+          const cycle = cycleById.get(cycleRef) || cycleById.get(cycleRef.toLowerCase()) || cycleByName.get(cycleRef.toLowerCase());
+          if (!cycle) return false;
+          const cycleLocation = String(cycle.location || "").trim();
+          if (!cycleLocation || ["all", "all locations"].includes(cycleLocation.toLowerCase())) return true;
+          const assignedAliases = locationAliases(a.scope?.location || "", locationRows);
+          const cycleAliases = locationAliases(cycleLocation, locationRows);
+          return [...assignedAliases].some((alias) => cycleAliases.has(alias));
+        })
       : assignedEmpIds
         ? rows.filter((row) =>
             assignedEmpIds.has(
