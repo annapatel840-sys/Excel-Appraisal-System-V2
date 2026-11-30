@@ -1415,7 +1415,7 @@ function filterOwn(
   // HR owns the Org -> Tech-Ed allocation workflow. Access scopes may limit
   // employee screens, but must not hide Tech-Ed allocation rows from HR.
   // The bundle is already restricted to the requested active cycle/location.
-  if (a.role === "hr" || isHR(a.user)) return bundle;
+  if (a.role === "hr" || isHR(a.user) || a.role === "locationHr") return bundle;
 
   const employeeRoster = bundle.employeeRoster || [];
   if (a.role === "compMgr") {
@@ -4706,6 +4706,16 @@ module.exports = async function (req, res) {
     if (method === "OPTIONS") return sendJson(res, 200, { success: true });
 
     const a = await checkAccess(req);
+    if (a?.role === "locationHr" && method !== "GET")
+      throw new access.HttpError(403, "Location HR can view budget information only.");
+    if (a?.role === "locationHr") {
+      const assigned = String(a.scope?.location || "").trim();
+      const requestUrl = new URL(String(req.url || "/"), "http://local");
+      const requestParams = req.queryParams || req.query || {};
+      const requested = String(requestParams.location || requestUrl.searchParams.get("location") || "").trim();
+      if (!assigned || (requested && requested.toLowerCase() !== assigned.toLowerCase()))
+        throw new access.HttpError(403, "You can view budget information only for your assigned location.");
+    }
     requireBudgetScreen(a, method === "GET" ? "view" : "edit");
 
     // Budget tables are accessed server-side after accessCore has already authorized
@@ -4775,9 +4785,7 @@ module.exports = async function (req, res) {
         const requestUrl = new URL(String(req.url || "/"), "http://local");
         const requestParams = req.queryParams || req.query || {};
         const requestedBudgetLocation = String(
-          requestParams.location ||
-            requestUrl.searchParams.get("location") ||
-            "",
+          a?.role === "locationHr" ? (a.scope?.location || "") : (requestParams.location || requestUrl.searchParams.get("location") || ""),
         ).trim();
         const requestedBudgetCycleType = String(
           requestParams.cycleType ||

@@ -588,7 +588,7 @@ function extractCount(result) {
 // Counts are calculated separately.
 // ============================================================
 
-async function getRoster(req, res, table) {
+async function getRoster(req, res, table, a) {
   const url = new URL(req.url, "https://" + (req.headers.host || "localhost"));
   const pageValue = parseInt(url.searchParams.get("page"), 10);
   const limitValue = parseInt(url.searchParams.get("limit"), 10);
@@ -596,7 +596,7 @@ async function getRoster(req, res, table) {
   const limit = Math.min(100, Math.max(1, limitValue || 20));
   const search = String(url.searchParams.get("search") || "").trim().toLowerCase();
   const statusParam = String(url.searchParams.get("status") || "").trim().toLowerCase();
-  const locationParam = String(url.searchParams.get("location") || "").trim().toLowerCase();
+  const locationParam = String(a?.role === "locationHr" ? (a.scope?.location || "") : (url.searchParams.get("location") || "")).trim().toLowerCase();
 
   // Employee_Master is a persistent master, not a per-cycle staging table.
   // Older imports may have created duplicate rows for the same business ID.
@@ -617,7 +617,8 @@ async function getRoster(req, res, table) {
       latestByEmpId.set(key, row);
     }
   });
-  const uniqueRows = [...latestByEmpId.values(), ...withoutEmpId];
+  const allUniqueRows = [...latestByEmpId.values(), ...withoutEmpId];
+  const uniqueRows = a?.role === "locationHr" ? allUniqueRows.filter((row) => access.inScope(a, row.emp_id || row.employee_id || row.ROWID || row.rowid)) : allUniqueRows;
   const filteredRows = uniqueRows.filter((row) => {
     const status = String(row?.emp_status || row?.status || "Active").trim().toLowerCase();
     if (statusParam === "active" && status !== "active") return false;
@@ -984,6 +985,8 @@ async function updateRosterEmployee(req, res, table, employeesTable, afterWrite,
       message: "Employee " + empId + " not found in Employee_Master.",
     });
   }
+  if (a?.role === "locationHr" && !access.inScope(a, empId))
+    throw new access.HttpError(403, "You can update only employees in your assigned location.");
 
   const masterRowId = existingRow.ROWID || existingRow.rowid;
 
@@ -1151,12 +1154,13 @@ module.exports = async function (req, res) {
 
     // GET reads only from Employee_Master.
     if (req.method === "GET") {
-      await getRoster(req, res, table);
+      await getRoster(req, res, table, a);
       return;
     }
 
     // POST imports Employee_Master records.
     if (req.method === "POST") {
+      if (a?.role === "locationHr") throw new access.HttpError(403, "Only Global HR can add new Employee Master records.");
       await createRoster(req, res, table, employeesTable, afterWrite);
       return;
     }

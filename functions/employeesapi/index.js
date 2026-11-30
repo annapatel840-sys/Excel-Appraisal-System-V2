@@ -438,7 +438,7 @@ function isHRUser(user) {
     .trim()
     .toLowerCase();
 
-  return role === "hr";
+  return role === "hr" || role === "global hr";
 }
 
 /* ============================================================
@@ -4021,9 +4021,9 @@ async function getEmployees(req, res) {
       });
     }
 
-    hrUser = isHRUser(currentUser);
+    hrUser = isHRUser(currentUser) || a?.role === "locationHr";
   } else {
-    hrUser = Boolean(a.scope && a.scope.all);
+    hrUser = Boolean((a.scope && a.scope.all) || a.role === "locationHr");
   }
 
   const requestedPage = getPositiveInteger(params.page, 1);
@@ -4038,7 +4038,7 @@ async function getEmployees(req, res) {
     .trim()
     .toLowerCase();
 
-  const location = String(params.location || "").trim();
+  const location = String(a?.role === "locationHr" ? (a.scope?.location || "") : (params.location || "")).trim();
 
   const eligibleParam = String(params.eligible || "")
     .trim()
@@ -4879,6 +4879,7 @@ async function getEmployees(req, res) {
   const locationScopedEmployees =
     locationValue && !["all", "all locations"].includes(locationValue)
       ? scopedEmployees.filter(function (employee) {
+          if (a?.role === "locationHr") return access.inScope(a, employee);
           return (
             String(employee.location || employee.work_location || "")
               .trim()
@@ -5127,6 +5128,7 @@ async function createEmployees(req, res) {
   access.guard(a, function () {
     if (masterImport) {
       access.requireScreen(a, "employeeMaster", "edit");
+      if (a.role === "locationHr") requireInScope(a, touchedEmpIds, importOwned);
       return;
     }
     access.requireAction(a, "importAppraisal");

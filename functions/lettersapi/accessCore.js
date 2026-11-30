@@ -54,7 +54,7 @@ const { guarded } = require('./guard');
    --------------------------------------------------------------------- */
 const SETTINGS = {
   // Catalyst roles always treated as HR Admin (first login before set-up).
-  bootstrapHrRoles: ['App Administrator'],
+  bootstrapHrRoles: ['App Administrator', 'Global HR'],
 
   employeeMaster: {
     table: 'Employee_Master',
@@ -68,6 +68,7 @@ const SETTINGS = {
   },
   cycle: { table: 'Appraisal_Cycle_Master', idColumn: 'ROWID', statusColumn: 'status', activeValue: 'Active', nameColumn: 'cycle_name' },
   appraisalSheet: { table: 'Appraisal_Sheet', empId: 'emp_id' },
+  locationHr: { table: 'Location_HR_Details', employeeId: 'employee_id', location: 'assigned_location' },
 
   versionCheckMs: 30 * 1000
 };
@@ -81,7 +82,8 @@ const T = {
 const BUILT_IN_ROLES = [
   { key: 'hr', label: 'HR Admin', source: 'catalyst', catalystRole: 'HR', seesAll: true, fixed: true },
   { key: 'techEd', label: 'Tech-ED', source: 'delegation', seesAll: false, fixed: true },
-  { key: 'compMgr', label: 'Comp Manager', source: 'delegation', seesAll: false, fixed: true }
+  { key: 'compMgr', label: 'Comp Manager', source: 'delegation', seesAll: false, fixed: true },
+  { key: 'locationHr', label: 'Location HR', source: 'catalyst', catalystRole: 'Location HR', seesAll: false, fixed: true }
 ];
 
 /* Starting catalogue (written to AccessCatalog by POST /seed). d = defaults for [hr, techEd, compMgr].
@@ -133,7 +135,7 @@ const START_CATALOG = [
   scr('locationMaster', 'Location Master', HRO, true),
   scr('feedbackRatingMaster', 'Feedback & Rating Master', HRO, true),
   scr('designationMaster', 'Designation Master', HRO, true),
-  scr('historicalImport', 'Historical Import', HRO, true),
+  scr('Historical Import', HRO, true),
   scr('letters', 'Letters', HRO, true),
   scr('payroll', 'Payroll Data · Payroll Upload', HRO, true),
   scr('settings', 'Settings', HRO, true),
@@ -398,7 +400,7 @@ async function activeCycleId(zcql) {
    A person reassigned in Delegation therefore leaves the old manager's team.
    Sheet rows of other cycles are not used: they hold past managers. */
 async function loadDelegation(zcql, cycleId) {
-  const d = SETTINGS.delegation, out = { techEd: {}, compMgr: {}, byEmp: {}, teamTechEd: {}, teamCompMgr: {}, rowIdOf: {} };
+  const d = SETTINGS.delegation, out = { techEd: {}, compMgr: {}, byEmp: {}, teamTechEd: {}, teamCompMgr: {}, rowIdOf: {}, locationEmpIds: {}, locationRowIds: {} };
   // Letters is an HR-only screen: the role comes from Catalyst / the role
   // table, never from Delegation, so this function skips the Delegation,
   // Employee_Master and Appraisal_Sheet full-table reads below (the cold-start
@@ -456,6 +458,8 @@ async function loadDelegation(zcql, cycleId) {
     const empId = String(r[e.empId] || '').trim();
     if (!empId) return;
     const p = { empId, rowId: String(r.ROWID || r.rowid || '').trim() };
+    const loc = norm(r.location || r.location_name || r.emp_location || r.system_location || '');
+    if (loc) { (out.locationEmpIds[loc] = out.locationEmpIds[loc] || []).push(empId); if (p.rowId) (out.locationRowIds[loc] = out.locationRowIds[loc] || []).push(p.rowId); }
     byId.set(norm(empId), p);
     if (p.rowId) { byRowId.set(p.rowId, p); out.rowIdOf[norm(empId)] = p.rowId; }
     const email = String(r[e.email] || '').trim().toLowerCase();
@@ -544,7 +548,7 @@ async function loadDelegation(zcql, cycleId) {
 function hasTeam(deleg, empId) { const k = norm(empId); return deleg.techEd[k] != null || deleg.compMgr[k] != null; }
 function emRow(r) {
   const e = SETTINGS.employeeMaster;
-  return { empId: String(r[e.empId] || '').trim(), name: r[e.name] || String(r[e.empId]), email: String(r[e.email] || '').trim().toLowerCase(), active: String(r[e.status] || '').trim().toLowerCase() === e.activeValue.toLowerCase(), inEM: true };
+  return { empId: String(r[e.empId] || '').trim(), rowId: String(r.ROWID || r.rowid || '').trim(), name: r[e.name] || String(r[e.empId]), email: String(r[e.email] || '').trim().toLowerCase(), location: String(r.location || r.location_name || r.emp_location || '').trim(), active: String(r[e.status] || '').trim().toLowerCase() === e.activeValue.toLowerCase(), inEM: true };
 }
 async function findEmployee(zcql, by, value) {
   const e = SETTINGS.employeeMaster, z = zq(zcql);
@@ -571,6 +575,8 @@ const live = (o) => !o.to || o.to >= today();
    Effective access of one person
    --------------------------------------------------------------------- */
 function baseRoleOf(roles, person, catalystRole, deleg) {
+  const catalystKey = String(catalystRole || '').trim().toLowerCase();
+  if (catalystKey === 'hr' || catalystKey === 'global hr') return { role: 'hr', from: 'Catalyst role' };
   const cr = roles.find((r) => r.source === 'catalyst' && !r.retired && r.catalystRole && catalystRole && r.catalystRole.toLowerCase() === String(catalystRole).toLowerCase());
   if (cr) return { role: cr.key, from: 'Catalyst role' };
   if (catalystRole && SETTINGS.bootstrapHrRoles.indexOf(catalystRole) > -1) return { role: 'hr', from: 'Catalyst bootstrap' };
@@ -585,7 +591,14 @@ function accessOf(C, roles, m, person, roleKey, ovs) {
   const screens = {}, actions = {}, lim = {};
   C.screens.forEach((s) => {
     if (!role) { screens[s.key] = 'none'; return; }
-    if (s.hrOnly) { screens[s.key] = role === 'hr' ? 'edit' : 'none'; return; }
+    if (s.hrOnly) {
+      const locationHrScreens = new Set(['employeeMaster', 'hrDashboard', 'feedbackRatingMaster', 'letters', 'payroll', 'access']);
+      screens[s.key] = role === 'hr' || (role === 'locationHr' && locationHrScreens.has(s.key)) ? 'edit' : 'none';
+      return;
+    }
+    if (role === 'locationHr' && s.key === 'delegation') { screens[s.key] = 'view'; return; }
+    if (role === 'locationHr' && s.key === 'designationMaster') { screens[s.key] = 'view'; return; }
+    if (role === 'locationHr' && s.key === 'appraisalSheet') { screens[s.key] = 'view'; return; }
     const o = mine.find((x) => x.type === 'screen' && x.key === s.key);
     screens[s.key] = o && LEVELS.indexOf(o.value) > -1 ? o.value : m.screens[role][s.key];
   });
@@ -669,7 +682,13 @@ function adminOf(cat, opts) {
   if (opts && opts.admin) return opts.admin;
   return cat;
 }
-function scopeOf(base, ro, a, person) {
+function scopeOf(base, ro, a, person, assignedLocation) {
+  if (a.role === 'locationHr') {
+    const loc = norm(assignedLocation);
+    const ids = loc ? ((base.deleg.locationEmpIds || {})[loc] || []) : [];
+    const rowIds = loc ? ((base.deleg.locationRowIds || {})[loc] || []) : [];
+    return { all: false, location: assignedLocation || '', empIds: ids.slice(), rowIds: rowIds.slice() };
+  }
   if (ro.seesAll) return { all: true };
   const d = base.deleg, me = person ? norm(person.empId) : '';
   const ids = [];
@@ -700,20 +719,58 @@ async function get(cat, opts) {
   const base = await ensureCache(z);
   const person = await cachedEmployeeByEmail(z, email);
   const b = baseRoleOf(base.roles, person, catalystRole, base.deleg);
+  const isLocationHr = String(catalystRole || '').trim().toLowerCase() === 'location hr';
+  let assignedLocation = '';
+  if (isLocationHr) {
+    if (!person || !person.rowId || !person.active) throw fail(403, 'Your Location HR account must match an active Employee Master record. Please contact Global HR.');
+    const assignments = await selectAll(z, SETTINGS.locationHr.table);
+    const assignment = assignments.filter((row) => {
+      const value = row[SETTINGS.locationHr.employeeId];
+      const rowId = value && typeof value === 'object' ? (value.ROWID || value.rowid || value.id || value.value) : value;
+      return String(rowId || '').trim() === person.rowId;
+    }).sort((left, right) => Number(right.ROWID || right.rowid || 0) - Number(left.ROWID || left.rowid || 0))[0];
+    assignedLocation = String(assignment && assignment[SETTINGS.locationHr.location] || '').trim();
+    if (!assignedLocation) throw fail(403, 'No location is assigned to your Location HR account. Contact Global HR.');
+    // This function normally skips the delegation roster for cold-start speed.
+    // Location HR still needs an employee scope, so build only the location index.
+    if (!base.deleg.locationEmpIds || !Object.keys(base.deleg.locationEmpIds).length) {
+      const [locationMasters, locationRows] = await Promise.all([
+        selectAll(z, SETTINGS.employeeMaster.table),
+        selectAll(z, "Location_Master").catch(() => []),
+      ]);
+      const refText = (value) => value && typeof value === 'object'
+        ? String(value.ROWID || value.rowid || value.id || value.value || value.location_name || '').trim()
+        : String(value || '').trim();
+      locationMasters.forEach((row) => {
+        const empId = String(row[SETTINGS.employeeMaster.empId] || '').trim();
+        const rowId = String(row.ROWID || row.rowid || '').trim();
+        if (!empId) return;
+        const raw = norm(refText(row.location || row.location_name || row.emp_location || row.system_location || ''));
+        const match = locationRows.find((item) =>
+          [item.ROWID, item.rowid, item.location_name, item.location_code, item.name, item.code].some((v) => norm(v) === raw)
+        );
+        const keys = Array.from(new Set([raw, norm(match && (match.location_name || match.name)), norm(match && (match.location_code || match.code)), norm(match && (match.ROWID || match.rowid))].filter(Boolean)));
+        keys.forEach((key) => {
+          (base.deleg.locationEmpIds[key] = base.deleg.locationEmpIds[key] || []).push(empId);
+          if (rowId) (base.deleg.locationRowIds[key] = base.deleg.locationRowIds[key] || []).push(rowId);
+        });
+      });
+    }
+  }
   const viaCatalyst = b.from === 'Catalyst role' || b.from === 'Catalyst bootstrap';
   if (!viaCatalyst) {
     if (!person) throw fail(403, 'Your login email is not in the Employee Master. Please contact HR.');
     if (!person.active) throw fail(403, 'You are inactive in the Employee Master. Please contact HR.');
   }
   const ovs = (person ? base.overridesBy[norm(person.empId)] : null) || base.overridesBy[norm(email)] || [];
-  const a = accessOf(base.C, base.roles, base.m, person, b.role, ovs);
+  const a = accessOf(base.C, base.roles, base.m, person, b.role, isLocationHr ? [] : ovs);
   if (!a.role) throw fail(403, 'You have no access to the Compensation tool. Please contact HR.');
   const ro = base.roles.find((r) => r.key === a.role);
   return {
     version: base.version,
     user: { email, empId: person ? person.empId : '', name: person ? person.name : email },
     role: a.role, roleLabel: ro.label, roleFrom: a.roleOverride ? 'Override' : b.from,
-    screens: a.screens, actions: a.actions, fields: a.fields, scope: scopeOf(base, ro, a, person)
+    screens: a.screens, actions: a.actions, fields: a.fields, scope: scopeOf(base, ro, a, person, assignedLocation)
   };
 }
 
@@ -783,7 +840,8 @@ function inScope(a, rowOrEmpId) {
   if (a.scope.all) return true;
   let set = scopeSets.get(a.scope);
   if (!set) { set = new Set((a.scope.empIds || []).concat(a.scope.rowIds || []).map(norm)); scopeSets.set(a.scope, set); }
-  const id = rowOrEmpId && typeof rowOrEmpId === 'object' ? (rowOrEmpId.emp_id != null ? rowOrEmpId.emp_id : rowOrEmpId.empId) : rowOrEmpId;
+  const rawId = rowOrEmpId && typeof rowOrEmpId === 'object' ? (rowOrEmpId.emp_id != null ? rowOrEmpId.emp_id : rowOrEmpId.empId != null ? rowOrEmpId.empId : rowOrEmpId.ROWID || rowOrEmpId.rowid || rowOrEmpId.id || rowOrEmpId.value) : rowOrEmpId;
+  const id = rawId && typeof rawId === 'object' ? (rawId.ROWID || rawId.rowid || rawId.emp_id || rawId.employee_id || rawId.id || rawId.value) : rawId;
   const k = norm(id);
   return !!k && set.has(k);
 }

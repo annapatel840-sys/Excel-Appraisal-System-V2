@@ -140,7 +140,7 @@ export function CatalystAuthGate({
                     "",
           role_details: profile.role_details || {},
           empId: accessUser.empId || profile.empId || profile.emp_id || "",
-          location: profile.location || "",
+          location: access.assignedLocation || profile.location || "",
         };
 
         applyHomeLocationOnSignIn(session.email || session.id, session.location);

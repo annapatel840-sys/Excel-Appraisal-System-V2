@@ -203,6 +203,12 @@ async function requireHR(ap) {
   if (me.role !== "hr") throw new HttpError(403, "Only HR Admin can do this.");
   return me;
 }
+async function requireHRorLocationHR(ap) {
+  const me = await A.get(ap.user, ap.admin);
+  if (!["hr", "locationHr"].includes(me.role))
+    throw new HttpError(403, "Only Global HR or an assigned Location HR can manage screen permissions.");
+  return me;
+}
 async function insertMany(table, rows) {
   const out = [];
   for (let i = 0; i < rows.length; i += BATCH) {
@@ -548,11 +554,40 @@ app.get(
     const ap = apps(req);
     const a = await A.check(ap.user, ap.admin);
     if (a.denied) throw a.denied;
-    if (!["hr", "techEd", "compMgr"].includes(a.role))
+    if (!["hr", "techEd", "compMgr", "locationHr"].includes(a.role))
       throw new HttpError(403, "You do not have access to the request queue.");
     // The active-cycle lookup and the AccessLog scan are independent: read them together.
+    const activeCyclePromise = a.role === "locationHr"
+      ? (async () => {
+          const zcql = ap.admin.zcql();
+          const [cycles, locations] = await Promise.all([
+            selectAll(zcql, A.SETTINGS.cycle.table),
+            selectAll(zcql, "Location_Master").catch(() => []),
+          ]);
+          const assigned = String(a.scope?.location || "").trim().toLowerCase();
+          const requestedCycleType = String(new URL(req.url, "https://x").searchParams.get("cycleType") || "").trim().toLowerCase();
+          const locationRow = locations.find((row) =>
+            String(row.location_name || "").trim().toLowerCase() === assigned ||
+            String(row.location_code || "").trim().toLowerCase() === assigned
+          );
+          const aliases = new Set([
+            assigned,
+            String(locationRow?.location_name || "").trim().toLowerCase(),
+            String(locationRow?.location_code || "").trim().toLowerCase(),
+            String(locationRow?.ROWID || locationRow?.rowid || "").trim().toLowerCase(),
+          ].filter(Boolean));
+          const cfg = A.SETTINGS.cycle;
+          const matches = cycles.filter((cycle) =>
+            String(cycle[cfg.statusColumn] || "").trim().toLowerCase() === String(cfg.activeValue).toLowerCase() &&
+            aliases.has(String(cycle.location || cycle.cycle_location || cycle.cycleLocation || "").trim().toLowerCase()) &&
+            (!requestedCycleType || String(cycle.cycle_type || cycle.cycleType || "").trim().toLowerCase() === requestedCycleType)
+          );
+          matches.sort((left, right) => String(right.CREATEDTIME || right.createdtime || "").localeCompare(String(left.CREATEDTIME || left.createdtime || "")));
+          return matches[0] ? String(matches[0].ROWID || matches[0].rowid || "") : "";
+        })()
+      : A.activeCycleId(ap.admin.zcql());
     const [activeCycleValue, rows] = await Promise.all([
-      A.activeCycleId(ap.admin.zcql()),
+      activeCyclePromise,
       selectAll(ap.admin.zcql(), T.log),
     ]);
     const activeCycleId = String(activeCycleValue || "").trim();
@@ -606,8 +641,7 @@ app.get(
         (r) =>
           r.cycleId === activeCycleId &&
           (a.role === "hr" ||
-            String(r.byId).toLowerCase() ===
-              String(a.user.email || "").toLowerCase()),
+            (a.role === "locationHr" ? A.inScope(a, r.empId) : String(r.byId).toLowerCase() === String(a.user.email || "").toLowerCase())),
       )
       .sort((x, y) => String(y.on).localeCompare(String(x.on)));
     send(res, { requests });
@@ -1007,8 +1041,46 @@ app.get(
   "/admin/state",
   asyncRoute(async (req, res) => {
     const ap = apps(req);
-    const me = await requireHR(ap);
+    const accessMe = await requireHRorLocationHR(ap);
     const zcql = ap.admin.zcql();
+    if (accessMe.role === "locationHr") {
+      const [C, roles, v] = await Promise.all([
+        A.loadCatalog(zcql),
+        A.loadRoles(zcql),
+        A.getVersion(zcql),
+      ]);
+      const m = await A.loadMatrix(zcql, C, roles);
+      const allowedRoles = ["techEd", "compMgr"];
+      const keep = (source) => Object.fromEntries(allowedRoles.map((key) => [key, source && source[key] || {}]));
+      const matrix = {
+        screens: keep(m.screens),
+        actions: keep(m.actions),
+        fields: keep(m.fields),
+        locScreens: keep(m.locScreens),
+      };
+      send(res, {
+        version: v.version,
+        me: accessMe.user,
+        accessRole: accessMe.role,
+        assignedLocation: accessMe.assignedLocation,
+        catalog: { screens: C.screens, actions: [], fields: [] },
+        roles: roles.filter((r) => allowedRoles.includes(r.key)).map((r) => ({
+          key: r.key, label: r.label, source: r.source, catalystRole: r.catalystRole,
+          seesAll: false, fixed: true, retired: false,
+        })),
+        matrix,
+        people: [],
+        usersLoaded: true,
+        deleg: { techEd: {}, compMgr: {} },
+        listCycleId: "",
+        listCycleActive: false,
+        listDeleg: { techEd: {}, compMgr: {} },
+        overrides: [],
+        log: [],
+      });
+      return;
+    }
+    const me = accessMe;
     const [C, roles, cycleId, emRows, users] = await Promise.all([
       A.loadCatalog(zcql),
       A.loadRoles(zcql),
@@ -1031,6 +1103,15 @@ app.get(
       selectAll(zcql, T.log),
     ]);
     const shown = listDeleg || deleg;
+    const locationAssignmentRows = await selectAll(zcql, "Location_HR_Details").catch(() => []);
+    const locationByEmployeeRowId = new Map();
+    locationAssignmentRows.forEach((row) => {
+      const value = row.employee_id;
+      const rowId = value && typeof value === "object"
+        ? (value.ROWID || value.rowid || value.id || value.value)
+        : value;
+      if (rowId) locationByEmployeeRowId.set(String(rowId).trim(), String(row.assigned_location || "").trim());
+    });
     delete m.rowids;
     delete m.locRowids;
 
@@ -1112,6 +1193,7 @@ app.get(
           .toLowerCase();
       row.catalystRole = u.role || "";
       row.catalystUser = true;
+      row.assignedLocation = p && p.rowId ? (locationByEmployeeRowId.get(String(p.rowId)) || "") : "";
       if (!row.name || row.name === row.empId) row.name = u.name || row.name;
     });
     const ovs = overrides.filter((o) => !bool(o.removed));
@@ -1121,6 +1203,7 @@ app.get(
       build: "upload-only-fields-2026-11-24",
       version: v.version,
       me: me.user,
+      accessRole: me.role,
       cycleId,
       today: today(),
       catalog: { screens: C.screens, actions: C.actions, fields: C.fields },
@@ -1186,7 +1269,10 @@ app.post(
   "/apply",
   asyncRoute(async (req, res) => {
     const ap = apps(req);
-    const me = await requireHR(ap);
+    const me = await A.get(ap.user, ap.admin);
+    const isLocationHr = me.role === "locationHr";
+    if (me.role !== "hr" && !isLocationHr)
+      throw new HttpError(403, "Only Global HR or an assigned Location HR can change screen permissions.");
     const zcql = ap.admin.zcql();
     const body = req.body || {};
     const reason = String(body.reason || "").trim();
@@ -1220,6 +1306,14 @@ app.post(
     changes.forEach((c, i) => {
       c = c || {};
       const where = "Change " + (i + 1) + ": ";
+      if (isLocationHr) {
+        if (c.kind !== "screen")
+          throw new HttpError(403, where + "Location HR can change only Tech-ED and Comp Manager screen permissions.");
+        if (!["techEd", "compMgr"].includes(String(c.role || "")))
+          throw new HttpError(403, where + "Location HR can edit only Tech-ED and Comp Manager permissions.");
+        if (String(c.location || "").trim().toLowerCase() !== String(me.assignedLocation || "").trim().toLowerCase())
+          throw new HttpError(403, where + "You can change permissions only for your assigned location.");
+      }
       if (c.kind === "roleAdd") {
         const r = c.role || {};
         const label = String(r.label || "").trim(),
@@ -2844,6 +2938,84 @@ app.post(
       });
     }),
   ),
+);
+
+/* Global HR assigns system locations to Catalyst Location HR users.
+   employee_id is a lookup to Employee_Master and must contain that row's ROWID. */
+app.post(
+  "/location-hr/assignment",
+  asyncRoute(async (req, res) => {
+    const ap = apps(req);
+    const me = await requireHR(ap);
+    const body = req.body || {};
+    const email = String(body.email || "").trim().toLowerCase();
+    let location = String(body.location || "").trim();
+    if (!email || email.length > 254)
+      throw new HttpError(422, "Choose a Location HR user.");
+    const users = await catalystUsers(ap.admin);
+    const catalystUser = (users || []).find((u) => String(u.email || "").toLowerCase() === email);
+    if (!catalystUser || String(catalystUser.role || "").trim().toLowerCase() !== "location hr")
+      throw new HttpError(403, "Only Catalyst users with the Location HR role can be assigned.");
+    const masters = await selectAll(ap.admin.zcql(), SETTINGS.employeeMaster.table);
+    const employee = masters.find((row) => String(row[SETTINGS.employeeMaster.email] || "").trim().toLowerCase() === email);
+    const employeeRowId = String(employee && (employee.ROWID || employee.rowid) || "").trim();
+    if (location) {
+      const locations = await selectAll(ap.admin.zcql(), "Location_Master");
+      const matchedLocation = locations.find((row) =>
+        String(row.location_name || "").trim().toLowerCase() === location.toLowerCase() ||
+        String(row.location_code || "").trim().toLowerCase() === location.toLowerCase()
+      );
+      if (!matchedLocation || String(matchedLocation.status || "Active").trim().toLowerCase() === "inactive")
+        throw new HttpError(422, "Choose an active location from Location Master.");
+      location = String(matchedLocation.location_name || matchedLocation.location_code || "").trim();
+    }
+    if (!employeeRowId)
+      throw new HttpError(422, "This Location HR login must match an Employee Master record before a location can be assigned.");
+    if (String(employee[SETTINGS.employeeMaster.status] || "").trim().toLowerCase() !== String(SETTINGS.employeeMaster.activeValue || "Active").trim().toLowerCase())
+      throw new HttpError(422, "Only an active Employee Master user can be assigned as Location HR.");
+    const table = ap.admin.datastore().table("74008000000568347");
+    const rows = await selectAll(ap.admin.zcql(), "Location_HR_Details");
+    const matchingAssignments = rows.filter((row) => {
+      const value = row.employee_id;
+      const rowId = value && typeof value === "object"
+        ? (value.ROWID || value.rowid || value.id || value.value)
+        : value;
+      return String(rowId || "").trim() === employeeRowId;
+    }).sort((left, right) => Number(right.ROWID || right.rowid || 0) - Number(left.ROWID || left.rowid || 0));
+    const existing = matchingAssignments[0] || null;
+    const previousLocation = String(existing && existing.assigned_location || "").trim();
+    const writeAssignmentAudit = async (nextLocation) => {
+      await ap.admin.datastore().table(T.log).insertRow({
+        changed_at: nowDT(), changed_by: me.user.email || "", kind: "locationHrAssignment",
+        target: email, role: "Location HR", old_value: previousLocation, new_value: nextLocation,
+        reason: nextLocation ? "Global HR assigned Location HR location" : "Global HR removed Location HR location",
+        batch_id: "LHR" + Date.now(),
+      });
+    };
+    if (!location) {
+      for (const row of matchingAssignments) if (row.ROWID || row.rowid) await table.deleteRow(row.ROWID || row.rowid);
+      await writeAssignmentAudit("");
+      await A.bumpVersion(ap.admin, me.user.email, "Location HR assignment removed");
+      send(res, { email, location: "" });
+      return;
+    }
+    const record = {
+      employee_id: employeeRowId,
+      assigned_location: location,
+      assigned_by: me.user.email || "",
+      updated_at: nowDT(),
+    };
+    if (existing && (existing.ROWID || existing.rowid)) {
+      const existingId = existing.ROWID || existing.rowid;
+      await table.updateRow(Object.assign({ ROWID: existingId }, record));
+      for (const duplicate of matchingAssignments.slice(1)) if (duplicate.ROWID || duplicate.rowid) await table.deleteRow(duplicate.ROWID || duplicate.rowid);
+    } else {
+      await table.insertRow(record);
+    }
+    await writeAssignmentAudit(location);
+    await A.bumpVersion(ap.admin, me.user.email, "Location HR assigned to " + location);
+    send(res, { email, location });
+  }),
 );
 
 module.exports = app;

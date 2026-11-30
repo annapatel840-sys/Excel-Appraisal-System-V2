@@ -142,7 +142,7 @@ async function loadMe(cacheId) {
 
 export function AccessProvider({ children }) {
   const user = useCatalystUser();
-  const cacheId = String(user?.email || user?.email_id || user?.user_id || "me").toLowerCase();
+  const cacheId = [user?.email || user?.email_id || user?.user_id || "me", user?.role || "", user?.role_details?.role_name || "", user?.location || ""].map((value) => String(value || "").trim().toLowerCase()).join("|");
   const [state, setState] = useState({ loading: true, me: null, error: "" });
   const [nonce, setNonce] = useState(0);
   const [selectedLocation] = useSelectedLocation();
@@ -200,6 +200,8 @@ export function AccessProvider({ children }) {
 
     const screenLevel = (key) => {
       if (!ok) return "edit";
+      // The HR dashboard reads its scoped Appraisal Sheet snapshot, but Location HR must not open the Appraisal Sheet screen itself.
+      if (me?.role === "locationHr" && ["appraisalSheet", "budgetAllocation", "budgetDistribution"].includes(key)) return "none";
       const level = resolveScreenLevel(screens, key);
       if (level !== "edit") return level;
       if (cycleLocked && !CYCLE_CLOSED_KEEP_SCREENS.has(key)) return "view";

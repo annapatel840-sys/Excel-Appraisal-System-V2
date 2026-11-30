@@ -505,7 +505,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
           "req",
           async () => {
             const response = await catalystFetch(
-              ACCESS_API_URL + "delegation/requests",
+              ACCESS_API_URL + "delegation/requests?location=" + encodeURIComponent(location) + "&cycleType=" + encodeURIComponent(selectedCycleType),
               { method: "GET", cache: "no-store" },
             );
             const payload = await response.json().catch(() => ({}));

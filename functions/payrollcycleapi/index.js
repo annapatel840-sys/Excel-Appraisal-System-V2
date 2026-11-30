@@ -1233,7 +1233,7 @@ function roleName(user) {
 }
 
 function isHR(user) {
-  return roleName(user) === "hr";
+  return roleName(user) === "hr" || roleName(user) === "global hr";
 }
 
 function isTechEd(user) {
@@ -1243,7 +1243,7 @@ function isTechEd(user) {
 }
 
 function canAccessPayroll(user) {
-  return isHR(user) || roleName(user) === "comp. manager" || isTechEd(user);
+  return isHR(user) || roleName(user) === "location hr" || roleName(user) === "comp. manager" || isTechEd(user);
 }
 
 function getCurrentUserMatchValues(user) {
@@ -5434,7 +5434,7 @@ function mapPayroll(
   };
 }
 
-async function validateUpload(tables, body) {
+async function validateUpload(tables, body, accessContext = null) {
   const selectedCycleId = String(body.cycleId || "").trim();
   const sourceBatch = String(body.batchId || "").trim();
   const sourceFile = String(body.fileName || "");
@@ -5549,6 +5549,12 @@ async function validateUpload(tables, body) {
     }
 
     const master = masterByEmpId.get(empId.toLowerCase());
+    if (accessContext?.role === "locationHr") {
+      const assignedLocation = String(accessContext.scope?.location || "").trim().toLowerCase();
+      if (!master || !access.inScope(accessContext, empId)) errors.push("Employee is outside your assigned location.");
+      if (!rowCycle || !assignedLocation || String(rowCycle.location || "").trim().toLowerCase() !== assignedLocation)
+        errors.push("Payroll can be uploaded only into an appraisal cycle for your assigned location.");
+    }
     const masterRowId = String(master?.ROWID ?? master?.rowid ?? "").trim();
     const key = `${masterRowId || empId.toLowerCase()}|${rowCycle?.id || ""}`;
     if (seen.has(key))
@@ -7457,6 +7463,8 @@ async function handleBulkState(req, res, identity, tables) {
 async function routeRequest(req, res, identity, resource, a) {
   const writeDeadline = Date.now() + WRITE_TIME_LIMIT_MS;
   const enforced = Boolean(a && a.enforced);
+  if (a?.role === "locationHr" && ((resource === "locations" && req.method === "POST") || resource.startsWith("cycles/") || resource === "generate-sheet" || resource === "sheet-status" || resource === "undo" || resource === "import"))
+    throw new access.HttpError(403, "This operation is reserved for Global HR.");
   access.guard(a, () => requirePayrollAccess(a, resource, req.method));
 
   const isCycleWrite = resource.startsWith("cycles/") && req.method !== "GET";
@@ -7508,6 +7516,14 @@ async function routeRequest(req, res, identity, resource, a) {
   const adminApp = catalyst.initialize(req, { scope: "admin" });
   const tables = await requirePayrollTables(adminApp);
   const query = getQuery(req);
+  if (a && a.role === "locationHr") {
+    const assigned = String(a.assignedLocation || a.scope?.location || "").trim();
+    if (!assigned) throw new access.HttpError(403, "No location is assigned to your Location HR account.");
+    const requested = String(query.location || "").trim();
+    if (requested && requested.toLowerCase() !== assigned.toLowerCase())
+      throw new access.HttpError(403, "You can access only your assigned location: " + assigned + ".");
+    query.location = assigned;
+  }
   const actor = identity.name || identity.email;
 
   if (resource === "mynotes") {
@@ -7850,6 +7866,15 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "eligibility" && req.method === "POST") {
     const body = await readBody(req);
+    if (a && a.role === "locationHr") {
+      const assigned = String(a.assignedLocation || a.scope?.location || "").trim().toLowerCase();
+      const requested = String(body.location || "").trim().toLowerCase();
+      if (!assigned || (requested && requested !== assigned))
+        throw new access.HttpError(403, "You can update Eligibility only for your assigned location.");
+      const touched = (Array.isArray(body.records) ? body.records : [body]).map((row) => String(row?.emp_id || row?.empId || row?.employee_id || "").trim()).filter(Boolean);
+      const outside = touched.filter((id) => !access.inScope(a, id));
+      if (outside.length) throw new access.HttpError(403, "You cannot update employees outside your assigned location: " + outside.join(", ") + ".");
+    }
     // Access -> Fields -> Eligibility List: every change here changes Eligibility; a reason
     // also needs the Reason field.
     {
@@ -8276,7 +8301,7 @@ async function routeRequest(req, res, identity, resource, a) {
         )
       : null;
 
-    const visibleRows = enforced
+    const visibleRows = enforced || a?.role === "locationHr"
       ? rows.filter((row) => access.inScope(a, row))
       : assignedEmpIds
         ? rows.filter((row) =>
@@ -8310,18 +8335,28 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "validate" && req.method === "POST") {
     const body = await readBody(req);
+    if (a?.role === "locationHr") {
+      const assigned = String(a.scope?.location || "").trim();
+      if (body.location && String(body.location).trim().toLowerCase() !== assigned.toLowerCase()) throw new access.HttpError(403, "You can upload payroll only for your assigned location.");
+      body.location = assigned;
+    }
     // The table rows validateUpload passes on to commit are not sent back.
     const {
       masterRows: _masterRows,
       payrollRows: _payrollRows,
       ...result
-    } = await validateUpload(tables, body);
+    } = await validateUpload(tables, body, a);
     return sendJson(res, 200, { success: true, data: result });
   }
 
   if (resource === "commit" && req.method === "POST") {
     const body = await readBody(req);
-    const result = await validateUpload(tables, body);
+    if (a?.role === "locationHr") {
+      const assigned = String(a.scope?.location || "").trim();
+      if (body.location && String(body.location).trim().toLowerCase() !== assigned.toLowerCase()) throw new access.HttpError(403, "You can upload payroll only for your assigned location.");
+      body.location = assigned;
+    }
+    const result = await validateUpload(tables, body, a);
     const batchId = String(body.batchId || "").trim();
     // Commit is intentionally retry-safe. If the browser retries the same batch
     // after a timeout, update/insert the same Employee + Cycle rows instead of

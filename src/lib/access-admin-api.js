@@ -97,3 +97,10 @@ export function getSheetLayout(location) {
 export function saveSheetLayout(order, location) {
   return request("sheet-layout", { method: "POST", body: { order, location } });
 }
+/** POST /location-hr/assignment — Global HR assigns or clears a Location HR user's location. */
+export function saveLocationHrAssignment(email, location) {
+  return request("location-hr/assignment", {
+    method: "POST",
+    body: { email, location: location || "" },
+  });
+}
