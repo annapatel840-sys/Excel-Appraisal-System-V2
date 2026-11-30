@@ -1,5 +1,6 @@
 import { LocationMasterControl } from "@/components/employee-master/LocationMasterControl";
 import { useSelectedLocation } from "@/lib/location-store";
+import { useAccess } from "@/lib/access-store";
 import { CYCLE_TYPES, DEFAULT_CYCLE_TYPE, useSelectedCycleType } from "@/lib/cycle-type-store";
 import { cn } from "@/lib/utils";
 
@@ -12,6 +13,9 @@ import { cn } from "@/lib/utils";
  */
 export function LocationSwitcher({ isVertical }) {
   const [selectedLocation, setSelectedLocation] = useSelectedLocation();
+  const access = useAccess();
+  const isLocationHr = access.role === "locationHr";
+  const assignedLocation = String(access.scope?.location || selectedLocation || "").trim();
   const [selectedCycleType, setSelectedCycleType] = useSelectedCycleType();
 
   return (
@@ -28,25 +32,29 @@ export function LocationSwitcher({ isVertical }) {
         )}
       >
         <span>Location · Cycle</span>
-        <LocationMasterControl
-          value={selectedLocation}
-          onChange={(next) => {
-            // A different location starts at the default Annual, like the home location on sign-in.
-            const same =
-              String(next || "").trim().toLowerCase() ===
-              String(selectedLocation || "").trim().toLowerCase();
-            if (!same) setSelectedCycleType(DEFAULT_CYCLE_TYPE);
-            setSelectedLocation(next);
-          }}
-          ariaLabel="Location and Cycle Type shown on every screen"
-          showAllLocations={false}
-          triggerClassName="app-header-location-trigger"
-          cycleTypeMenu={{
-            options: CYCLE_TYPES.filter((type) => type !== "New Joiner"),
-            value: selectedCycleType,
-            onChange: setSelectedCycleType,
-          }}
-        />
+        {isLocationHr ? (
+          <span className="app-header-location-trigger" aria-label="Assigned location">{assignedLocation}</span>
+        ) : (
+          <LocationMasterControl
+            value={selectedLocation}
+            onChange={(next) => {
+              // A different location starts at the default Annual, like the home location on sign-in.
+              const same =
+                String(next || "").trim().toLowerCase() ===
+                String(selectedLocation || "").trim().toLowerCase();
+              if (!same) setSelectedCycleType(DEFAULT_CYCLE_TYPE);
+              setSelectedLocation(next);
+            }}
+            ariaLabel="Location and Cycle Type shown on every screen"
+            showAllLocations={false}
+            triggerClassName="app-header-location-trigger"
+            cycleTypeMenu={{
+              options: CYCLE_TYPES.filter((type) => type !== "New Joiner"),
+              value: selectedCycleType,
+              onChange: setSelectedCycleType,
+            }}
+          />
+        )}
       </div>
     </div>
   );
