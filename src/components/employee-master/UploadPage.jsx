@@ -516,10 +516,16 @@ export function UploadPage({ handlers = {}, initialScreen = "", initialCycleId =
     if (!cycle) return { ok: false, why: "Pick a cycle" };
     if (key === "pay") {
       if (!canPayroll) return { ok: false, why: "HR or Comp Manager only" };
+      if (typeOf(cycle.name) === "Exceptional") {
+        return { ok: false, why: "Payroll upload is not available for Exceptional cycles" };
+      }
       if (open) return { ok: true };
       return ENABLE_HISTORICAL_LOAD
         ? { ok: true, hist: true }
         : { ok: false, why: "Open cycles only" };
+    }
+    if (key === "emp" && typeOf(cycle.name) === "Exceptional") {
+      return { ok: false, why: "Employee Master upload is not available for Exceptional cycles" };
     }
     if (key === "sheet") {
       if (String(cycle.status || "").trim().toLowerCase() !== "active")
