@@ -4750,7 +4750,10 @@ module.exports = async function (req, res) {
         return new Set([raw, row && firstValue(row, ["location_name", "name", "location"]), row && firstValue(row, ["location_code", "code", "short_code"]), row && idOf(row)].map(key).filter(Boolean));
       };
       const assignedAliases = aliases(assigned);
-      const requestedAliases = requested ? aliases(requested) : assignedAliases;
+      const requestIsAllLocations = ["all", "all locations", "alllocations"].includes(key(requested));
+      // Location HR's location is fixed by its assignment. Treat an "All"
+      // header selection as that assigned location, never as a global request.
+      const requestedAliases = requested && !requestIsAllLocations ? aliases(requested) : assignedAliases;
       if (!assigned || ![...assignedAliases].some((alias) => requestedAliases.has(alias)))
         throw new access.HttpError(403, "You can access budget information only for your assigned location.");
     }
