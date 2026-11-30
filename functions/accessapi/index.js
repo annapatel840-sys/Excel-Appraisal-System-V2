@@ -2935,15 +2935,16 @@ app.post(
       throw new HttpError(422, "This Location HR login must match an Employee Master record before a location can be assigned.");
     const table = ap.admin.datastore().table("74008000000568347");
     const rows = await selectAll(ap.admin.zcql(), "Location_HR_Details");
-    const existing = rows.find((row) => {
+    const matchingAssignments = rows.filter((row) => {
       const value = row.employee_id;
       const rowId = value && typeof value === "object"
         ? (value.ROWID || value.rowid || value.id || value.value)
         : value;
       return String(rowId || "").trim() === employeeRowId;
-    });
+    }).sort((left, right) => Number(right.ROWID || right.rowid || 0) - Number(left.ROWID || left.rowid || 0));
+    const existing = matchingAssignments[0] || null;
     if (!location) {
-      if (existing && existing.ROWID) await table.deleteRow(existing.ROWID);
+      for (const row of matchingAssignments) if (row.ROWID || row.rowid) await table.deleteRow(row.ROWID || row.rowid);
       await A.bumpVersion(ap.admin, me.user.email, "Location HR assignment removed");
       send(res, { email, location: "" });
       return;
@@ -2954,8 +2955,10 @@ app.post(
       assigned_by: me.user.email || "",
       updated_at: nowDT(),
     };
-    if (existing && existing.ROWID) {
-      await table.updateRow(Object.assign({ ROWID: existing.ROWID }, record));
+    if (existing && (existing.ROWID || existing.rowid)) {
+      const existingId = existing.ROWID || existing.rowid;
+      await table.updateRow(Object.assign({ ROWID: existingId }, record));
+      for (const duplicate of matchingAssignments.slice(1)) if (duplicate.ROWID || duplicate.rowid) await table.deleteRow(duplicate.ROWID || duplicate.rowid);
     } else {
       await table.insertRow(record);
     }
