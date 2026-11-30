@@ -765,11 +765,11 @@ async function get(cat, opts, context) {
   if (isLocationHr) {
     if (!person || !person.rowId || !person.active) throw fail(403, 'Your Location HR account must match an active Employee Master record. Please contact Global HR.');
     const assignments = await selectAll(z, SETTINGS.locationHr.table);
-    const assignment = assignments.find((row) => {
+    const assignment = assignments.filter((row) => {
       const value = row[SETTINGS.locationHr.employeeId];
       const rowId = value && typeof value === 'object' ? (value.ROWID || value.rowid || value.id || value.value) : value;
       return String(rowId || '').trim() === person.rowId;
-    });
+    }).sort((left, right) => Number(right.ROWID || right.rowid || 0) - Number(left.ROWID || left.rowid || 0))[0];
     assignedLocation = String(assignment && assignment[SETTINGS.locationHr.location] || '').trim();
     if (!assignedLocation) throw fail(403, 'No location is assigned to your Location HR account. Contact Global HR.');
   }
