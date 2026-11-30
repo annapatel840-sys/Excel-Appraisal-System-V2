@@ -821,7 +821,7 @@ async function get(cat, opts, context) {
     assignedLocation = String(assignment && assignment[SETTINGS.locationHr.location] || '').trim();
     if (!assignedLocation) throw fail(403, 'No location is assigned to your Location HR account. Contact Global HR.');
   }
-  const a = accessOf(base.C, base.roles, base.m, person, b.role, ovs);
+  const a = accessOf(base.C, base.roles, base.m, person, b.role, isLocationHr ? [] : ovs);
   if (!a.role) throw fail(403, 'You have no access to the Compensation tool. Please contact HR.');
   const ro = base.roles.find((r) => r.key === a.role);
   const requestedCycleId = String(context?.cycleId || context?.cycle_id || "").trim();
