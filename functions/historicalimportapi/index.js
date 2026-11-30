@@ -734,6 +734,21 @@ async function undoBatch(tables, body, actor, accessContext = null) {
     .map(parseDetails);
   const insertedIds = packs.flatMap((p) => p.ins || []);
   const previousRows = packs.flatMap((p) => p.upd || []);
+  if (accessContext?.role === "locationHr") {
+    const targetRows = await getAllRows(tables[def.table]);
+    const masterRows = await getAllRows(tables.employeeMaster);
+    const masterByRowId = new Map(masterRows.map((row) => [rowId(row), row]));
+    const masterByEmpId = new Map(masterRows.map((row) => [norm(row.emp_id), row]));
+    const affectedIds = new Set([...insertedIds.map(String), ...previousRows.map(rowId)]);
+    const outside = targetRows.filter((row) => {
+      if (!affectedIds.has(rowId(row))) return false;
+      const raw = refId(row[def.empColumn]);
+      const master = masterByRowId.get(raw) || masterByEmpId.get(norm(raw));
+      return !master || !access.inScope(accessContext, master.emp_id || rowId(master));
+    });
+    if (outside.length)
+      throw new access.HttpError(403, "You can undo only Historical Import rows for employees in your assigned location.");
+  }
   for (let index = 0; index < previousRows.length; index += WRITE_BATCH) {
     await table.updateRows(previousRows.slice(index, index + WRITE_BATCH));
   }
