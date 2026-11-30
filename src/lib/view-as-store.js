@@ -177,6 +177,7 @@ export function roleIdOf(rawRole) {
     .replace(/[^a-z0-9]/g, "");
   if (
     role === "hr" ||
+    role === "locationhr" ||
     role === "humanresources" ||
     role === "hroperation" ||
     role === "hroperations" ||
