@@ -200,6 +200,8 @@ export function AccessProvider({ children }) {
 
     const screenLevel = (key) => {
       if (!ok) return "edit";
+      // The HR dashboard reads its scoped Appraisal Sheet snapshot, but Location HR must not open the Appraisal Sheet screen itself.
+      if (me?.role === "locationHr" && key === "appraisalSheet") return "none";
       const level = resolveScreenLevel(screens, key);
       if (level !== "edit") return level;
       if (cycleLocked && !CYCLE_CLOSED_KEEP_SCREENS.has(key)) return "view";
