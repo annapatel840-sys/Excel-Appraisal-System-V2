@@ -541,7 +541,7 @@ export const hikeColumns = (cfg, roleId) => {
     gm: "Gross Margin",
     fl: "Flags",
   };
-  const keys = ["name", "cm", "mr", "tot", "promo", "hk", "past", "peer", "rr", "gm", ...gcols.map((_, i) => `g${i}`), "fl"];
+  const keys = ["name", "cm", "mr", "tot", "promo", "hk", "rr", "gm", ...gcols.map((_, i) => `g${i}`), "fl"];
   return keys.map((k) => ({
     k,
     l: names[k] || `${gcols[+k.slice(1)][2]} guideline`,
