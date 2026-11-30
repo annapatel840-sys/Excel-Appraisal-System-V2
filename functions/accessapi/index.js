@@ -204,9 +204,10 @@ async function requireHR(ap) {
   return me;
 }
 async function requireHRorLocationHR(ap) {
-  // Access administration is Global HR-only. Location HR inherits operational
-  // permissions but cannot manage users, roles, assignments or access rules.
-  return requireHR(ap);
+  const me = await A.get(ap.user, ap.admin);
+  if (me.role !== "hr" && me.role !== "locationHr")
+    throw new HttpError(403, "Only Global HR or Location HR can open this Access screen.");
+  return me;
 }
 async function insertMany(table, rows) {
   const out = [];
@@ -1040,7 +1041,7 @@ app.get(
   "/admin/state",
   asyncRoute(async (req, res) => {
     const ap = apps(req);
-    const accessMe = await requireHR(ap);
+    const accessMe = await requireHRorLocationHR(ap);
     const zcql = ap.admin.zcql();
     if (accessMe.role === "locationHr") {
       const [C, roles, v] = await Promise.all([
@@ -1268,8 +1269,8 @@ app.post(
   "/apply",
   asyncRoute(async (req, res) => {
     const ap = apps(req);
-    const me = await requireHR(ap);
-    const isLocationHr = false;
+    const me = await requireHRorLocationHR(ap);
+    const isLocationHr = me.role === "locationHr";
     const zcql = ap.admin.zcql();
     const body = req.body || {};
     const reason = String(body.reason || "").trim();
