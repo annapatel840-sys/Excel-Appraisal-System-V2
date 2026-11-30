@@ -5,7 +5,7 @@ import { useBudget } from "@/lib/budget-store";
 import { useCurrentCycleInfo } from "@/lib/current-cycle";
 import { useSelectedLocation } from "@/lib/location-store";
 import { useCompareCycles, usePreviousCycleData } from "@/lib/overview-compare";
-import { allocationFor, cycleKeyOf, fmtDate, num } from "@/lib/dashboard-overview";
+import { allocationFor, cycleKeyOf, fmtDate, num, storedPercentage } from "@/lib/dashboard-overview";
 import { useViewAs } from "@/lib/view-as-store";
 import {
   CKCF,
@@ -21,7 +21,6 @@ import {
   HIKE_FLAGS,
   MING,
   buildPeople,
-  budgetDefaults,
   ckAll,
   ckBands,
   ckCfAct,
@@ -796,7 +795,8 @@ export function DashboardChecks({ exportRef }) {
       if (k === "Unassigned") return;
       const al = allocationFor("cm", k, budgetCtx);
       const bs = list.reduce((s, r) => s + num(r.currentAnnualBasePay), 0);
-      m.set(k, al > 0 && bs > 0 ? (al / bs) * 100 : null);
+      // The % set in Budget Master / Distribution first; else the allocation as a % of base pay.
+      m.set(k, storedPercentage("cm", k, budgetCtx) ?? (al > 0 && bs > 0 ? (al / bs) * 100 : null));
     });
     return m;
   }, [rows, budgetCtx]);
@@ -806,7 +806,25 @@ export function DashboardChecks({ exportRef }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [rows, regCycles, excCycles, cmPct, prev.progress.done, needHist],
   );
-  const defaults = useMemo(() => budgetDefaults(people), [people]);
+  // Org and Tech-ED guideline %: the % set in Budget Master / Budget Distribution, else the
+  // allocation as a % of the base pay of the people it covers.
+  const defaults = useMemo(() => {
+    const te = {};
+    const by = new Map();
+    rows.forEach((r) => {
+      const k = String(r.appraiserTechED ?? "").trim() || "Unassigned";
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(r);
+    });
+    by.forEach((list, k) => {
+      if (k === "Unassigned") return;
+      const al = allocationFor("te", k, budgetCtx);
+      const bs = list.reduce((s, r) => s + num(r.currentAnnualBasePay), 0);
+      const v = storedPercentage("te", k, budgetCtx) ?? (al > 0 && bs > 0 ? (al / bs) * 100 : null);
+      if (v !== null) te[k] = v;
+    });
+    return { org: storedPercentage("org", "", budgetCtx), te };
+  }, [rows, budgetCtx]);
 
   const refDate = useMemo(() => {
     const d = new Date(`${String(cycleInfo?.effective || cycleInfo?.start || "").slice(0, 10)}T00:00:00`);

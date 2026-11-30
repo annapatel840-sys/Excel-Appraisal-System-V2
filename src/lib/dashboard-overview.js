@@ -160,6 +160,30 @@ export const allocationFor = (level, key, budget) => {
   );
 };
 
+// The guideline % HR / Tech-ED actually typed into Budget Master (org), Budget
+// Distribution (Tech-ED) and the Comp Manager rows, for the active cycle.
+// level: "org" | "te" | "cm". Returns null when no % has been set for that owner.
+export const storedPercentage = (level, key, budget) => {
+  const pick = (rows, field, flag) => {
+    for (const r of rows) {
+      if (r[flag] === false) continue;
+      const raw = r[field] ?? r.budget_percentage;
+      if (raw === null || raw === undefined || String(raw).trim() === "") continue;
+      const v = Number(raw);
+      if (Number.isFinite(v) && v > 0) return v;
+    }
+    return null;
+  };
+  if (level === "org") return pick(inActiveCycle(budget.budgetMasterRows, budget), "budget_percentage", "budget_percentage_is_set");
+  if (level === "te") return pick(techEdDistributionRows(key, budget), "percentage", "percentage_is_set");
+  if (!String(key ?? "").trim()) return null;
+  return pick(
+    inActiveCycle(budget.budgetCompManagerRows, budget).filter((r) => sameOwner(r.comp_manager, key)),
+    "percentage",
+    "percentage_is_set",
+  );
+};
+
 // Does this raw owner value (ROWID, id, name or "ID - Name") name the same
 // person as the label? Exposed so the Dashboard can match sheet rows to budget rows.
 export const sameOwnerAs = (a, b) => sameOwner(a, b);
