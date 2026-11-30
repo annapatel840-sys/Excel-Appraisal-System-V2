@@ -1163,18 +1163,19 @@ app.get(
     // Location HR must see the same complete Users, role matrix, Actions,
     // Fields, Overrides and Audit data as Global HR. The only difference is
     // write authorization, enforced separately in POST /apply.
-    const scopedPeople = Object.values(people);
     const scopedOverrides = overrides.filter((o) => !bool(o.removed));
+    scopedOverrides.forEach((o) => add(o.emp_id));
+    const scopedPeople = Object.values(people);
     const scopedLog = log;
     const responseRoles = roles;
     const responseMatrix = m;
-    scopedOverrides.forEach((o) => add(o.emp_id));
 
     send(res, {
       build: "upload-only-fields-2026-11-24",
       version: v.version,
       me: me.user,
       accessRole: me.role,
+      assignedLocation: me.assignedLocation || "",
       cycleId,
       today: today(),
       catalog: { screens: C.screens, actions: C.actions, fields: C.fields },
