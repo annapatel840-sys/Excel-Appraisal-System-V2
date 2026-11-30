@@ -688,7 +688,10 @@ function accessOf(C, roles, m, person, roleKey, ovs) {
   const lr = role && m.locScreens ? m.locScreens[role] : null;
   if (lr) Object.keys(lr).forEach((loc) => {
     const out = {};
-    Object.keys(lr[loc]).forEach((k) => { if (!mine.find((x) => x.type === 'screen' && x.key === k)) out[k] = lr[loc][k]; });
+    Object.keys(lr[loc]).forEach((k) => {
+      const locationHrCoreScreen = role === 'locationHr' && ['dashboard', 'appraisalSheet', 'detailScreen', 'bulkEditScreen'].includes(k);
+      if (!locationHrCoreScreen && !mine.find((x) => x.type === 'screen' && x.key === k)) out[k] = lr[loc][k];
+    });
     if (Object.keys(out).length) locScreens[loc] = out;
   });
   return { role, roleOverride: !!ro, screens, actions, fields: lim, locScreens, teams: mine.filter((o) => o.type === 'team').map((o) => o.key) };
