@@ -3614,11 +3614,20 @@ function HRApplyBudget() {
   const reasonHidden = fieldAccess.hidden("Reason for Change");
   const updatedHidden = fieldAccess.hidden("Updated");
   const teamHidden = fieldAccess.hidden("Team Size");
+  const budgetRole = String(currentUser.role || access.role || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  const isLocationHrBudgetUser =
+    budgetRole === "locationhr" || access.role === "locationHr";
   const isHRBudgetUser =
-    ["hr", "humanresources", "hroperation"].includes(
-      String(currentUser.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, ""),
+    ["hr", "globalhr", "humanresources", "hroperation", "locationhr"].includes(
+      budgetRole,
     );
+  // Location HR uses the same HR Budget Master layout and location-scoped
+  // figures, but cannot change Global HR's budget configuration.
   const canConfig =
+    !isLocationHrBudgetUser &&
     (isHRBudgetUser || !readOnlyCycle) &&
     access.canScreen("budgetAllocation", "edit") &&
     access.canAction("changeBudgetConfig");
@@ -5705,9 +5714,15 @@ export function BudgetMasterPage() {
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
+  const access = useAccess();
   const isHR =
-    role === "hr" || role === "humanresources" || role === "hroperation";
-  const canAudit = useAccess().canAction("viewAudit");
+    role === "hr" ||
+    role === "globalhr" ||
+    role === "humanresources" ||
+    role === "hroperation" ||
+    role === "locationhr" ||
+    access.role === "locationHr";
+  const canAudit = access.canAction("viewAudit");
   const [tab, setTab] = useState("apply");
 
   const tabClass = (active) =>
