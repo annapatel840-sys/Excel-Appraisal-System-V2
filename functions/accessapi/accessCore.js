@@ -817,7 +817,7 @@ async function get(cat, opts, context) {
   }
   const ovs = (person ? base.overridesBy[norm(person.empId)] : null) || base.overridesBy[norm(email)] || [];
   const locationHrRoleName = String(catalystRole || '').trim().toLowerCase();
-  const isLocationHr = locationHrRoleName === 'location hr' || locationHrRoleName === 'location hr admin';
+  const isLocationHr = locationHrRoleName === 'location hr';
   let assignedLocation = '';
   if (isLocationHr) {
     if (!person || !person.rowId || !person.active) throw fail(403, 'Your Location HR account must match an active Employee Master record. Please contact Global HR.');
