@@ -125,10 +125,11 @@ export function fetchAppraisalRoster({
   viewAs = "",
   location = getSelectedLocation(),
   cycleType = getSelectedCycleType(),
+  cacheScope = "",
 } = {}) {
   const selected = String(location || "All");
   const selectedType = String(cycleType || "");
-  const key = String(viewAs || "") + "::" + selected.toLowerCase() + "::" + selectedType.toLowerCase();
+  const key = String(cacheScope || "current-session").trim().toLowerCase() + "::" + String(viewAs || "") + "::" + selected.toLowerCase() + "::" + selectedType.toLowerCase();
   const shared = inFlight.get(key);
   if (shared && Date.now() - shared.startedAt <= SHARE_WINDOW_MS) return shared.promise.then(copyOf);
   const entry = { startedAt: Date.now(), promise: null, settled: false };
@@ -153,8 +154,9 @@ export function prefetchAppraisalRoster({
   viewAs = "",
   location = getSelectedLocation(),
   cycleType = getSelectedCycleType(),
+  cacheScope = "",
 } = {}) {
-  fetchAppraisalRoster({ viewAs, location, cycleType }).catch(() => {
+  fetchAppraisalRoster({ viewAs, location, cycleType, cacheScope }).catch(() => {
     /* the screen's own load reports the error */
   });
 }
