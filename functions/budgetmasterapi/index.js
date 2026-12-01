@@ -551,8 +551,10 @@ async function readBundle(app) {
 const BUDGET_READ_CACHE_MS = 15000;
 let budgetReadCache = null;
 let budgetReadLoading = null;
+let budgetReadCacheVersion = 0;
 
 function invalidateBudgetReadCache() {
+  budgetReadCacheVersion += 1;
   budgetReadCache = null;
   budgetReadLoading = null;
 }
@@ -578,6 +580,7 @@ async function readBudgetSourceSnapshot(app) {
     return budgetReadCache.snapshot;
   }
   if (budgetReadLoading) return budgetReadLoading;
+  const cacheVersion = budgetReadCacheVersion;
   budgetReadLoading = (async () => {
     const rawBundle = await readBundle(app);
     const sourceRows = {};
@@ -596,7 +599,9 @@ async function readBudgetSourceSnapshot(app) {
     await readSource("cycleRows", "Appraisal_Cycle_Master", false);
     await readSource("locationRows", "Location_Master", true);
     const snapshot = { rawBundle, sourceRows };
-    budgetReadCache = { at: Date.now(), snapshot };
+    if (cacheVersion === budgetReadCacheVersion) {
+      budgetReadCache = { at: Date.now(), snapshot };
+    }
     return snapshot;
   })();
   try {
