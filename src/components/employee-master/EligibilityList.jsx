@@ -927,6 +927,11 @@ export function EligibilityList({
   }, [criteriaApplied, hasSavedRows, exceptionalCycle]);
 
   const canEdit = Boolean(onChangeEligibility) && fieldAccess.canEdit("Eligibility");
+  // Exceptional-cycle additions are authorized by the parent HR screen permission
+  // (onAddEmployee is only supplied when the user can edit this cycle). They do
+  // not depend on the normal Eligibility field-level edit permission.
+  const canAddEmployee = Boolean(onAddEmployee) &&
+    (exceptionalCycle || fieldAccess.canEdit("Eligibility"));
 
   // Rules 11-14: derive what each row shows (System-set Not Eligible, Action needed, next step)
   const employees = useMemo(
@@ -1286,7 +1291,7 @@ export function EligibilityList({
           </button>
         ))}
         <div className="elx-tabs-right" ref={setActionsHost}>
-          {tab === "list" && onAddEmployee && canEdit && (
+          {tab === "list" && canAddEmployee && (
             <button
               type="button"
               className="elx-addemp"
