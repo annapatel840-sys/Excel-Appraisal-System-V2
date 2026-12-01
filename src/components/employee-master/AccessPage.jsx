@@ -13,6 +13,8 @@ import {
   getDelegation,
   getVersion,
   saveLocationHrAssignment,
+  addAppUser,
+  searchEmployeesForUser,
 } from "@/lib/access-admin-api";
 import { LocationMasterControl } from "@/components/employee-master/LocationMasterControl";
 import { useCatalystUser } from "@/lib/catalyst-auth";
@@ -579,7 +581,7 @@ function FieldsTab({ M, setVal, onRetire, filt, setFilt, location, readOnly = fa
   );
 }
 
-function PeopleTab({ M, filt, setFilt, onPick, onExport, delegationHelper, usersLoaded, onAssignLocation, assigningEmail, readOnly = false }) {
+function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, delegationHelper, usersLoaded, onAssignLocation, assigningEmail, readOnly = false }) {
   const rs = M.roles();
   const q = filt.peopleSearch.toLowerCase();
   // User tab = every login user of the application (Catalyst app users).
@@ -601,6 +603,7 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, delegationHelper, users
           {!rs.some((r) => r.key === "locationHr") && <option value="locationHr">Location HR</option>}
           <option value="_attn">Needs attention</option>
         </select>
+        {!readOnly && <button type="button" className="btn sm p" onClick={onAddUser}>Add User</button>}
         <button type="button" className="btn sm" onClick={onExport}>Export (CSV)</button>
         <span className="hint">{list.length} {list.length === 1 ? "user" : "users"}. To change who is a Tech-ED / Comp Manager, change Delegation. HR Admin and added roles are given in Catalyst.</span>
       </div>
@@ -675,6 +678,7 @@ function AuditTab({ M, filt, setFilt }) {
     if (l.kind === "override") return "Override · " + l.target;
     if (l.kind === "catalyst") return "Catalyst role · " + l.target;
     if (l.kind === "role") return "Role · " + l.target;
+    if (l.kind === "userAdded") return "User added · " + l.target;
     return l.target;
   }
   const rows = M.log.filter((l) => {
@@ -984,6 +988,135 @@ function RoleModal({ M, onSave, onClose }) {
   );
 }
 
+
+/* Add User: search Employee Master, pick a person, confirm (or correct) the email.
+   On confirm the server creates the Catalyst login as "App User" and, if the email
+   was edited, saves it to Employee Master permanently. */
+const EMAIL_PATTERN = /^[^\s@,;<>()]+@[^\s@,;<>()]+\.[^\s@,;<>()]+$/;
+function AddUserModal({ onAdded, onClose }) {
+  const [q, setQ] = useState("");
+  const [results, setResults] = useState([]);
+  const [searching, setSearching] = useState(false);
+  const [open, setOpen] = useState(false);
+  const [picked, setPicked] = useState(null);
+  const [email, setEmail] = useState("");
+  const [editingEmail, setEditingEmail] = useState(false);
+  const [err, setErr] = useState("");
+  const [saving, setSaving] = useState(false);
+  const seq = useRef(0);
+
+  // Debounced search against Employee Master (name or Employee ID).
+  useEffect(() => {
+    const term = q.trim();
+    if (picked || term.length < 2) { setResults([]); setSearching(false); return undefined; }
+    const my = ++seq.current;
+    setSearching(true);
+    const t = setTimeout(async () => {
+      try {
+        const r = await searchEmployeesForUser(term);
+        if (my !== seq.current) return;
+        setResults(r.results || []);
+        setErr("");
+      } catch (e) {
+        if (my !== seq.current) return;
+        setResults([]);
+        setErr(e?.message || "Could not search Employee Master.");
+      } finally {
+        if (my === seq.current) setSearching(false);
+      }
+    }, 250);
+    return () => clearTimeout(t);
+  }, [q, picked]);
+
+  const choose = (p) => {
+    if (p.exists || !p.active) return;
+    setPicked(p);
+    setQ(p.name + " (" + p.empId + ")");
+    setEmail(p.email || "");
+    setEditingEmail(!p.email);
+    setOpen(false);
+    setErr("");
+  };
+  const clearPick = () => { setPicked(null); setQ(""); setEmail(""); setEditingEmail(false); setErr(""); };
+
+  const cleanEmail = email.trim().toLowerCase();
+  const changed = !!picked && cleanEmail !== String(picked.email || "").toLowerCase();
+
+  async function confirm() {
+    if (!picked) return setErr("Search and select an employee first.");
+    if (!EMAIL_PATTERN.test(cleanEmail)) return setErr("Enter a valid email address.");
+    setSaving(true);
+    setErr("");
+    try {
+      const r = await addAppUser(picked.empId, cleanEmail);
+      onAdded(r);
+    } catch (e) {
+      setErr(e?.message || "Could not add the user.");
+      setSaving(false);
+    }
+  }
+
+  return (
+    <Modal title="Add User" onClose={saving ? () => {} : onClose}>
+      <div className="mform">
+        <div className="full" style={{ position: "relative" }}>
+          <label>Search employee (name or Employee ID)</label>
+          <input
+            autoFocus
+            autoComplete="off"
+            placeholder="Type at least 2 letters of a name or ID"
+            value={q}
+            disabled={saving}
+            onChange={(e) => { if (picked) setPicked(null); setQ(e.target.value); setOpen(true); setErr(""); }}
+            onFocus={() => setOpen(true)}
+          />
+          {picked && <button type="button" className="xbtn" style={{ position: "absolute", right: 4, top: 20 }} aria-label="Clear selection" onClick={clearPick} disabled={saving}>×</button>}
+          {open && !picked && q.trim().length >= 2 && (
+            <div style={{ border: "1px solid var(--line)", borderRadius: 4, marginTop: 4, maxHeight: 220, overflowY: "auto", background: "#fff" }}>
+              {searching && <div className="empty" style={{ padding: 8 }}>Searching…</div>}
+              {!searching && !results.length && <div className="empty" style={{ padding: 8 }}>No employee matches.</div>}
+              {results.map((p) => {
+                const blocked = p.exists || !p.active;
+                return (
+                  <button
+                    type="button"
+                    key={p.empId}
+                    disabled={blocked}
+                    onClick={() => choose(p)}
+                    style={{ display: "block", width: "100%", textAlign: "left", padding: "6px 10px", border: 0, borderBottom: "1px solid var(--line2)", background: "#fff", cursor: blocked ? "not-allowed" : "pointer", opacity: blocked ? 0.5 : 1 }}
+                  >
+                    <b>{p.name}</b> <span className="key">{p.empId}</span>
+                    <span className="note">{p.email || "No email in Employee Master"}{p.exists ? " · Already a user" : !p.active ? " · Inactive" : ""}</span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </div>
+        <div className="full">
+          <label>Email ID</label>
+          <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
+            <input
+              type="email"
+              placeholder={picked ? "Email address" : "Select an employee to fetch the email"}
+              value={email}
+              disabled={!picked || !editingEmail || saving}
+              onChange={(e) => { setEmail(e.target.value); setErr(""); }}
+            />
+            <button type="button" className="btn sm" disabled={!picked || saving} onClick={() => setEditingEmail((v) => !v)}>{editingEmail ? "Done" : "Edit"}</button>
+          </div>
+          {changed && <span className="note">On confirm this email replaces the one in Employee Master permanently.</span>}
+        </div>
+        <div className="full derived">The user is added to Authentication as <b>App User</b>.</div>
+      </div>
+      {err && <div className="msg err" style={{ margin: "0 14px 10px" }}>{err}</div>}
+      <div className="mfoot">
+        <button type="button" className="btn" onClick={onClose} disabled={saving}>Cancel</button>
+        <button type="button" className="btn p" onClick={confirm} disabled={!picked || saving}>{saving ? "Adding…" : "Confirm"}</button>
+      </div>
+    </Modal>
+  );
+}
 
 /* =====================================================================
    Quick check (no AI — looks up the access data on this screen)
@@ -1439,6 +1572,13 @@ export default function AccessPage() {
     }
   };
 
+  const onUserAdded = async (r) => {
+    setModal(null);
+    const u = r?.user || {};
+    showMsg((u.name || "User") + " (" + (u.email || "") + ") was added as App User" + (r?.emailChanged ? " and the Employee Master email was updated" : "") + ".", true);
+    await loadData(true);
+  };
+
   const exportPeople = () => {
     const rows = [["Employee ID", "Name", "Email", "Role", "Role from", "Team", "Overrides", "Flags"]];
     M.people.filter((p) => p.catalystUser).forEach((p) => {
@@ -1472,7 +1612,7 @@ export default function AccessPage() {
   else if (tab === "people") {
     body = (
       <PeopleTab
-        M={M} filt={filt} setFilt={setFilt} onPick={onPick} onExport={exportPeople} usersLoaded={data.usersLoaded} onAssignLocation={assignLocation} assigningEmail={assigningEmail} readOnly={isLocationHr}
+        M={M} filt={filt} setFilt={setFilt} onPick={onPick} onExport={exportPeople} onAddUser={() => setModal({ type: "addUser" })} usersLoaded={data.usersLoaded} onAssignLocation={assignLocation} assigningEmail={assigningEmail} readOnly={isLocationHr}
         delegationHelper={
           <DelegationHelper
             cyc={cyc}
@@ -1542,6 +1682,7 @@ export default function AccessPage() {
 
       {!isLocationHr && modal?.type === "ov" && <OverrideModal M={M} empId={modal.empId} teamOnly={modal.teamOnly} today={today} onSave={saveOv} onClose={() => setModal(null)} />}
       {!isLocationHr && modal?.type === "role" && <RoleModal M={M} onSave={saveRole} onClose={() => setModal(null)} />}
+      {!isLocationHr && modal?.type === "addUser" && <AddUserModal onAdded={onUserAdded} onClose={() => setModal(null)} />}
     </div>
   );
 }

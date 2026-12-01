@@ -104,3 +104,14 @@ export function saveLocationHrAssignment(email, location) {
     body: { email, location: location || "" },
   });
 }
+
+/** GET /users/employee-search?q= -> { ok, results:[{ empId, name, email, active, exists }] } (HR Admin only) */
+export function searchEmployeesForUser(q) {
+  return request("users/employee-search", { params: { q } });
+}
+
+/** POST /users/add { empId, email } -> { ok, user, emailChanged }
+ *  Creates the Catalyst login (App User) and, if the email was edited, saves it to Employee Master. */
+export function addAppUser(empId, email) {
+  return request("users/add", { method: "POST", body: { empId, email } });
+}

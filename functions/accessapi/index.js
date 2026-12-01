@@ -2989,4 +2989,200 @@ app.post(
   }),
 );
 
+/* ---------------------------------------------------------------------
+   Add User (Access → User tab → "Add User")
+   HR picks an Employee Master person; the login is created in Catalyst
+   Authentication with the "App User" role. The email may be corrected in the
+   popup — on confirm it is saved to Employee_Master permanently.
+   --------------------------------------------------------------------- */
+const EMPLOYEE_MASTER_TABLE_ID = "74008000000035727";
+// "App User" role id (Authentication → Roles). Ids differ per environment, so the
+// role is looked up by name first; APP_USER_ROLE_ID / this id are the fallback.
+const APP_USER_ROLE_NAME = "App User";
+const APP_USER_ROLE_ID_FALLBACK = "74008000000027011";
+const EMAIL_RE = /^[^\s@,;<>()]+@[^\s@,;<>()]+\.[^\s@,;<>()]+$/;
+
+async function appUserRoleId(adm) {
+  try {
+    const roles = await adm.userManagement().getAllRoles();
+    const hit = (Array.isArray(roles) ? roles : []).find(
+      (r) =>
+        String(r.role_name || "")
+          .trim()
+          .toLowerCase() === APP_USER_ROLE_NAME.toLowerCase(),
+    );
+    if (hit && hit.role_id) return String(hit.role_id);
+  } catch (e) {
+    // fall through to the configured id
+  }
+  return String(process.env.APP_USER_ROLE_ID || APP_USER_ROLE_ID_FALLBACK);
+}
+
+function splitName(full, fallback) {
+  const parts = String(full || "")
+    .trim()
+    .replace(/\s+/g, " ")
+    .split(" ")
+    .filter(Boolean);
+  if (!parts.length) return { first: fallback, last: "" };
+  return { first: parts[0], last: parts.slice(1).join(" ") };
+}
+
+/* GET /users/employee-search?q= — Employee Master people matching a name or ID.
+   Existing Catalyst users are returned with exists:true so the popup can grey them out. */
+app.get(
+  "/users/employee-search",
+  asyncRoute(async (req, res) => {
+    const ap = apps(req);
+    await requireHR(ap);
+    const term = String((req.query && req.query.q) || "")
+      .trim()
+      .toLowerCase();
+    if (term.length < 2) return send(res, { results: [] });
+    const users = await catalystUsers(ap.admin);
+    if (users === null)
+      throw new HttpError(
+        503,
+        "Could not read the existing login users from Catalyst. Please try again.",
+      );
+    const loginEmails = new Set(
+      users.map((u) => String(u.email || "").toLowerCase()).filter(Boolean),
+    );
+    const e = SETTINGS.employeeMaster;
+    const masters = await selectAll(ap.admin.zcql(), e.table);
+    const results = [];
+    for (const row of masters) {
+      const p = A.emRow(row);
+      if (!p.empId) continue;
+      const hay = (String(p.name) + " " + p.empId).toLowerCase();
+      if (hay.indexOf(term) < 0) continue;
+      const exists = !!p.email && loginEmails.has(p.email);
+      results.push({
+        empId: p.empId,
+        name: String(p.name || p.empId),
+        email: p.email,
+        active: p.active,
+        exists,
+      });
+    }
+    // Names that start with the search text first, then alphabetical.
+    results.sort((a, b) => {
+      const as = a.name.toLowerCase().startsWith(term) || a.empId.toLowerCase().startsWith(term) ? 0 : 1;
+      const bs = b.name.toLowerCase().startsWith(term) || b.empId.toLowerCase().startsWith(term) ? 0 : 1;
+      return as - bs || a.name.localeCompare(b.name);
+    });
+    send(res, { results: results.slice(0, 20) });
+  }),
+);
+
+/* POST /users/add { empId, email } — HR Admin only. */
+app.post(
+  "/users/add",
+  asyncRoute(async (req, res) => {
+    const ap = apps(req);
+    const me = await requireHR(ap);
+    const body = req.body || {};
+    const empId = String(body.empId || "").trim();
+    const email = String(body.email || "")
+      .trim()
+      .toLowerCase();
+    if (!empId) throw new HttpError(422, "Choose an employee.");
+    if (!email || email.length > 254 || !EMAIL_RE.test(email))
+      throw new HttpError(422, "Enter a valid email address.");
+
+    const e = SETTINGS.employeeMaster;
+    const zcql = ap.admin.zcql();
+    const rows = await selectAll(zcql, e.table, e.empId + " = '" + q(empId) + "'");
+    const master = rows.find(
+      (r) =>
+        String(r[e.empId] || "")
+          .trim()
+          .toLowerCase() === empId.toLowerCase(),
+    );
+    if (!master)
+      throw new HttpError(404, "Employee " + empId + " was not found in Employee Master.");
+    const person = A.emRow(master);
+    if (!person.rowId) throw new HttpError(422, "Employee Master record has no row ID.");
+    if (!person.active)
+      throw new HttpError(422, "Only an active Employee Master employee can be added as a user.");
+
+    const users = await catalystUsers(ap.admin);
+    if (users === null)
+      throw new HttpError(
+        503,
+        "Could not read the existing login users from Catalyst. Please try again.",
+      );
+    const loginEmails = new Set(
+      users.map((u) => String(u.email || "").toLowerCase()).filter(Boolean),
+    );
+    if (loginEmails.has(email) || (person.email && loginEmails.has(person.email)))
+      throw new HttpError(409, person.name + " is already a user of this application.");
+
+    const previousEmail = person.email;
+    const emailChanged = email !== previousEmail;
+    if (emailChanged) {
+      // One email = one person: the login is matched to Employee Master by email.
+      const clash = (await selectAll(zcql, e.table, e.email + " = '" + q(email) + "'")).find(
+        (r) => String(r.ROWID || r.rowid || "").trim() !== person.rowId,
+      );
+      if (clash)
+        throw new HttpError(
+          409,
+          "This email already belongs to " + String(clash[e.name] || clash[e.empId]) + " in Employee Master.",
+        );
+    }
+
+    const roleId = await appUserRoleId(ap.admin);
+    const table = ap.admin.datastore().table(EMPLOYEE_MASTER_TABLE_ID);
+    if (emailChanged) await table.updateRow({ ROWID: person.rowId, [e.email]: email });
+
+    const nm = splitName(person.name, email.split("@")[0]);
+    try {
+      await ap.admin.userManagement().registerUser(
+        { platform_type: "web" },
+        { first_name: nm.first, last_name: nm.last, email_id: email, role_id: roleId },
+      );
+    } catch (err) {
+      // Do not leave Employee Master changed when the login could not be created.
+      if (emailChanged) {
+        try {
+          await table.updateRow({ ROWID: person.rowId, [e.email]: previousEmail });
+        } catch (revertErr) {
+          console.error("Could not restore Employee Master email after a failed Add User:", revertErr);
+        }
+      }
+      console.error("registerUser failed:", err);
+      const detail = String((err && (err.message || err.error_message)) || "").slice(0, 200);
+      throw new HttpError(
+        502,
+        "Could not create the login in Catalyst Authentication" + (detail ? ": " + detail : "."),
+      );
+    }
+
+    // Audit + cache version. A failed log write must not turn a good add into an error.
+    try {
+      await ap.admin.datastore().table(T.log).insertRow({
+        changed_at: nowDT(),
+        changed_by: me.user.email || "",
+        kind: "userAdded",
+        target: email,
+        role: APP_USER_ROLE_NAME,
+        old_value: emailChanged ? previousEmail : "",
+        new_value: emailChanged ? email : "",
+        reason:
+          "Global HR added " + person.name + " (" + person.empId + ") as App User" +
+          (emailChanged ? "; Employee Master email changed" : ""),
+        batch_id: "USR" + Date.now(),
+      });
+      await A.bumpVersion(ap.admin, me.user.email, "User added: " + email);
+    } catch (err) {
+      console.error("Add User audit/version write failed (user was added):", err);
+    }
+    send(res, {
+      user: { empId: person.empId, name: person.name, email, role: APP_USER_ROLE_NAME },
+      emailChanged,
+    });
+  }),
+);
+
 module.exports = app;
