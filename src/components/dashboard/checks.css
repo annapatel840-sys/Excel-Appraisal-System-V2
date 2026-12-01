@@ -103,3 +103,10 @@
 /* Read-only guideline values */
 .ckx .cks input.ck-ro { width: 96px; background: #f3f5f8; color: #1e3a5f; font-weight: 700; cursor: default; text-align: center; }
 .ckx .cks input.ck-ro:focus { outline: none; border-color: #c9d2df; }
+/* Bonus card: gear pop-up (extra columns, compare with previous cycles) */
+.ckx .ck-sec { position: relative; }
+.ckx .ck-gearw { position: relative; flex: none; }
+.ckx .ck-gear { position: absolute; right: 0; top: 100%; z-index: 30; width: 300px; max-width: 86vw; background: #fff; border: 1px solid #9fb4ce; border-radius: 8px; padding: 10px; box-shadow: 0 8px 24px rgba(15, 30, 55, .18); font-size: 13px; }
+.ckx .ck-gear-cmp { padding-bottom: 8px; border-bottom: 1px solid #e3e9f1; }
+.ckx .ck-gear-list { max-height: 240px; overflow: auto; border: 1px solid #e3e9f1; border-radius: 6px; padding: 4px 8px; }
+.ckx .ck-gear-list .ck-chk { display: flex; gap: 6px; align-items: center; padding: 2px 0; }

@@ -8,11 +8,14 @@ import { useCompareCycles, usePreviousCycleData } from "@/lib/overview-compare";
 import { allocationFor, cycleKeyOf, fmtDate, num, storedPercentage } from "@/lib/dashboard-overview";
 import { useViewAs } from "@/lib/view-as-store";
 import {
+  BONUS_FLAGS,
   CKCF,
   CKDIMS,
   CKGN,
   CKMO,
   CKMS,
+  CKMSA,
+  CKMSR,
   CKOP,
   CKRANGES,
   CKRF,
@@ -20,6 +23,8 @@ import {
   FLAG_NAME_FIELDS,
   HIKE_FLAGS,
   MING,
+  PREV_COLS,
+  SHEET_COLS,
   buildPeople,
   ckAll,
   ckBands,
@@ -31,10 +36,12 @@ import {
   ckRuleDup,
   ckTxt,
   entryOn,
+  flagName,
   getIn,
   hikeColumns,
   loadChecksConfig,
   mean,
+  prevColValue,
   monthsBetween,
   saveChecksConfig,
   setIn,
@@ -211,7 +218,7 @@ function ExtraCharts({ card, S, rows, cfg }) {
 }
 
 // Hike outliers by Tech ED and Comp Manager, with tick boxes to leave a name out.
-function HikeChart({ S, hikes, cfg, flt, setFlt, hx, setHx, setCfg }) {
+function HikeChart({ S, hikes, cfg, flt, setFlt, hx, setHx, setCfg, title = "Hike outliers" }) {
   const group = (key, pre, title) => {
     const o = {};
     const ord = [];
@@ -269,7 +276,7 @@ function HikeChart({ S, hikes, cfg, flt, setFlt, hx, setHx, setCfg }) {
   return (
     <div className="tw ck-box">
       <div className="ck-bhead">
-        <Cap>Hike outliers · count of people · tick the names to include</Cap>
+        <Cap>{title} · count of people · tick the names to include</Cap>
         <span className="ck-ctl">
           <button className={`btn${cfg.hv === "bars" ? " ck-on" : ""}`} type="button" onClick={() => setCfg((c) => setIn(c, "hv", "bars"))}>Bars</button>
           <button className={`btn${cfg.hv === "table" ? " ck-on" : ""}`} type="button" onClick={() => setCfg((c) => setIn(c, "hv", "table"))}>Table</button>
@@ -293,6 +300,30 @@ function FlagCards({ hikes, n, cfg, fc, setFc }) {
           return (
             <div key={k} className={`tile click${on ? " hl sel" : ""}`} onClick={() => setFc(on ? "" : k)}>
               <small>{cfg.hk.lbl[k]}</small>
+              <b>{c}</b>
+              <div className="mut ck-sub">{n ? ((c / n) * 100).toFixed(1) : 0}% of {n}</div>
+            </div>
+          );
+        })}
+      </div>
+      <div className="mut ck-foot">Click a card to list only its people.</div>
+    </>
+  );
+}
+
+// Bonus flags: one tile per flag that is switched on; click to list only those people.
+function BonusFlags({ items, n, cfg, fc, setFc }) {
+  const ks = [...Object.keys(BONUS_FLAGS), "rule"].filter((k) => cfg.cc.bonus.f[k] && (k !== "rule" || items.some((x) => x.tk.indexOf("rule") >= 0)));
+  if (!ks.length) return null;
+  return (
+    <>
+      <div className="ck-fcards">
+        {ks.map((k) => {
+          const c = items.filter((x) => x.tk.indexOf(k) >= 0).length;
+          const on = fc === k;
+          return (
+            <div key={k} className={`tile click${on ? " hl sel" : ""}`} onClick={() => setFc(on ? "" : k)}>
+              <small>{flagName(cfg, "bonus", k, BONUS_FLAGS[k] || "Custom rules")}</small>
               <b>{c}</b>
               <div className="mut ck-sub">{n ? ((c / n) * 100).toFixed(1) : 0}% of {n}</div>
             </div>
@@ -460,6 +491,12 @@ function CardsSettings({ cfg, set, setCfg, ui, role }) {
                   {HIKE_FLAGS.map((f) => <Chk key={f[0]} path={`cc.hike.f.${f[0]}`} label={f[1]} cfg={cfg} set={set} />)}
                 </>
               ) : null}
+              {k === "bonus" ? (
+                <>
+                  <div className="mut" style={{ margin: "6px 0 2px" }}>Counts a person who has any of</div>
+                  {[...Object.entries(BONUS_FLAGS), ["rule", "Custom rules"]].map((f) => <Chk key={f[0]} path={`cc.bonus.f.${f[0]}`} label={flagName(cfg, "bonus", f[0], f[1])} cfg={cfg} set={set} />)}
+                </>
+              ) : null}
               {cust ? <div style={{ marginTop: 12 }}><CondEditor c={cust} setCfg={setCfg} /></div> : null}
               <div style={{ marginTop: 12 }}>
                 {(cfg.xc[k] || []).length ? <div className="mut">Extra charts (counts of people to check)</div> : null}
@@ -572,6 +609,57 @@ function FlagsSettings({ cfg, set, setCfg, ui, designations }) {
     </>
   );
 
+  const fname = (card, id, dflt) => (
+    <div style={{ marginTop: 8 }}><label>Flag name <TextIn value={flagName(cfg, card, id, dflt)} w={190} onCommit={(v) => set(`fn.${card}:${id}`, v.trim() === dflt ? "" : v.trim())} /></label></div>
+  );
+  // "When <field> ..., flag <metric> below/above <n>%" on any card but Hike.
+  const sameR = (a, b) => a.f === b.f && a.o === b.o && +a.v === +b.v && a.h === b.h && +a.hv === +b.hv && a.ms === b.ms;
+  const cardRules = (card) => {
+    const list = (cfg.cr || {})[card] || [];
+    const ms = CKMSA[card] || ["hk"];
+    const save = (next) => setCfg((x) => ({ ...x, cr: { ...(x.cr || {}), [card]: next }, cc: { ...x.cc, [card]: { ...x.cc[card], f: { ...((x.cc[card] || {}).f || {}), rule: 1 } } } }));
+    const dupMsg = (c, i) => {
+      for (let j = 0; j < list.length; j += 1) {
+        if (j === i) continue;
+        if (sameR(list[j], c)) return `This rule already exists (rule ${j + 1}).`;
+        const nm = (c.n || "").trim().toLowerCase();
+        if (nm && (list[j].n || "").trim().toLowerCase() === nm) return `Another rule already has the name "${c.n.trim()}".`;
+      }
+      return "";
+    };
+    let free = null;
+    const vs = [4, 3, 5, 2, 1, 6, 7, 8, 9, 10];
+    for (let mi = 0; mi < ms.length && !free; mi += 1) for (let fi = 0; fi < CKRF.length && !free; fi += 1) for (let vi = 0; vi < vs.length && !free; vi += 1) {
+      const c = { n: "", f: CKRF[fi][0], o: ">=", v: vs[vi], h: "<", hv: 5, ms: ms[mi] };
+      if (!list.some((q) => sameR(q, c))) free = c;
+    }
+    return (
+      <>
+        {ui.rmsg ? <div className="ck-err">{ui.rmsg}</div> : null}
+        {list.length ? list.map((r, i) => {
+          const change = (k, v) => {
+            const c = { ...r };
+            c[k] = k === "n" || k === "ms" ? v : k === "v" || k === "hv" ? (Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0) : v;
+            const er = dupMsg(c, i);
+            if (er) { ui.setRmsg(er); return; }
+            ui.setRmsg("");
+            save(list.map((q, j) => (j === i ? c : q)));
+          };
+          return (
+            <div className="ck-rule" key={i}>
+              <div style={{ marginBottom: 6 }}><TextIn value={r.n || ""} placeholder="Rule name" w="100%" bold onCommit={(v) => change("n", v)} /></div>
+              <div>When <Sel value={r.f} options={CKRF} onChange={(v) => change("f", v)} /> <Sel value={r.o} options={[[">=", "is at least"], ["<=", "is at most"]]} onChange={(v) => change("o", v)} /> <NumIn value={r.v} w={56} onCommit={(v) => change("v", v)} /></div>
+              <div style={{ marginTop: 4 }}>flag {ms.length > 1 ? <Sel value={r.ms} options={ms.map((m) => [m, CKMSR[m]])} onChange={(v) => change("ms", v)} /> : CKMSR[ms[0]]} <Sel value={r.h} options={[["<", "below"], [">", "above"]]} onChange={(v) => change("h", v)} /> <NumIn value={r.hv} w={56} onCommit={(v) => change("hv", v)} /> %
+                <button className="btn" type="button" style={{ float: "right", padding: "2px 8px" }} onClick={() => save(list.filter((_, j) => j !== i))}>Remove</button></div>
+            </div>
+          );
+        }) : <div className="mut" style={{ marginBottom: 6 }}>No extra rules.</div>}
+        {free ? <button className="btn" type="button" onClick={() => { ui.setRmsg(""); save([...list, free]); }}>+ Add rule</button> : <div className="mut">Every combination is already used.</div>}
+        {fname(card, "rule", "Custom rules")}
+      </>
+    );
+  };
+
   const desgs = designations;
   const F = (id, name, sum, on, body) => ({ id, name, sum, on, body });
   const LIB = {
@@ -589,23 +677,16 @@ function FlagsSettings({ cfg, set, setCfg, ui, designations }) {
       F("ru", "Custom rules", `${H.rules.length} rule${H.rules.length === 1 ? "" : "s"}`, null, rulesBody),
     ],
     bonus: [
-      F("mb", "Multiple bonuses given", `at least ${cfg.minTypes} types`, null, (
+      F("mb", "Multiple bonuses", "every ticked bonus given", "cc.bonus.f.mb", (
         <>
+          <div className="mut" style={{ marginBottom: 4 }}>Flag a person who was given all of the ticked bonuses (tick at least two)</div>
           <div><Chk path="types.pb" label="PB" cfg={cfg} set={set} /><Chk path="types.rb" label="RB" cfg={cfg} set={set} /><Chk path="types.ex" label="Exceptional" cfg={cfg} set={set} /></div>
-          <div style={{ marginTop: 6 }}><label>Flag when at least {num_("minTypes", cfg.minTypes, 44)} are given</label></div>
+          {fname("bonus", "mb", BONUS_FLAGS.mb)}
         </>
       )),
-      F("rr", "Rationale required", "note when none is captured", "needRat", <div className="mut">Adds a "rationale required" note on every listed person.</div>),
-    ],
-    pb: [
-      F("hi", "PB above last year's target", `over ${cfg.hi}%`, null, <label>PB over {num_("hi", cfg.hi, 60)}% of last year's target</label>),
-      F("lo", "PB below last year's target", `under ${cfg.lo}%`, null, <label>PB under {num_("lo", cfg.lo, 60)}% of last year's target</label>),
-      F("rt", "PB does not fit the rating", `high PB at rating ${cfg.loRat} or lower`, null, (
-        <>
-          <div><label>High PB does not fit a rating of {num_("loRat", cfg.loRat, 44)} or lower</label></div>
-          <div style={{ marginTop: 6 }}><label>Low PB does not fit {num_("hiRat", cfg.hiRat, 44)} or higher</label></div>
-        </>
-      )),
+      F("hi", "PB above target", `over ${cfg.hi}% of last year's target`, "cc.bonus.f.hi", <><label>PB over {num_("hi", cfg.hi, 60)}% of last year's target</label>{fname("bonus", "hi", BONUS_FLAGS.hi)}</>),
+      F("lo", "PB below target", `under ${cfg.lo}% of last year's target`, "cc.bonus.f.lo", <><label>PB under {num_("lo", cfg.lo, 60)}% of last year's target</label>{fname("bonus", "lo", BONUS_FLAGS.lo)}</>),
+      F("ru", "Custom rules", `${((cfg.cr || {}).bonus || []).length} rule${((cfg.cr || {}).bonus || []).length === 1 ? "" : "s"}`, "cc.bonus.f.rule", cardRules("bonus")),
     ],
     promo: [
       F("pr", "Rating below minimum", `below ${cfg.promoRat}`, null, <label>Minimum rating {num_("promoRat", cfg.promoRat, 44)}</label>),
@@ -627,6 +708,7 @@ function FlagsSettings({ cfg, set, setCfg, ui, designations }) {
         </>
       )),
       F("al", "List all promoted people", "not only those failing", "promoAll", <div className="mut">When on, everyone promoted is listed, with failing ones marked.</div>),
+      F("ru", "Custom rules", `${((cfg.cr || {}).promo || []).length} rule(s)`, "cc.promo.f.rule", cardRules("promo")),
     ],
     next: [
       F("nr", "Allocated PB outside the range", `over ${cfg.hi}% or under ${cfg.lo}%`, null, (
@@ -636,6 +718,7 @@ function FlagsSettings({ cfg, set, setCfg, ui, designations }) {
           <div className="mut" style={{ marginTop: 4 }}>New targets are always listed.</div>
         </>
       )),
+      F("ru", "Custom rules", `${((cfg.cr || {}).next || []).length} rule(s)`, "cc.next.f.rule", cardRules("next")),
     ],
     none: [
       F("nh", "No hike and no PB", `both under ${cfg.noRew}%`, null, (
@@ -645,6 +728,7 @@ function FlagsSettings({ cfg, set, setCfg, ui, designations }) {
         </>
       )),
       F("rl", "Reward lower than last cycle", "total reward below last cycle", "red", <div className="mut">Flags anyone whose total reward is below last cycle.</div>),
+      F("ru", "Custom rules", `${((cfg.cr || {}).none || []).length} rule(s)`, "cc.none.f.rule", cardRules("none")),
     ],
   };
   cfg.custom.forEach((c) => {
@@ -760,7 +844,7 @@ export function DashboardChecks({ exportRef }) {
     return recent.length ? recent : exc.filter((c) => !c.when).slice(0, 2);
   }, [compareCycles, currentKey]);
 
-  const needHist = !!(cfg.on.promo || (cfg.on.none && cfg.red) || cfg.on.hike || (cfg.on.bonus && cfg.types.ex));
+  const needHist = !!(cfg.on.promo || (cfg.on.none && cfg.red) || cfg.on.hike || (cfg.on.bonus && (cfg.types.ex || cfg.cmp)));
   const prev = usePreviousCycleData(rows, needHist);
 
   const cmPct = useMemo(() => {
@@ -833,15 +917,17 @@ export function DashboardChecks({ exportRef }) {
   const curId = cfg.on[sel] ? sel : vis[0]?.id;
   const cur = cfg.cards.find((d) => d.id === curId);
   const HK = curId === "hike";
+  const BN = curId === "bonus";
+  const OUT = HK || BN; // lists drawn with the outlier chart (flag tiles + name ticks)
   const cols = useMemo(() => (HK ? hikeColumns(cfg, roleId) : []), [HK, cfg, roleId]);
 
   const listAll = C[curId] || [];
   const list = useMemo(() => {
     let L = listAll.filter((x) => {
-      if (HK && fc && x.tk.indexOf(fc) < 0) return false;
-      if (HK && (hx.te[x.p.te] || hx.cm[x.p.cm])) return false;
+      if (OUT && fc && x.tk.indexOf(fc) < 0) return false;
+      if (OUT && (hx.te[x.p.te] || hx.cm[x.p.cm])) return false;
       if (!flt) return true;
-      if (HK) { const f = flt.split(":"); return x.p[f[0]] === f.slice(1).join(":"); }
+      if (OUT) { const f = flt.split(":"); return x.p[f[0]] === f.slice(1).join(":"); }
       return ckDv(cfg, x.p, againstOf(cfg, curId)) === flt;
     });
     if (HK) {
@@ -857,7 +943,39 @@ export function DashboardChecks({ exportRef }) {
       }
     }
     return L;
-  }, [listAll, HK, fc, hx, flt, cfg, curId, cols, cf, sort]);
+  }, [listAll, HK, OUT, fc, hx, flt, cfg, curId, cols, cf, sort]);
+
+  // Extra columns from the Appraisal Sheet (gear > Columns), plus earlier-cycle copies when comparing.
+  const [gear, setGear] = useState(false);
+  const xsel = (cfg.xcol && cfg.xcol[curId]) || [];
+  const nCmp = BN && cfg.cmp ? Math.min(cfg.cmpN || 1, regCycles.length) : 0;
+  const xcols = useMemo(() => {
+    const out = [];
+    xsel.forEach((k) => {
+      const c = SHEET_COLS.find((q) => q.k === k);
+      if (!c) return;
+      out.push({ key: k, head: c.l, t: c.t, cmp: false, val: (p) => c.f(p.row) });
+      if (nCmp && PREV_COLS[c.l]) {
+        for (let i = 0; i < nCmp; i += 1) out.push({ key: `${k}@${i}`, head: `${c.l} · ${regCycles[i].name}`, t: "n", cmp: true, val: (p) => prevColValue(c.l, p, i) });
+      }
+    });
+    return out;
+  }, [xsel, nCmp, regCycles]);
+  const xfmt = (v, t) => (v === null || v === undefined || v === "" ? "–" : typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString("en-IN") : v.toFixed(2)) : t === "n" ? String(v) : v);
+  const tickCol = (k, on) => setCfg((c) => {
+    const cur_ = (c.xcol && c.xcol[curId]) || [];
+    return { ...c, xcol: { ...(c.xcol || {}), [curId]: on ? [...cur_.filter((x) => x !== k), k] : cur_.filter((x) => x !== k) } };
+  });
+  const setCompare = (on) => setCfg((c) => {
+    const need = SHEET_COLS.filter((q) => ["PB for This Year", "RB for This Year", "Total Bonus PB and RB"].includes(q.l)).map((q) => q.k);
+    const cur_ = (c.xcol && c.xcol.bonus) || [];
+    return { ...c, cmp: on ? 1 : 0, xcol: { ...(c.xcol || {}), bonus: on ? [...cur_, ...need.filter((k) => !cur_.includes(k))] : cur_ } };
+  });
+  const xHead = (c) => <th key={c.key} className={c.t === "n" ? "n" : ""} style={c.cmp ? { background: "#fff6df" } : undefined}>{c.head}</th>;
+  const xCell = (c, p) => {
+    const v = c.val(p);
+    return <td key={c.key} className={c.t === "n" ? "n" : ""} style={c.cmp ? { background: "#fffbf0" } : undefined}>{c.cmp && v === undefined ? <span className="mut">n/a</span> : xfmt(v, c.t)}</td>;
+  };
 
   // Export (Menu ▸ Export to Excel) lists what is on screen.
   useEffect(() => {
@@ -881,13 +999,15 @@ export function DashboardChecks({ exportRef }) {
             { header: "Comp Manager", value: (x) => common(x).cm },
             { header: "Rating", value: (x) => common(x).mr || "" },
             { header: "Experience (yrs)", value: (x) => Number(common(x).tot.toFixed(1)), numFmt: "0.0" },
-            { header: "What to check", value: (x) => x.why },
+            { header: BN ? "Flags" : "What to check", value: (x) => (BN ? (x.tk || []).map((k) => flagName(cfg, "bonus", k, BONUS_FLAGS[k] || "Custom rules")).join(", ") : x.why) },
+            ...(BN ? [{ header: "Why", value: (x) => x.why }] : []),
             { header: "Rating and tenure", value: (x) => (x.bad === true ? "Check: does not justify" : x.bad === false ? "Looks justified" : x.note || "") },
           ];
+      xcols.forEach((c) => columns.push({ header: c.head, value: (x) => { const v = c.val(x.p); return v === null || v === undefined ? "" : v; } }));
       return { filename: `Review_checks_${(cur?.title || "").replace(/\s+/g, "_")}_${new Date().toISOString().slice(0, 10)}`, sheetName: cur?.title || "Review checks", columns, rows: list };
     };
     return () => { exportRef.current = null; };
-  }, [exportRef, HK, cols, list, cur]);
+  }, [exportRef, HK, BN, cfg, cols, list, cur, xcols]);
 
   const applyCf = (k, v) => {
     setCf((o) => { const n = { ...o }; if (ckCfAct(v)) n[k] = v; else delete n[k]; return n; });
@@ -913,7 +1033,9 @@ export function DashboardChecks({ exportRef }) {
   const count = (id) =>
     id === "promo" ? C.promo.filter((x) => x.bad).length
       : id === "hike" ? C.hike.filter((x) => x.tk.some((k) => cfg.cc.hike.f[k])).length
+        : id === "bonus" ? C.bonus.filter((x) => x.tk.some((k) => cfg.cc.bonus.f[k])).length
         : (C[id] || []).length;
+  const showRT = !BN || list.some((x) => x.bad !== null && x.bad !== undefined);
   const hasFilters = HK && (Object.keys(cf).some((k) => ckCfAct(cf[k])) || sort.k || fc);
 
   // counts of each flag on the listed people
@@ -955,11 +1077,40 @@ export function DashboardChecks({ exportRef }) {
             })}
           </div>
 
-          {HK ? <HikeChart S={S} hikes={C.hike} cfg={cfg} flt={flt} setFlt={setFlt} hx={hx} setHx={(f) => { setHx(f); setShow(25); }} setCfg={setCfg} /> : CKMO[curId] ? <MeasureChart card={curId} S={S} cfg={cfg} flt={flt} setFlt={setFlt} setCfg={setCfg} /> : <CountChart card={curId} S={S} rows={C[curId] || []} cfg={cfg} flt={flt} setFlt={setFlt} setCfg={setCfg} />}
+          {OUT ? <HikeChart S={S} hikes={HK ? C.hike : C.bonus} title={HK ? "Hike outliers" : "Bonus outliers"} cfg={cfg} flt={flt} setFlt={setFlt} hx={hx} setHx={(f) => { setHx(f); setShow(25); }} setCfg={setCfg} /> : CKMO[curId] ? <MeasureChart card={curId} S={S} cfg={cfg} flt={flt} setFlt={setFlt} setCfg={setCfg} /> : <CountChart card={curId} S={S} rows={C[curId] || []} cfg={cfg} flt={flt} setFlt={setFlt} setCfg={setCfg} />}
           {HK ? <FlagCards hikes={C.hike} n={nScope} cfg={cfg} fc={fc} setFc={setFc} /> : null}
+          {BN ? <BonusFlags items={C.bonus} n={nScope} cfg={cfg} fc={fc} setFc={setFc} /> : null}
           <ExtraCharts card={curId} S={S} rows={C[curId] || []} cfg={cfg} />
 
-          <div className="ck-sec"><span className="cap">{cur.title} · {list.length} people</span><span className="ck-line" /></div>
+          <div className="ck-sec">
+            <span className="cap">{cur.title} · {list.length} people</span><span className="ck-line" />
+            <span className="ck-gearw">
+              <button className="btn" type="button" title="Columns" onClick={() => setGear((g) => !g)}>⚙ Columns{xsel.length ? ` (${xsel.length})` : ""}</button>
+              {gear ? (
+                <div className="ck-gear">
+                  {BN ? (
+                    <div className="ck-gear-cmp">
+                      <label><input type="checkbox" checked={!!cfg.cmp} onChange={(e) => setCompare(e.target.checked)} /> Compare with previous cycles</label>
+                      {cfg.cmp ? (
+                        <div style={{ marginTop: 4 }}>
+                          Cycles back <select value={Math.min(cfg.cmpN || 1, 3)} onChange={(e) => set("cmpN", +e.target.value)}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+                          <div className="mut" style={{ fontSize: 11 }}>{regCycles.length ? `Shows ${nCmp} earlier cycle${nCmp === 1 ? "" : "s"} beside each bonus column.` : "No earlier cycles found."}</div>
+                        </div>
+                      ) : null}
+                    </div>
+                  ) : null}
+                  <div className="mut" style={{ margin: "4px 0" }}>Add columns from the Appraisal Sheet</div>
+                  <div className="ck-gear-list">
+                    {SHEET_COLS.map((c) => (
+                      <label className="ck-chk" key={c.k}><input type="checkbox" checked={xsel.includes(c.k)} onChange={(e) => tickCol(c.k, e.target.checked)} /> {c.l}</label>
+                    ))}
+                  </div>
+                  <div style={{ textAlign: "right", marginTop: 6 }}><button className="btn" type="button" onClick={() => setGear(false)}>Done</button></div>
+                </div>
+              ) : null}
+            </span>
+          </div>
+          {BN ? <div className="ck-counts"><b>{list.length} outliers</b></div> : null}
           {HK ? (
             <div className="ck-counts"><b>{list.length} outliers</b>{Object.keys(flagCount).map((k) => <span className="mut" key={k}>{k}: <b>{flagCount[k]}</b></span>)}</div>
           ) : null}
@@ -983,9 +1134,10 @@ export function DashboardChecks({ exportRef }) {
                     );
                   }) : (
                     <>
-                      <th>Employee</th><th>Comp Manager</th><th className="n">Rating</th><th className="n">Experience (yrs)</th><th>What to check</th><th>Rating and tenure</th>
+                      <th>Employee</th><th>Comp Manager</th><th className="n">Rating</th><th className="n">Experience (yrs)</th><th>{BN ? "Flags" : "What to check"}</th>{!BN || showRT ? <th>Rating and tenure</th> : null}
                     </>
                   )}
+                  {xcols.map(xHead)}
                 </tr>
               </thead>
               <tbody>
@@ -1009,13 +1161,24 @@ export function DashboardChecks({ exportRef }) {
                           }
                           return <td className="n" key={c.k}>{r === null ? "–" : c.k === "mr" ? (r || "–") : r.toFixed(1)}</td>;
                         })}
+                        {xcols.map((c) => xCell(c, p))}
                       </tr>
                     );
                   }
                   const tag = x.bad === true ? <span className="src v">Check: does not justify</span> : x.bad === false ? <span className="src o">Looks justified</span> : <span className="mut">{x.note || "–"}</span>;
                   return (
                     <tr className="data" key={p.id || p.name}>
-                      {who}<td>{p.cm}</td><td className="n">{p.mr || "–"}</td><td className="n">{p.yoe.toFixed(1)}</td><td>{x.why}</td><td>{tag}</td>
+                      {who}<td>{p.cm}</td><td className="n">{p.mr || "–"}</td><td className="n">{p.yoe.toFixed(1)}</td>
+                      <td>
+                        {BN ? (
+                          <>
+                            {(x.tk || []).map((k) => <span className="src o" style={{ marginRight: 4 }} key={k}>{flagName(cfg, "bonus", k, BONUS_FLAGS[k] || "Custom rules")}</span>)}
+                            <div className="mut ck-id">{x.why}</div>
+                          </>
+                        ) : x.why}
+                      </td>
+                      {!BN || showRT ? <td>{tag}</td> : null}
+                      {xcols.map((c) => xCell(c, p))}
                     </tr>
                   );
                 })}

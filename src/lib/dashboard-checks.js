@@ -4,6 +4,8 @@
 // loaded, and on each person's own history once the page has read it.
 import { calcHikePct, cycleKeyOf, isPromoted, num, pctOfBase, ratingOf, recordHikePct } from "@/lib/dashboard-overview";
 import { toNum } from "@/lib/dashboard-analysis";
+import { COLUMNS } from "@/lib/appraisal-data";
+import { FLAG_FIELDS } from "@/lib/dashboard-flags";
 
 export const MING = 5; // groups smaller than this are not compared
 
@@ -71,12 +73,33 @@ export const CKMS = {
   nx: ["PB as % of next-year target", (p) => (p.tp > 0 ? (p.pb / p.tp) * 100 : null)],
   tr: ["Total reward % (hike + PB + RB)", (p) => p.hk + p.pb + p.rb],
 };
-export const CKMO = { hike: ["hk"], bonus: ["pbrb", "pb", "rb"], pb: ["pbt"], promo: ["pr"], next: ["nx"], none: ["tr"] };
+export const CKMO = { hike: ["hk"], promo: ["pr"], next: ["nx"], none: ["tr"] };
+
+// Metrics a custom rule on a card can look at, and which ones each card offers.
+export const CKMSR = { hk: "Hike %", pb: "PB %", rb: "RB %", pbrb: "PB + RB %", rw: "Total reward %" };
+export const CKMSA = { hike: ["hk"], bonus: ["pb", "rb", "pbrb"], promo: ["hk", "rw"], next: ["pb"], none: ["rw"] };
+export const ckMv = (ms, p) => (ms === "rw" ? p.hk + p.pb + p.rb : ms === "pb" ? p.pb : ms === "rb" ? p.rb : ms === "pbrb" ? p.pb + p.rb : p.hk);
+
+// The Bonus card's flags (token -> default name). HR can rename them in Settings.
+export const BONUS_FLAGS = { mb: "Multiple bonuses", hi: "PB above target", lo: "PB below target" };
+export const flagName = (cfg, card, id, dflt) => (cfg.fn && cfg.fn[`${card}:${id}`]) || dflt;
+
+// Columns of the Appraisal Sheet that can be added to a list (the gear > Columns pop-up).
+// [key, label, getter, kind]; kind "n" number, "t" text.
+export const SHEET_COLS = FLAG_FIELDS.slice(0, COLUMNS.length).map(([k, l, f, t]) => ({ k: `x:${k}`, field: COLUMNS[FLAG_FIELDS.findIndex((x) => x[0] === k)]?.key, l, f, t }));
+// Columns that have a value in an earlier cycle (read from the history), for "Compare with previous cycles".
+export const PREV_COLS = { "PB for This Year": "pb", "RB for This Year": "rb", "Total Bonus PB and RB": "tb", "PB to be paid this FY": "pb", "RB to be paid this FY": "rb" };
+export const prevColValue = (label, p, k) => {
+  const a = p.prevAmt && p.prevAmt[k];
+  const t = PREV_COLS[label];
+  if (!t) return null;
+  if (!a) return undefined;
+  return t === "pb" ? a.pb : t === "rb" ? a.rb : a.pb + a.rb;
+};
 
 export const DEFAULT_CARDS = [
   ["hike", "Hike"],
-  ["bonus", "Total bonus"],
-  ["pb", "Performance bonus"],
+  ["bonus", "Bonus"],
   ["promo", "Promotion"],
   ["next", "Next-year target PB"],
   ["none", "No reward"],
@@ -138,15 +161,17 @@ export const defaultConfig = () => ({
   minGap: 12,
   promoAll: 1,
   noRew: 0.5,
-  types: { pb: 1, rb: 1, ex: 1 },
-  minTypes: 2,
-  needRat: 1,
+  types: { pb: 1, rb: 1, ex: 0 },
+  cr: {}, // custom rules per card: { card: [rule] }
+  fn: {}, // flag names HR changed: { "card:flag": "name" }
+  cmp: 0, // Bonus list: compare with previous cycles
+  cmpN: 1, // ...how many (1 to 3)
+  xcol: {}, // extra Appraisal Sheet columns per card: { card: { "x:key": 1 } }
   red: 1,
-  on: { hike: 1, bonus: 1, pb: 1, promo: 1, next: 1, none: 1 },
+  on: { hike: 1, bonus: 1, promo: 1, next: 1, none: 1 },
   cc: {
     hike: { m: "n", f: { above: 1, below: 1, rule: 1, promo: 1, past: 1 } },
-    bonus: { m: "n" },
-    pb: { m: "n" },
+    bonus: { m: "n", f: { mb: 1, hi: 1, lo: 1, rule: 1 } },
     promo: { m: "n" },
     next: { m: "n" },
     none: { m: "n" },
@@ -154,7 +179,6 @@ export const defaultConfig = () => ({
   cv: {
     hike: { m: "hk", a: "exp" },
     bonus: { m: "pbrb", a: "mr" },
-    pb: { m: "pbt", a: "mr" },
     promo: { m: "pr", a: "mr" },
     next: { m: "nx", a: "mr" },
     none: { m: "tr", a: "exp" },
@@ -189,7 +213,12 @@ export const loadChecksConfig = (loc) => {
   const base = defaultConfig();
   try {
     const j = JSON.parse(window.localStorage.getItem(keyFor(loc)) || "null");
-    if (j && typeof j === "object") return merge(base, j);
+    if (j && typeof j === "object") {
+      const c = merge(base, j);
+      // Earlier versions had a separate Performance bonus card: its flags now live on Bonus.
+      c.cards = c.cards.filter((d) => d.id !== "pb").map((d) => (d.id === "bonus" && d.title === "Total bonus" ? { ...d, title: "Bonus" } : d));
+      return c;
+    }
   } catch {
     /* storage is optional */
   }
@@ -268,6 +297,7 @@ export const buildPeople = (rows, ctx) =>
       lastTp: pctOfBase(r.targetPBAllocatedForMay, b), // target PB agreed last year
       histOk: !!hist,
       prev: [],
+      prevAmt: [],
       prevMap: {},
       ex: 0,
     };
@@ -302,6 +332,7 @@ export const buildPeople = (rows, ctx) =>
           promo: !!(older && okDesg(rec.designation) && okDesg(older.designation) && !sameDesg(rec.designation, older.designation)),
         };
       });
+      p.prevAmt = recs.map((rec) => (rec ? { pb: num(rec.performanceBonus), rb: num(rec.retentionBonus) } : null));
       (ctx.regCycles || []).forEach((c, k) => {
         if (p.prev[k]) p.prevMap[c.key] = p.prev[k];
       });
@@ -449,24 +480,24 @@ const f1 = (v) => v.toFixed(1);
 
 // ctx: { roleId, defaults, lastPromo(p) -> {date, cyc, mo} | null, histReady }
 export const ckAll = (cfg, S, ctx) => {
-  const C = { hike: [], bonus: [], pb: [], promo: [], next: [], none: [], promoted: 0 };
-  const hiBadOf = (p) => p.mr > 0 && p.mr <= cfg.loRat;
+  const C = { hike: [], bonus: [], promo: [], next: [], none: [], promoted: 0 };
   S.forEach((p) => {
     const pv = p.prev[0];
-    const hiBad = hiBadOf(p);
     const loBad = p.mr >= cfg.hiRat;
-    // Total bonus: more than one kind of bonus on the same person
+    // Bonus: every bonus HR ticked was given to this person (needs two or more ticked) ...
+    const bf = (cfg.cc.bonus && cfg.cc.bonus.f) || {};
     const ty = [];
     if (cfg.types.pb && p.pb > 0) ty.push(`PB ${f1(p.pb)}%`);
     if (cfg.types.rb && p.rb > 0) ty.push(`RB ${f1(p.rb)}%`);
     if (cfg.types.ex && p.ex > 0) ty.push(`Exceptional ${f1(p.ex)}%`);
-    if (ty.length >= cfg.minTypes) C.bonus.push({ p, why: ty.join(" + "), bad: null, note: cfg.needRat ? "Rationale required: not captured" : "–" });
-    // Performance bonus against last year's target
+    const need = (cfg.types.pb ? 1 : 0) + (cfg.types.rb ? 1 : 0) + (cfg.types.ex ? 1 : 0);
+    if (bf.mb && need >= 2 && ty.length === need) C.bonus.push({ p, tk: ["mb"], why: `Multiple bonuses: ${ty.join(" + ")}`, bad: null, note: "–" });
+    // ... and PB against the target agreed last year.
     if (p.lastTp > 0) {
       const r = (p.pb / p.lastTp) * 100;
       const w1 = `PB ${f1(p.pb)}% is ${Math.round(r)}% of last year's target ${f1(p.lastTp)}%`;
-      if (r > cfg.hi) C.pb.push({ p, why: w1, bad: hiBad });
-      else if (r < cfg.lo) C.pb.push({ p, why: w1, bad: loBad });
+      if (bf.hi && r > cfg.hi) C.bonus.push({ p, tk: ["hi"], why: `${w1} · above ${cfg.hi}%`, bad: null, note: "–" });
+      else if (bf.lo && r < cfg.lo) C.bonus.push({ p, tk: ["lo"], why: `${w1} · below ${cfg.lo}%`, bad: null, note: "–" });
     }
     // Promotion
     if (p.promo) {
@@ -492,8 +523,41 @@ export const ckAll = (cfg, S, ctx) => {
     if (p.hk < cfg.noRew && p.pb < cfg.noRew && p.rb < 0.05) C.none.push({ p, why: "No hike, PB or RB", bad: loBad });
     else if (cfg.red && pv && tot < pv.hk + pv.pb + pv.rb) C.none.push({ p, why: `Total reward ${f1(tot)}% is below last cycle ${f1(pv.hk + pv.pb + pv.rb)}%`, bad: loBad });
   });
+  // One line per person, with every flag they hit.
+  const o = [];
+  const ix = new Map();
+  C.bonus.forEach((x) => {
+    const y = ix.get(x.p);
+    if (!y) { const n = { p: x.p, tk: x.tk.slice(), why: x.why, bad: x.bad, note: x.note }; ix.set(x.p, n); o.push(n); return; }
+    x.tk.forEach((t) => { if (y.tk.indexOf(t) < 0) y.tk.push(t); });
+    y.why += ` · ${x.why}`;
+  });
+  C.bonus = o;
   cfg.custom.forEach((c) => {
     C[c.id] = S.filter((p) => ckCMatch(c, p)).map((p) => ({ p, why: ckCWhy(c, p), bad: null }));
+  });
+  // Custom rules set on a card (not Hike): "when <field> ..., flag <metric> below/above <n>%".
+  Object.keys(CKMSA).forEach((card) => {
+    if (card === "hike") return;
+    const cf = (cfg.cc[card] || {}).f || {};
+    if (!cf.rule) return;
+    C[card] = C[card] || [];
+    ((cfg.cr || {})[card] || []).forEach((r, ri) => {
+      const nm = r.n && r.n.trim() ? r.n.trim() : `Rule ${ri + 1}`;
+      S.forEach((p) => {
+        const a = p[r.f];
+        if (a === undefined || !(r.o === ">=" ? a >= r.v : a <= r.v)) return;
+        const mv = ckMv(r.ms, p);
+        if (!(r.h === "<" ? mv < r.hv : mv > r.hv)) return;
+        const why = `${nm}: ${CKMSR[r.ms]} ${f1(mv)}% is ${r.h === "<" ? "below" : "above"} ${r.hv}%`;
+        const ex = C[card].find((x) => x.p === p);
+        if (ex) {
+          ex.tk = ex.tk || [];
+          if (ex.tk.indexOf("rule") < 0) ex.tk.push("rule");
+          ex.why = `${ex.why ? `${ex.why} · ` : ""}${why}`;
+        } else C[card].push({ p, tk: ["rule"], why, bad: null, note: "–" });
+      });
+    });
   });
   C.hike = ckHike(cfg, S, ctx.roleId, ctx.defaults);
   return C;
