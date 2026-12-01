@@ -29,6 +29,8 @@ import {
 } from "@/lib/employee-roster";
 import { clearSignedInUserData } from "@/lib/roster-snapshot";
 import { getViewAsSelected } from "@/lib/view-as-store";
+import { getSelectedLocation } from "@/lib/location-store";
+import { getSelectedCycleType } from "@/lib/cycle-type-store";
 import { useCurrencyConfig } from "@/lib/currency-format";
 import { getSelectedEmpId } from "@/lib/selected-employee";
 import { prefetchEligibilityEmployees } from "@/lib/employee-master-data";
@@ -62,9 +64,14 @@ const ROSTER_PATHS = [
 // The roster depends on the selected location, which is only known once the
 // session has loaded (saved / home location applied). Starting it earlier
 // fetched the full "All" roster and then the location roster again.
-function prefetchRosterForCurrentScreen() {
+function prefetchRosterForCurrentScreen(session) {
   if (ROSTER_PATHS.includes(window.location.pathname)) {
-    prefetchAppraisalRoster({ viewAs: getViewAsSelected() });
+    prefetchAppraisalRoster({
+      viewAs: getViewAsSelected(),
+      location: getSelectedLocation(),
+      cycleType: getSelectedCycleType(),
+      cacheScope: session?.email || session?.id || "current-session",
+    });
   }
 }
 
