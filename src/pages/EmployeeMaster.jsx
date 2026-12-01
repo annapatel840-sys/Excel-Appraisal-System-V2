@@ -5200,6 +5200,7 @@ export function EmployeeMaster() {
       }
 
       let reason = "";
+      let hasReasonColumn = false;
 
       Object.entries(row).forEach(([header, value]) => {
         const normalized = normalizeImportHeader(header);
@@ -5207,9 +5208,11 @@ export function EmployeeMaster() {
         if (
           normalized === "reason" ||
           normalized === "eligiblereason" ||
+          normalized === "eligibilityreason" ||
           normalized === "remarks"
         ) {
-          reason = String(value || "").trim();
+          hasReasonColumn = true;
+          reason = String(value ?? "").trim();
         }
       });
 
@@ -5221,13 +5224,34 @@ export function EmployeeMaster() {
         return;
       }
 
-      const nextReason = reason !== "" ? reason : employee.eligibleReason || "";
+      const currentReason = String(employee.eligibleReason || "").trim();
+      const nextReason = hasReasonColumn
+        ? reason.slice(0, 50)
+        : currentReason;
+      const statusChanged = employee.eligible !== eligible;
+      const reasonChanged = hasReasonColumn && currentReason !== nextReason;
 
-      // Only eligible_status is stored in Catalyst; a reason-only
-      // difference is not a change that can be saved.
-      if (employee.eligible !== eligible) {
+      // Eligibility status and reason are both stored in the cycle's
+      // Eligibility_List row. A reason-only change must also be imported.
+      if (statusChanged || reasonChanged) {
         const label = (value) =>
           value === "Yes" ? "Eligible" : "Not Eligible";
+        const diffs = [];
+
+        if (statusChanged) {
+          diffs.push({
+            field: "Eligibility",
+            from: label(employee.eligible),
+            to: label(eligible),
+          });
+        }
+        if (reasonChanged) {
+          diffs.push({
+            field: "Reason",
+            from: currentReason || "—",
+            to: nextReason || "—",
+          });
+        }
 
         changes.push({
           empId: employee.empId,
@@ -5236,13 +5260,7 @@ export function EmployeeMaster() {
             Eligible: eligible,
             Reason: nextReason,
           },
-          diffs: [
-            {
-              field: "Eligibility",
-              from: label(employee.eligible),
-              to: label(eligible),
-            },
-          ],
+          diffs,
         });
       }
     });
@@ -5489,9 +5507,7 @@ export function EmployeeMaster() {
       const changes = buildEligibilityImportChanges(rows, sourceEmployees);
       setPendingImportType("eligibility");
       setPreviewChanges(changes);
-      setPreviewWarnings([
-        "Eligibility reasons are shown for reference only and are not saved (no backend column).",
-      ]);
+      setPreviewWarnings([]);
       setPreviewOpen(true);
     } catch (error) {
       setEligibilityLoading(false);
@@ -6052,7 +6068,7 @@ export function EmployeeMaster() {
             previewChanges.map((change) => ({
               empId: change.empId,
               eligible_status: "Eligible",
-              reason: "",
+              reason: change.fields?.Reason || "",
               source: "Manual",
             })),
             eligibilityCycleId,
