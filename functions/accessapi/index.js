@@ -2315,48 +2315,10 @@ app.post(
       await A.whenNotBusy(() => table.insertRows(inserts.slice(i, i + BATCH)));
     }
 
-    // Apply the saved assignments to this cycle's Appraisal Sheet rows too, so
-    // a Save shows on the sheet without Generate (HR only). Same values as an
-    // approved Delegation request: Comp. Manager = the Employee ID; Appraiser
-    // Tech-ED = the Employee_Master ROWID (a lookup column). Employees without
-    // a sheet row yet get them when HR generates the sheet.
-    const sheetRowsByEmployee = new Map();
-    sheetRows.forEach((row) => {
-      const id = String(row[SETTINGS.appraisalSheet.empId] || "")
-        .trim()
-        .toLowerCase();
-      if (!id) return;
-      if (!sheetRowsByEmployee.has(id)) sheetRowsByEmployee.set(id, []);
-      sheetRowsByEmployee.get(id).push(row);
-    });
-    const sheetPatchByRowId = new Map();
-    for (const change of normalizedChanges) {
-      const selected = masterByEmployeeId.get(
-        selectedEmployeeId(change.assignment),
-      );
-      const column =
-        change.field === "comp" ? "comp_manager" : "appraiser_tech_ed";
-      const stored =
-        change.field === "comp"
-          ? String(selected[e.empId] || "").trim()
-          : String(selected.ROWID || selected.rowid || "").trim();
-      if (!stored) continue;
-      for (const row of sheetRowsByEmployee.get(change.empId.toLowerCase()) ||
-        []) {
-        const rowId = String(row.ROWID || row.rowid || "").trim();
-        if (!rowId || String(row[column] ?? "").trim() === stored) continue;
-        const patch = sheetPatchByRowId.get(rowId) || { ROWID: rowId };
-        patch[column] = stored;
-        sheetPatchByRowId.set(rowId, patch);
-      }
-    }
-    const sheetUpdates = Array.from(sheetPatchByRowId.values());
-    const sheetTable = ap.admin.datastore().table(APPRAISAL_SHEET_TABLE_ID);
-    for (let i = 0; i < sheetUpdates.length; i += BATCH) {
-      await A.whenNotBusy(() =>
-        sheetTable.updateRows(sheetUpdates.slice(i, i + BATCH)),
-      );
-    }
+    // Saving Delegation must never write Appraisal_Sheet. The explicit
+    // Generate Appraisal Sheet action is the only operation that applies these
+    // assignments to the current cycle's sheet.
+    const sheetUpdates = [];
 
     // Record who moved from where to where, for the Team Changes screen.
     const changedAt = nowDT();
@@ -2404,7 +2366,7 @@ app.post(
       employeesUpdated: patchByEmployee.size,
       inserted: inserts.length,
       updated: updates.length,
-      sheetRowsUpdated: sheetUpdates.length,
+      sheetRowsUpdated: 0,
       teamChangesLogged,
     });
   }),
