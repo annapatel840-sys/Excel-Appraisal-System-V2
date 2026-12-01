@@ -121,6 +121,11 @@ export function setUserActive(userId, email, active) {
   return request("users/status", { method: "POST", body: { userId, email, active } });
 }
 
+/** POST /users/role { empId, roleKey } -> { ok, empId, roleKey }  (change the application role of a user) */
+export function changeUserRole(empId, roleKey) {
+  return request("users/role", { method: "POST", body: { empId, roleKey } });
+}
+
 /** POST /users/delete { userId, email } -> { ok, email }  (deletes the Catalyst login) */
 export function deleteAppUser(userId, email) {
   return request("users/delete", { method: "POST", body: { userId, email } });

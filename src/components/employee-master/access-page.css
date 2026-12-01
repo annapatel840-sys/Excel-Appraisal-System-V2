@@ -177,3 +177,8 @@
 .access-screen .acx-switch input:checked + .trk { background: var(--teal); }
 .access-screen .acx-switch input:checked + .trk::after { transform: translateX(16px); }
 .access-screen .acx-switch input:disabled + .trk { opacity: .5; }
+/* User tab: headers share one baseline; small Edit button sits inline with "Action" */
+.access-screen tr.users-head th { vertical-align: middle; }
+.access-screen .th-action { display: inline-flex; align-items: center; gap: 8px; }
+.access-screen .btn.xs { padding: 1px 8px; font-size: 11px; line-height: 16px; }
+.access-screen select.role-select { font-size: 12px; padding: 3px 6px; min-width: 130px; }

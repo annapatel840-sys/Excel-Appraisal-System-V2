@@ -16,6 +16,7 @@ import {
   addAppUser,
   setUserActive,
   deleteAppUser,
+  changeUserRole,
   searchEmployeesForUser,
 } from "@/lib/access-admin-api";
 import { LocationMasterControl } from "@/components/employee-master/LocationMasterControl";
@@ -585,7 +586,7 @@ function FieldsTab({ M, setVal, onRetire, filt, setFilt, location, readOnly = fa
 
 const titleCase = (t) => String(t || "").replace(/(^|[\s/(-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
 
-function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, onToggleActive, onDeleteUser, actionBusy, delegationHelper, usersLoaded, onAssignLocation, assigningEmail, readOnly = false }) {
+function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, onToggleActive, onDeleteUser, onChangeRole, actionBusy, delegationHelper, usersLoaded, onAssignLocation, assigningEmail, readOnly = false }) {
   const rs = M.roles();
   const [editActions, setEditActions] = useState(false);
   const q = filt.peopleSearch.toLowerCase();
@@ -614,14 +615,21 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, onToggleActi
         </span>
       </div>
       <table>
-        <thead><tr><th>User</th><th>Role</th><th>Role From</th><th>Team</th><th>Assigned Location</th><th>Overrides</th><th>Flags</th>{!readOnly && <th>Action <button type="button" className={"btn sm" + (editActions ? " p" : "")} style={{ marginLeft: 6 }} onClick={() => setEditActions((v) => !v)}>{editActions ? "Done" : "Edit"}</button></th>}</tr></thead>
+        <thead><tr className="users-head"><th>User</th><th>Role</th><th>Role From</th><th>Team</th><th>Assigned Location</th><th>Overrides</th><th>Flags</th>{!readOnly && <th><span className="th-action">Action<button type="button" className={"btn xs" + (editActions ? " p" : "")} onClick={() => setEditActions((v) => !v)}>{editActions ? "Done" : "Edit"}</button></span></th>}</tr></thead>
         <tbody>
           {list.map((p) => {
             const er = M.effRole(p), fl = M.flagsOf(p), t = M.teamOf(p), n = M.ovFor(p.empId).length;
             return (
               <tr key={p.empId} style={{ cursor: "pointer" }} onClick={() => onPick(p.empId)}>
                 <td><b>{p.name}</b><span className="note">{p.empId}{p.email ? " · " + p.email : ""}</span></td>
-                <td><RoleBadge M={M} roleKey={er.role} /></td>
+                <td onClick={(e) => e.stopPropagation()}>
+                  {editActions && !readOnly && er.role !== "locationHr" && p.inEM !== false ? (
+                    <select className="role-select" value={er.role || ""} disabled={Boolean(actionBusy)} aria-label={"Role for " + (p.email || p.name)} onChange={(e) => e.target.value && e.target.value !== er.role && onChangeRole(p, e.target.value)}>
+                      {!er.role && <option value="">Select Role</option>}
+                      {rs.map((r) => <option key={r.key} value={r.key}>{titleCase(r.label)}</option>)}
+                    </select>
+                  ) : <RoleBadge M={M} roleKey={er.role} />}
+                </td>
                 <td style={{ fontSize: 12 }}>{er.from}</td>
                 <td style={{ fontSize: 12 }}>{t.txt}{t.extra && t.extra.length ? " · + " + t.extra.join(", ") : ""}</td>
                 <td onClick={(e) => e.stopPropagation()}>{String(p.catalystRole || "").trim().toLowerCase() === "location hr" ? (readOnly ? (p.assignedLocation || "—") : <><LocationMasterControl value={p.assignedLocation || ""} onChange={(location) => onAssignLocation(p.email, location)} showAllLocations={false} allowEmpty ariaLabel={"Assigned location for " + p.email} /><button type="button" className="btn sm" disabled={!p.assignedLocation || Boolean(assigningEmail)} onClick={() => onAssignLocation(p.email, "")}>Unassign</button></>) : "—"}{assigningEmail === p.email && <span className="note">Saving…</span>}</td>
@@ -1612,6 +1620,19 @@ export default function AccessPage() {
       setActionBusy("");
     }
   };
+  const onChangeRole = async (p, roleKey) => {
+    if (actionBusy || !p.empId) return;
+    setActionBusy(p.catalystUserId || p.empId);
+    try {
+      await changeUserRole(p.empId, roleKey);
+      showMsg((p.name || p.email) + "’s role is now " + M.roleLabel(roleKey) + ".", true);
+      await loadData(true);
+    } catch (err) {
+      showMsg(err?.message || "Could not change the role.");
+    } finally {
+      setActionBusy("");
+    }
+  };
   const onDeleteUser = async (p) => {
     if (actionBusy || !p.catalystUserId) return;
     if (!window.confirm("Delete " + (p.name || p.email) + " (" + (p.catalystEmail || p.email) + ")?\n\nThe login is removed from the application's Authentication users. This cannot be undone.")) return;
@@ -1667,7 +1688,7 @@ export default function AccessPage() {
   else if (tab === "people") {
     body = (
       <PeopleTab
-        M={M} filt={filt} setFilt={setFilt} onPick={onPick} onExport={exportPeople} onAddUser={() => setModal({ type: "addUser" })} onToggleActive={onToggleActive} onDeleteUser={onDeleteUser} actionBusy={actionBusy} usersLoaded={data.usersLoaded} onAssignLocation={assignLocation} assigningEmail={assigningEmail} readOnly={isLocationHr}
+        M={M} filt={filt} setFilt={setFilt} onPick={onPick} onExport={exportPeople} onAddUser={() => setModal({ type: "addUser" })} onToggleActive={onToggleActive} onDeleteUser={onDeleteUser} onChangeRole={onChangeRole} actionBusy={actionBusy} usersLoaded={data.usersLoaded} onAssignLocation={assignLocation} assigningEmail={assigningEmail} readOnly={isLocationHr}
         delegationHelper={
           <DelegationHelper
             cyc={cyc}

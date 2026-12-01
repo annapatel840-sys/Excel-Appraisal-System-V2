@@ -3301,4 +3301,59 @@ app.post(
   }),
 );
 
+/* POST /users/role { empId, roleKey } — change the application role of a user. HR Admin only.
+   The role lives in a person-level "role" override: older active role overrides are marked removed
+   and one new override is written, so the person always has exactly one active role override. */
+app.post(
+  "/users/role",
+  asyncRoute(async (req, res) => {
+    const ap = apps(req);
+    const me = await requireHR(ap);
+    const body = req.body || {};
+    const empId = String(body.empId || "").trim();
+    const roleKey = String(body.roleKey || "").trim();
+    if (!empId) throw new HttpError(422, "Choose a user.");
+    if (!roleKey) throw new HttpError(422, "Choose an application role.");
+    const zcql = ap.admin.zcql();
+    const [roles, ovRows] = await Promise.all([A.loadRoles(zcql), selectAll(zcql, T.override)]);
+    const selectedRole = roles.find((r) => r.key === roleKey && !r.retired);
+    if (!selectedRole) throw new HttpError(422, "Choose a valid active application role.");
+    const mine = ovRows.filter(
+      (o) => String(o.emp_id || "").trim().toLowerCase() === empId.toLowerCase() && String(o.ov_type) === "role" && !bool(o.removed),
+    );
+    if (mine.length === 1 && String(mine[0].value) === roleKey) {
+      send(res, { empId, roleKey, unchanged: true });
+      return;
+    }
+    const prev = mine[0] ? (roles.find((r) => r.key === mine[0].value) || {}).label || mine[0].value : "";
+    const ds = ap.admin.datastore();
+    const t = ds.table(T.override);
+    const at = nowDT();
+    for (const o of mine) {
+      await t.updateRow({ ROWID: o.ROWID, removed: true, removed_by: me.user.email || "", removed_at: at });
+    }
+    try {
+      await t.insertRow({
+        emp_id: empId,
+        ov_type: "role",
+        target_key: "",
+        value: selectedRole.key,
+        end_date: null,
+        reason: "Application role changed by Global HR",
+        set_by: me.user.email || "",
+        set_at: at,
+        removed: false,
+      });
+    } catch (err) {
+      console.error("Role change failed; restoring previous role override:", err);
+      for (const o of mine) {
+        try { await t.updateRow({ ROWID: o.ROWID, removed: false, removed_by: "", removed_at: null }); } catch (e) { /* best effort */ }
+      }
+      throw new HttpError(500, "Could not change the role. Nothing was changed.");
+    }
+    await logUserChange(ap, me, "userRole", empId, prev, selectedRole.label, "Global HR changed the application role of " + empId + " to " + selectedRole.label);
+    send(res, { empId, roleKey: selectedRole.key, role: selectedRole.label });
+  }),
+);
+
 module.exports = app;
