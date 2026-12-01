@@ -623,7 +623,7 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, onToggleActi
               <tr key={p.empId} style={{ cursor: "pointer" }} onClick={() => onPick(p.empId)}>
                 <td><b>{p.name}</b><span className="note">{p.empId}{p.email ? " · " + p.email : ""}</span></td>
                 <td onClick={(e) => e.stopPropagation()}>
-                  {editActions && !readOnly && er.role !== "locationHr" && p.inEM !== false ? (
+                  {editActions && !readOnly && p.catalystUserId ? (
                     <select className="role-select" value={er.role || ""} disabled={Boolean(actionBusy)} aria-label={"Role for " + (p.email || p.name)} onChange={(e) => e.target.value && e.target.value !== er.role && onChangeRole(p, e.target.value)}>
                       {!er.role && <option value="">Select Role</option>}
                       {rs.map((r) => <option key={r.key} value={r.key}>{titleCase(r.label)}</option>)}
@@ -1621,10 +1621,12 @@ export default function AccessPage() {
     }
   };
   const onChangeRole = async (p, roleKey) => {
-    if (actionBusy || !p.empId) return;
-    setActionBusy(p.catalystUserId || p.empId);
+    if (actionBusy || !p.catalystUserId) return;
+    const from = M.effRole(p).role ? M.roleLabel(M.effRole(p).role) : "No role";
+    if (!window.confirm("Change the role of " + (p.name || p.email) + " from " + from + " to " + M.roleLabel(roleKey) + "?")) return;
+    setActionBusy(p.catalystUserId);
     try {
-      await changeUserRole(p.empId, roleKey);
+      await changeUserRole(p.catalystUserId, p.catalystEmail || p.email, p.empId, roleKey);
       showMsg((p.name || p.email) + "’s role is now " + M.roleLabel(roleKey) + ".", true);
       await loadData(true);
     } catch (err) {

@@ -3301,58 +3301,115 @@ app.post(
   }),
 );
 
-/* POST /users/role { empId, roleKey } — change the application role of a user. HR Admin only.
-   The role lives in a person-level "role" override: older active role overrides are marked removed
-   and one new override is written, so the person always has exactly one active role override. */
+/* POST /users/role { userId, email, empId, roleKey } — change the application role of a login user.
+   HR Admin only. The roles are the same ones as the Screens tab columns:
+   - a Catalyst-based role (HR Admin, Location HR, custom Catalyst roles): the login's Catalyst role is set
+     to that role and any person-level role override is removed, so the Catalyst role is the single source;
+   - a Delegation-based role (Tech-ED, Comp Manager): the login goes back to App User (only if it held a
+     tracked Catalyst role) and one person-level "role" override carries the role. */
+async function catalystRoleId(adm, roleName) {
+  const roles = await adm.userManagement().getAllRoles();
+  const hit = (Array.isArray(roles) ? roles : []).find(
+    (r) => String(r.role_name || "").trim().toLowerCase() === String(roleName || "").trim().toLowerCase(),
+  );
+  return hit && hit.role_id ? String(hit.role_id) : "";
+}
+async function setLoginRole(adm, target, roleName) {
+  const roleId = String(roleName).toLowerCase() === APP_USER_ROLE_NAME.toLowerCase()
+    ? await appUserRoleId(adm)
+    : await catalystRoleId(adm, roleName);
+  if (!roleId) throw new HttpError(422, "The Catalyst role “" + roleName + "” was not found in Authentication → Roles.");
+  const nm = splitName(target.name, String(target.email || "").split("@")[0]);
+  try {
+    await adm.userManagement().updateUserDetails(target.id, {
+      first_name: nm.first, last_name: nm.last, email_id: target.email, role_id: roleId,
+    });
+  } catch (err) {
+    console.error("updateUserDetails (role) failed:", err);
+    throw new HttpError(502, "Could not change the login role in Catalyst Authentication.");
+  }
+}
 app.post(
   "/users/role",
   asyncRoute(async (req, res) => {
     const ap = apps(req);
     const me = await requireHR(ap);
     const body = req.body || {};
-    const empId = String(body.empId || "").trim();
     const roleKey = String(body.roleKey || "").trim();
-    if (!empId) throw new HttpError(422, "Choose a user.");
     if (!roleKey) throw new HttpError(422, "Choose an application role.");
+    const target = await findLogin(ap, body.userId, body.email);
+    if (target.email && target.email === String(me.user.email || "").toLowerCase())
+      throw new HttpError(403, "You cannot change your own role.");
     const zcql = ap.admin.zcql();
     const [roles, ovRows] = await Promise.all([A.loadRoles(zcql), selectAll(zcql, T.override)]);
     const selectedRole = roles.find((r) => r.key === roleKey && !r.retired);
     if (!selectedRole) throw new HttpError(422, "Choose a valid active application role.");
+    const empKey = String(body.empId || "").trim() || target.email;
     const mine = ovRows.filter(
-      (o) => String(o.emp_id || "").trim().toLowerCase() === empId.toLowerCase() && String(o.ov_type) === "role" && !bool(o.removed),
+      (o) => String(o.emp_id || "").trim().toLowerCase() === empKey.toLowerCase() && String(o.ov_type) === "role" && !bool(o.removed),
     );
-    if (mine.length === 1 && String(mine[0].value) === roleKey) {
-      send(res, { empId, roleKey, unchanged: true });
-      return;
+    const lc = (x) => String(x || "").trim().toLowerCase();
+    const currentCat = target.role || "";
+    const trackedCatalyst = (name) =>
+      roles.some((r) => r.source === "catalyst" && r.catalystRole && lc(r.catalystRole) === lc(name)) ||
+      SETTINGS.bootstrapHrRoles.some((n) => lc(n) === lc(name));
+    const viaCatalyst = selectedRole.source === "catalyst";
+    if (viaCatalyst && !selectedRole.catalystRole)
+      throw new HttpError(422, selectedRole.label + " has no Catalyst role set, so it cannot be assigned here.");
+
+    // Already in this state? Nothing to do.
+    const same = viaCatalyst
+      ? lc(currentCat) === lc(selectedRole.catalystRole) && !mine.length
+      : mine.length === 1 && mine[0].value === roleKey && !trackedCatalyst(currentCat);
+    if (same) { send(res, { empId: empKey, roleKey, unchanged: true }); return; }
+
+    const prevLabel = (() => {
+      if (mine[0]) return (roles.find((r) => r.key === mine[0].value) || {}).label || mine[0].value;
+      const hit = roles.find((r) => r.source === "catalyst" && r.catalystRole && lc(r.catalystRole) === lc(currentCat));
+      return hit ? hit.label : currentCat || "No role";
+    })();
+
+    // 1) Catalyst login role (only when it has to change)
+    let catalystChangedFrom = "";
+    const wantCat = viaCatalyst ? selectedRole.catalystRole : (trackedCatalyst(currentCat) ? APP_USER_ROLE_NAME : "");
+    if (wantCat && lc(wantCat) !== lc(currentCat)) {
+      await setLoginRole(ap.admin, target, wantCat);
+      catalystChangedFrom = currentCat;
     }
-    const prev = mine[0] ? (roles.find((r) => r.key === mine[0].value) || {}).label || mine[0].value : "";
-    const ds = ap.admin.datastore();
-    const t = ds.table(T.override);
+    const undoCatalyst = async () => {
+      if (catalystChangedFrom) {
+        try { await setLoginRole(ap.admin, target, catalystChangedFrom); } catch (e) { console.error("Could not restore the Catalyst role:", e); }
+      }
+    };
+
+    // 2) person-level role override: removed for a Catalyst-based role, one new row for a Delegation-based role
+    const t = ap.admin.datastore().table(T.override);
     const at = nowDT();
-    for (const o of mine) {
-      await t.updateRow({ ROWID: o.ROWID, removed: true, removed_by: me.user.email || "", removed_at: at });
-    }
+    const marked = [];
+    let insertedId = "";
     try {
-      await t.insertRow({
-        emp_id: empId,
-        ov_type: "role",
-        target_key: "",
-        value: selectedRole.key,
-        end_date: null,
-        reason: "Application role changed by Global HR",
-        set_by: me.user.email || "",
-        set_at: at,
-        removed: false,
-      });
-    } catch (err) {
-      console.error("Role change failed; restoring previous role override:", err);
       for (const o of mine) {
+        await t.updateRow({ ROWID: o.ROWID, removed: true, removed_by: me.user.email || "", removed_at: at });
+        marked.push(o);
+      }
+      if (!viaCatalyst) {
+        const r = await t.insertRow({
+          emp_id: empKey, ov_type: "role", target_key: "", value: selectedRole.key, end_date: null,
+          reason: "Application role changed by Global HR", set_by: me.user.email || "", set_at: at, removed: false,
+        });
+        insertedId = r && r.ROWID;
+      }
+    } catch (err) {
+      console.error("Role change failed; restoring:", err);
+      for (const o of marked) {
         try { await t.updateRow({ ROWID: o.ROWID, removed: false, removed_by: "", removed_at: null }); } catch (e) { /* best effort */ }
       }
+      await undoCatalyst();
       throw new HttpError(500, "Could not change the role. Nothing was changed.");
     }
-    await logUserChange(ap, me, "userRole", empId, prev, selectedRole.label, "Global HR changed the application role of " + empId + " to " + selectedRole.label);
-    send(res, { empId, roleKey: selectedRole.key, role: selectedRole.label });
+    await logUserChange(ap, me, "userRole", target.email, prevLabel, selectedRole.label,
+      "Global HR changed the application role of " + target.email + " from " + prevLabel + " to " + selectedRole.label);
+    send(res, { empId: empKey, roleKey: selectedRole.key, role: selectedRole.label, id: insertedId || undefined });
   }),
 );
 

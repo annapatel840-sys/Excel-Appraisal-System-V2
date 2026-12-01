@@ -83,6 +83,7 @@
 .access-screen .role.techEd { background: var(--tealSoft); color: #0E7C7C; }
 .access-screen .role.compMgr { background: #E6F0FB; color: #1859A8; }
 .access-screen .role.readOnly { background: #EEF1F5; color: #475569; }
+.access-screen .role.locationHr { background: #E0E7FF; color: #3730A3; }
 .access-screen .role.custom { background: #F3E8FF; color: #6B21A8; }
 .access-screen .pend { border-top: 1px solid var(--line); padding: 9px 12px; display: flex; gap: 10px; align-items: center; background: #FBFCFD; flex-wrap: wrap; }
 .access-screen .pend .cnt { font-weight: 800; }
