@@ -3398,7 +3398,11 @@ export function AppraisalCycleMasterPage({
                 <label className="acx-fl">Month</label>
                 <input
                   type="text"
-                  style={{ width: "100%" }}
+                  style={{
+                    width: "100%",
+                    cursor: "default",
+                    pointerEvents: "none",
+                  }}
                   disabled
                   value={monthFromDate(newForm.effective)}
                   placeholder="Auto-filled from Effective Date"
