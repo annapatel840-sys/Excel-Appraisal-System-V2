@@ -646,17 +646,15 @@ export function BudgetDistributionPage() {
   // Tech-Ed and Comp Manager accounts use the scoped personal budget view.
   const roleCompact = role.replace(/[^a-z0-9]/g, "");
   const isTechEdRole = roleCompact === "teched";
-  const isCompManagerRole = roleCompact === "compmgr" || roleCompact === "compmanager";
   const canView =
     isHR ||
     role === "hr" ||
     role === "human resources" ||
-    isTechEdRole ||
-    isCompManagerRole;
+    isTechEdRole;
 
   if (!canView) return null;
-  // Tech-Ed and Comp Managers get their own scoped budget view.
-  if (!isHR && (isTechEdRole || isCompManagerRole)) return <TechEdBudgetDistribution />;
+  // Only Tech-Ed accounts get the scoped personal budget view.
+  if (!isHR && isTechEdRole) return <TechEdBudgetDistribution />;
  
   return (
     <div className="bd-root">
