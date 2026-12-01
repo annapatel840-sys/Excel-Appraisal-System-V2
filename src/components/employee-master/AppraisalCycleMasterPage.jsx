@@ -98,6 +98,16 @@ const formatDate = (value) => {
   return `${p[2]} ${MON[Number(p[1]) - 1]} ${p[0]}`;
 };
 
+// Return the full month name from an ISO date without timezone shifts.
+const monthFromDate = (value) => {
+  if (!value) return "";
+  const [year, month] = String(value).slice(0, 10).split("-").map(Number);
+  if (!year || month < 1 || month > 12) return "";
+  return new Date(year, month - 1, 1).toLocaleString("en-US", {
+    month: "long",
+  });
+};
+
 // The type starts the name, after any "<Location> - " prefix.
 const typeOf = (name) =>
   TYPES.find((t) =>
@@ -1234,7 +1244,12 @@ export function AppraisalCycleMasterPage({
   };
 
   const newName = (f) => {
-    const base = `${f.type} ${f.year}`;
+    const exceptionalMonth =
+      f.type === "Exceptional" ? monthFromDate(f.effective) : "";
+    const base =
+      f.type === "Exceptional" && exceptionalMonth
+        ? `${f.type} ${exceptionalMonth} ${f.year}`
+        : `${f.type} ${f.year}`;
     // Names are unique, so a location cycle starts with its location:
     // "Dubai - Annual 2027". The existing global cycle remains unprefixed.
     const allLocations = !f.location || isAllCycleLocation(f.location);
@@ -3336,6 +3351,19 @@ export function AppraisalCycleMasterPage({
             }
           />
           <div className="acx-hint">Picked by HR; there is no default.</div>
+          {newForm.type === "Exceptional" && (
+            <div>
+              <label className="acx-fl">Month</label>
+              <input
+                type="text"
+                style={{ width: "100%" }}
+                readOnly
+                disabled={saving}
+                value={monthFromDate(newForm.effective)}
+                placeholder="Automatically set from Effective Date"
+              />
+            </div>
+          )}
           <div className="acx-row2">
             <div>
               <label className="acx-fl">Start Date</label>
