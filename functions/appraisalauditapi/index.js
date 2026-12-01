@@ -770,8 +770,10 @@ const DATASTORE_PAGE_SIZE = 200;
 const AUDIT_ROWS_CACHE_MS = 15000;
 let auditRowsCache = null;
 let auditRowsLoading = null;
+let auditRowsCacheVersion = 0;
 
 function invalidateAuditRowsCache() {
+  auditRowsCacheVersion += 1;
   auditRowsCache = null;
   auditRowsLoading = null;
 }
@@ -781,6 +783,7 @@ async function getCachedAuditRows(table) {
     return auditRowsCache.rows;
   }
   if (auditRowsLoading) return auditRowsLoading;
+  const cacheVersion = auditRowsCacheVersion;
   auditRowsLoading = (async () => {
     const rows = [];
     let nextToken = null;
@@ -793,7 +796,9 @@ async function getCachedAuditRows(table) {
       if (result.more_records !== true || !result.next_token) break;
       nextToken = result.next_token;
     }
-    auditRowsCache = { at: Date.now(), rows };
+    if (cacheVersion === auditRowsCacheVersion) {
+      auditRowsCache = { at: Date.now(), rows };
+    }
     return rows;
   })();
   try {
