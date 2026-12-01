@@ -2740,7 +2740,11 @@ export function AppraisalCycleMasterPage({
 
   const nb = nextBtn(current);
   const nextOk = !nb || nb.k !== "activate" || allOk(activateRules(current));
-  const years = Array.from({ length: 11 }, (_, index) => 2020 + index);
+  // Future cycle years: current year + the next 20 years.
+  const years = Array.from(
+    { length: thisYear + 20 - 2020 + 1 },
+    (_, index) => 2020 + index,
+  );
   // Past cycles reach further back, up to the current year.
   const pastYears = Array.from(
     { length: thisYear - 2010 + 1 },
