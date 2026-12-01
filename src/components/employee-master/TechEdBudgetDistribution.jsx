@@ -1609,11 +1609,10 @@ export function TechEdBudgetDistribution() {
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
-  const isCompManagerLogin =
-    actualId === "compmanager" ||
-    roleText === "compmgr" ||
-    roleText === "compmanager";
-  const isCompManagerView = isCompManagerPreview || isCompManagerLogin;
+  // This component is no longer mounted for Comp Manager logins.
+  // Keep the Comp Manager presentation only for HR's explicit View As preview.
+  const isCompManagerLogin = false;
+  const isCompManagerView = isCompManagerPreview;
   const {
     budgetDistributionRows,
     budgetCompManagerRows,
