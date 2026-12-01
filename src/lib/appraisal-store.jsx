@@ -4413,7 +4413,11 @@ export function AppraisalProvider({ children }) {
   ========================================================== */
 
   const getImportScope = useCallback(
-    () => ({ cycle: APPRAISAL_YEAR, location: APPRAISAL_LOCATION }),
+    () => ({
+      cycle: APPRAISAL_YEAR,
+      cycleId: APPRAISAL_CYCLE_ID,
+      location: APPRAISAL_LOCATION,
+    }),
     [],
   );
 
