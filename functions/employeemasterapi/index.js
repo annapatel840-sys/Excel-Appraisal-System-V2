@@ -15,6 +15,7 @@ const access = require("./accessCore");
 const EMPLOYEE_MASTER_TABLE_ID = "74008000000035727";
 const EMPLOYEES_TABLE_ID = "74008000000039094";
 const DELEGATION_TABLE_ID = "74008000000036124";
+const APPRAISAL_CYCLE_TABLE_ID = "74008000000034190";
 // ============================================================
 // TABLE NAME
 // ============================================================
@@ -1091,30 +1092,46 @@ async function updateRosterEmployee(req, res, table, employeesTable, afterWrite,
     // Generate Delegation replaces the selected cycle with fresh Active rows.
     if (normalized === "Inactive") {
       const adminApp = catalyst.initialize(req, { scope: "admin" });
-      const delegationTable = adminApp.datastore().table(DELEGATION_TABLE_ID);
-      const queryText =
-        "SELECT * FROM Delegation WHERE emp_id = '" +
-        String(masterRowId).replace(/'/g, "\\'") +
-        "'";
-      let delegationRows = [];
-      try {
-        const result = await adminApp.zcql().executeZCQLQuery(queryText);
-        delegationRows = (result || []).map(
-          (item) => item?.Delegation || Object.values(item || {})[0] || {},
-        );
-      } catch (error) {
-        console.warn(
-          "Delegation lookup by Employee_Master row ID failed; using paged fallback:",
-          error?.message || error,
-        );
-        delegationRows = await getAllRoster(delegationTable);
-      }
+      const datastore = adminApp.datastore();
+      const delegationTable = datastore.table(DELEGATION_TABLE_ID);
+      const [delegationRows, cycleRows] = await Promise.all([
+        getAllRoster(delegationTable),
+        getAllRoster(datastore.table(APPRAISAL_CYCLE_TABLE_ID)),
+      ]);
+      // Preserve closed / archived cycle history. Only deactivate snapshots
+      // belonging to cycles that are currently operational.
+      const activeCycleIds = new Set(
+        cycleRows
+          .filter((cycle) => {
+            const status = String(
+              cycle.status || cycle.cycle_status || "",
+            ).trim().toLowerCase();
+            const archived = ["true", "1", "yes"].includes(
+              String(cycle.archived || "").trim().toLowerCase(),
+            );
+            const hidden = ["true", "1", "yes"].includes(
+              String(cycle.hidden || "").trim().toLowerCase(),
+            );
+            return status === "active" && !archived && !hidden;
+          })
+          .map((cycle) =>
+            String(cycle.ROWID || cycle.rowid || cycle.id || "").trim(),
+          )
+          .filter(Boolean),
+      );
       const matchingDelegations = delegationRows.filter((row) => {
         const employeeRef =
           row.emp_id && typeof row.emp_id === "object"
             ? String(row.emp_id.ROWID || row.emp_id.rowid || row.emp_id.id || "")
             : String(row.emp_id || "");
-        return employeeRef.trim() === String(masterRowId).trim();
+        const cycleRef =
+          row.cycle_id && typeof row.cycle_id === "object"
+            ? String(row.cycle_id.ROWID || row.cycle_id.rowid || row.cycle_id.id || "")
+            : String(row.cycle_id || "");
+        return (
+          employeeRef.trim() === String(masterRowId).trim() &&
+          activeCycleIds.has(cycleRef.trim())
+        );
       });
       for (const delegation of matchingDelegations) {
         const delegationRowId = delegation.ROWID || delegation.rowid;
