@@ -1095,7 +1095,24 @@ async function updateRosterEmployee(req, res, table, employeesTable, afterWrite,
       const datastore = adminApp.datastore();
       const delegationTable = datastore.table(DELEGATION_TABLE_ID);
       const [delegationRows, cycleRows] = await Promise.all([
-        getAllRoster(delegationTable),
+        (async () => {
+          try {
+            const queryText =
+              "SELECT * FROM Delegation WHERE emp_id = '" +
+              String(masterRowId).replace(/'/g, "\\'") +
+              "'";
+            const result = await adminApp.zcql().executeZCQLQuery(queryText);
+            return (result || []).map(
+              (item) => item?.Delegation || Object.values(item || {})[0] || {},
+            );
+          } catch (error) {
+            console.warn(
+              "Delegation lookup by Employee_Master row ID failed; using paged fallback:",
+              error?.message || error,
+            );
+            return getAllRoster(delegationTable);
+          }
+        })(),
         getAllRoster(datastore.table(APPRAISAL_CYCLE_TABLE_ID)),
       ]);
       // Preserve closed / archived cycle history. Only deactivate snapshots
