@@ -544,6 +544,68 @@ async function readBundle(app) {
   };
 }
 
+// Shared, short-lived snapshot of the source tables used by Budget Master.
+// Access is still checked on every request and filterOwn() still runs for the
+// current user. A write request invalidates this cache before it can read or
+// change any budget values.
+const BUDGET_READ_CACHE_MS = 15000;
+let budgetReadCache = null;
+let budgetReadLoading = null;
+
+function invalidateBudgetReadCache() {
+  budgetReadCache = null;
+  budgetReadLoading = null;
+}
+
+function cloneBudgetBundle(bundle) {
+  const cloneRows = (rows) => (rows || []).map((row) => ({ ...row }));
+  const cloneMap = (map) =>
+    new Map(Array.from(map || [], ([key, row]) => [key, { ...row }]));
+  return {
+    master: cloneRows(bundle.master),
+    techEd: cloneRows(bundle.techEd),
+    compManager: cloneRows(bundle.compManager),
+    raw: {
+      master: cloneMap(bundle.raw?.master),
+      distribution: cloneMap(bundle.raw?.distribution),
+      comp: cloneMap(bundle.raw?.comp),
+    },
+  };
+}
+
+async function readBudgetSourceSnapshot(app) {
+  if (budgetReadCache && Date.now() - budgetReadCache.at < BUDGET_READ_CACHE_MS) {
+    return budgetReadCache.snapshot;
+  }
+  if (budgetReadLoading) return budgetReadLoading;
+  budgetReadLoading = (async () => {
+    const rawBundle = await readBundle(app);
+    const sourceRows = {};
+    const readSource = async (key, tableName, optional) => {
+      const read = getAllRows(app, tableName);
+      sourceRows[key] = await (optional ? read.catch(() => []) : read);
+    };
+    await Promise.all([
+      readSource("appraisalRows", "Appraisal_Sheet", false),
+      readSource("payrollRows", "Payroll_Data", false),
+    ]);
+    await Promise.all([
+      readSource("masterEmployeeRows", "Employee_Master", true),
+      readSource("eligibilityRows", "Eligibility_List", true),
+    ]);
+    await readSource("cycleRows", "Appraisal_Cycle_Master", false);
+    await readSource("locationRows", "Location_Master", true);
+    const snapshot = { rawBundle, sourceRows };
+    budgetReadCache = { at: Date.now(), snapshot };
+    return snapshot;
+  })();
+  try {
+    return await budgetReadLoading;
+  } finally {
+    budgetReadLoading = null;
+  }
+}
+
 // Budget GET recalculates on every load. Writing back values that are already
 // stored costs one Data Store round trip per row; skip those updates.
 function sameStoredValue(stored, next) {
@@ -4767,34 +4829,16 @@ module.exports = async function (req, res) {
       // already loads the full employee roster through employeesapi; scanning
       // both employee tables again here caused Catalyst's execution timeout.
       // Avoid overlapping multiple datastore scans on the same request.
-      const rawBundle = await readBundle(app);
-      logBudgetStage("budget tables loaded", {
+      const cachedSource = await readBudgetSourceSnapshot(app);
+      const rawBundle = cloneBudgetBundle(cachedSource.rawBundle);
+      const sourceRows = cachedSource.sourceRows;
+      logBudgetStage("shared budget/source snapshot ready", {
         masterRows: rawBundle.master.length,
         techEdRows: rawBundle.techEd.length,
         compManagerRows: rawBundle.compManager.length,
+        appraisalRows: sourceRows.appraisalRows.length,
+        payrollRows: sourceRows.payrollRows.length,
       });
-
-      // Read each source table once, two tables at a time - the same limit the
-      // employee API uses for Catalyst's COMPONENT concurrency (one at a time
-      // left the reads at ~1.8 s; getAllRows retries a busy Data Store). These
-      // arrays are shared by budget-base calculation and Tech-Ed owner
-      // resolution. Each scan is still logged on its own.
-      const sourceRows = {};
-      const readSource = async (key, tableName, optional) => {
-        const read = getAllRows(app, tableName);
-        sourceRows[key] = await (optional ? read.catch(() => []) : read);
-        logBudgetStage(tableName + " loaded", { rows: sourceRows[key].length });
-      };
-      await Promise.all([
-        readSource("appraisalRows", "Appraisal_Sheet", false),
-        readSource("payrollRows", "Payroll_Data", false),
-      ]);
-      await Promise.all([
-        readSource("masterEmployeeRows", "Employee_Master", true),
-        readSource("eligibilityRows", "Eligibility_List", true),
-      ]);
-      await readSource("cycleRows", "Appraisal_Cycle_Master", false);
-      await readSource("locationRows", "Location_Master", true);
       const techEdOwners = await readTechEdOwners(app, sourceRows);
       logBudgetStage("Tech-Ed owners resolved", {
         owners: techEdOwners.length,
@@ -4824,6 +4868,7 @@ module.exports = async function (req, res) {
           compManagerRows: calculatedBundle.compManager.length,
           activeCycleId: calculatedBundle.active_appraisal_cycle_id || "",
         });
+        if (WRITE_STATS.written > 0) invalidateBudgetReadCache();
       } catch (calculationError) {
         // Never report a successful zero-budget response when source calculations
         // failed. Return the actionable source/schema error to the frontend.
@@ -5122,6 +5167,8 @@ module.exports = async function (req, res) {
         next_token: null,
       });
     }
+
+    if (method === "PUT") invalidateBudgetReadCache();
 
     if (method !== "PUT") {
       return sendJson(res, 405, {
