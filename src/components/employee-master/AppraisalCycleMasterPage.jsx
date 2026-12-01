@@ -1952,7 +1952,7 @@ export function AppraisalCycleMasterPage({
             Cancel cycle
           </DropdownMenuItem>
           <DropdownMenuItem
-            disabled={saving || !canDel}
+            disabled={saving}
             className="text-red-600 focus:text-red-600"
             onSelect={() => openConfirm("delete", c)}
           >
