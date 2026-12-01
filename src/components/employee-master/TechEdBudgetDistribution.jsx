@@ -1605,10 +1605,6 @@ export function TechEdBudgetDistribution() {
   const { effectiveId, actualId } = useViewAs();
   const isCompManagerPreview =
     effectiveId === "compmanager" && actualId === "teched";
-  const roleText = String(user?.role || "")
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]/g, "");
   // This component is no longer mounted for Comp Manager logins.
   // Keep the Comp Manager presentation only for HR's explicit View As preview.
   const isCompManagerLogin = false;
