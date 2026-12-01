@@ -115,3 +115,13 @@ export function searchEmployeesForUser(q) {
 export function addAppUser(empId, email) {
   return request("users/add", { method: "POST", body: { empId, email } });
 }
+
+/** POST /users/status { userId, email, active } -> { ok, email, active }  (enable / disable the Catalyst login) */
+export function setUserActive(userId, email, active) {
+  return request("users/status", { method: "POST", body: { userId, email, active } });
+}
+
+/** POST /users/delete { userId, email } -> { ok, email }  (deletes the Catalyst login) */
+export function deleteAppUser(userId, email) {
+  return request("users/delete", { method: "POST", body: { userId, email } });
+}

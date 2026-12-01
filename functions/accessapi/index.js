@@ -266,6 +266,9 @@ async function catalystUsers(cat) {
       email: String(u.email_id || "").toLowerCase(),
       role: u.role_details && u.role_details.role_name,
       name: [u.first_name, u.last_name].filter(Boolean).join(" "),
+      id: String(u.user_id || ""),
+      // Catalyst reports ACTIVE / DISABLED; anything else (or missing) counts as active.
+      active: !/disab|inactive/i.test(String(u.status || "")),
     }));
   } catch (e) {
     return null;
@@ -1157,6 +1160,9 @@ app.get(
           .toLowerCase();
       row.catalystRole = u.role || "";
       row.catalystUser = true;
+      row.catalystUserId = u.id || "";
+      row.catalystEmail = u.email || "";
+      row.catalystActive = u.active !== false;
       row.assignedLocation = p && p.rowId ? (locationByEmployeeRowId.get(String(p.rowId)) || "") : "";
       if (!row.name || row.name === row.empId) row.name = u.name || row.name;
     });
@@ -3072,6 +3078,86 @@ app.get(
       return as - bs || a.name.localeCompare(b.name);
     });
     send(res, { results: results.slice(0, 20) });
+  }),
+);
+
+/* Find one Catalyst login by user id (and check the email matches). */
+async function findLogin(ap, userId, email) {
+  const users = await catalystUsers(ap.admin);
+  if (users === null)
+    throw new HttpError(503, "Could not read the login users from Catalyst. Please try again.");
+  const id = String(userId || "").trim();
+  const mail = String(email || "").trim().toLowerCase();
+  const hit = users.find((u) => (id && u.id === id) || (!id && mail && u.email === mail));
+  if (!hit || !hit.id) throw new HttpError(404, "This user was not found in Catalyst Authentication.");
+  return hit;
+}
+async function logUserChange(ap, me, kind, target, oldValue, newValue, reason) {
+  try {
+    await ap.admin.datastore().table(T.log).insertRow({
+      changed_at: nowDT(),
+      changed_by: me.user.email || "",
+      kind,
+      target,
+      role: "",
+      old_value: oldValue,
+      new_value: newValue,
+      reason,
+      batch_id: "USR" + Date.now(),
+    });
+    await A.bumpVersion(ap.admin, me.user.email, reason);
+  } catch (err) {
+    console.error("User change audit/version write failed (change was made):", err);
+  }
+}
+
+/* POST /users/status { userId, email, active } — enable / disable the Catalyst login. HR Admin only. */
+app.post(
+  "/users/status",
+  asyncRoute(async (req, res) => {
+    const ap = apps(req);
+    const me = await requireHR(ap);
+    const body = req.body || {};
+    const active = body.active === true || body.active === "true";
+    const target = await findLogin(ap, body.userId, body.email);
+    if (target.email && target.email === String(me.user.email || "").toLowerCase())
+      throw new HttpError(403, "You cannot deactivate your own login.");
+    try {
+      await ap.admin.userManagement().updateUserStatus(target.id, active ? "enable" : "disable");
+    } catch (err) {
+      console.error("updateUserStatus failed:", err);
+      throw new HttpError(502, "Could not change the user status in Catalyst Authentication.");
+    }
+    await logUserChange(
+      ap, me, "userStatus", target.email,
+      target.active ? "Active" : "Inactive", active ? "Active" : "Inactive",
+      "Global HR set " + target.email + (active ? " active" : " inactive"),
+    );
+    send(res, { email: target.email, active });
+  }),
+);
+
+/* POST /users/delete { userId, email } — delete the Catalyst login. HR Admin only. */
+app.post(
+  "/users/delete",
+  asyncRoute(async (req, res) => {
+    const ap = apps(req);
+    const me = await requireHR(ap);
+    const body = req.body || {};
+    const target = await findLogin(ap, body.userId, body.email);
+    if (target.email && target.email === String(me.user.email || "").toLowerCase())
+      throw new HttpError(403, "You cannot delete your own login.");
+    try {
+      await ap.admin.userManagement().deleteUser(target.id);
+    } catch (err) {
+      console.error("deleteUser failed:", err);
+      throw new HttpError(502, "Could not delete the user in Catalyst Authentication.");
+    }
+    await logUserChange(
+      ap, me, "userDeleted", target.email, target.role || "", "",
+      "Global HR deleted the login " + target.email,
+    );
+    send(res, { email: target.email });
   }),
 );
 

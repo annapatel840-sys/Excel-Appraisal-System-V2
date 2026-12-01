@@ -14,6 +14,8 @@ import {
   getVersion,
   saveLocationHrAssignment,
   addAppUser,
+  setUserActive,
+  deleteAppUser,
   searchEmployeesForUser,
 } from "@/lib/access-admin-api";
 import { LocationMasterControl } from "@/components/employee-master/LocationMasterControl";
@@ -583,7 +585,7 @@ function FieldsTab({ M, setVal, onRetire, filt, setFilt, location, readOnly = fa
 
 const titleCase = (t) => String(t || "").replace(/(^|[\s/(-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
 
-function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, delegationHelper, usersLoaded, onAssignLocation, assigningEmail, readOnly = false }) {
+function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, onToggleActive, onDeleteUser, actionBusy, delegationHelper, usersLoaded, onAssignLocation, assigningEmail, readOnly = false }) {
   const rs = M.roles();
   const q = filt.peopleSearch.toLowerCase();
   // User tab = every login user of the application (Catalyst app users).
@@ -605,14 +607,13 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, delegationHe
           {!rs.some((r) => r.key === "locationHr") && <option value="locationHr">Location HR</option>}
           <option value="_attn">Needs Attention</option>
         </select>
-        <span className="hint">{list.length} {list.length === 1 ? "user" : "users"}. To change who is a Tech-ED / Comp Manager, change Delegation. HR Admin and added roles are given in Catalyst.</span>
         <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
           {!readOnly && <button type="button" className="btn sm p" onClick={onAddUser}>Add User</button>}
           <button type="button" className="btn sm" onClick={onExport}>Export (CSV)</button>
         </span>
       </div>
       <table>
-        <thead><tr><th>User</th><th>Role</th><th>Role From</th><th>Team</th><th>Assigned Location</th><th>Overrides</th><th>Flags</th></tr></thead>
+        <thead><tr><th>User</th><th>Role</th><th>Role From</th><th>Team</th><th>Assigned Location</th><th>Overrides</th><th>Flags</th>{!readOnly && <th>Action</th>}</tr></thead>
         <tbody>
           {list.map((p) => {
             const er = M.effRole(p), fl = M.flagsOf(p), t = M.teamOf(p), n = M.ovFor(p.empId).length;
@@ -625,10 +626,19 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, delegationHe
                 <td onClick={(e) => e.stopPropagation()}>{String(p.catalystRole || "").trim().toLowerCase() === "location hr" ? (readOnly ? (p.assignedLocation || "—") : <><LocationMasterControl value={p.assignedLocation || ""} onChange={(location) => onAssignLocation(p.email, location)} showAllLocations={false} allowEmpty ariaLabel={"Assigned location for " + p.email} /><button type="button" className="btn sm" disabled={!p.assignedLocation || Boolean(assigningEmail)} onClick={() => onAssignLocation(p.email, "")}>Unassign</button></>) : "—"}{assigningEmail === p.email && <span className="note">Saving…</span>}</td>
                 <td>{n || ""}</td>
                 <td>{fl.map((x) => <span key={x[0]}><Flag f={x} /> </span>)}</td>
+                {!readOnly && (
+                  <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
+                    <label className="acx-switch" title={p.catalystActive === false ? "Inactive — click to activate" : "Active — click to deactivate"}>
+                      <input type="checkbox" checked={p.catalystActive !== false} disabled={Boolean(actionBusy)} onChange={(e) => onToggleActive(p, e.target.checked)} aria-label={"Active status for " + (p.email || p.name)} />
+                      <span className="trk" />
+                    </label>
+                    <button type="button" className="btn sm" style={{ marginLeft: 8, color: "var(--red)" }} disabled={Boolean(actionBusy)} onClick={() => onDeleteUser(p)} aria-label={"Delete " + (p.email || p.name)}>Delete</button>
+                  </td>
+                )}
               </tr>
             );
           })}
-          {!list.length && <tr><td colSpan={7} className="empty">{usersLoaded === false ? "Could not read the login users from Catalyst." : "No user matches."}</td></tr>}
+          {!list.length && <tr><td colSpan={8} className="empty">{usersLoaded === false ? "Could not read the login users from Catalyst." : "No user matches."}</td></tr>}
         </tbody>
       </table>
     </>
@@ -683,6 +693,8 @@ function AuditTab({ M, filt, setFilt }) {
     if (l.kind === "catalyst") return "Catalyst role · " + l.target;
     if (l.kind === "role") return "Role · " + l.target;
     if (l.kind === "userAdded") return "User added · " + l.target;
+    if (l.kind === "userStatus") return "User status · " + l.target;
+    if (l.kind === "userDeleted") return "User deleted · " + l.target;
     return l.target;
   }
   const rows = M.log.filter((l) => {
@@ -1009,8 +1021,7 @@ function AddUserModal({ roles, onAdded, onClose }) {
   const [saving, setSaving] = useState(false);
   const seq = useRef(0);
   // The dropdown lists the application roles; the server always creates the login as App User.
-  const roleOptions = ["App User", ...(roles || []).map((r) => titleCase(r.label)).filter((l) => l.toLowerCase() !== "app user")];
-  const [role, setRole] = useState("App User");
+  const [role, setRole] = useState("");
 
   // Debounced search against Employee Master (name or Employee ID).
   useEffect(() => {
@@ -1117,10 +1128,11 @@ function AddUserModal({ roles, onAdded, onClose }) {
         <div className="full">
           <label>Role</label>
           <select value={role} onChange={(e) => setRole(e.target.value)} disabled={saving}>
-            {roleOptions.map((r) => <option key={r} value={r}>{r}</option>)}
+            <option value="">Select Role</option>
+            {(roles || []).map((r) => <option key={r.key} value={r.key}>{titleCase(r.label)}</option>)}
           </select>
         </div>
-        <div className="full derived">The user is added to Authentication as <b>App User</b>. Other roles are given in Catalyst.</div>
+        <div className="full derived">The login is created in Authentication as <b>App User</b>; the role shown above comes from the Screens tab and is not changed here.</div>
       </div>
       {err && <div className="msg err" style={{ margin: "0 14px 10px" }}>{err}</div>}
       <div className="mfoot">
@@ -1585,6 +1597,35 @@ export default function AccessPage() {
     }
   };
 
+  const [actionBusy, setActionBusy] = useState("");
+  const onToggleActive = async (p, active) => {
+    if (actionBusy || !p.catalystUserId) return;
+    setActionBusy(p.catalystUserId);
+    try {
+      await setUserActive(p.catalystUserId, p.catalystEmail || p.email, active);
+      showMsg((p.name || p.email) + " is now " + (active ? "active" : "inactive") + ".", true);
+      await loadData(true);
+    } catch (err) {
+      showMsg(err?.message || "Could not change the user status.");
+    } finally {
+      setActionBusy("");
+    }
+  };
+  const onDeleteUser = async (p) => {
+    if (actionBusy || !p.catalystUserId) return;
+    if (!window.confirm("Delete " + (p.name || p.email) + " (" + (p.catalystEmail || p.email) + ")?\n\nThe login is removed from the application's Authentication users. This cannot be undone.")) return;
+    setActionBusy(p.catalystUserId);
+    try {
+      await deleteAppUser(p.catalystUserId, p.catalystEmail || p.email);
+      showMsg((p.name || p.email) + " was deleted.", true);
+      await loadData(true);
+    } catch (err) {
+      showMsg(err?.message || "Could not delete the user.");
+    } finally {
+      setActionBusy("");
+    }
+  };
+
   const onUserAdded = async (r) => {
     setModal(null);
     const u = r?.user || {};
@@ -1625,7 +1666,7 @@ export default function AccessPage() {
   else if (tab === "people") {
     body = (
       <PeopleTab
-        M={M} filt={filt} setFilt={setFilt} onPick={onPick} onExport={exportPeople} onAddUser={() => setModal({ type: "addUser" })} usersLoaded={data.usersLoaded} onAssignLocation={assignLocation} assigningEmail={assigningEmail} readOnly={isLocationHr}
+        M={M} filt={filt} setFilt={setFilt} onPick={onPick} onExport={exportPeople} onAddUser={() => setModal({ type: "addUser" })} onToggleActive={onToggleActive} onDeleteUser={onDeleteUser} actionBusy={actionBusy} usersLoaded={data.usersLoaded} onAssignLocation={assignLocation} assigningEmail={assigningEmail} readOnly={isLocationHr}
         delegationHelper={
           <DelegationHelper
             cyc={cyc}
