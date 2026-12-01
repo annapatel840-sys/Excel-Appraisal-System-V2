@@ -512,21 +512,25 @@ export function DashboardChecks({ exportRef }) {
   // Extra columns from the Appraisal Sheet (gear > Columns), plus earlier-cycle copies when comparing.
   const [gear, setGear] = useState(false);
   const twRef = useRef(null);
-  const [twH, setTwH] = useState(520);
   useEffect(() => {
     // Keep the table's own scrollbars inside the visible screen: its height ends at the bottom of the window.
+    let raf = 0;
     const fit = () => {
+      raf = 0;
       const el = twRef.current;
       if (!el) return;
-      const h = Math.max(260, Math.floor(window.innerHeight - el.getBoundingClientRect().top - 12));
-      setTwH((o) => (Math.abs(o - h) > 2 ? h : o));
+      const top = el.getBoundingClientRect().top;
+      const h = Math.max(260, Math.floor(window.innerHeight - top - 14));
+      const cur_ = parseInt(el.style.maxHeight, 10) || 0;
+      if (Math.abs(cur_ - h) > 1) el.style.maxHeight = `${h}px`;
     };
+    const queue = () => { if (!raf) raf = requestAnimationFrame(fit); };
     fit();
-    window.addEventListener("scroll", fit, true);
-    window.addEventListener("resize", fit);
-    const t = setInterval(fit, 700);
-    return () => { window.removeEventListener("scroll", fit, true); window.removeEventListener("resize", fit); clearInterval(t); };
+    window.addEventListener("scroll", queue, true);
+    window.addEventListener("resize", queue);
+    return () => { window.removeEventListener("scroll", queue, true); window.removeEventListener("resize", queue); if (raf) cancelAnimationFrame(raf); };
   });
+
   const xsel = (cfg.xcol && cfg.xcol[curId]) || [];
   const nCmp = cfg.cmp ? Math.min(cfg.cmpN || 1, regCycles.length) : 0;
   const xcols = useMemo(() => {
@@ -714,7 +718,7 @@ export function DashboardChecks({ exportRef }) {
           ) : null}
           {hasFilters ? <div style={{ margin: "0 0 6px" }}><button className="btn" type="button" onClick={() => { setCf({}); setFcState(""); setSort({ k: "", d: 1 }); setShow(25); }}>Clear filters</button></div> : null}
 
-          <div className="tw ck-scroll" ref={twRef} style={{ marginTop: 0, maxHeight: twH }}>
+          <div className="tw ck-scroll" ref={twRef} style={{ marginTop: 0 }}>
             <table>
               <thead>
                 <tr>

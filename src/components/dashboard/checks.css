@@ -192,7 +192,7 @@
 @media (max-width: 900px) { .ckx .ck-prm-row { grid-template-columns: minmax(0, 1fr); } }
 
 /* Review-check list: scrolls both ways inside the screen, so the scrollbars stay visible; first column fixed. */
-.ckx .ck-scroll { overflow: auto; scrollbar-gutter: stable both-edges; }
+.ckx .ck-scroll { overflow: auto; overscroll-behavior: contain; }
 .ckx .ck-scroll table { border-collapse: separate; border-spacing: 0; min-width: max-content; }
 .ckx .ck-scroll thead th { position: sticky; top: 0; z-index: 3; background: #eef3fb; white-space: nowrap; }
 .ckx .ck-scroll th.ck-st, .ckx .ck-scroll td.ck-st { position: sticky; left: 0; z-index: 2; background: #fff; min-width: 220px; max-width: 260px; box-shadow: 1px 0 0 #c9d8ec; }
@@ -204,3 +204,5 @@
 .ckx .ck-toolL { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 13px; }
 .ckx .ck-cmp { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
 .ckx .ck-tool .ck-gearw { margin-left: auto; }
+.ckx .ck-scroll th.ck-st, .ckx .ck-scroll td.ck-st { will-change: transform; background-clip: padding-box; }
+.ckx .ck-scroll tbody tr.data:nth-child(even) td.ck-st { background: #f4f7fc; }
