@@ -581,6 +581,8 @@ function FieldsTab({ M, setVal, onRetire, filt, setFilt, location, readOnly = fa
   );
 }
 
+const titleCase = (t) => String(t || "").replace(/(^|[\s/(-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
+
 function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, delegationHelper, usersLoaded, onAssignLocation, assigningEmail, readOnly = false }) {
   const rs = M.roles();
   const q = filt.peopleSearch.toLowerCase();
@@ -598,14 +600,16 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, delegationHe
       <div className="tools">
         <input type="text" placeholder="Search" value={filt.peopleSearch} onChange={(e) => setFilt({ peopleSearch: e.target.value })} />
         <select value={filt.peopleRole} onChange={(e) => setFilt({ peopleRole: e.target.value })}>
-          <option value="">All roles</option>
-          {rs.map((r) => <option key={r.key} value={r.key}>{r.label}</option>)}
+          <option value="">All Roles</option>
+          {rs.map((r) => <option key={r.key} value={r.key}>{titleCase(r.label)}</option>)}
           {!rs.some((r) => r.key === "locationHr") && <option value="locationHr">Location HR</option>}
-          <option value="_attn">Needs attention</option>
+          <option value="_attn">Needs Attention</option>
         </select>
-        {!readOnly && <button type="button" className="btn sm p" onClick={onAddUser}>Add User</button>}
-        <button type="button" className="btn sm" onClick={onExport}>Export (CSV)</button>
         <span className="hint">{list.length} {list.length === 1 ? "user" : "users"}. To change who is a Tech-ED / Comp Manager, change Delegation. HR Admin and added roles are given in Catalyst.</span>
+        <span style={{ marginLeft: "auto", display: "inline-flex", gap: 8 }}>
+          {!readOnly && <button type="button" className="btn sm p" onClick={onAddUser}>Add User</button>}
+          <button type="button" className="btn sm" onClick={onExport}>Export (CSV)</button>
+        </span>
       </div>
       <table>
         <thead><tr><th>User</th><th>Role</th><th>Role From</th><th>Team</th><th>Assigned Location</th><th>Overrides</th><th>Flags</th></tr></thead>
@@ -993,7 +997,7 @@ function RoleModal({ M, onSave, onClose }) {
    On confirm the server creates the Catalyst login as "App User" and, if the email
    was edited, saves it to Employee Master permanently. */
 const EMAIL_PATTERN = /^[^\s@,;<>()]+@[^\s@,;<>()]+\.[^\s@,;<>()]+$/;
-function AddUserModal({ onAdded, onClose }) {
+function AddUserModal({ roles, onAdded, onClose }) {
   const [q, setQ] = useState("");
   const [results, setResults] = useState([]);
   const [searching, setSearching] = useState(false);
@@ -1004,6 +1008,9 @@ function AddUserModal({ onAdded, onClose }) {
   const [err, setErr] = useState("");
   const [saving, setSaving] = useState(false);
   const seq = useRef(0);
+  // The dropdown lists the application roles; the server always creates the login as App User.
+  const roleOptions = ["App User", ...(roles || []).map((r) => titleCase(r.label)).filter((l) => l.toLowerCase() !== "app user")];
+  const [role, setRole] = useState("App User");
 
   // Debounced search against Employee Master (name or Employee ID).
   useEffect(() => {
@@ -1107,7 +1114,13 @@ function AddUserModal({ onAdded, onClose }) {
           </div>
           {changed && <span className="note">On confirm this email replaces the one in Employee Master permanently.</span>}
         </div>
-        <div className="full derived">The user is added to Authentication as <b>App User</b>.</div>
+        <div className="full">
+          <label>Role</label>
+          <select value={role} onChange={(e) => setRole(e.target.value)} disabled={saving}>
+            {roleOptions.map((r) => <option key={r} value={r}>{r}</option>)}
+          </select>
+        </div>
+        <div className="full derived">The user is added to Authentication as <b>App User</b>. Other roles are given in Catalyst.</div>
       </div>
       {err && <div className="msg err" style={{ margin: "0 14px 10px" }}>{err}</div>}
       <div className="mfoot">
@@ -1682,7 +1695,7 @@ export default function AccessPage() {
 
       {!isLocationHr && modal?.type === "ov" && <OverrideModal M={M} empId={modal.empId} teamOnly={modal.teamOnly} today={today} onSave={saveOv} onClose={() => setModal(null)} />}
       {!isLocationHr && modal?.type === "role" && <RoleModal M={M} onSave={saveRole} onClose={() => setModal(null)} />}
-      {!isLocationHr && modal?.type === "addUser" && <AddUserModal onAdded={onUserAdded} onClose={() => setModal(null)} />}
+      {!isLocationHr && modal?.type === "addUser" && <AddUserModal roles={M.roles()} onAdded={onUserAdded} onClose={() => setModal(null)} />}
     </div>
   );
 }
