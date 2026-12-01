@@ -1,4 +1,4 @@
-import { primeAccessMe } from "./access-me-cache";
+import { clearAccessMeCache, primeAccessMe } from "./access-me-cache";
 import { createContext, useContext, useEffect, useState } from "react";
 
 import wissenMark from "@/assets/wissen-mark.png";
@@ -241,6 +241,7 @@ export function CatalystAuthGate({
       return;
     }
 
+    clearAccessMeCache();
     setUser(null);
     setMessage("");
     setState("loading");
