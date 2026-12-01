@@ -3587,12 +3587,13 @@ font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12.5px;color:var(--ink);
 .acx-err{color:#C0392B;font-size:11.5px;padding:0 16px 10px}
 .acx-fl{display:block;font-size:11.5px;font-weight:700;margin:10px 0 4px}
 .acx-row2{display:flex;gap:10px}.acx-row2>div{flex:1;min-width:0}.acx-row2 input,.acx-row2 select{width:100%}
-.acx-year-picker{position:relative;width:100%}
+.acx-year-picker{position:relative;width:100%;z-index:1}
+.acx-year-picker[open]{z-index:100}
 .acx-year-picker>summary{list-style:none;display:flex;align-items:center;justify-content:space-between;gap:10px;width:100%;min-height:36px;padding:7px 10px;border:1px solid #D1D5DB;border-radius:6px;background:#fff;cursor:pointer;font:inherit;color:#111827}
 .acx-year-picker>summary::-webkit-details-marker{display:none}
 .acx-year-picker>summary:focus-visible{outline:2px solid var(--active);outline-offset:2px}
 .acx-year-chevron{font-size:12px;color:#64748B}
-.acx-year-options{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;max-height:156px;overflow-y:auto;overscroll-behavior:contain;padding:7px;margin-top:5px;border:1px solid #D1D5DB;border-radius:7px;background:#fff;box-shadow:0 2px 6px rgba(15,23,42,.06)}
+.acx-year-options{position:absolute;top:calc(100% + 5px);left:0;right:0;z-index:101;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;max-height:156px;overflow-y:auto;overscroll-behavior:contain;padding:7px;margin:0;border:1px solid #D1D5DB;border-radius:7px;background:#fff;box-shadow:0 6px 18px rgba(15,23,42,.16)}
 .acx-year-options button{min-height:30px;border:0;border-radius:4px;background:transparent;color:#334155;font:inherit;cursor:pointer}
 .acx-year-options button:hover{background:#EEF4FB}
 .acx-year-options button.selected{background:#1D5FA7;color:#fff;font-weight:700}
