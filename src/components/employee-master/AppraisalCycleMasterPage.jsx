@@ -3399,8 +3399,7 @@ export function AppraisalCycleMasterPage({
                 <input
                   type="text"
                   style={{ width: "100%" }}
-                  readOnly
-                  disabled={saving}
+                  disabled
                   value={monthFromDate(newForm.effective)}
                   placeholder="Auto-filled from Effective Date"
                 />
