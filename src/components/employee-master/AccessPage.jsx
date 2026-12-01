@@ -1067,7 +1067,7 @@ function AddUserModal({ roles, onAdded, onClose }) {
     setSaving(true);
     setErr("");
     try {
-      const r = await addAppUser(picked.empId, cleanEmail);
+      const r = await addAppUser(picked.empId, cleanEmail, role);
       onAdded(r);
     } catch (e) {
       setErr(e?.message || "Could not add the user.");
@@ -1133,12 +1133,12 @@ function AddUserModal({ roles, onAdded, onClose }) {
             {(roles || []).map((r) => <option key={r.key} value={r.key}>{titleCase(r.label)}</option>)}
           </select>
         </div>
-        <div className="full derived">The login is created in Authentication as <b>App User</b>; the role shown above comes from the Screens tab and is not changed here.</div>
+        <div className="full derived">The login is created in Catalyst Authentication as <b>App User</b>. The selected role is assigned separately inside this application.</div>
       </div>
       {err && <div className="msg err" style={{ margin: "0 14px 10px" }}>{err}</div>}
       <div className="mfoot">
         <button type="button" className="btn" onClick={onClose} disabled={saving}>Cancel</button>
-        <button type="button" className="btn p" onClick={confirm} disabled={!picked || saving}>{saving ? "Adding…" : "Confirm"}</button>
+        <button type="button" className="btn p" onClick={confirm} disabled={!picked || !role || saving}>{saving ? "Adding…" : "Confirm"}</button>
       </div>
     </Modal>
   );
