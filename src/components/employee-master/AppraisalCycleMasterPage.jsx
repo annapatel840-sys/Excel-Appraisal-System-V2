@@ -1916,9 +1916,10 @@ export function AppraisalCycleMasterPage({
     const editable = ["Upcoming", "Active", "Closed", "Open"].includes(st);
     const canCancel =
       ["Upcoming", "Active", "Open"].includes(st) && !lettersOf(c).gen;
-    const canDel =
-      ["Upcoming", "Open"].includes(st) &&
-      !(w && (w.emUpdated || (w.payHave || 0) > 0));
+    // Keep Delete available for Upcoming cycles. The backend remains the
+    // source of truth and rejects deletion after the start date or when
+    // cycle payroll records exist.
+    const canDel = st === "Upcoming";
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
