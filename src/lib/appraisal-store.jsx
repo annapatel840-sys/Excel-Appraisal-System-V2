@@ -3647,7 +3647,12 @@ export function AppraisalProvider({ children }) {
       // The employeesapi roster already includes current-cycle feedback
       // fields. Avoid a second full Feedback_And_Rating API request.
       const viewAs = getViewAsSelected();
-      const roster = await fetchAppraisalRoster({ viewAs, location: effectiveLocation, cycleType: selectedCycleType });
+      const roster = await fetchAppraisalRoster({
+        viewAs,
+        location: effectiveLocation,
+        cycleType: selectedCycleType,
+        cacheScope: rosterCacheScope,
+      });
 
       if (requestId !== loadSeqRef.current) {
         return;
