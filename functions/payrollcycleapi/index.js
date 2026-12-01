@@ -7530,11 +7530,18 @@ async function routeRequest(req, res, identity, resource, a) {
     });
   }
   const techEdUser = !enforced && isTechEd(identity.user);
+  // Location, cycle and schema metadata are needed by every authenticated app
+  // account, including Catalyst "App User" accounts with an application role
+  // assigned through AccessOverride. Do not apply the legacy Catalyst-role gate
+  // to these read-only dropdown/bootstrap requests.
+  const isMetadataRead =
+    req.method === "GET" && ["schema", "locations"].includes(resource);
 
   if (
     !enforced &&
     !canAccessPayroll(identity.user) &&
-    !resource.startsWith("cycles")
+    !resource.startsWith("cycles") &&
+    !isMetadataRead
   ) {
     return sendJson(res, 403, {
       success: false,
