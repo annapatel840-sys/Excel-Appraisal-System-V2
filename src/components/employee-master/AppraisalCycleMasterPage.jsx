@@ -3,7 +3,13 @@ import { AlertCircle, CheckCircle2, X } from "lucide-react";
 import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useAccess } from "@/lib/access-store";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
-import { LETTERS_DEMO, clearLettersForCycle, generateLettersForCycle, syncLetterState, useLettersStats } from "@/lib/letters-store";
+import {
+  LETTERS_DEMO,
+  clearLettersForCycle,
+  generateLettersForCycle,
+  syncLetterState,
+  useLettersStats,
+} from "@/lib/letters-store";
 import { useAppraisal } from "@/lib/appraisal-store";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { LocationMasterControl } from "@/components/employee-master/LocationMasterControl";
@@ -57,7 +63,9 @@ const OPEN_CYCLE_STATUSES = ["Upcoming", "Active", "Closed"];
 // Location Master location. The existing global Annual cycle remains separate.
 const ALL_CYCLE_LOCATIONS = "All";
 const isAllCycleLocation = (value) => {
-  const v = String(value || "").trim().toLowerCase();
+  const v = String(value || "")
+    .trim()
+    .toLowerCase();
   return !v || v === "all" || v === "all locations";
 };
 const locationLabel = (value) =>
@@ -93,23 +101,82 @@ const formatDate = (value) => {
 // The type starts the name, after any "<Location> - " prefix.
 const typeOf = (name) =>
   TYPES.find((t) =>
-    cycleNameWithoutLocation(name)
-      .toLowerCase()
-      .startsWith(t.toLowerCase()),
+    cycleNameWithoutLocation(name).toLowerCase().startsWith(t.toLowerCase()),
   ) || "Annual";
 /* Cycle grid columns: header filter (same as Employee Master) + drag-to-resize. */
 const CYCLE_COLS = [
   { key: "id", label: "ID", kind: "text", get: (c) => String(c.id ?? "") },
-  { key: "name", label: "Cycle", kind: "text", get: (c) => cycleNameWithoutLocation(c.name) },
-  { key: "process", label: "Process", kind: "text", get: (c) => procLabel(c.process) },
-  { key: "effective", label: "Effective Date", kind: "text", get: (c) => formatDate(c.effective), sort: (c) => String(c.effective || "") },
-  { key: "start", label: "Start Date", kind: "text", get: (c) => formatDate(c.start), sort: (c) => String(c.start || "") },
-  { key: "end", label: "Close Date", kind: "text", get: (c) => formatDate(c.end), sort: (c) => String(c.end || "") },
-  { key: "status", label: "Status", kind: "text", get: (c) => String(statusOf(c) ?? "") },
-  { key: "next", label: "Next", kind: "text", get: (c) => nextBtns(c).map((b) => b.name).join(" / ") || (c.archived ? "Done" : "—") },
+  {
+    key: "name",
+    label: "Cycle",
+    kind: "text",
+    get: (c) => cycleNameWithoutLocation(c.name),
+  },
+  {
+    key: "process",
+    label: "Process",
+    kind: "text",
+    get: (c) => procLabel(c.process),
+  },
+  {
+    key: "effective",
+    label: "Effective Date",
+    kind: "text",
+    get: (c) => formatDate(c.effective),
+    sort: (c) => String(c.effective || ""),
+  },
+  {
+    key: "start",
+    label: "Start Date",
+    kind: "text",
+    get: (c) => formatDate(c.start),
+    sort: (c) => String(c.start || ""),
+  },
+  {
+    key: "end",
+    label: "Close Date",
+    kind: "text",
+    get: (c) => formatDate(c.end),
+    sort: (c) => String(c.end || ""),
+  },
+  {
+    key: "status",
+    label: "Status",
+    kind: "text",
+    get: (c) => String(statusOf(c) ?? ""),
+  },
+  {
+    key: "next",
+    label: "Next",
+    kind: "text",
+    get: (c) =>
+      nextBtns(c)
+        .map((b) => b.name)
+        .join(" / ") || (c.archived ? "Done" : "—"),
+  },
 ];
-const CYCLE_COL_KEYS = ["id", "name", "process", "effective", "start", "end", "status", "next", "actions"];
-const CYCLE_COL_W = { id: 70, name: 150, process: 110, effective: 110, start: 110, end: 110, status: 100, next: 110, actions: 110 };
+const CYCLE_COL_KEYS = [
+  "id",
+  "name",
+  "process",
+  "effective",
+  "start",
+  "end",
+  "status",
+  "next",
+  "actions",
+];
+const CYCLE_COL_W = {
+  id: 70,
+  name: 150,
+  process: 110,
+  effective: 110,
+  start: 110,
+  end: 110,
+  status: 100,
+  next: 110,
+  actions: 110,
+};
 
 const procLabel = (p) => (p === "None" ? "No process" : p);
 
@@ -152,8 +219,16 @@ const BTN = {
   Active: { k: "close", name: "Close Cycle", to: "Closed" },
   Closed: { k: "archive", name: "Archive", to: "Archived" },
 };
-const BTN_TECH_CLOSE = { k: "techclose", name: "Close For Tech-ED", to: "Tech-ED Closed" };
-const BTN_TECH_REOPEN = { k: "techreopen", name: "Reopen For Correction", to: "Active" };
+const BTN_TECH_CLOSE = {
+  k: "techclose",
+  name: "Close For Tech-ED",
+  to: "Tech-ED Closed",
+};
+const BTN_TECH_REOPEN = {
+  k: "techreopen",
+  name: "Reopen For Correction",
+  to: "Active",
+};
 const BTN_REOPEN = { k: "reopen", name: "Reopen Cycle", to: "Active" };
 
 // Step / pending buttons -> tab key passed to onNavigate (EmployeeMaster decides what exists).
@@ -196,7 +271,11 @@ const hasSetupWorkflow = (c) =>
   c?.process === "Annual" || isNewJoinerWorkflow(c) || isExceptionalWorkflow(c);
 // Active Annual cycle that Tech-ED has finished (the cycle itself stays Active).
 const isTechEdClosed = (c) =>
-  !!c && c.status === "Active" && !c.archived && c.process === "Annual" && !!c.techEdClosed;
+  !!c &&
+  c.status === "Active" &&
+  !c.archived &&
+  c.process === "Annual" &&
+  !!c.techEdClosed;
 // What the person sees as the status: Active splits into Active / Tech-ED Closed.
 const shownStatus = (c) => (isTechEdClosed(c) ? "Tech-ED Closed" : statusOf(c));
 // The buttons that move a cycle on (first one is the main one).
@@ -204,7 +283,12 @@ const shownStatus = (c) => (isTechEdClosed(c) ? "Tech-ED Closed" : statusOf(c));
 //   Tech-ED Closed:  Close Cycle                   |  Reopen For Correction
 //   Closed:          Archive                       |  Reopen Cycle
 const nextBtns = (c) => {
-  if (!c || c.archived || (!hasSetupWorkflow(c) && c.process === "None") || isHidden(c))
+  if (
+    !c ||
+    c.archived ||
+    (!hasSetupWorkflow(c) && c.process === "None") ||
+    isHidden(c)
+  )
     return [];
   if (c.status === "Active" && c.process === "Annual")
     return isTechEdClosed(c)
@@ -283,7 +367,8 @@ export function AppraisalCycleMasterPage({
   const access = useAccess();
   // Cycle Master has its own All Locations inventory filter, independent of
   // the universal header location used by operational screens.
-  const [selectedCycleLocation, setSelectedCycleLocation] = useState(ALL_CYCLE_LOCATIONS);
+  const [selectedCycleLocation, setSelectedCycleLocation] =
+    useState(ALL_CYCLE_LOCATIONS);
   const canManageCycles =
     (access.role === "hr" || access.role === "locationHr") &&
     access.canScreen("cycleMaster", "edit");
@@ -305,7 +390,8 @@ export function AppraisalCycleMasterPage({
   const autoLettersTried = useRef(new Set()); // cycles already tried in this visit: never loops
   const lettersRef = useRef({}); // latest letters stats, read by the effect below
   const bannerRef = useRef(null);
-  const [canReuseExistingCycleData, setCanReuseExistingCycleData] = useState(false);
+  const [canReuseExistingCycleData, setCanReuseExistingCycleData] =
+    useState(false);
 
   // screen state
   const [sel, setSel] = useState(null);
@@ -361,7 +447,10 @@ export function AppraisalCycleMasterPage({
       .then((rows) => {
         if (!alive) return;
         const names = (Array.isArray(rows) ? rows : [])
-          .filter((row) => String(row.status || "Active").toLowerCase() !== "inactive")
+          .filter(
+            (row) =>
+              String(row.status || "Active").toLowerCase() !== "inactive",
+          )
           .map((row) => String(row.location_name || "").trim())
           .filter(Boolean)
           .sort((a, b) => a.localeCompare(b));
@@ -369,7 +458,10 @@ export function AppraisalCycleMasterPage({
         setCycleLocationsError("");
       })
       .catch((error) => {
-        if (alive) setCycleLocationsError(error?.message || "Could not load Location Master.");
+        if (alive)
+          setCycleLocationsError(
+            error?.message || "Could not load Location Master.",
+          );
       });
     return () => {
       alive = false;
@@ -407,7 +499,11 @@ export function AppraisalCycleMasterPage({
   // The banner sits at the top of the screen: bring it into view so a result or
   // error is not missed when the person clicked a button further down.
   useEffect(() => {
-    if (banner && bannerRef.current && typeof bannerRef.current.scrollIntoView === "function") {
+    if (
+      banner &&
+      bannerRef.current &&
+      typeof bannerRef.current.scrollIntoView === "function"
+    ) {
       bannerRef.current.scrollIntoView({ behavior: "smooth", block: "center" });
     }
   }, [banner]);
@@ -474,14 +570,29 @@ export function AppraisalCycleMasterPage({
   // Letters already generated (by anyone) are kept on the server. Only the
   // selected cycle's copy is loaded (one small file), never every location's.
   useEffect(() => {
-    if (current && !current.archived && (current.status === "Active" || current.status === "Closed")) syncLetterState({ cycles: [{ id: current.id, location: current.location }] });
+    if (
+      current &&
+      !current.archived &&
+      (current.status === "Active" || current.status === "Closed")
+    )
+      syncLetterState({
+        cycles: [{ id: current.id, location: current.location }],
+      });
   }, [current?.id, current?.status, current?.archived, current?.location]);
   const statsFor = (c) => (c && cycleStats && cycleStats[c.id]) || null;
   // Letters step: live counts from the shared Letters store (the same state the
   // Letters screen under Operation shows). A cycleStats prop still wins if given.
   const lettersByCycle = useLettersStats();
   lettersRef.current = lettersByCycle;
-  const NO_LETTERS = { gen: false, toSend: 0, sent: 0, dropped: 0, outOfDate: 0, missing: 0, total: 0 };
+  const NO_LETTERS = {
+    gen: false,
+    toSend: 0,
+    sent: 0,
+    dropped: 0,
+    outOfDate: 0,
+    missing: 0,
+    total: 0,
+  };
   const lettersOf = (c) =>
     statsFor(c)?.letters || (c && lettersByCycle[String(c.id)]) || NO_LETTERS;
 
@@ -502,15 +613,22 @@ export function AppraisalCycleMasterPage({
     const [eligibility, delegation, sheet] = await Promise.all([
       // _ts keeps this read out of the shared 15 s read cache, so returning
       // from the Eligibility screen always shows the current state.
-      payrollCycleRequest("eligibility", { query: { cycleId, count: 1, _ts: Date.now() } })
+      payrollCycleRequest("eligibility", {
+        query: { cycleId, count: 1, _ts: Date.now() },
+      })
         .then((data) =>
           data && typeof data.criteriaApplied === "boolean"
-            ? { generated: data.criteriaApplied, total: Number(data.total) || 0 }
+            ? {
+                generated: data.criteriaApplied,
+                total: Number(data.total) || 0,
+              }
             : null,
         )
         .catch(() => null),
       // Saved on the server: is the Appraisal Sheet already generated?
-      payrollCycleRequest("sheet-status", { query: { cycleId, _ts: Date.now() } })
+      payrollCycleRequest("sheet-status", {
+        query: { cycleId, _ts: Date.now() },
+      })
         .then((data) =>
           data && typeof data.generated === "boolean"
             ? { generated: data.generated, rows: Number(data.rows) || 0 }
@@ -518,14 +636,23 @@ export function AppraisalCycleMasterPage({
         )
         .catch(() => null),
       catalystFetch(
-        catalystFunctionUrl("accessapi") + "delegation?cycle=" + encodeURIComponent(cycleId),
+        catalystFunctionUrl("accessapi") +
+          "delegation?cycle=" +
+          encodeURIComponent(cycleId),
         { method: "GET", cache: "no-store" },
       )
         .then((response) => response.json())
-        .then((payload) => (payload && payload.ok && Array.isArray(payload.rows) ? payload.rows.length : null))
+        .then((payload) =>
+          payload && payload.ok && Array.isArray(payload.rows)
+            ? payload.rows.length
+            : null,
+        )
         .catch(() => null),
     ]);
-    setSetupStatus((previous) => ({ ...previous, [cycleId]: { eligibility, delegation, sheet } }));
+    setSetupStatus((previous) => ({
+      ...previous,
+      [cycleId]: { eligibility, delegation, sheet },
+    }));
   }, []);
 
   const currentSetupCycleId = isActiveSetupCycle(current) ? current.id : "";
@@ -544,7 +671,8 @@ export function AppraisalCycleMasterPage({
   // opened. A cycle that never had a sheet is skipped silently.
   useEffect(() => {
     const c = current;
-    if (!c || c.status !== "Closed" || c.archived || c.process !== "Annual") return undefined;
+    if (!c || c.status !== "Closed" || c.archived || c.process !== "Annual")
+      return undefined;
     const id = String(c.id);
     if (autoLettersTried.current.has(id)) return undefined;
     let cancelled = false;
@@ -565,7 +693,13 @@ export function AppraisalCycleMasterPage({
       cancelled = true;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [current?.id, current?.status, current?.process, current?.archived, current?.location]);
+  }, [
+    current?.id,
+    current?.status,
+    current?.process,
+    current?.archived,
+    current?.location,
+  ]);
 
   // Pending items: use the prop when given, otherwise derive from cycleStats.
   const pendingList = (() => {
@@ -612,13 +746,21 @@ export function AppraisalCycleMasterPage({
 
   const sourceCycleFor = (cycle) => {
     if (!cycle || isAllCycleLocation(cycle.location)) return null;
-    const sourceName = cycleNameWithoutLocation(cycle.name).trim().toLowerCase();
-    return cycles.find((candidate) =>
-      candidate.id !== cycle.id &&
-      isAllCycleLocation(candidate.location) &&
-      String(statusOf(candidate) || "").trim().toLowerCase() === "archived" &&
-      cycleNameWithoutLocation(candidate.name).trim().toLowerCase() === sourceName,
-    ) || null;
+    const sourceName = cycleNameWithoutLocation(cycle.name)
+      .trim()
+      .toLowerCase();
+    return (
+      cycles.find(
+        (candidate) =>
+          candidate.id !== cycle.id &&
+          isAllCycleLocation(candidate.location) &&
+          String(statusOf(candidate) || "")
+            .trim()
+            .toLowerCase() === "archived" &&
+          cycleNameWithoutLocation(candidate.name).trim().toLowerCase() ===
+            sourceName,
+      ) || null
+    );
   };
 
   const baseRows = useMemo(() => {
@@ -666,7 +808,9 @@ export function AppraisalCycleMasterPage({
       const first =
         // All Locations: prefer the cycle that covers every location.
         (isAllCycleLocation(selectedCycleLocation)
-          ? ofType.find((c) => isAllCycleLocation(c.location) && isOpenCycle(c)) ||
+          ? ofType.find(
+              (c) => isAllCycleLocation(c.location) && isOpenCycle(c),
+            ) ||
             ofType.find((c) => isAllCycleLocation(c.location) && !isHidden(c))
           : null) ||
         ofType.find((c) => isOpenCycle(c)) ||
@@ -680,7 +824,9 @@ export function AppraisalCycleMasterPage({
   const pageRows = gridRows.slice((safePage - 1) * size, safePage * size);
 
   const typeCount = (t) => {
-    const a = locationCycles.filter((c) => c.type === t && c.status !== "Deleted");
+    const a = locationCycles.filter(
+      (c) => c.type === t && c.status !== "Deleted",
+    );
     return { open: a.filter(isOpenCycle).length, total: a.length };
   };
 
@@ -705,18 +851,19 @@ export function AppraisalCycleMasterPage({
 
   // Only another Active cycle in the same location scope blocks this cycle.
   const otherActive = (c) =>
-    cycles.find((x) =>
-      x.id !== c.id &&
-      x.status === "Active" &&
-      !x.archived &&
-      // Cycles of different types (Annual, Exceptional ...) may be Active together.
-      (x.type || "Annual") === (c.type || "Annual") &&
-      sameLocationScope(x.location, c.location) &&
-      !(
-        isAllCycleLocation(x.location) !== isAllCycleLocation(c.location) &&
-        cycleNameWithoutLocation(x.name).trim().toLowerCase() ===
-          cycleNameWithoutLocation(c.name).trim().toLowerCase()
-      )
+    cycles.find(
+      (x) =>
+        x.id !== c.id &&
+        x.status === "Active" &&
+        !x.archived &&
+        // Cycles of different types (Annual, Exceptional ...) may be Active together.
+        (x.type || "Annual") === (c.type || "Annual") &&
+        sameLocationScope(x.location, c.location) &&
+        !(
+          isAllCycleLocation(x.location) !== isAllCycleLocation(c.location) &&
+          cycleNameWithoutLocation(x.name).trim().toLowerCase() ===
+            cycleNameWithoutLocation(c.name).trim().toLowerCase()
+        ),
     );
 
   // Activate: Employee Master updated + payroll resolved (Annual process, when
@@ -915,7 +1062,9 @@ export function AppraisalCycleMasterPage({
         );
         setConfirm(null);
       } catch (error) {
-        setCanReuseExistingCycleData(error?.code === "EXISTING_CYCLE_DATA_AVAILABLE");
+        setCanReuseExistingCycleData(
+          error?.code === "EXISTING_CYCLE_DATA_AVAILABLE",
+        );
         setModalError(error?.message || "Unable to generate the sheet.");
       } finally {
         setSaving(false);
@@ -923,7 +1072,8 @@ export function AppraisalCycleMasterPage({
       return;
     }
     const items =
-      (kind === "close" || kind === "archive" || kind === "techclose") && cycle.process === "Annual"
+      (kind === "close" || kind === "archive" || kind === "techclose") &&
+      cycle.process === "Annual"
         ? pendingList.filter((x) => x.n > 0)
         : [];
     const ok = await runStep(
@@ -937,8 +1087,15 @@ export function AppraisalCycleMasterPage({
       // Archiving clears the cycle's letters data (the stored copy is deleted too).
       if (kind === "archive") {
         autoLettersTried.current.add(String(cycle.id));
-        clearLettersForCycle({ id: cycle.id, location: cycle.location }, user?.name || "HR").catch((error) =>
-          showBanner("Letters not cleared", error?.message || "The letters of this cycle could not be cleared.", true),
+        clearLettersForCycle(
+          { id: cycle.id, location: cycle.location },
+          user?.name || "HR",
+        ).catch((error) =>
+          showBanner(
+            "Letters not cleared",
+            error?.message || "The letters of this cycle could not be cleared.",
+            true,
+          ),
         );
       }
       // The cycle is Closed: its location's letters are made from its Appraisal Sheet.
@@ -961,7 +1118,9 @@ export function AppraisalCycleMasterPage({
       effective: c.effective || "",
       start: c.start || "",
       end: c.end || "",
-      location: isAllCycleLocation(c.location) ? ALL_CYCLE_LOCATIONS : c.location,
+      location: isAllCycleLocation(c.location)
+        ? ALL_CYCLE_LOCATIONS
+        : c.location,
     });
   };
 
@@ -977,7 +1136,11 @@ export function AppraisalCycleMasterPage({
     }
     const locationChanged =
       String(f.location || "").toLowerCase() !==
-      String(isAllCycleLocation(editCycle.location) ? ALL_CYCLE_LOCATIONS : editCycle.location).toLowerCase();
+      String(
+        isAllCycleLocation(editCycle.location)
+          ? ALL_CYCLE_LOCATIONS
+          : editCycle.location,
+      ).toLowerCase();
     if (
       f.process === editCycle.process &&
       f.effective === editCycle.effective &&
@@ -1021,7 +1184,8 @@ export function AppraisalCycleMasterPage({
         start: f.start,
         end: f.end,
         // The location can be changed only while the cycle is Upcoming.
-        ...(editCycle.status === "Upcoming" && !isAllCycleLocation(editCycle.location)
+        ...(editCycle.status === "Upcoming" &&
+        !isAllCycleLocation(editCycle.location)
           ? { location: f.location }
           : {}),
       },
@@ -1077,7 +1241,8 @@ export function AppraisalCycleMasterPage({
     const sameLocation = (x) =>
       allLocations
         ? !cycleNameLocation(x.name)
-        : cycleNameLocation(x.name).toLowerCase() === String(f.location).trim().toLowerCase();
+        : cycleNameLocation(x.name).toLowerCase() ===
+          String(f.location).trim().toLowerCase();
     // Cancelled cycles keep their name (names are unique), so count them too.
     const same = cycles.filter((x) => {
       if (x.status === "Deleted" || !sameLocation(x)) return false;
@@ -1085,7 +1250,9 @@ export function AppraisalCycleMasterPage({
       return core === base || core.startsWith(`${base} (`);
     });
     const name =
-      f.type === "Exceptional" && same.length ? `${base} (${same.length + 1})` : base;
+      f.type === "Exceptional" && same.length
+        ? `${base} (${same.length + 1})`
+        : base;
     return withCycleLocation(name, f.location, allLocations);
   };
 
@@ -1112,7 +1279,9 @@ export function AppraisalCycleMasterPage({
 
     // All Locations creates a separate cycle for each active Location Master
     // location; it does not create another global cycle.
-    const targets = isAllCycleLocation(f.location) ? cycleLocations : [f.location];
+    const targets = isAllCycleLocation(f.location)
+      ? cycleLocations
+      : [f.location];
     if (!targets.length) {
       return setModalError(
         cycleLocationsError
@@ -1130,7 +1299,9 @@ export function AppraisalCycleMasterPage({
     plan.forEach(({ location, name }) => {
       if (f.type !== "Exceptional") {
         const dup = cycles.find(
-          (x) => x.name.toLowerCase() === name.toLowerCase() && x.status !== "Deleted",
+          (x) =>
+            x.name.toLowerCase() === name.toLowerCase() &&
+            x.status !== "Deleted",
         );
         if (dup) {
           problems.push(
@@ -1202,7 +1373,11 @@ export function AppraisalCycleMasterPage({
 
     // Save each location cycle one after another.
     if (!canManageCycles) {
-      showBanner("Permission denied", "HR role is required to administer appraisal cycles.", true);
+      showBanner(
+        "Permission denied",
+        "HR role is required to administer appraisal cycles.",
+        true,
+      );
       return;
     }
     setSaving(true);
@@ -1242,7 +1417,9 @@ export function AppraisalCycleMasterPage({
     setSaving(false);
     if (failed.length) {
       showBanner(
-        created.length ? "Some cycles were not set up" : "Unable to set up the cycles",
+        created.length
+          ? "Some cycles were not set up"
+          : "Unable to set up the cycles",
         `${created.length ? `Set up ${created.length}: ${created.join(", ")}. ` : ""}Not set up: ${failed.join("; ")}`,
         true,
       );
@@ -1309,16 +1486,23 @@ export function AppraisalCycleMasterPage({
       // No rows are passed: lettersapi reads this cycle's people from the
       // Appraisal_Sheet table, filtered by the cycle's location.
       const result = await generateLettersForCycle(
-        { id: c.id, name: c.name, effective: c.effective, start: c.start, location: c.location },
+        {
+          id: c.id,
+          name: c.name,
+          effective: c.effective,
+          start: c.start,
+          location: c.location,
+        },
         user?.name || "HR",
       );
       const why =
         result.total === 0
           ? ` ${result.people ?? 0} employees checked: ${result.noRule ?? 0} matched no Letter Rule (no hike / PB / RB / target PB value on their row), ${result.noTemplate ?? 0} have no active template for their location.`
           : "";
-      const unsaved = result.saved === false
-        ? ` They are NOT saved on the server yet (${result.saveError || "no answer"}), so only this computer shows them.`
-        : "";
+      const unsaved =
+        result.saved === false
+          ? ` They are NOT saved on the server yet (${result.saveError || "no answer"}), so only this computer shows them.`
+          : "";
       showBanner(
         auto ? "Letters generated automatically" : "Letters generated",
         `${c.name}${c.location ? ` (${c.location})` : ""}: ${result.created} new, ${result.regenerated} regenerated, ${result.kept} unchanged.${why}${unsaved}`,
@@ -1326,9 +1510,13 @@ export function AppraisalCycleMasterPage({
       );
     } catch (error) {
       // A closed cycle that never had an Appraisal Sheet simply has no letters: say nothing.
-      if (!(auto && /No Appraisal Sheet rows/i.test(String(error?.message || "")))) {
+      if (
+        !(auto && /No Appraisal Sheet rows/i.test(String(error?.message || "")))
+      ) {
         showBanner(
-          auto ? "Letters not generated automatically" : "Letters not generated",
+          auto
+            ? "Letters not generated automatically"
+            : "Letters not generated",
           `${error?.message || "Unable to generate the letters."}${auto ? " They are tried again the next time this screen is opened." : ""}`,
           true,
         );
@@ -1356,15 +1544,25 @@ export function AppraisalCycleMasterPage({
     const closed = c.status === "Closed" || c.archived;
     // Row counts for the Active cycle (undefined while checking, null when
     // unknown). Closed/archived cycles always offer "Open".
-    const setup = isActiveSetupCycle(c) ? setupStatus[c.id] : { eligibility: null, delegation: null };
+    const setup = isActiveSetupCycle(c)
+      ? setupStatus[c.id]
+      : { eligibility: null, delegation: null };
     const elSetup = setup ? setup.eligibility : undefined;
     const dlSetup = setup ? setup.delegation : undefined;
     const generatedResult = generatedByCycle[c.id];
     // The Appraisal Sheet rows already loaded in the browser are proof too:
     // the roster only holds rows of the Active cycle's generated sheet.
     const loadedSheet =
-      c.process !== "Exceptional" && c.status === "Active" && !c.archived && Array.isArray(sheetRows) && sheetRows.length > 0;
-    const gen = !!w?.sheetGenerated || !!generatedResult || !!setup?.sheet?.generated || loadedSheet;
+      c.process !== "Exceptional" &&
+      c.status === "Active" &&
+      !c.archived &&
+      Array.isArray(sheetRows) &&
+      sheetRows.length > 0;
+    const gen =
+      !!w?.sheetGenerated ||
+      !!generatedResult ||
+      !!setup?.sheet?.generated ||
+      loadedSheet;
     const generatedRowCount =
       w?.sheetRows ??
       generatedResult?.eligible ??
@@ -1387,10 +1585,61 @@ export function AppraisalCycleMasterPage({
 
     if (isExceptionalWorkflow(c)) {
       return [
-        row("Active", "el", "Eligibility List", elSetup?.generated ? `${elSetup.total || 0} employees selected` : "Select employees directly from Employee Master", act ? "ok" : "lk", act ? [{ l: "Open ›", id: "go-el" }] : []),
-        row("Active", "dl", "Delegation", dlSetup === undefined ? "Checking Delegation…" : dlSetup > 0 ? "Generated · open to review assignments" : "Not generated", !act ? "lk" : dlSetup === undefined ? "pd" : dlSetup > 0 ? "ok" : "wn", act ? [{ l: dlSetup > 0 ? "Open ›" : "Open Eligibility ›", id: dlSetup > 0 ? "go-dl" : "go-el" }] : []),
-        row("Active", "gn", "Generate Appraisal Sheet", gen ? `${generatedRowCount ?? ""} rows generated` : "Uses Annual payroll and feedback for the same year", gen ? "ok" : act ? "wn" : "lk", act && !gen ? [{ l: "Generate", id: "gen" }] : []),
-        row("Active", "ap", "Appraisal", gen ? "Exceptional Appraisal Sheet · Detail screen" : "Available after Generate", gen ? "pd" : "lk", gen ? [{ l: "Open ›", id: "go-ap" }] : []),
+        row(
+          "Active",
+          "el",
+          "Eligibility List",
+          elSetup?.generated
+            ? `${elSetup.total || 0} employees selected`
+            : "Select employees directly from Employee Master",
+          act ? "ok" : "lk",
+          act ? [{ l: "Open ›", id: "go-el" }] : [],
+        ),
+        row(
+          "Active",
+          "dl",
+          "Delegation",
+          dlSetup === undefined
+            ? "Checking Delegation…"
+            : dlSetup > 0
+              ? "Generated · open to review assignments"
+              : "Not generated",
+          !act
+            ? "lk"
+            : dlSetup === undefined
+              ? "pd"
+              : dlSetup > 0
+                ? "ok"
+                : "wn",
+          act
+            ? [
+                {
+                  l: dlSetup > 0 ? "Open ›" : "Open Eligibility ›",
+                  id: dlSetup > 0 ? "go-dl" : "go-el",
+                },
+              ]
+            : [],
+        ),
+        row(
+          "Active",
+          "gn",
+          "Generate Appraisal Sheet",
+          gen
+            ? `${generatedRowCount ?? ""} rows generated`
+            : "Uses Annual payroll and feedback for the same year",
+          gen ? "ok" : act ? "wn" : "lk",
+          act && !gen ? [{ l: "Generate", id: "gen" }] : [],
+        ),
+        row(
+          "Active",
+          "ap",
+          "Appraisal",
+          gen
+            ? "Exceptional Appraisal Sheet · Detail screen"
+            : "Available after Generate",
+          gen ? "pd" : "lk",
+          gen ? [{ l: "Open ›", id: "go-ap" }] : [],
+        ),
       ];
     }
 
@@ -1403,10 +1652,10 @@ export function AppraisalCycleMasterPage({
     const paySub = sharedSource
       ? `Uses existing payroll from ${sharedSource.name}; no new upload is needed`
       : w
-      ? w.emUpdated
-        ? `${(w.payHave || 0) + (w.payIgnored || 0)} of ${w.emCount} employees${m ? ` · ${m} without payroll data` : ""}${w.payIgnored ? ` · ${w.payIgnored} ignored` : ""}`
-        : "Update the Employee Master first"
-      : "Upload payroll data and resolve differences";
+        ? w.emUpdated
+          ? `${(w.payHave || 0) + (w.payIgnored || 0)} of ${w.emCount} employees${m ? ` · ${m} without payroll data` : ""}${w.payIgnored ? ` · ${w.payIgnored} ignored` : ""}`
+          : "Update the Employee Master first"
+        : "Upload payroll data and resolve differences";
 
     return [
       row(
@@ -1457,7 +1706,13 @@ export function AppraisalCycleMasterPage({
                 : elSetup
                   ? `Generated · ${elSetup.total} employees on the Eligibility List`
                   : "Eligibility List runs when the cycle is activated",
-        !act ? "lk" : elSetup === undefined ? "pd" : elSetup && !elSetup.generated ? "wn" : "ok",
+        !act
+          ? "lk"
+          : elSetup === undefined
+            ? "pd"
+            : elSetup && !elSetup.generated
+              ? "wn"
+              : "ok",
         !act || elSetup === undefined
           ? []
           : elSetup && !elSetup.generated
@@ -1475,7 +1730,13 @@ export function AppraisalCycleMasterPage({
             : dlSetup === 0
               ? "Not generated · Apply Eligibility Criteria, then use Generate Delegation in the Eligibility List"
               : "Generated · Default Tech-ED assignment is saved; open Delegation to review",
-        !act ? "lk" : dlSetup === undefined ? "pd" : dlSetup === 0 ? "wn" : "ok",
+        !act
+          ? "lk"
+          : dlSetup === undefined
+            ? "pd"
+            : dlSetup === 0
+              ? "wn"
+              : "ok",
         !act || dlSetup === undefined
           ? []
           : dlSetup === 0
@@ -1489,8 +1750,8 @@ export function AppraisalCycleMasterPage({
         sharedSource
           ? `Uses existing feedback and rating from ${sharedSource.name}; do not upload again`
           : act
-          ? "Upload as the data comes in · repeat any time · not required for any other step"
-          : "Available after Activate",
+            ? "Upload as the data comes in · repeat any time · not required for any other step"
+            : "Available after Activate",
         sharedSource ? "ok" : act ? "pd" : "lk",
         // Keep the upload action visible like Payroll, even when shared/history
         // data exists; HR may still need to upload corrections for this cycle.
@@ -1525,9 +1786,13 @@ export function AppraisalCycleMasterPage({
           : genBusy && genBusyCycle === String(c.id)
             ? `Generating the letters for ${c.location || "this cycle"}…`
             : !L.gen || (L.total === 0 && canMakeLetters)
-            ? "Letters are generated automatically from the Appraisal Sheet when the cycle is closed"
-            : `${L.toSend} To send · ${L.sent} Sent · ${L.dropped} Dropped${L.outOfDate ? ` · ${L.outOfDate} Out of date` : ""}${L.missing ? ` · ${L.missing} still to generate` : ""}`,
-        !lettersOpen ? "lk" : L.gen && L.total > 0 && L.toSend === 0 && !letterTodo ? "ok" : "wn",
+              ? "Letters are generated automatically from the Appraisal Sheet when the cycle is closed"
+              : `${L.toSend} To send · ${L.sent} Sent · ${L.dropped} Dropped${L.outOfDate ? ` · ${L.outOfDate} Out of date` : ""}${L.missing ? ` · ${L.missing} still to generate` : ""}`,
+        !lettersOpen
+          ? "lk"
+          : L.gen && L.total > 0 && L.toSend === 0 && !letterTodo
+            ? "ok"
+            : "wn",
         lettersOpen ? [{ l: "Open ›", id: "go-lt" }] : [],
       ),
       row(
@@ -1601,9 +1866,14 @@ export function AppraisalCycleMasterPage({
   /* ---------------- render pieces ---------------- */
 
   const stTagClass = (c) =>
-    ({ Active: "g1", "Tech-ED Closed": "a", Upcoming: "i", Open: "i", Closed: "a", Archived: "v" })[
-      shownStatus(c)
-    ] || "gr";
+    ({
+      Active: "g1",
+      "Tech-ED Closed": "a",
+      Upcoming: "i",
+      Open: "i",
+      Closed: "a",
+      Archived: "v",
+    })[shownStatus(c)] || "gr";
 
   const ruleRows = (rs) =>
     rs.map((x, i) => (
@@ -1673,7 +1943,10 @@ export function AppraisalCycleMasterPage({
             Delete cycle
           </DropdownMenuItem>
           <DropdownMenuItem
-            disabled={saving || !(st === "Active" && c.process === "Annual" && !c.techEdClosed)}
+            disabled={
+              saving ||
+              !(st === "Active" && c.process === "Annual" && !c.techEdClosed)
+            }
             onSelect={() => openConfirm("techclose", c)}
           >
             Close For Tech-ED
@@ -1705,14 +1978,22 @@ export function AppraisalCycleMasterPage({
     <>
       <FilterStatus tf={tf} noun="cycles" />
       <div className="acx-gwrap">
-        <table className="acx-g" style={resizableTableStyle(rz, CYCLE_COL_KEYS)}>
+        <table
+          className="acx-g"
+          style={resizableTableStyle(rz, CYCLE_COL_KEYS)}
+        >
           <ResizableCols rz={rz} keys={CYCLE_COL_KEYS} />
           <thead>
             <tr>
               {CYCLE_COLS.map((col) => (
                 <FilterTh key={col.key} tf={tf} col={col} rz={rz} />
               ))}
-              <FilterTh tf={tf} col={{ key: "actions", label: "Actions" }} rz={rz} noFilter />
+              <FilterTh
+                tf={tf}
+                col={{ key: "actions", label: "Actions" }}
+                rz={rz}
+                noFilter
+              />
             </tr>
           </thead>
           <tbody>
@@ -1748,7 +2029,11 @@ export function AppraisalCycleMasterPage({
                   </td>
                   <td>
                     {nb ? (
-                      <b>{nextBtns(c).map((b) => b.name).join(" / ")}</b>
+                      <b>
+                        {nextBtns(c)
+                          .map((b) => b.name)
+                          .join(" / ")}
+                      </b>
                     ) : c.archived ? (
                       <span className="acx-mut">Done</span>
                     ) : (
@@ -1812,7 +2097,8 @@ export function AppraisalCycleMasterPage({
           : ["Upcoming", "Active", "Closed", "Archived"]
         ).map((s, i, a) => {
           const idx = a.indexOf(shownStatus(c));
-          const cls = shownStatus(c) === s ? "s on" : idx > -1 && i < idx ? "s dn" : "s";
+          const cls =
+            shownStatus(c) === s ? "s on" : idx > -1 && i < idx ? "s dn" : "s";
           return (
             <span key={s}>
               <span className={cls}>{s}</span>
@@ -1898,21 +2184,29 @@ export function AppraisalCycleMasterPage({
             <span className="sl">Status</span>
             <span className="acx-mut">
               {isNewJoinerWorkflow(c)
-              ? "New Joiner · No process"
-              : `${c.process} process`} · Next: {nextBtns(c).map((b) => b.name).join(" or ")}
+                ? "New Joiner · No process"
+                : `${c.process} process`}{" "}
+              · Next:{" "}
+              {nextBtns(c)
+                .map((b) => b.name)
+                .join(" or ")}
             </span>
           </div>
           <div className="big">{shownStatus(c)}</div>
           <div className="mut2">
             {isNewJoinerWorkflow(c)
               ? "New Joiner setup cycle. Complete the Employee Master and payroll uploads, then use the same Eligibility, Delegation, Feedback and Rating, and Appraisal Sheet steps as the Annual workflow."
-              : c.process === "Annual" ? SDESC[shownStatus(c)] : EDESC[c.status]}
+              : c.process === "Annual"
+                ? SDESC[shownStatus(c)]
+                : EDESC[c.status]}
           </div>
           {stline}
           {nextBtns(c).map((b) => (
             <div key={b.k}>
               <div className="h3">{b.name}</div>
-              <div className="mut2">{BDESC[b.k === "reopen" ? "reopencycle" : b.k]}</div>
+              <div className="mut2">
+                {BDESC[b.k === "reopen" ? "reopencycle" : b.k]}
+              </div>
             </div>
           ))}
           {chk.length > 0 && <div className="acx-vl">{ruleRows(chk)}</div>}
@@ -1954,18 +2248,24 @@ export function AppraisalCycleMasterPage({
                   </span>
                   <span className="ac">
                     {r.acts
-                      .filter((a) =>
-                        a.id === "gen" ||
-                        a.id === "gen-lt" ||
-                        // Eligibility's Generate opens the Eligibility screen.
-                        canGo(a.id === "gen-el" ? "go-el" : a.id))
+                      .filter(
+                        (a) =>
+                          a.id === "gen" ||
+                          a.id === "gen-lt" ||
+                          // Eligibility's Generate opens the Eligibility screen.
+                          canGo(a.id === "gen-el" ? "go-el" : a.id),
+                      )
                       .map((a) => (
                         <button
                           key={a.id}
                           type="button"
                           className={a.link ? "acx-btn link" : "acx-btn sm"}
                           disabled={a.id === "gen-lt" && genBusy}
-                          onClick={() => a.id === "go-ap" ? navTo(a.id, c) : checkAct(a.id, c)}
+                          onClick={() =>
+                            a.id === "go-ap"
+                              ? navTo(a.id, c)
+                              : checkAct(a.id, c)
+                          }
                         >
                           {a.id === "gen-lt" && genBusy ? "Generating…" : a.l}
                         </button>
@@ -2298,7 +2598,8 @@ export function AppraisalCycleMasterPage({
     if (!confirm) return null;
     const { kind, cycle: c } = confirm;
     const close = () => setConfirm(null);
-    const isStepKind = kind === "close" || kind === "archive" || kind === "techclose";
+    const isStepKind =
+      kind === "close" || kind === "archive" || kind === "techclose";
     const items =
       isStepKind && c.process === "Annual"
         ? pendingList.filter((x) => x.n > 0)
@@ -2391,7 +2692,10 @@ export function AppraisalCycleMasterPage({
               Nothing is pending.
             </div>
           ))}
-        {(isStepKind || kind === "activate" || kind === "reopen" || kind === "techreopen") && (
+        {(isStepKind ||
+          kind === "activate" ||
+          kind === "reopen" ||
+          kind === "techreopen") && (
           <>
             <label className="acx-fl">Remark (optional)</label>
             <textarea
@@ -2421,9 +2725,17 @@ export function AppraisalCycleMasterPage({
 
   const nb = nextBtn(current);
   const nextOk = !nb || nb.k !== "activate" || allOk(activateRules(current));
-  const years = Array.from({ length: 11 }, (_, index) => 2020 + index);
+  // Future cycle years: current year + next 20 years.
+  const years = Array.from(
+    { length: thisYear + 20 - 2020 + 1 },
+    (_, index) => 2020 + index,
+  );
+
   // Past cycles reach further back, up to the current year.
-  const pastYears = Array.from({ length: thisYear - 2010 + 1 }, (_, index) => thisYear - index);
+  const pastYears = Array.from(
+    { length: thisYear - 2010 + 1 },
+    (_, index) => thisYear - index,
+  );
 
   return (
     <div className="acx">
@@ -2482,7 +2794,10 @@ export function AppraisalCycleMasterPage({
         </div>
       )}
       {banner && (
-        <div ref={bannerRef} className={`acx-banner ${banner.error ? "error" : ""}`}>
+        <div
+          ref={bannerRef}
+          className={`acx-banner ${banner.error ? "error" : ""}`}
+        >
           {banner.error ? (
             <AlertCircle size={17} />
           ) : (
@@ -2509,9 +2824,20 @@ export function AppraisalCycleMasterPage({
               <span className="tt">Appraisal Cycle</span>
               {canManageCycles && (
                 <span
-                  style={{ display: "inline-flex", alignItems: "center", gap: 8, marginLeft: 12 }}
+                  style={{
+                    display: "inline-flex",
+                    alignItems: "center",
+                    gap: 8,
+                    marginLeft: 12,
+                  }}
                 >
-                  <span style={{ color: "#AAB4C0", fontSize: 11.5, fontWeight: 700 }}>
+                  <span
+                    style={{
+                      color: "#AAB4C0",
+                      fontSize: 11.5,
+                      fontWeight: 700,
+                    }}
+                  >
                     System Location
                   </span>
                   <LocationMasterControl
@@ -2577,7 +2903,11 @@ export function AppraisalCycleMasterPage({
                       type="button"
                       className={`acx-btn${i === 0 || b.k === "close" ? " cta" : ""}`}
                       disabled={saving || (b.k === "activate" && !nextOk)}
-                      title={b.k === "activate" && !nextOk ? "Checks not met — see the Status card" : BDESC[b.k === "reopen" ? "reopencycle" : b.k]}
+                      title={
+                        b.k === "activate" && !nextOk
+                          ? "Checks not met — see the Status card"
+                          : BDESC[b.k === "reopen" ? "reopencycle" : b.k]
+                      }
                       onClick={() => onNextClick(b)}
                     >
                       {b.name}
@@ -2683,9 +3013,9 @@ export function AppraisalCycleMasterPage({
                   </div>
                 )}
                 <div className="acx-hint">
-                  Location scope is managed automatically. Changing the
-                  selected location in the app changes the employee and budget
-                  data shown, not the appraisal cycle.
+                  Location scope is managed automatically. Changing the selected
+                  location in the app changes the employee and budget data
+                  shown, not the appraisal cycle.
                 </div>
               </>
             );
@@ -2848,7 +3178,9 @@ export function AppraisalCycleMasterPage({
           }
         >
           <div className="acx-hint">
-            Choose All Locations to create a separate cycle for every active location, or select one location to create only that location's cycle.
+            Choose All Locations to create a separate cycle for every active
+            location, or select one location to create only that location's
+            cycle.
             {cycleLocationsError
               ? ` Location list warning: ${cycleLocationsError}`
               : ` ${cycleLocations.length} active locations are available.`}
@@ -2858,11 +3190,15 @@ export function AppraisalCycleMasterPage({
             <select
               disabled={saving}
               value={newForm.location}
-              onChange={(e) => setNewForm((f) => ({ ...f, location: e.target.value }))}
+              onChange={(e) =>
+                setNewForm((f) => ({ ...f, location: e.target.value }))
+              }
             >
               <option value={ALL_CYCLE_LOCATIONS}>All Locations</option>
               {cycleLocations.map((location) => (
-                <option key={location} value={location}>{location}</option>
+                <option key={location} value={location}>
+                  {location}
+                </option>
               ))}
             </select>
           </div>
@@ -2944,7 +3280,12 @@ export function AppraisalCycleMasterPage({
           </div>
           <label
             className="acx-fl"
-            style={{ display: "flex", alignItems: "center", gap: 8, cursor: "pointer" }}
+            style={{
+              display: "flex",
+              alignItems: "center",
+              gap: 8,
+              cursor: "pointer",
+            }}
           >
             <input
               type="checkbox"
@@ -2954,7 +3295,9 @@ export function AppraisalCycleMasterPage({
                 setNewForm((f) => ({
                   ...f,
                   past: e.target.checked,
-                  year: e.target.checked ? Math.min(f.year, thisYear - 1) : f.year,
+                  year: e.target.checked
+                    ? Math.min(f.year, thisYear - 1)
+                    : f.year,
                 }))
               }
             />
@@ -2962,7 +3305,9 @@ export function AppraisalCycleMasterPage({
           </label>
           {newForm.past && (
             <div className="acx-hint">
-              Saved directly as Closed and archived. No process step runs and it never becomes Active. Use it to load previous-year payroll and review / feedback in HR Operations → Historical Import.
+              Saved directly as Closed and archived. No process step runs and it
+              never becomes Active. Use it to load previous-year payroll and
+              review / feedback in HR Operations → Historical Import.
             </div>
           )}
           <div className="acx-hint">
