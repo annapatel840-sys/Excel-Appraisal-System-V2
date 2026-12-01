@@ -587,6 +587,7 @@ const titleCase = (t) => String(t || "").replace(/(^|[\s/(-])([a-z])/g, (m, a, b
 
 function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, onToggleActive, onDeleteUser, actionBusy, delegationHelper, usersLoaded, onAssignLocation, assigningEmail, readOnly = false }) {
   const rs = M.roles();
+  const [editActions, setEditActions] = useState(false);
   const q = filt.peopleSearch.toLowerCase();
   // User tab = every login user of the application (Catalyst app users).
   const list = M.people.filter((p) => {
@@ -613,7 +614,7 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, onToggleActi
         </span>
       </div>
       <table>
-        <thead><tr><th>User</th><th>Role</th><th>Role From</th><th>Team</th><th>Assigned Location</th><th>Overrides</th><th>Flags</th>{!readOnly && <th>Action</th>}</tr></thead>
+        <thead><tr><th>User</th><th>Role</th><th>Role From</th><th>Team</th><th>Assigned Location</th><th>Overrides</th><th>Flags</th>{!readOnly && <th>Action <button type="button" className={"btn sm" + (editActions ? " p" : "")} style={{ marginLeft: 6 }} onClick={() => setEditActions((v) => !v)}>{editActions ? "Done" : "Edit"}</button></th>}</tr></thead>
         <tbody>
           {list.map((p) => {
             const er = M.effRole(p), fl = M.flagsOf(p), t = M.teamOf(p), n = M.ovFor(p.empId).length;
@@ -629,10 +630,10 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, onToggleActi
                 {!readOnly && (
                   <td onClick={(e) => e.stopPropagation()} style={{ whiteSpace: "nowrap" }}>
                     <label className="acx-switch" title={p.catalystActive === false ? "Inactive — click to activate" : "Active — click to deactivate"}>
-                      <input type="checkbox" checked={p.catalystActive !== false} disabled={Boolean(actionBusy)} onChange={(e) => onToggleActive(p, e.target.checked)} aria-label={"Active status for " + (p.email || p.name)} />
+                      <input type="checkbox" checked={p.catalystActive !== false} disabled={!editActions || Boolean(actionBusy)} onChange={(e) => onToggleActive(p, e.target.checked)} aria-label={"Active status for " + (p.email || p.name)} />
                       <span className="trk" />
                     </label>
-                    <button type="button" className="btn sm" style={{ marginLeft: 8, color: "var(--red)" }} disabled={Boolean(actionBusy)} onClick={() => onDeleteUser(p)} aria-label={"Delete " + (p.email || p.name)}>Delete</button>
+                    {editActions && <button type="button" className="btn sm" style={{ marginLeft: 8, color: "var(--red)" }} disabled={Boolean(actionBusy)} onClick={() => onDeleteUser(p)} aria-label={"Delete " + (p.email || p.name)}>Delete</button>}
                   </td>
                 )}
               </tr>
