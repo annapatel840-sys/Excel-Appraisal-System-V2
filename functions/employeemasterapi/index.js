@@ -14,6 +14,7 @@ const access = require("./accessCore");
 
 const EMPLOYEE_MASTER_TABLE_ID = "74008000000035727";
 const EMPLOYEES_TABLE_ID = "74008000000039094";
+const DELEGATION_TABLE_ID = "74008000000036124";
 // ============================================================
 // TABLE NAME
 // ============================================================
@@ -477,9 +478,15 @@ async function synchronizeEmployeeStatus(
     throw new Error("Employees ROWID not found for " + empId);
   }
 
+  // Reactivating an employee must not resurrect an old Appraisal Sheet
+  // row. Keep its Inactive marker until the explicit Generate Appraisal Sheet
+  // action rebuilds that employee's current-cycle row.
+  const keepSheetHidden =
+    normalizedStatus === "Active" &&
+    normalizeStatus(employee.status) === "Inactive";
   await employeesTable.updateRow({
     ROWID: rowId,
-    status: normalizedStatus,
+    ...(keepSheetHidden ? {} : { status: normalizedStatus }),
     emp_master_row_id: masterRowId,
   });
 
@@ -1066,11 +1073,60 @@ async function updateRosterEmployee(req, res, table, employeesTable, afterWrite,
     for (const row of matchingEmployeeRows) {
       const rowId = row.ROWID || row.rowid;
       if (!rowId) continue;
+      // On reactivation, leave existing Appraisal_Sheet rows Inactive. They
+      // become visible again only when Generate Appraisal Sheet explicitly
+      // writes status: Active for the selected cycle.
+      const keepSheetHidden =
+        normalized === "Active" && normalizeStatus(row.status) === "Inactive";
       await employeesTable.updateRow({
         ROWID: rowId,
-        status: normalized,
+        ...(keepSheetHidden ? {} : { status: normalized }),
+        emp_master_row_id: masterRowId,
       });
       synchronizedRows += 1;
+    }
+
+    // An inactive employee's current and historical Delegation snapshots must
+    // not become current again merely because Employee_Master is reactivated.
+    // Generate Delegation replaces the selected cycle with fresh Active rows.
+    if (normalized === "Inactive") {
+      const adminApp = catalyst.initialize(req, { scope: "admin" });
+      const delegationTable = adminApp.datastore().table(DELEGATION_TABLE_ID);
+      const queryText =
+        "SELECT * FROM Delegation WHERE emp_id = '" +
+        String(masterRowId).replace(/'/g, "\\'") +
+        "'";
+      let delegationRows = [];
+      try {
+        const result = await adminApp.zcql().executeZCQLQuery(queryText);
+        delegationRows = (result || []).map(
+          (item) => item?.Delegation || Object.values(item || {})[0] || {},
+        );
+      } catch (error) {
+        console.warn(
+          "Delegation lookup by Employee_Master row ID failed; using paged fallback:",
+          error?.message || error,
+        );
+        delegationRows = await getAllRoster(delegationTable);
+      }
+      const matchingDelegations = delegationRows.filter((row) => {
+        const employeeRef =
+          row.emp_id && typeof row.emp_id === "object"
+            ? String(row.emp_id.ROWID || row.emp_id.rowid || row.emp_id.id || "")
+            : String(row.emp_id || "");
+        return employeeRef.trim() === String(masterRowId).trim();
+      });
+      for (const delegation of matchingDelegations) {
+        const delegationRowId = delegation.ROWID || delegation.rowid;
+        if (!delegationRowId) continue;
+        if (normalizeStatus(delegation.status) === "Inactive") continue;
+        await delegationTable.updateRow({
+          ROWID: delegationRowId,
+          status: "Inactive",
+          updated_at: new Date().toISOString(),
+          updated_by: a?.user?.email || "Employee Master",
+        });
+      }
     }
 
     if (afterWrite) await afterWrite("Employee_Master status changed: " + empId);
