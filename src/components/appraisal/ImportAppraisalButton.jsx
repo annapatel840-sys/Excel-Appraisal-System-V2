@@ -733,6 +733,14 @@ export function useAppraisalImport({ onDone } = {}) {
       "Import appraisal sheet — review",
       <>
         <div className="border-b border-[#e2e8f0] px-4 py-2.5 text-[12px] text-slate-700">
+          <div className="mb-1 grid grid-cols-[70px_1fr] gap-x-2 text-[11px]">
+            <span className="text-slate-500">Cycle</span>
+            <span className="font-semibold text-slate-700">{getImportScope().cycle || "—"}</span>
+            <span className="text-slate-500">Location</span>
+            <span className="font-semibold text-slate-700">{getImportScope().location || "—"}</span>
+            <span className="text-slate-500">Cycle ID</span>
+            <span className="font-mono text-slate-600">{getImportScope().cycleId || "—"}</span>
+          </div>
           {changes.length
             ? `${fileName} — ${changes.length} cell${changes.length === 1 ? "" : "s"} will change.${noteText}`
             : `${fileName} — no cell changes detected (matched rows already have these values).${noteText}`}
@@ -787,10 +795,15 @@ export function useAppraisalImport({ onDone } = {}) {
             {errors.length > 50 && <div className="pt-1 text-[11px]">Showing the first 50 of {errors.length}.</div>}
           </div>
         )}
-        {!changes.length && unmatchedIds.length > 0 && (
-          <div className="max-h-[220px] overflow-auto px-4 py-2.5">
-            <div className="mb-1 text-[11px] font-semibold text-slate-600">Unmatched Emp IDs from the file:</div>
+        {unmatchedIds.length > 0 && (
+          <div className="max-h-[220px] overflow-auto border-t border-[#e2e8f0] px-4 py-2.5">
+            <div className="mb-1 text-[11px] font-semibold text-slate-600">
+              {unmatchedIds.length} Emp ID(s) are not in this cycle's generated Appraisal Sheet:
+            </div>
             <div className="text-[11px] text-slate-500">{unmatchedIds.join(", ")}</div>
+            <div className="mt-1 text-[11px] text-slate-500">
+              Generate the employees into this cycle's Appraisal Sheet through Eligibility List and Delegation before importing their appraisal values.
+            </div>
           </div>
         )}
       </>,
