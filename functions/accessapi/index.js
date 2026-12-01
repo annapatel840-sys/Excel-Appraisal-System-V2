@@ -3172,7 +3172,9 @@ app.post(
     const email = String(body.email || "")
       .trim()
       .toLowerCase();
+    const roleKey = String(body.roleKey || "").trim();
     if (!empId) throw new HttpError(422, "Choose an employee.");
+    if (!roleKey) throw new HttpError(422, "Choose an application role.");
     if (!email || email.length > 254 || !EMAIL_RE.test(email))
       throw new HttpError(422, "Enter a valid email address.");
 
@@ -3218,7 +3220,13 @@ app.post(
         );
     }
 
-    const roleId = await appUserRoleId(ap.admin);
+    const [roleId, appRoles] = await Promise.all([
+      appUserRoleId(ap.admin),
+      A.loadRoles(zcql),
+    ]);
+    const selectedRole = appRoles.find((r) => r.key === roleKey && !r.retired);
+    if (!selectedRole)
+      throw new HttpError(422, "Choose a valid active application role.");
     const table = ap.admin.datastore().table(EMPLOYEE_MASTER_TABLE_ID);
     if (emailChanged) await table.updateRow({ ROWID: person.rowId, [e.email]: email });
 
@@ -3245,6 +3253,28 @@ app.post(
       );
     }
 
+    // Keep Catalyst Authentication as App User. Store the selected business
+    // role as a person-level application override for accessCore to resolve.
+    try {
+      await ap.admin.datastore().table(T.override).insertRow({
+        emp_id: person.empId,
+        ov_type: "role",
+        target_key: "",
+        value: selectedRole.key,
+        end_date: null,
+        reason: "Application role assigned when user was created",
+        set_by: me.user.email || "",
+        set_at: nowDT(),
+        removed: false,
+      });
+    } catch (err) {
+      console.error("Application role assignment failed after Catalyst user creation:", err);
+      throw new HttpError(
+        500,
+        "The Catalyst App User was created, but the application role could not be assigned. Contact Global HR before creating this user again.",
+      );
+    }
+
     // Audit + cache version. A failed log write must not turn a good add into an error.
     try {
       await ap.admin.datastore().table(T.log).insertRow({
@@ -3252,11 +3282,11 @@ app.post(
         changed_by: me.user.email || "",
         kind: "userAdded",
         target: email,
-        role: APP_USER_ROLE_NAME,
+        role: selectedRole.label,
         old_value: emailChanged ? previousEmail : "",
         new_value: emailChanged ? email : "",
         reason:
-          "Global HR added " + person.name + " (" + person.empId + ") as App User" +
+          "Global HR added " + person.name + " (" + person.empId + ") as App User with application role " + selectedRole.label +
           (emailChanged ? "; Employee Master email changed" : ""),
         batch_id: "USR" + Date.now(),
       });
@@ -3265,7 +3295,7 @@ app.post(
       console.error("Add User audit/version write failed (user was added):", err);
     }
     send(res, {
-      user: { empId: person.empId, name: person.name, email, role: APP_USER_ROLE_NAME },
+      user: { empId: person.empId, name: person.name, email, role: APP_USER_ROLE_NAME, applicationRole: selectedRole.label },
       emailChanged,
     });
   }),
