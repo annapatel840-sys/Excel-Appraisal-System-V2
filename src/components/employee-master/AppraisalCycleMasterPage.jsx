@@ -3353,40 +3353,67 @@ export function AppraisalCycleMasterPage({
               ? "New Joiner uses No process, but still has the full setup workflow: Employee Master, Payroll, Eligibility, Delegation, Feedback and Rating, and Generate Appraisal Sheet."
               : setupHint[newForm.process]}
           </div>
-          <label className="acx-fl">
-            Effective Date{" "}
-            <span
-              style={{ color: "#DC2626", fontWeight: 800 }}
-              aria-hidden="true"
-            >
-              *
-            </span>
-          </label>
-          <input
-            type="date"
-            style={{ width: "100%" }}
-            required
-            aria-required="true"
-            disabled={saving}
-            value={newForm.effective}
-            onChange={(e) =>
-              setNewForm((f) => ({ ...f, effective: e.target.value }))
-            }
-          />
-          <div className="acx-hint">Picked by HR; there is no default.</div>
-          {newForm.type === "Exceptional" && (
-            <div>
-              <label className="acx-fl">Month</label>
-              <input
-                type="text"
-                style={{ width: "100%" }}
-                readOnly
-                disabled={saving}
-                value={monthFromDate(newForm.effective)}
-                placeholder="Automatically set from Effective Date"
-              />
+          {newForm.type === "Exceptional" ? (
+            <div className="acx-row2">
+              <div>
+                <label className="acx-fl">
+                  Effective Date{" "}
+                  <span
+                    style={{ color: "#DC2626", fontWeight: 800 }}
+                    aria-hidden="true"
+                  >
+                    *
+                  </span>
+                </label>
+                <input
+                  type="date"
+                  style={{ width: "100%" }}
+                  required
+                  aria-required="true"
+                  disabled={saving}
+                  value={newForm.effective}
+                  onChange={(e) =>
+                    setNewForm((f) => ({ ...f, effective: e.target.value }))
+                  }
+                />
+              </div>
+              <div>
+                <label className="acx-fl">Month</label>
+                <input
+                  type="text"
+                  style={{ width: "100%" }}
+                  readOnly
+                  disabled={saving}
+                  value={monthFromDate(newForm.effective)}
+                  placeholder="Auto-filled from Effective Date"
+                />
+              </div>
             </div>
+          ) : (
+            <>
+              <label className="acx-fl">
+                Effective Date{" "}
+                <span
+                  style={{ color: "#DC2626", fontWeight: 800 }}
+                  aria-hidden="true"
+                >
+                  *
+                </span>
+              </label>
+              <input
+                type="date"
+                style={{ width: "100%" }}
+                required
+                aria-required="true"
+                disabled={saving}
+                value={newForm.effective}
+                onChange={(e) =>
+                  setNewForm((f) => ({ ...f, effective: e.target.value }))
+                }
+              />
+            </>
           )}
+          <div className="acx-hint">Picked by HR; there is no default.</div>
           <div className="acx-row2">
             <div>
               <label className="acx-fl">Start Date</label>
