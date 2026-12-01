@@ -503,8 +503,7 @@ export function AppShell({ children, headerActions, notifications }) {
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "");
   const isTechEd = role.includes("teched");
-  // Comp Managers get Budget Distribution in the top menu instead of
-  // HR Operations.
+  // Comp Manager accounts do not receive HR Operations navigation.
   const isCompManager = role.includes("compmanager");
   const isHR =
     role === "hr" ||
@@ -540,15 +539,6 @@ export function AppShell({ children, headerActions, notifications }) {
             label: "HR Operations",
             icon: Users,
             go: HR_OPERATIONS_HOME,
-          },
-        ]
-      : []),
-    ...(isCompManager
-      ? [
-          {
-            to: "/budget-distribution",
-            label: "Budget Distribution",
-            icon: WalletCards,
           },
         ]
       : []),
@@ -618,7 +608,7 @@ export function AppShell({ children, headerActions, notifications }) {
             label: "Bulk Edit",
             icon: SlidersHorizontal,
           },
-          (isTechEd || isCompManager) &&
+          isTechEd &&
             access.canScreen("budgetDistribution") && {
             to: "/budget-distribution",
             label: "Budget Distribution",
