@@ -1,3 +1,4 @@
+import { getPrimedAccessMe, clearAccessMeCache } from "./access-me-cache";
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
 
 import { catalystFetch, catalystFunctionUrl } from "./catalyst-api";
@@ -121,7 +122,9 @@ async function getJson(path) {
   return response.json();
 }
 
-async function loadMe(cacheId) {
+async function loadMe(cacheId, identity) {
+  const primed = getPrimedAccessMe(identity);
+  if (primed?.ok === true) return primed;
   let version = null;
   try {
     const v = await getJson("version");
@@ -153,7 +156,7 @@ export function AccessProvider({ children }) {
   useEffect(() => {
     let active = true;
     setState((prev) => ({ ...prev, loading: true }));
-    loadMe(cacheId)
+    loadMe(cacheId, user?.email || user?.email_id || user?.user_id)
       .then((me) => {
         if (active) setState({ loading: false, me: me || null, error: me?.ok ? "" : me?.error || "" });
       })
@@ -168,6 +171,7 @@ export function AccessProvider({ children }) {
   const reload = useCallback(() => {
     try {
       window.sessionStorage.removeItem(CACHE_KEY);
+      clearAccessMeCache();
     } catch {
       // ignore
     }
