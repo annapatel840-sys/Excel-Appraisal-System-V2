@@ -4523,6 +4523,15 @@ async function getEmployees(req, res) {
             .toLowerCase();
           if (masterStatus !== "active") return false;
 
+          // Reactivation alone must not reveal the old cycle sheet row.
+          // Generate Appraisal Sheet explicitly sets the row back to Active.
+          const sheetStatus = String(
+            row.status ?? row.employee_status ?? "",
+          )
+            .trim()
+            .toLowerCase();
+          if (sheetStatus && sheetStatus !== "active") return false;
+
           return true;
         })
         .map((row) => {
