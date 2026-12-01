@@ -112,8 +112,8 @@ export function searchEmployeesForUser(q) {
 
 /** POST /users/add { empId, email } -> { ok, user, emailChanged }
  *  Creates the Catalyst login (App User) and, if the email was edited, saves it to Employee Master. */
-export function addAppUser(empId, email) {
-  return request("users/add", { method: "POST", body: { empId, email } });
+export function addAppUser(empId, email, roleKey) {
+  return request("users/add", { method: "POST", body: { empId, email, roleKey } });
 }
 
 /** POST /users/status { userId, email, active } -> { ok, email, active }  (enable / disable the Catalyst login) */
