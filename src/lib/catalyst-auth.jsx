@@ -1,3 +1,4 @@
+import { primeAccessMe } from "./access-me-cache";
 import { createContext, useContext, useEffect, useState } from "react";
 
 import wissenMark from "@/assets/wissen-mark.png";
@@ -24,6 +25,12 @@ export function useCatalystSignOut() {
 // browser resolves with status 400 and empty content.
 function isSignedInResult(result) {
   return result?.status === 200 && Boolean(result?.content?.user_id);
+}
+
+function accessUserIdentity(access, sessionResult) {
+  const profile = sessionResult?.content || {};
+  const user = access?.user || {};
+  return user.email || user.email_id || profile.email_id || profile.email || profile.user_id || "current-session";
 }
 
 function isUnauthorizedError(error) {
@@ -107,6 +114,7 @@ export function CatalystAuthGate({
         }
         const access = await response.json();
         if (!mounted) return;
+        primeAccessMe(accessUserIdentity(access, result));
         if (access?.ok === false) {
           throw new Error(access.error || "You do not have access to the Compensation tool.");
         }
