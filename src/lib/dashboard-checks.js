@@ -88,7 +88,6 @@ export const HIKE_FLAGS = [
   ["below", "Below guideline"],
   ["promo", "Promoted, no hike"],
   ["past", "Hike above own past"],
-  ["peers", "Hike far from peers"],
   ["rule", "Custom rules"],
 ];
 export const FLAG_NAME_FIELDS = [
@@ -96,7 +95,6 @@ export const FLAG_NAME_FIELDS = [
   ["below", "When below the guideline"],
   ["promo", "Promoted, no hike"],
   ["past", "Hike above own past"],
-  ["peers", "Hike far from peers"],
 ];
 
 /* ---------------- settings ---------------- */
@@ -122,12 +120,9 @@ export const defaultConfig = () => ({
       below: "Below {g}",
       promo: "Promoted, no hike",
       past: "Hike above own past",
-      peers: "Hike far from peers",
     },
-    pe: { d: { mr: 1, exp: 1 }, min: 5, sd: 2 },
     pnOn: 1,
     paOn: 1,
-    peOn: 1,
     past: "", // key of the earlier cycle to compare with ("" = not checked)
     pastN: 8,
     pnN: 1,
@@ -149,7 +144,7 @@ export const defaultConfig = () => ({
   red: 1,
   on: { hike: 1, bonus: 1, pb: 1, promo: 1, next: 1, none: 1 },
   cc: {
-    hike: { m: "n", f: { above: 1, below: 1, rule: 1, promo: 1, past: 1, peers: 1 } },
+    hike: { m: "n", f: { above: 1, below: 1, rule: 1, promo: 1, past: 1 } },
     bonus: { m: "n" },
     pb: { m: "n" },
     promo: { m: "n" },
@@ -370,16 +365,6 @@ export const ckHike = (cfg, S, roleId, defaults) => {
   const H = cfg.hk;
   const sel = CKGN.filter((g) => (H.gl[roleId] || {})[g[0]]);
   const ov = (x, b) => (x !== undefined && x !== "" && x !== null ? +x : b);
-  const pd = CKDIMS.filter((d) => H.pe.d[d[0]]).map((d) => d[0]);
-  const pk = (p) => pd.map((d) => ckDv(cfg, p, d)).join("|");
-  const pg = {};
-  if (pd.length) S.forEach((p) => (pg[pk(p)] = pg[pk(p)] || []).push(p.hk));
-  const pst = {};
-  Object.keys(pg).forEach((k) => {
-    const a = pg[k];
-    const m = mean(a);
-    pst[k] = { n: a.length, m, sd: Math.sqrt(a.reduce((s, x) => s + (x - m) * (x - m), 0) / a.length) };
-  });
   const out = [];
   S.forEach((p) => {
     const gs = sel.map((g) => {
@@ -415,15 +400,6 @@ export const ckHike = (cfg, S, roleId, defaults) => {
       tk.push("past");
       key = Math.max(key, p.hk - pv.hk);
     }
-    let ps = null;
-    if (pd.length) {
-      ps = pst[pk(p)];
-      if (H.peOn && ps && ps.n >= H.pe.min && ps.sd > 0 && Math.abs(p.hk - ps.m) > H.pe.sd * ps.sd) {
-        tg.push(guideLabel(cfg, "peers", ""));
-        tk.push("peers");
-        key = Math.max(key, Math.abs(p.hk - ps.m));
-      }
-    }
     H.rules.forEach((r, i) => {
       const a = p[r.f];
       if (a === undefined) return;
@@ -444,7 +420,6 @@ export const ckHike = (cfg, S, roleId, defaults) => {
       bad: null,
       key,
       past: p.lastHk,
-      peer: ps && ps.n >= H.pe.min ? ps.m : null,
     });
   });
   return out.sort((a, b) => b.key - a.key);
@@ -536,7 +511,6 @@ export const hikeColumns = (cfg, roleId) => {
     promo: "Promoted",
     hk: "Hike %",
     past: "Past Hike %",
-    peer: "Peer Average Hike %",
     rr: "RR %",
     gm: "Gross Margin",
     fl: "Flags",
@@ -567,15 +541,13 @@ export const ckRaw = (x, k) => {
               ? p.hk
               : k === "past"
                 ? x.past
-                : k === "peer"
-                  ? x.peer
-                  : k === "rr"
-                    ? p.rr
-                    : k === "gm"
-                      ? p.gm
-                      : k === "fl"
-                        ? x.tags.join(", ")
-                        : x.gs[+k.slice(1)].v;
+                : k === "rr"
+                  ? p.rr
+                  : k === "gm"
+                    ? p.gm
+                    : k === "fl"
+                      ? x.tags.join(", ")
+                      : x.gs[+k.slice(1)].v;
 };
 
 export const ckTxt = (x, k) => {

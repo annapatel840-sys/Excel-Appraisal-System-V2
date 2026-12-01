@@ -287,7 +287,7 @@ function FlagCards({ hikes, n, cfg, fc, setFc }) {
   return (
     <>
       <div className="ck-fcards">
-        {["promo", "past", "peers"].map((k) => {
+        {["promo", "past"].map((k) => {
           const c = hikes.filter((x) => x.tk.indexOf(k) >= 0).length;
           const on = fc === k;
           return (
@@ -462,14 +462,13 @@ function CardsSettings({ cfg, set, setCfg, ui, role }) {
               ) : null}
               {cust ? <div style={{ marginTop: 12 }}><CondEditor c={cust} setCfg={setCfg} /></div> : null}
               <div style={{ marginTop: 12 }}>
-                <div className="mut">Extra charts (counts of people to check)</div>
+                {(cfg.xc[k] || []).length ? <div className="mut">Extra charts (counts of people to check)</div> : null}
                 {(cfg.xc[k] || []).map((x, i) => (
                   <div className="ck-cond" key={i}>
                     <Sel value={x.a} options={CKDIMS.map((q) => [q[0], `By ${q[1]}`])} onChange={(v) => setCfg((o) => setIn(o, `xc.${k}.${i}.a`, v))} />
                     <button className="btn" type="button" onClick={() => setCfg((o) => setIn(o, `xc.${k}`, (o.xc[k] || []).filter((_, j) => j !== i)))}>Remove</button>
                   </div>
                 ))}
-                <button className="btn" type="button" onClick={() => setCfg((o) => setIn(o, `xc.${k}`, [...(o.xc[k] || []), { a: "mr" }]))}>+ Add chart</button>
               </div>
               {cust ? <div style={{ marginTop: 12 }}><button className="btn" type="button" onClick={() => delCard(k)}>Remove this card</button></div> : null}
             </div>
@@ -529,15 +528,6 @@ function FlagsSettings({ cfg, set, setCfg, ui, designations }) {
     <div style={{ marginTop: 8 }}><label>{l} <TextIn value={H.lbl[k]} w={190} onCommit={(v) => set(`hk.lbl.${k}`, v)} /></label></div>
   );
   const num_ = (path, v, w) => <NumIn value={v} w={w} onCommit={(x) => { const n = numOf(x); if (n !== null) set(path, n); }} />;
-  const peN = CKDIMS.filter((d) => H.pe.d[d[0]]).map((d) => d[1]).join(", ") || "none";
-  const cuts = (
-    <div style={{ marginTop: 6 }}>
-      <label>Experience bands (cut points) <TextIn value={cfg.cuts.exp.join(", ")} w={90} onCommit={(v) => {
-        const a = v.split(",").map((x) => parseFloat(x)).filter((x) => Number.isFinite(x)).sort((x, y) => x - y);
-        if (a.length) setCfg((c) => setIn(c, "cuts.exp", a), true);
-      }} /></label>
-    </div>
-  );
   const pastName = cycles.find((c) => c.key === H.past)?.name;
   const pastSel = (
     <div>
@@ -594,16 +584,6 @@ function FlagsSettings({ cfg, set, setCfg, ui, designations }) {
           <div className="mut" style={{ margin: "4px 0" }}>Nothing picked, so this flag is not checked.</div>
           <label>Hike above own past by more than {num_("hk.pastN", H.pastN, 56)} pts</label>
           {nm("past", "Name")}
-        </>
-      )),
-      F("pe", "Hike far from peers", `peers: same ${peN}; ${H.pe.sd} SD`, "hk.peOn", (
-        <>
-          <div className="cap" style={{ marginBottom: 4 }}>Peers are people with the same</div>
-          {CKDIMS.map((d) => <Chk key={d[0]} path={`hk.pe.d.${d[0]}`} label={d[1]} cfg={cfg} set={set} />)}
-          <div style={{ marginTop: 8 }}><label>Smallest peer group {num_("hk.pe.min", H.pe.min, 56)} people</label></div>
-          {cuts}
-          <div style={{ marginTop: 6 }}><label>Standard deviations from peers {num_("hk.pe.sd", H.pe.sd, 56)}</label></div>
-          {nm("peers", "Name")}
         </>
       )),
       F("ru", "Custom rules", `${H.rules.length} rule${H.rules.length === 1 ? "" : "s"}`, null, rulesBody),
