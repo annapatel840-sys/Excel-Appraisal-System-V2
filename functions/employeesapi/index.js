@@ -2777,6 +2777,13 @@ async function enrichPreviousAppraisalValues(
       currentDelegationByEmployee.get(String(empKey || "").toLowerCase()),
     ]
       .filter(Boolean)
+      // An inactive snapshot must not reappear when Employee_Master is
+      // reactivated. Generate Delegation creates a fresh Active snapshot.
+      .filter(
+        (entry) =>
+          String(entry.record?.status || "Active").trim().toLowerCase() ===
+          "active",
+      )
       .sort((a, b) => a.index - b.index)[0]?.record;
     // Uploaded Previous Delegation first, then the snapshot saved on this
     // cycle's Delegation row, then the prior cycle's sheet / payroll.
