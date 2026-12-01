@@ -495,7 +495,7 @@ export function AppraisalCycleMasterPage({
     // One logical cycle setup applies to every active location. The
     // location-specific cycle IDs remain internal so existing eligibility,
     // delegation, appraisal and budget records keep their foreign-key links.
-    location: ALL_CYCLE_LOCATIONS,
+    location: "",
   };
   const [newForm, setNewForm] = useState(blankNew);
   const [confirm, setConfirm] = useState(null); // { kind, cycle }
@@ -1919,7 +1919,9 @@ export function AppraisalCycleMasterPage({
     // Keep Delete available for Upcoming cycles. The backend remains the
     // source of truth and rejects deletion after the start date or when
     // cycle payroll records exist.
-    const canDel = !["Deleted", "Cancelled", "Archived"].includes(String(st || "").trim());
+    const canDel = !["Deleted", "Cancelled", "Archived"].includes(
+      String(st || "").trim(),
+    );
     return (
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
@@ -3201,15 +3203,21 @@ export function AppraisalCycleMasterPage({
               : ` ${cycleLocations.length} active locations are available.`}
           </div>
           <div>
-            <label className="acx-fl">Location</label>
+            <label className="acx-fl">
+              Location <span style={{ color: "#DC2626" }}>*</span>
+            </label>
+
             <select
+              required
               disabled={saving}
               value={newForm.location}
               onChange={(e) =>
                 setNewForm((f) => ({ ...f, location: e.target.value }))
               }
             >
+              <option value="">Select Location</option>
               <option value={ALL_CYCLE_LOCATIONS}>All Locations</option>
+
               {cycleLocations.map((location) => (
                 <option key={location} value={location}>
                   {location}
@@ -3238,9 +3246,12 @@ export function AppraisalCycleMasterPage({
             </div>
             <div>
               <label className="acx-fl">Year</label>
-              <details className="acx-year-picker" onClick={(e) => {
-                if (e.target === e.currentTarget) e.preventDefault();
-              }}>
+              <details
+                className="acx-year-picker"
+                onClick={(e) => {
+                  if (e.target === e.currentTarget) e.preventDefault();
+                }}
+              >
                 <summary
                   aria-label="Select cycle year"
                   aria-disabled={saving}
@@ -3249,10 +3260,16 @@ export function AppraisalCycleMasterPage({
                   }}
                 >
                   <span>{newForm.year}</span>
-                  <span className="acx-year-chevron" aria-hidden="true">▾</span>
+                  <span className="acx-year-chevron" aria-hidden="true">
+                    ▾
+                  </span>
                 </summary>
                 {!saving && (
-                  <div className="acx-year-options" role="listbox" aria-label="Available cycle years">
+                  <div
+                    className="acx-year-options"
+                    role="listbox"
+                    aria-label="Available cycle years"
+                  >
                     {(newForm.past ? pastYears : years).map((y) => (
                       <button
                         key={y}
