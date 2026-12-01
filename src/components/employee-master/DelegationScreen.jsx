@@ -3724,12 +3724,83 @@ export default function DelegationScreen({
     return "";
   };
 
+  // Hierarchy rule: the Appraiser Tech-ED sits above the Comp. Manager.
+  // If A is the Appraiser Tech-ED of B, nobody under B (anyone whose
+  // Appraiser Tech-ED is B) can have A as their Comp. Manager.
+  //  - Setting a Comp. Manager: it cannot be the Appraiser Tech-ED of the
+  //    employee's own Appraiser Tech-ED.
+  //  - Setting an Appraiser Tech-ED (P): P's own Appraiser Tech-ED cannot be
+  //    the Comp. Manager of the employee, and P cannot become the Appraiser
+  //    Tech-ED of someone (B) whose team already has P as Comp. Manager.
+  // The top of the chain (a person who is their own Appraiser Tech-ED) is
+  // ignored. Works on current, including unsaved, values.
+  const hierarchyConflict = (targetRows, field, personValue) => {
+    if (!personValue || !["comp", "app"].includes(field)) return "";
+    const key = (v) => normText(resolveName(v));
+    const personFull = resolveName(personValue);
+    const personKey = key(personValue);
+    const appOf = new Map();
+    const compOf = new Map();
+    const teamOf = new Map(); // Appraiser Tech-ED key -> keys of people under them
+    rows.forEach((r) => {
+      const id = key(r.id);
+      const app = key(r.app);
+      appOf.set(id, app);
+      compOf.set(id, key(r.comp));
+      if (app) {
+        if (!teamOf.has(app)) teamOf.set(app, []);
+        teamOf.get(app).push(id);
+      }
+    });
+    const labelOf = (k) => {
+      const r = rows.find((x) => key(x.id) === k);
+      return nameOf(r ? resolveName(r.id) : k);
+    };
+    const who = nameOf(personFull);
+    if (field === "comp") {
+      for (const t of targetRows) {
+        const b = key(t.app); // the employee's Appraiser Tech-ED
+        const a = appOf.get(b); // the Appraiser Tech-ED of that Appraiser Tech-ED
+        if (b && a && a !== b && a === personKey) {
+          return `${who} cannot be the ${FIELDS.comp} of ${labelOf(key(t.id))}: ${who} is the ${FIELDS.app} of ${labelOf(b)}, and ${labelOf(b)} is ${labelOf(key(t.id))}'s ${FIELDS.app}. Nobody under ${labelOf(b)} can have ${who} as ${FIELDS.comp}.`;
+        }
+      }
+      return "";
+    }
+    // field === "app": the person becomes the Appraiser Tech-ED of the targets.
+    const personsApp = appOf.get(personKey);
+    for (const t of targetRows) {
+      const tKey = key(t.id);
+      // The target is now under the person, so the person's own Appraiser
+      // Tech-ED cannot be the target's Comp. Manager.
+      if (
+        personsApp &&
+        personsApp !== personKey &&
+        compOf.get(tKey) === personsApp
+      ) {
+        return `${labelOf(tKey)} has ${labelOf(personsApp)} as ${FIELDS.comp}, but ${labelOf(personsApp)} is the ${FIELDS.app} of ${who}. Nobody under ${who} can have ${labelOf(personsApp)} as ${FIELDS.comp}.`;
+      }
+      // The person becomes the Appraiser Tech-ED of the target, so nobody
+      // under the target can have the person as Comp. Manager.
+      if (tKey !== personKey) {
+        const blocked = (teamOf.get(tKey) || []).find(
+          (e) => e !== tKey && compOf.get(e) === personKey,
+        );
+        if (blocked) {
+          return `${who} cannot be the ${FIELDS.app} of ${labelOf(tKey)}: ${labelOf(blocked)} is under ${labelOf(tKey)} and has ${who} as ${FIELDS.comp}.`;
+        }
+      }
+    }
+    return "";
+  };
+
   // Picking a person in the grid updates the cell at once (no popup). The
   // reason is asked when the Save button is clicked.
   const applyCellChange = async (row, field, person) => {
     const conflict =
       appraiserConflict([row], field, person?.id) ||
-      compConflict([row], field, person?.id);
+      compConflict([row], field, person?.id) ||
+      hierarchyConflict([row], field, person?.id);
     if (conflict) return say(conflict, true);
     const whyText = `${FIELDS[field]} change`;
     await applyDirectChange(row, field, person.id, whyText);
@@ -3759,7 +3830,8 @@ export default function DelegationScreen({
     const { row, field, person } = modal;
     const conflict =
       appraiserConflict([row], field, person?.id) ||
-      compConflict([row], field, person?.id);
+      compConflict([row], field, person?.id) ||
+      hierarchyConflict([row], field, person?.id);
     if (conflict) {
       setModal(null);
       return say(conflict, true);
@@ -3973,7 +4045,9 @@ export default function DelegationScreen({
     if (!t.length)
       return say("No employees to change (already assigned).", true);
     const bulkConflict =
-      appraiserConflict(t, field, person) || compConflict(t, field, person);
+      appraiserConflict(t, field, person) ||
+      compConflict(t, field, person) ||
+      hierarchyConflict(t, field, person);
     if (bulkConflict) return say(bulkConflict, true);
     setModal({
       type: "confirm",
@@ -4138,6 +4212,14 @@ export default function DelegationScreen({
       );
     if (!approve && !rm.trim())
       return say("HR remarks are mandatory when rejecting.", true);
+    // Approving saves the change, so apply the hierarchy rule before that.
+    if (approve && q.requestType !== "screen") {
+      const target = rows.find((r) => r.id === (q.empId || q.rowId));
+      const hierarchy = target
+        ? hierarchyConflict([target], q.field, q.newId)
+        : "";
+      if (hierarchy) return say(hierarchy, true);
+    }
     try {
       await decideDelegationRequest(
         q.id,
