@@ -153,7 +153,7 @@ export function CatalystAuthGate({
 
         applyHomeLocationOnSignIn(session.email || session.id, session.location);
         try {
-          onSessionReady?.();
+          onSessionReady?.(session);
         } catch (_) {
           /* a prefetch problem must never block sign-in */
         }
