@@ -3386,16 +3386,19 @@ export default function DelegationScreen({
       a.name.localeCompare(b.name),
     );
   }, [globalEmployeeOptions, rows]);
-  // Tech-ED users may reassign only among the Comp. Managers already
-  // mapped under their own team. Build these options from the complete
-  // cycle roster, not the global Employee Master employee list.
+  // Tech-ED users may pick any employee of this cycle's roster as Comp.
+  // Manager. The roster the server returns for a Tech-ED login holds only the
+  // employees whose Appraiser Tech-ED is that login, so every row's employee
+  // is an option. Current Comp. Managers outside that list are not added.
   const techEdCompManagerPeople = useMemo(() => {
     const uniquePeople = new Map();
     rows.forEach((row) => {
-      const label = resolveName(row.comp || "");
-      if (!label) return;
-      const id = label.match(/^([a-z]*\\d+)\\s*-/i)?.[1] || label;
-      const key = normText(id);
+      const empId = String(row.id || "").trim();
+      if (!empId) return;
+      const label =
+        resolveName(empId) ||
+        (row.name ? `${empId} - ${row.name}` : empId);
+      const key = normText(empId);
       if (!key) return;
       uniquePeople.set(key, { id: label, name: label, roles: [] });
     });
@@ -3630,10 +3633,48 @@ export default function DelegationScreen({
     return "";
   };
 
+  // Comp. Manager validation:
+  //  1. an employee cannot be their own Comp. Manager;
+  //  2. no circular chain: if A reports to B and B to C, C cannot report to A
+  //     (A > B > C > A). The chain is walked up from the chosen person through
+  //     each employee's current (including unsaved) Comp. Manager.
+  // `targetRows` is every employee being changed (a whole batch for Bulk
+  // Assign). Returns an error message, or "" when the assignment is allowed.
+  const compConflict = (targetRows, field, personValue) => {
+    if (field !== "comp" || !personValue) return "";
+    const personFull = resolveName(personValue);
+    const personKey = normText(personFull);
+    const targets = new Map(
+      targetRows.map((t) => [normText(resolveName(t.id)), t]),
+    );
+    if (targets.has(personKey)) {
+      return `${nameOf(personFull)} cannot be the ${FIELDS.comp} of themselves.`;
+    }
+    const compOf = new Map();
+    rows.forEach((r) =>
+      compOf.set(normText(resolveName(r.id)), normText(resolveName(r.comp))),
+    );
+    const seen = new Set();
+    let cur = personKey;
+    while (cur && !seen.has(cur)) {
+      seen.add(cur);
+      const next = compOf.get(cur);
+      if (!next) break;
+      if (targets.has(next)) {
+        const empFull = resolveName(targets.get(next).id);
+        return `${nameOf(personFull)} cannot be the ${FIELDS.comp} of ${nameOf(empFull)}: ${nameOf(empFull)} is already above ${nameOf(personFull)} in the ${FIELDS.comp} chain (circular reference).`;
+      }
+      cur = next;
+    }
+    return "";
+  };
+
   // Picking a person in the grid updates the cell at once (no popup). The
   // reason is asked when the Save button is clicked.
   const applyCellChange = async (row, field, person) => {
-    const conflict = appraiserConflict([row], field, person?.id);
+    const conflict =
+      appraiserConflict([row], field, person?.id) ||
+      compConflict([row], field, person?.id);
     if (conflict) return say(conflict, true);
     const whyText = `${FIELDS[field]} change`;
     await applyDirectChange(row, field, person.id, whyText);
@@ -3661,7 +3702,9 @@ export default function DelegationScreen({
 
   const saveChange = async () => {
     const { row, field, person } = modal;
-    const conflict = appraiserConflict([row], field, person?.id);
+    const conflict =
+      appraiserConflict([row], field, person?.id) ||
+      compConflict([row], field, person?.id);
     if (conflict) {
       setModal(null);
       return say(conflict, true);
@@ -3874,7 +3917,8 @@ export default function DelegationScreen({
     t = t.filter((r) => resolveName(r[field]) !== person);
     if (!t.length)
       return say("No employees to change (already assigned).", true);
-    const bulkConflict = appraiserConflict(t, field, person);
+    const bulkConflict =
+      appraiserConflict(t, field, person) || compConflict(t, field, person);
     if (bulkConflict) return say(bulkConflict, true);
     setModal({
       type: "confirm",
@@ -4808,15 +4852,21 @@ export default function DelegationScreen({
                                     editLocked || (isTechEdUser && f !== "comp")
                                   }
                                   value={cur}
-                                  people={
-                                    isTechEdUser
+                                  people={(() => {
+                                    const list = isTechEdUser
                                       ? f === "app"
                                         ? techEdPeople
                                         : techEdCompManagerPeople
                                       : f === "app"
                                         ? techEdPeople
-                                        : people
-                                  }
+                                        : people;
+                                    if (f !== "comp") return list;
+                                    // An employee is never their own Comp. Manager.
+                                    const ownKey = normText(resolveName(r.id));
+                                    return list.filter(
+                                      (p) => normText(resolveName(p.id)) !== ownKey,
+                                    );
+                                  })()}
                                   onOpen={loadGlobalTechEdOptions}
                                   onSelect={(person) => {
                                     if (directAssignment(f)) {
