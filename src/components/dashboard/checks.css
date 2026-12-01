@@ -192,7 +192,7 @@
 @media (max-width: 900px) { .ckx .ck-prm-row { grid-template-columns: minmax(0, 1fr); } }
 
 /* Review-check list: scrolls both ways inside the screen, so the scrollbars stay visible; first column fixed. */
-.ckx .ck-scroll { max-height: calc(100vh - 150px); overflow: auto; scrollbar-gutter: stable both-edges; }
+.ckx .ck-scroll { overflow: auto; scrollbar-gutter: stable both-edges; }
 .ckx .ck-scroll table { border-collapse: separate; border-spacing: 0; min-width: max-content; }
 .ckx .ck-scroll thead th { position: sticky; top: 0; z-index: 3; background: #eef3fb; white-space: nowrap; }
 .ckx .ck-scroll th.ck-st, .ckx .ck-scroll td.ck-st { position: sticky; left: 0; z-index: 2; background: #fff; min-width: 220px; max-width: 260px; box-shadow: 1px 0 0 #c9d8ec; }
@@ -200,3 +200,7 @@
 .ckx .ck-scroll::-webkit-scrollbar { height: 12px; width: 12px; }
 .ckx .ck-scroll::-webkit-scrollbar-thumb { background: #9fb4ce; border-radius: 8px; border: 2px solid #f1f5fb; }
 .ckx .ck-scroll::-webkit-scrollbar-track { background: #f1f5fb; }
+.ckx .ck-tool { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 6px 0 8px; flex-wrap: wrap; }
+.ckx .ck-toolL { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 13px; }
+.ckx .ck-cmp { display: inline-flex; align-items: center; gap: 6px; font-weight: 600; cursor: pointer; }
+.ckx .ck-tool .ck-gearw { margin-left: auto; }

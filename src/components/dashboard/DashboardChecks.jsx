@@ -511,10 +511,27 @@ export function DashboardChecks({ exportRef }) {
 
   // Extra columns from the Appraisal Sheet (gear > Columns), plus earlier-cycle copies when comparing.
   const [gear, setGear] = useState(false);
+  const twRef = useRef(null);
+  const [twH, setTwH] = useState(520);
+  useEffect(() => {
+    // Keep the table's own scrollbars inside the visible screen: its height ends at the bottom of the window.
+    const fit = () => {
+      const el = twRef.current;
+      if (!el) return;
+      const h = Math.max(260, Math.floor(window.innerHeight - el.getBoundingClientRect().top - 12));
+      setTwH((o) => (Math.abs(o - h) > 2 ? h : o));
+    };
+    fit();
+    window.addEventListener("scroll", fit, true);
+    window.addEventListener("resize", fit);
+    const t = setInterval(fit, 700);
+    return () => { window.removeEventListener("scroll", fit, true); window.removeEventListener("resize", fit); clearInterval(t); };
+  });
   const xsel = (cfg.xcol && cfg.xcol[curId]) || [];
   const nCmp = cfg.cmp ? Math.min(cfg.cmpN || 1, regCycles.length) : 0;
   const xcols = useMemo(() => {
     const out = [];
+    if (HK && nCmp) for (let i = 0; i < nCmp; i += 1) out.push({ key: `hk@${i}`, head: `Hike % · ${regCycles[i].name}`, t: "n", cmp: true, val: (p) => prevColValue("Hike %", p, i) });
     xsel.forEach((k) => {
       const c = SHEET_COLS.find((q) => q.k === k);
       if (!c) return;
@@ -524,7 +541,7 @@ export function DashboardChecks({ exportRef }) {
       }
     });
     return out;
-  }, [xsel, nCmp, regCycles]);
+  }, [xsel, nCmp, regCycles, HK]);
   const xfmt = (v, t) => (v === null || v === undefined || v === "" ? "–" : typeof v === "number" ? (Number.isInteger(v) ? v.toLocaleString("en-IN") : v.toFixed(2)) : t === "n" ? String(v) : v);
   const tickCol = (k, on) => setCfg((c) => {
     const cur_ = (c.xcol && c.xcol[curId]) || [];
@@ -541,6 +558,9 @@ export function DashboardChecks({ exportRef }) {
   const baseCols = HK
     ? cols.filter((c) => c.k !== "name").map((c) => ({ k: c.k, l: c.l }))
     : [{ k: "cm", l: "Comp Manager" }, { k: "mr", l: "Rating" }, { k: "yoe", l: "Experience (yrs)" }, { k: "fl", l: BN ? "Flags" : "What to check" }, ...(!BN || showRT ? [{ k: "rt", l: "Rating and tenure" }] : [])];
+  const dupRe = /employee|emp\s*id|^id$|designation|^name$|comp(ensation)?\s*manager|manager rating|^rating|experience|^flags?$|what to check|rating and tenure/i;
+  const baseNames = baseCols.map((c) => c.l.toLowerCase());
+  const moreCols = SHEET_COLS.filter((c) => !dupRe.test(c.l) && !baseNames.includes(c.l.toLowerCase()) && !(HK && /^hike/i.test(c.l) && c.l !== "Hike %")).filter((c) => !(HK && c.l.toLowerCase() === "hike %"));
   const hid = (cfg.xhide && cfg.xhide[curId]) || [];
   const shown = (k) => !hid.includes(k);
   const tickBase = (k, on) => setCfg((c) => {
@@ -657,19 +677,19 @@ export function DashboardChecks({ exportRef }) {
 
           <div className="ck-sec">
             <span className="cap">{cur.title} · {list.length} people</span><span className="ck-line" />
+          </div>
+          <div className="ck-tool">
+            <span className="ck-toolL">
+            <label className="ck-cmp"><input type="checkbox" checked={!!cfg.cmp} onChange={(e) => setCompare(e.target.checked)} /> Compare with previous cycles</label>
+            {cfg.cmp ? (
+              <span className="ck-cmpn">Cycles back <select value={Math.min(cfg.cmpN || 1, 3)} onChange={(e) => set("cmpN", +e.target.value)}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+                <span className="mut" style={{ fontSize: 11, marginLeft: 6 }}>{regCycles.length ? `beside Hike %, PB, RB and Total bonus columns (tick them in Columns)` : "No earlier cycles found."}</span></span>
+            ) : null}
+            </span>
             <span className="ck-gearw">
               <button className="btn" type="button" title="Columns" onClick={() => setGear((g) => !g)}>⚙ Columns</button>
               {gear ? (
                 <div className="ck-gear">
-                  <div className="ck-gear-cmp">
-                    <label><input type="checkbox" checked={!!cfg.cmp} onChange={(e) => setCompare(e.target.checked)} /> Compare with previous cycles</label>
-                    {cfg.cmp ? (
-                      <div style={{ marginTop: 4 }}>
-                        Cycles back <select value={Math.min(cfg.cmpN || 1, 3)} onChange={(e) => set("cmpN", +e.target.value)}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select>
-                        <div className="mut" style={{ fontSize: 11 }}>{regCycles.length ? `Adds ${nCmp} earlier cycle${nCmp === 1 ? "" : "s"} beside Hike %, PB, RB and Total bonus columns (tick them below).` : "No earlier cycles found."}</div>
-                      </div>
-                    ) : null}
-                  </div>
                   <div className="mut" style={{ margin: "6px 0 2px" }}>Columns in this table</div>
                   <div className="ck-gear-list" style={{ maxHeight: 150 }}>
                     <label className="ck-chk"><input type="checkbox" checked disabled /> Employee (ID, designation, name)</label>
@@ -679,7 +699,7 @@ export function DashboardChecks({ exportRef }) {
                   </div>
                   <div className="mut" style={{ margin: "4px 0" }}>More columns from the Appraisal Sheet</div>
                   <div className="ck-gear-list">
-                    {SHEET_COLS.map((c) => (
+                    {moreCols.map((c) => (
                       <label className="ck-chk" key={c.k}><input type="checkbox" checked={xsel.includes(c.k)} onChange={(e) => tickCol(c.k, e.target.checked)} /> {c.l}</label>
                     ))}
                   </div>
@@ -694,7 +714,7 @@ export function DashboardChecks({ exportRef }) {
           ) : null}
           {hasFilters ? <div style={{ margin: "0 0 6px" }}><button className="btn" type="button" onClick={() => { setCf({}); setFcState(""); setSort({ k: "", d: 1 }); setShow(25); }}>Clear filters</button></div> : null}
 
-          <div className="tw ck-scroll" style={{ marginTop: 0 }}>
+          <div className="tw ck-scroll" ref={twRef} style={{ marginTop: 0, maxHeight: twH }}>
             <table>
               <thead>
                 <tr>
