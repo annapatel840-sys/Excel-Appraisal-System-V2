@@ -2537,9 +2537,17 @@ app.post(
                 masterByRowId.get(empRef) ||
                 masterByRowId.get(masterRef) ||
                 masterByEmpId.get(norm(masterRef));
+              // A stale Eligible decision must never generate Delegation
+              // for an employee who is currently Inactive in Employee_Master.
+              const masterStatus = String(
+                master?.emp_status ?? master?.status ?? "Active",
+              )
+                .trim()
+                .toLowerCase();
+              if (!master || masterStatus !== "active") return "";
               // Keep the business employee ID as a final lookup key. This also
               // covers rows whose optional lookup reference was not populated.
-              const canonicalId = master ? master[e.empId] : empRef;
+              const canonicalId = master[e.empId] || empRef;
               return masterByEmpId.has(norm(canonicalId))
                 ? norm(canonicalId)
                 : "";
