@@ -2695,6 +2695,61 @@ const makeResolver = (list) => {
     return s0;
   };
 };
+/* Assignment check run when the Appraisal Sheet is generated. For both the
+   Comp. Manager and the Appraiser Tech-ED it finds:
+   - an employee assigned to themselves (A > A);
+   - two employees assigned to each other (A > B > A);
+   - a longer loop (A > B > C > A).
+   Returns a list of readable messages; an empty list means the data is fine.
+   Blank assignments and people not in the list are ignored here. */
+const findAssignmentProblems = (list) => {
+  const resolve = makeResolver(list);
+  const problems = [];
+  [
+    { key: "comp", label: "Comp. Manager" },
+    { key: "app", label: "Appraiser Tech-ED" },
+  ].forEach(({ key, label }) => {
+    const labelOf = new Map();
+    const next = new Map();
+    (list || []).forEach((r) => {
+      const id = String(r.id || "").trim();
+      if (!id) return;
+      const me = normText(resolve(id));
+      labelOf.set(me, resolve(id));
+      const target = resolve(r[key]);
+      if (target) next.set(me, normText(target));
+    });
+    const done = new Set();
+    next.forEach((_, start) => {
+      if (done.has(start)) return;
+      const path = [];
+      const onPath = new Set();
+      let cur = start;
+      while (cur && next.has(cur) && !done.has(cur) && !onPath.has(cur)) {
+        onPath.add(cur);
+        path.push(cur);
+        cur = next.get(cur);
+      }
+      if (cur && onPath.has(cur)) {
+        const loop = path.slice(path.indexOf(cur));
+        const names = loop.map((k) => labelOf.get(k) || k);
+        if (loop.length === 1) {
+          problems.push(`${label}: ${names[0]} is assigned as their own ${label}.`);
+        } else if (loop.length === 2) {
+          problems.push(
+            `${label}: ${names[0]} and ${names[1]} are each other's ${label}.`,
+          );
+        } else {
+          problems.push(
+            `${label} loop: ${[...names, names[0]].join(" → ")}.`,
+          );
+        }
+      }
+      path.forEach((k) => done.add(k));
+    });
+  });
+  return problems;
+};
 let seq = 1;
 const refNo = (p) =>
   p +
@@ -4202,9 +4257,40 @@ export default function DelegationScreen({
     setSheetBusy(true);
     setSheetProgress(null);
     try {
+      // The data the sheet will use is the last saved Delegation: unsaved
+      // changes are dropped first, then that saved data is checked.
+      let current = rows;
       if (Object.keys(stagedChanges).length) {
         setStagedChanges({});
-        await loadRoster();
+        const reloaded = await loadRoster();
+        if (Array.isArray(reloaded)) current = reloaded;
+      }
+      const problems = findAssignmentProblems(current);
+      if (problems.length) {
+        const shown = problems.slice(0, 10);
+        setModal({
+          type: "notice",
+          title: "Fix the assignments before generating",
+          body: (
+            <div>
+              <div style={{ marginBottom: 8 }}>
+                The Appraisal Sheet was not generated. Correct the following in
+                Delegation, click Save, and generate again:
+              </div>
+              <ul style={{ margin: 0, paddingLeft: 18 }}>
+                {shown.map((message, index) => (
+                  <li key={index}>{message}</li>
+                ))}
+              </ul>
+              {problems.length > shown.length && (
+                <div style={{ marginTop: 8 }}>
+                  …and {problems.length - shown.length} more.
+                </div>
+              )}
+            </div>
+          ),
+        });
+        return;
       }
       const result = await generateAppraisalSheet(
         activeCycleId,
