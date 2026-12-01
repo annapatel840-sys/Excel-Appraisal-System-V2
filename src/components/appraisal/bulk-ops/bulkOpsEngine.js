@@ -307,6 +307,8 @@ export function createBulkOps(root, cfg) {
     lockReason: "",
   };
   var PAGE = 20;
+  /* PB / RB have no floor: a bulk edit may set them below the amount already to be paid
+     (the old "raised to the to-be-paid amount" rule was removed on request). */
   var FIELDS = {
     hikePct: { label: "Hike %", key: "hikeAmt", kind: "pct" },
     hikeAmt: { label: "Hike Amount", key: "hikeAmt", kind: "amt" },
@@ -314,16 +316,12 @@ export function createBulkOps(root, cfg) {
       label: "Performance Bonus (PB)",
       key: "newPB",
       kind: "amt",
-      floor: "pbPaid",
-      floorLbl: "PB",
       unitPick: true,
     },
     newRB: {
       label: "Retention Bonus (RB)",
       key: "newRB",
       kind: "amt",
-      floor: "rbPaid",
-      floorLbl: "RB",
       unitPick: true,
     },
     tpbNext: {
