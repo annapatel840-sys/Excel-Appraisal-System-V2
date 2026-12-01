@@ -190,3 +190,13 @@
 .ckx .ckbx button { border: 0; border-left: 1px solid #e3e8ef; background: #f2f5f9; color: #64748b; width: 26px; height: 34px; cursor: pointer; }
 .ckx .ckplus { width: 36px; height: 36px; border-radius: 10px; border: 1.5px dashed #9db8ee; background: #fff; color: #1d4ed8; font-size: 20px; font-weight: 700; cursor: pointer; line-height: 1; }
 @media (max-width: 900px) { .ckx .ck-prm-row { grid-template-columns: minmax(0, 1fr); } }
+
+/* Review-check list: scrolls both ways inside the screen, so the scrollbars stay visible; first column fixed. */
+.ckx .ck-scroll { max-height: calc(100vh - 150px); overflow: auto; scrollbar-gutter: stable both-edges; }
+.ckx .ck-scroll table { border-collapse: separate; border-spacing: 0; min-width: max-content; }
+.ckx .ck-scroll thead th { position: sticky; top: 0; z-index: 3; background: #eef3fb; white-space: nowrap; }
+.ckx .ck-scroll th.ck-st, .ckx .ck-scroll td.ck-st { position: sticky; left: 0; z-index: 2; background: #fff; min-width: 220px; max-width: 260px; box-shadow: 1px 0 0 #c9d8ec; }
+.ckx .ck-scroll thead th.ck-st { z-index: 4; background: #eef3fb; }
+.ckx .ck-scroll::-webkit-scrollbar { height: 12px; width: 12px; }
+.ckx .ck-scroll::-webkit-scrollbar-thumb { background: #9fb4ce; border-radius: 8px; border: 2px solid #f1f5fb; }
+.ckx .ck-scroll::-webkit-scrollbar-track { background: #f1f5fb; }

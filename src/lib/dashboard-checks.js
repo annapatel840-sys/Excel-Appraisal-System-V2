@@ -130,11 +130,12 @@ export const flagName = (cfg, card, id, dflt) => (cfg.fn && cfg.fn[`${card}:${id
 // [key, label, getter, kind]; kind "n" number, "t" text.
 export const SHEET_COLS = FLAG_FIELDS.slice(0, COLUMNS.length).map(([k, l, f, t]) => ({ k: `x:${k}`, field: COLUMNS[FLAG_FIELDS.findIndex((x) => x[0] === k)]?.key, l, f, t }));
 // Columns that have a value in an earlier cycle (read from the history), for "Compare with previous cycles".
-export const PREV_COLS = { "PB for This Year": "pb", "RB for This Year": "rb", "Total Bonus PB and RB": "tb", "PB to be paid this FY": "pb", "RB to be paid this FY": "rb" };
+export const PREV_COLS = { "Hike %": "hk", "PB for This Year": "pb", "RB for This Year": "rb", "Total Bonus PB and RB": "tb", "PB to be paid this FY": "pb", "RB to be paid this FY": "rb" };
 export const prevColValue = (label, p, k) => {
-  const a = p.prevAmt && p.prevAmt[k];
   const t = PREV_COLS[label];
   if (!t) return null;
+  if (t === "hk") { const q = p.prev && p.prev[k]; return q ? q.hk : undefined; }
+  const a = p.prevAmt && p.prevAmt[k];
   if (!a) return undefined;
   return t === "pb" ? a.pb : t === "rb" ? a.rb : a.pb + a.rb;
 };
@@ -206,8 +207,9 @@ export const defaultConfig = () => ({
   types: { pb: 1, rb: 1, ex: 0 },
   cr: {}, // custom rules per card: { card: [rule] }
   fn: {}, // flag names HR changed: { "card:flag": "name" }
-  cmp: 0, // Bonus list: compare with previous cycles
+  cmp: 0, // every list: compare with previous cycles
   cmpN: 1, // ...how many (1 to 3)
+  xhide: {}, // base columns hidden per card: { card: [column keys] }
   xcol: {}, // extra Appraisal Sheet columns per card: { card: { "x:key": 1 } }
   red: 1,
   on: { hike: 1, bonus: 1, promo: 1, next: 1, none: 1 },

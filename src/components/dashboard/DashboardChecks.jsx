@@ -402,7 +402,7 @@ export function DashboardChecks({ exportRef }) {
     return recent.length ? recent : exc.filter((c) => !c.when).slice(0, 2);
   }, [compareCycles, currentKey]);
 
-  const needHist = !!(cfg.on.promo || (cfg.on.none && cfg.red) || cfg.on.hike || (cfg.on.bonus && (cfg.types.ex || cfg.cmp)));
+  const needHist = !!(cfg.on.promo || (cfg.on.none && cfg.red) || cfg.on.hike || (cfg.on.bonus && cfg.types.ex) || cfg.cmp);
   const prev = usePreviousCycleData(rows, needHist);
 
   const cmPct = useMemo(() => {
@@ -512,7 +512,7 @@ export function DashboardChecks({ exportRef }) {
   // Extra columns from the Appraisal Sheet (gear > Columns), plus earlier-cycle copies when comparing.
   const [gear, setGear] = useState(false);
   const xsel = (cfg.xcol && cfg.xcol[curId]) || [];
-  const nCmp = BN && cfg.cmp ? Math.min(cfg.cmpN || 1, regCycles.length) : 0;
+  const nCmp = cfg.cmp ? Math.min(cfg.cmpN || 1, regCycles.length) : 0;
   const xcols = useMemo(() => {
     const out = [];
     xsel.forEach((k) => {
@@ -531,9 +531,21 @@ export function DashboardChecks({ exportRef }) {
     return { ...c, xcol: { ...(c.xcol || {}), [curId]: on ? [...cur_.filter((x) => x !== k), k] : cur_.filter((x) => x !== k) } };
   });
   const setCompare = (on) => setCfg((c) => {
-    const need = SHEET_COLS.filter((q) => ["PB for This Year", "RB for This Year", "Total Bonus PB and RB"].includes(q.l)).map((q) => q.k);
-    const cur_ = (c.xcol && c.xcol.bonus) || [];
-    return { ...c, cmp: on ? 1 : 0, xcol: { ...(c.xcol || {}), bonus: on ? [...cur_, ...need.filter((k) => !cur_.includes(k))] : cur_ } };
+    const need = SHEET_COLS.filter((q) => PREV_COLS[q.l]).map((q) => q.k);
+    const cur_ = (c.xcol && c.xcol[curId]) || [];
+    const has = need.some((k) => cur_.includes(k));
+    return { ...c, cmp: on ? 1 : 0, xcol: { ...(c.xcol || {}), [curId]: on && !has ? [...cur_, ...need.filter((k) => /Hike %|Total Bonus/.test(SHEET_COLS.find((q) => q.k === k).l))] : cur_ } };
+  });
+  const showRT = !BN || list.some((x) => x.bad !== null && x.bad !== undefined);
+  // Base columns of the table (ticked when shown); the first one (employee) always stays.
+  const baseCols = HK
+    ? cols.filter((c) => c.k !== "name").map((c) => ({ k: c.k, l: c.l }))
+    : [{ k: "cm", l: "Comp Manager" }, { k: "mr", l: "Rating" }, { k: "yoe", l: "Experience (yrs)" }, { k: "fl", l: BN ? "Flags" : "What to check" }, ...(!BN || showRT ? [{ k: "rt", l: "Rating and tenure" }] : [])];
+  const hid = (cfg.xhide && cfg.xhide[curId]) || [];
+  const shown = (k) => !hid.includes(k);
+  const tickBase = (k, on) => setCfg((c) => {
+    const h = (c.xhide && c.xhide[curId]) || [];
+    return { ...c, xhide: { ...(c.xhide || {}), [curId]: on ? h.filter((x) => x !== k) : [...h.filter((x) => x !== k), k] } };
   });
   const xHead = (c) => <th key={c.key} className={c.t === "n" ? "n" : ""} style={c.cmp ? { background: "#fff6df" } : undefined}>{c.head}</th>;
   const xCell = (c, p) => {
@@ -597,7 +609,6 @@ export function DashboardChecks({ exportRef }) {
     id === "promo" ? C.promo.filter((x) => x.bad).length
       : id === "hike" ? C.hike.filter((x) => x.tk.some((k) => cfg.cc.hike.f[k])).length
         : (C[id] || []).filter((x) => { const f = (cfg.cc[id] || {}).f; return !x.tk || !f || x.tk.some((t) => f[t] !== 0); }).length;
-  const showRT = !BN || list.some((x) => x.bad !== null && x.bad !== undefined);
   const hasFilters = HK && (Object.keys(cf).some((k) => ckCfAct(cf[k])) || sort.k || fc);
 
   // counts of each flag on the listed people
@@ -647,21 +658,26 @@ export function DashboardChecks({ exportRef }) {
           <div className="ck-sec">
             <span className="cap">{cur.title} · {list.length} people</span><span className="ck-line" />
             <span className="ck-gearw">
-              <button className="btn" type="button" title="Columns" onClick={() => setGear((g) => !g)}>⚙ Columns{xsel.length ? ` (${xsel.length})` : ""}</button>
+              <button className="btn" type="button" title="Columns" onClick={() => setGear((g) => !g)}>⚙ Columns</button>
               {gear ? (
                 <div className="ck-gear">
-                  {BN ? (
-                    <div className="ck-gear-cmp">
-                      <label><input type="checkbox" checked={!!cfg.cmp} onChange={(e) => setCompare(e.target.checked)} /> Compare with previous cycles</label>
-                      {cfg.cmp ? (
-                        <div style={{ marginTop: 4 }}>
-                          Cycles back <select value={Math.min(cfg.cmpN || 1, 3)} onChange={(e) => set("cmpN", +e.target.value)}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select>
-                          <div className="mut" style={{ fontSize: 11 }}>{regCycles.length ? `Shows ${nCmp} earlier cycle${nCmp === 1 ? "" : "s"} beside each bonus column.` : "No earlier cycles found."}</div>
-                        </div>
-                      ) : null}
-                    </div>
-                  ) : null}
-                  <div className="mut" style={{ margin: "4px 0" }}>Add columns from the Appraisal Sheet</div>
+                  <div className="ck-gear-cmp">
+                    <label><input type="checkbox" checked={!!cfg.cmp} onChange={(e) => setCompare(e.target.checked)} /> Compare with previous cycles</label>
+                    {cfg.cmp ? (
+                      <div style={{ marginTop: 4 }}>
+                        Cycles back <select value={Math.min(cfg.cmpN || 1, 3)} onChange={(e) => set("cmpN", +e.target.value)}>{[1, 2, 3].map((n) => <option key={n} value={n}>{n}</option>)}</select>
+                        <div className="mut" style={{ fontSize: 11 }}>{regCycles.length ? `Adds ${nCmp} earlier cycle${nCmp === 1 ? "" : "s"} beside Hike %, PB, RB and Total bonus columns (tick them below).` : "No earlier cycles found."}</div>
+                      </div>
+                    ) : null}
+                  </div>
+                  <div className="mut" style={{ margin: "6px 0 2px" }}>Columns in this table</div>
+                  <div className="ck-gear-list" style={{ maxHeight: 150 }}>
+                    <label className="ck-chk"><input type="checkbox" checked disabled /> Employee (ID, designation, name)</label>
+                    {baseCols.map((c) => (
+                      <label className="ck-chk" key={c.k}><input type="checkbox" checked={shown(c.k)} onChange={(e) => tickBase(c.k, e.target.checked)} /> {c.l}</label>
+                    ))}
+                  </div>
+                  <div className="mut" style={{ margin: "4px 0" }}>More columns from the Appraisal Sheet</div>
                   <div className="ck-gear-list">
                     {SHEET_COLS.map((c) => (
                       <label className="ck-chk" key={c.k}><input type="checkbox" checked={xsel.includes(c.k)} onChange={(e) => tickCol(c.k, e.target.checked)} /> {c.l}</label>
@@ -678,14 +694,14 @@ export function DashboardChecks({ exportRef }) {
           ) : null}
           {hasFilters ? <div style={{ margin: "0 0 6px" }}><button className="btn" type="button" onClick={() => { setCf({}); setFcState(""); setSort({ k: "", d: 1 }); setShow(25); }}>Clear filters</button></div> : null}
 
-          <div className="tw" style={{ marginTop: 0 }}>
+          <div className="tw ck-scroll" style={{ marginTop: 0 }}>
             <table>
               <thead>
                 <tr>
-                  {HK ? cols.map((c) => {
+                  {HK ? cols.filter((c) => c.k === "name" || shown(c.k)).map((c) => {
                     const act = ckCfAct(cf[c.k]) || sort.k === c.k;
                     return (
-                      <th key={c.k} className={c.t === "n" ? "n" : ""}>
+                      <th key={c.k} className={(c.t === "n" ? "n " : "") + (c.k === "name" ? "ck-st" : "")}>
                         <span className="ck-th" style={{ justifyContent: c.t === "n" ? "flex-end" : "space-between" }}>
                           {c.l}
                           <button type="button" data-ckfn={c.k} title="Sort and filter" onClick={(e) => { e.stopPropagation(); setMenu(menu && menu.col.k === c.k ? null : { col: c, rect: e.currentTarget.getBoundingClientRect() }); }}>
@@ -696,7 +712,7 @@ export function DashboardChecks({ exportRef }) {
                     );
                   }) : (
                     <>
-                      <th>Employee</th><th>Comp Manager</th><th className="n">Rating</th><th className="n">Experience (yrs)</th><th>{BN ? "Flags" : "What to check"}</th>{!BN || showRT ? <th>Rating and tenure</th> : null}
+                      <th className="ck-st">Employee</th>{shown("cm") ? <th>Comp Manager</th> : null}{shown("mr") ? <th className="n">Rating</th> : null}{shown("yoe") ? <th className="n">Experience (yrs)</th> : null}{shown("fl") ? <th>{BN ? "Flags" : "What to check"}</th> : null}{(!BN || showRT) && shown("rt") ? <th>Rating and tenure</th> : null}
                     </>
                   )}
                   {xcols.map(xHead)}
@@ -707,12 +723,12 @@ export function DashboardChecks({ exportRef }) {
                 {list.slice(0, show).map((x) => {
                   const p = x.p;
                   const who = (
-                    <td className="rl">{p.name}<div className="mut ck-id">{p.id} · {p.desg}</div></td>
+                    <td className="rl ck-st"><b>{p.id}</b> · {p.desg}<div>{p.name}</div></td>
                   );
                   if (x.hike) {
                     return (
                       <tr className="data" key={p.id || p.name}>
-                        {cols.map((c) => {
+                        {cols.filter((c) => c.k === "name" || shown(c.k)).map((c) => {
                           const r = ckRaw(x, c.k);
                           if (c.k === "name") return <Fragment key={c.k}>{who}</Fragment>;
                           if (c.k === "cm" || c.k === "promo") return <td key={c.k}>{r}</td>;
@@ -730,16 +746,18 @@ export function DashboardChecks({ exportRef }) {
                   const tag = x.bad === true ? <span className="src v">Check: does not justify</span> : x.bad === false ? <span className="src o">Looks justified</span> : <span className="mut">{x.note || "–"}</span>;
                   return (
                     <tr className="data" key={p.id || p.name}>
-                      {who}<td>{p.cm}</td><td className="n">{p.mr || "–"}</td><td className="n">{p.yoe.toFixed(1)}</td>
-                      <td>
-                        {BN ? (
-                          <>
-                            {(x.tk || []).map((k) => <span className="src o" style={{ marginRight: 4 }} key={k}>{flagName(cfg, "bonus", k, BONUS_FLAGS[k] || "Custom rules")}</span>)}
-                            <div className="mut ck-id">{x.why}</div>
-                          </>
-                        ) : x.why}
-                      </td>
-                      {!BN || showRT ? <td>{tag}</td> : null}
+                      {who}{shown("cm") ? <td>{p.cm}</td> : null}{shown("mr") ? <td className="n">{p.mr || "–"}</td> : null}{shown("yoe") ? <td className="n">{p.yoe.toFixed(1)}</td> : null}
+                      {shown("fl") ? (
+                        <td>
+                          {BN ? (
+                            <>
+                              {(x.tk || []).map((k) => <span className="src o" style={{ marginRight: 4 }} key={k}>{flagName(cfg, "bonus", k, BONUS_FLAGS[k] || "Custom rules")}</span>)}
+                              <div className="mut ck-id">{x.why}</div>
+                            </>
+                          ) : x.why}
+                        </td>
+                      ) : null}
+                      {(!BN || showRT) && shown("rt") ? <td>{tag}</td> : null}
                       {xcols.map((c) => xCell(c, p))}
                     </tr>
                   );
