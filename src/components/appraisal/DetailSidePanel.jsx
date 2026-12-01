@@ -77,10 +77,12 @@ const TABS = [
   ["budget", "Budget"],
   ["config", "Config"],
 ];
+// Hidden for now: the "Hike percentile" sub-tab. Set to true to bring it back.
+const SHOW_HIKE_PERCENTILE = false;
 const BUDGET_SUBS = [
   ["budget", "Budget"],
   ["team", "Team metrics"],
-  ["pct", "Hike percentile"],
+  ...(SHOW_HIKE_PERCENTILE ? [["pct", "Hike percentile"]] : []),
   ["nohike", "No hike"],
   ["pb", "PB paid vs target"],
   ["changes", "Team changes"],
@@ -666,17 +668,26 @@ function BudgetTab({ sub, employee, rows, budget, audit, budgetCtx, onViewBudget
           No hike this cycle · {nh.length} of {team.length}
         </h4>
         {nh.length ? (
-          <ul className="rp-list">
-            {nh.map((e) => (
-              <li key={e.id}>
-                {e.name}{" "}
-                <span className="rp-muted">
-                  · {e.designation || ""}
-                  {num(e.managerRating) ? ` · rating ${e.managerRating}` : ""}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <table className="rp-tbl">
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Employee</th>
+                <th>Designation</th>
+                <th className="rp-n">Rating</th>
+              </tr>
+            </thead>
+            <tbody>
+              {nh.map((e, i) => (
+                <tr key={e.id}>
+                  <td>{i + 1}</td>
+                  <td>{e.name}</td>
+                  <td>{e.designation || "—"}</td>
+                  <td className="rp-n">{num(e.managerRating) ? e.managerRating : "—"}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         ) : (
           <div className="rp-muted">Everyone has a hike.</div>
         )}
