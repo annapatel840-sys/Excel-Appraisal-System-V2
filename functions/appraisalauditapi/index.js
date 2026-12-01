@@ -764,6 +764,45 @@ const DEFAULT_LIMIT = 100;
 const MAX_LIMIT = 500;
 const DATASTORE_PAGE_SIZE = 200;
 
+// Raw audit rows are shared briefly within a warm function instance. Filtering
+// and authorization still run for every request, so one user's visibility is
+// never reused for another user. Successful inserts invalidate this snapshot.
+const AUDIT_ROWS_CACHE_MS = 15000;
+let auditRowsCache = null;
+let auditRowsLoading = null;
+
+function invalidateAuditRowsCache() {
+  auditRowsCache = null;
+  auditRowsLoading = null;
+}
+
+async function getCachedAuditRows(table) {
+  if (auditRowsCache && Date.now() - auditRowsCache.at < AUDIT_ROWS_CACHE_MS) {
+    return auditRowsCache.rows;
+  }
+  if (auditRowsLoading) return auditRowsLoading;
+  auditRowsLoading = (async () => {
+    const rows = [];
+    let nextToken = null;
+    while (true) {
+      const options = { maxRows: DATASTORE_PAGE_SIZE };
+      if (nextToken) options.nextToken = nextToken;
+      const result = await readAuditPage(table, options);
+      const pageRows = Array.isArray(result.data) ? result.data : [];
+      rows.push(...pageRows);
+      if (result.more_records !== true || !result.next_token) break;
+      nextToken = result.next_token;
+    }
+    auditRowsCache = { at: Date.now(), rows };
+    return rows;
+  })();
+  try {
+    return await auditRowsLoading;
+  } finally {
+    auditRowsLoading = null;
+  }
+}
+
 // Audit history is optional to the appraisal grid, but a transient 429 must
 // not turn its initial load into a permanent failure.
 let auditReadQueue = Promise.resolve();
@@ -1398,38 +1437,7 @@ async function getAuditHistory(req, res, a) {
   console.log("LIMIT:", limit);
   console.log("==============================================");
 
-  let allRows = [];
-  let nextToken = null;
-
-  while (true) {
-    const options = {
-      maxRows: DATASTORE_PAGE_SIZE,
-    };
-
-    if (nextToken) {
-      options.nextToken = nextToken;
-    }
-
-    const result = await readAuditPage(table, options);
-
-    const pageRows = Array.isArray(result.data) ? result.data : [];
-
-    allRows = allRows.concat(pageRows);
-
-    console.log(
-      "AUDIT PAGE FETCHED:",
-      pageRows.length,
-      "TOTAL:",
-      allRows.length,
-    );
-
-    if (result.more_records !== true || !result.next_token) {
-      break;
-    }
-
-    nextToken = result.next_token;
-  }
-
+  const allRows = await getCachedAuditRows(table);
   console.log("AUDIT TOTAL DATASTORE ROWS:", allRows.length);
 
   /* ==========================================================
@@ -1629,6 +1637,7 @@ async function createAuditRecords(req, res, a) {
 
   try {
     const insertedRows = await table.insertRows(rowsToInsert);
+    invalidateAuditRowsCache();
 
     console.log("AUDIT INSERT RESULT:", JSON.stringify(insertedRows));
 
