@@ -20,9 +20,14 @@ export const CKDIMS = [
   ["te", "Tech ED"],
   ["rr", "RR %"],
   ["gm", "Gross margin"],
+  ["wex", "Wissen experience"],
+  ["cr", "Client rating"],
 ];
-export const CKNUM = { exp: (p) => p.tot, rr: (p) => p.rr, gm: (p) => p.gm };
-export const CKRANGES = [["exp", "Experience bands (years)"], ["rr", "RR % bands"], ["gm", "Gross margin bands"]];
+export const CKNUM = { exp: (p) => p.tot, wex: (p) => p.wex, cr: (p) => p.cr, rr: (p) => p.rr, gm: (p) => p.gm };
+export const CKRANGES = [["exp", "Overall experience"], ["wex", "Wissen experience"], ["cr", "Client rating"], ["rr", "RR %"], ["gm", "Gross margin"]];
+// Where each built-in numeric parameter comes from on the Appraisal Sheet.
+export const CKPSRC = { exp: "Total Experience as on 1st Jan", wex: "Wissen Experience as on 1st Jan", cr: "Client Rating", rr: "RR%", gm: "Gross Margin" };
+export const UNITS = [["years", "years"], ["percentage", "%"], ["score", "score"], ["amount", "amount"], ["count", "count"]];
 
 // Guidelines a hike can be checked against.
 export const CKGN = [
@@ -37,6 +42,7 @@ export const CKROLES = [["hr", "HR"], ["teched", "Tech ED"], ["compmanager", "Co
 export const CKRF = [
   ["mr", "Rating"],
   ["tot", "Overall experience (yrs)"],
+  ["wex", "Wissen experience (yrs)"],
   ["rr", "RR %"],
   ["gm", "Gross margin"],
   ["cr", "Client rating"],
@@ -61,6 +67,42 @@ export const CKOP = [
   ["<", "is less than"],
   ["=", "equals"],
 ];
+
+/* ---------------- parameters (the "Against" groups, ranges and rule fields) ---------------- */
+
+// A parameter HR added from the Appraisal Sheet is { k, src (sheet field key), name, unit }.
+const BUILTIN_SRC = new Set(["tot", "wex", "cr", "rr", "gm", "mr"]);
+export const paramCands = (cfg) => {
+  const used = new Set((cfg.pr || []).map((q) => q.src));
+  return FLAG_FIELDS.filter((f) => f[3] === "n" && !BUILTIN_SRC.has(f[0]) && !used.has(f[0])).map((f) => ({ src: f[0], name: f[1] }));
+};
+export const paramGuess = (n) =>
+  /%/.test(n) ? "percentage" : /experience/i.test(n) ? "years" : /rating/i.test(n) ? "score" : /pay|salary|ctc|amount|bonus|pb|rb|target|total/i.test(n) ? "amount" : "count";
+export const dimsOf = (cfg) => [...CKDIMS, ...(cfg.pr || []).map((q) => [q.k, q.name])];
+export const rfOf = (cfg) => [...CKRF, ...(cfg.pr || []).map((q) => [q.k, `${q.name} (${cfg.pu[q.k] || q.unit})`])];
+// The number a person has for a numeric parameter (built in or added), or null.
+export const numGet = (cfg, k) => {
+  if (CKNUM[k]) return CKNUM[k];
+  const q = (cfg.pr || []).find((x) => x.k === k);
+  const f = q && FLAG_FIELDS.find((x) => x[0] === q.src);
+  return f ? (p) => { const v = f[2](p.row); return typeof v === "number" && Number.isFinite(v) ? v : 0; } : null;
+};
+// The value a rule's "When <field>" looks at.
+export const fieldVal = (cfg, p, f) => {
+  const g = numGet(cfg, f);
+  return g ? g(p) : p[f];
+};
+export const ckPu = (cfg, k) => (cfg.pu && cfg.pu[k]) || (k === "exp" || k === "wex" ? "years" : k === "cr" ? "score" : k === "rr" || k === "gm" ? "percentage" : "count");
+export const paramUsed = (cfg, k) => {
+  let u = false;
+  const chk = (r) => { if (r && (r.by === k || r.f === k)) u = true; };
+  cfg.hk.rules.forEach(chk);
+  Object.keys(cfg.cr || {}).forEach((c) => cfg.cr[c].forEach(chk));
+  chk(cfg.rw);
+  Object.keys(cfg.xc || {}).forEach((c) => (cfg.xc[c] || []).forEach((x) => { if (x.a === k) u = true; }));
+  Object.keys(cfg.cv || {}).forEach((c) => { if (cfg.cv[c] && cfg.cv[c].a === k) u = true; });
+  return u;
+};
 
 // What each chart can show.
 export const CKMS = {
@@ -183,8 +225,12 @@ export const defaultConfig = () => ({
     next: { m: "nx", a: "mr" },
     none: { m: "tr", a: "exp" },
   },
-  cuts: { exp: [2, 5, 10], rr: [70, 85, 100], gm: [25, 35, 45] },
-  ag: { mr: 1, exp: 1, desg: 1, cm: 1, te: 1, rr: 1, gm: 1 },
+  cuts: { exp: [2, 5, 10], wex: [2, 5, 10], cr: [3, 4, 4.5], rr: [70, 85, 100], gm: [25, 35, 45] },
+  ag: { mr: 1, exp: 1, desg: 1, cm: 1, te: 1, rr: 1, gm: 1, wex: 1, cr: 1 },
+  pu: {}, // unit chosen for a parameter: { key: "years" | "percentage" | ... }
+  pr: [], // parameters added from the Appraisal Sheet
+  rwOn: 1, // "Total rewards hike outside range" flag on No reward
+  rw: { t: "r", ms: "rw", by: "mr", m: "range", d: "both", tl: 0, rg: {} },
   custom: [],
   cn: 0,
   xc: {},
@@ -289,6 +335,7 @@ export const buildPeople = (rows, ctx) =>
       rr: toNum(r.rrPercent) ?? 0,
       gm: toNum(r.grossMargin) ?? 0,
       cr: toNum(r.clientRating) ?? 0,
+      wex: toNum(r.wissenExperience) ?? 0,
       promo: isPromoted(r),
       hk: calcHikePct(r),
       pb: pctOfBase(r.allocatedPBAmount, b),
@@ -349,16 +396,21 @@ export const buildPeople = (rows, ctx) =>
 
 export const ckBands = (cfg, k) => {
   const c = cfg.cuts[k];
-  const u = k === "exp" ? " yrs" : "%";
+  const un = ckPu(cfg, k);
+  const yr = un === "years";
+  const pc = un === "percentage";
+  const u = yr ? " yrs" : pc ? "%" : "";
   const o = [`Under ${c[0]}${u}`];
   for (let i = 0; i < c.length - 1; i += 1) o.push(`${c[i]} to ${c[i + 1]}${u}`);
-  o.push(k === "exp" ? `${c[c.length - 1]}+ yrs` : `${c[c.length - 1]}% and more`);
+  o.push(`${c[c.length - 1]}${yr ? "+ yrs" : pc ? "% and more" : " and above"}`);
   return o;
 };
 
 export const ckDv = (cfg, p, k) => {
-  if (CKNUM[k]) {
-    const v = CKNUM[k](p);
+  if (k === "all") return "Everyone";
+  const g = numGet(cfg, k);
+  if (g && cfg.cuts[k]) {
+    const v = g(p);
     const c = cfg.cuts[k];
     let i = 0;
     while (i < c.length && v >= c[i]) i += 1;
@@ -368,10 +420,54 @@ export const ckDv = (cfg, p, k) => {
 };
 
 export const ckOrder = (cfg, k, S) => {
-  if (CKNUM[k]) return ckBands(cfg, k);
+  if (k === "all") return ["Everyone"];
+  if (numGet(cfg, k) && cfg.cuts[k]) return ckBands(cfg, k);
   const s = new Set();
   S.forEach((p) => s.add(ckDv(cfg, p, k)));
   return Array.from(s).sort((a, b) => (a === "Not rated") - (b === "Not rated") || a.localeCompare(b, undefined, { numeric: true }));
+};
+
+/* ---------------- ranges ("a range for each group") ----------------
+   A range rule is { t: "r", by, ms, d, tl, rg: { "<group label>": [min, max] }, n }.
+   by = the parameter the ranges are set for ("all" = one range for everyone), ms = the metric
+   that must stay inside its range, d = which side is flagged, tl = points allowed outside.
+   A rating left blank falls back to the Dashboard guidance range for the role. */
+
+const okRange = (a) => Array.isArray(a) && finite(a[0]) && finite(a[1]) && a[0] <= a[1];
+export const ckRsFmt = (r) => (r[0] === r[1] ? `${r[0]}%` : `${r[0]}–${r[1]}%`);
+export const ckRsOf = (cfg, st, p, guide) => {
+  const lab = ckDv(cfg, p, st.by);
+  const a = st.rg && st.rg[lab];
+  if (okRange(a)) return { lab, r: a };
+  if (st.by === "mr" && (!st.ms || st.ms === "hk") && guide) {
+    const g = guide[p.mr];
+    if (okRange(g)) return { lab, r: g };
+  }
+  return { lab, r: null };
+};
+export const ckMvOf = (st, p) => ckMv(st.ms || "hk", p);
+// "lo" / "hi" when the person's value is outside the range of their group, else null.
+export const ckRsOut = (cfg, st, p, guide) => {
+  const o = ckRsOf(cfg, st, p, guide);
+  if (!o.r) return null;
+  const tl = +st.tl || 0;
+  const mv = ckMvOf(st, p);
+  if (st.d !== "hi" && mv < o.r[0] - tl) return "lo";
+  if (st.d !== "lo" && mv > o.r[1] + tl) return "hi";
+  return null;
+};
+export const ckGap = (st, p, o, q) => (o === "lo" ? q.r[0] - ckMvOf(st, p) : ckMvOf(st, p) - q.r[1]);
+// Set one cell of a range table: j 0 = min, 1 = max, 2 = a single number.
+export const ckRgPut = (rg, lab, j, raw) => {
+  const v = parseFloat(raw);
+  const cur = (rg && rg[lab]) || [null, null];
+  let n;
+  if (j === 2) n = Number.isFinite(v) ? [v, v] : [null, null];
+  else { n = cur.slice(); n[j] = Number.isFinite(v) ? v : null; }
+  const out = { ...(rg || {}) };
+  if (!Number.isFinite(n[0]) && !Number.isFinite(n[1])) delete out[lab];
+  else out[lab] = n;
+  return out;
 };
 
 /* ---------------- Hike check ---------------- */
@@ -392,7 +488,10 @@ export const budgetDefaults = (people) => {
   return { org: Object.keys(by).length ? org : null, te };
 };
 
-export const ckHike = (cfg, S, roleId, defaults) => {
+// The earlier cycles picked for "Hike above own past" (up to 3), as keys.
+export const pastKeys = (H) => String(H.past || "").split(",").filter(Boolean);
+
+export const ckHike = (cfg, S, roleId, defaults, guide) => {
   const H = cfg.hk;
   const sel = CKGN.filter((g) => (H.gl[roleId] || {})[g[0]]);
   const ov = (x, b) => (x !== undefined && x !== "" && x !== null ? +x : b);
@@ -425,19 +524,31 @@ export const ckHike = (cfg, S, roleId, defaults) => {
       tg.push(guideLabel(cfg, "promo", ""));
       tk.push("promo");
     }
-    const pv = H.past === "" ? null : p.prevMap[H.past] || null;
+    // Own past: the hike of the cycle(s) picked (the average when more than one).
+    const pvs = pastKeys(H).map((k) => p.prevMap[k]).filter((v) => v && v.hk !== undefined);
+    const pv = pvs.length ? { hk: mean(pvs.map((v) => v.hk)) } : null;
     if (H.paOn && pv && p.hk - pv.hk > +H.pastN) {
       tg.push(guideLabel(cfg, "past", ""));
       tk.push("past");
       key = Math.max(key, p.hk - pv.hk);
     }
     H.rules.forEach((r, i) => {
-      const a = p[r.f];
+      const nm = r.n && r.n.trim() ? r.n.trim() : `Rule ${i + 1}`;
+      if (r.t === "r") {
+        const o2 = ckRsOut(cfg, r, p, guide);
+        if (o2) {
+          tg.push(nm);
+          tk.push("rule");
+          key = Math.max(key, ckGap(r, p, o2, ckRsOf(cfg, r, p, guide)));
+        }
+        return;
+      }
+      const a = fieldVal(cfg, p, r.f);
       if (a === undefined) return;
       const c = r.o === ">=" ? a >= r.v : a <= r.v;
-      const d = r.h === "<" ? p.hk < r.hv : p.hk > r.hv;
+      const d = r.hk === "guide" ? gs.some((g) => g.gap !== null && (r.h === "<" ? g.gap < 0 : g.gap > 0)) : r.h === "<" ? p.hk < r.hv : p.hk > r.hv;
       if (c && d) {
-        tg.push(r.n && r.n.trim() ? r.n.trim() : `Rule ${i + 1}`);
+        tg.push(nm);
         tk.push("rule");
       }
     });
@@ -478,78 +589,109 @@ const ckCWhy = (c, p) =>
 
 const f1 = (v) => v.toFixed(1);
 
-// ctx: { roleId, defaults, lastPromo(p) -> {date, cyc, mo} | null, histReady }
+// ctx: { roleId, defaults, guide (Dashboard hike guidance per rating), lastPromo(p) -> {date, cyc, mo} | null }
+const flagOn = (cfg, card, id) => ((cfg.cc[card] || {}).f || {})[id] !== 0;
+const sideWord = (o) => (o === "lo" ? "below" : "above");
+const onePerPerson = (list) => {
+  const o = [];
+  const ix = new Map();
+  list.forEach((x) => {
+    const y = ix.get(x.p);
+    if (!y) { const n = { ...x, tk: (x.tk || []).slice() }; ix.set(x.p, n); o.push(n); return; }
+    (x.tk || []).forEach((t) => { if (y.tk.indexOf(t) < 0) y.tk.push(t); });
+    y.why += ` · ${x.why}`;
+    if (x.bad === true) y.bad = true;
+    else if (x.bad === false && y.bad !== true) y.bad = false;
+  });
+  return o;
+};
+
 export const ckAll = (cfg, S, ctx) => {
   const C = { hike: [], bonus: [], promo: [], next: [], none: [], promoted: 0 };
+  const guide = ctx.guide || null;
   S.forEach((p) => {
     const pv = p.prev[0];
     const loBad = p.mr >= cfg.hiRat;
     // Bonus: every bonus HR ticked was given to this person (needs two or more ticked) ...
-    const bf = (cfg.cc.bonus && cfg.cc.bonus.f) || {};
     const ty = [];
     if (cfg.types.pb && p.pb > 0) ty.push(`PB ${f1(p.pb)}%`);
     if (cfg.types.rb && p.rb > 0) ty.push(`RB ${f1(p.rb)}%`);
     if (cfg.types.ex && p.ex > 0) ty.push(`Exceptional ${f1(p.ex)}%`);
     const need = (cfg.types.pb ? 1 : 0) + (cfg.types.rb ? 1 : 0) + (cfg.types.ex ? 1 : 0);
-    if (bf.mb && need >= 2 && ty.length === need) C.bonus.push({ p, tk: ["mb"], why: `Multiple bonuses: ${ty.join(" + ")}`, bad: null, note: "–" });
+    if (flagOn(cfg, "bonus", "mb") && need >= 2 && ty.length === need) C.bonus.push({ p, tk: ["mb"], why: `Multiple bonuses: ${ty.join(" + ")}`, bad: null, note: "–" });
     // ... and PB against the target agreed last year.
     if (p.lastTp > 0) {
       const r = (p.pb / p.lastTp) * 100;
       const w1 = `PB ${f1(p.pb)}% is ${Math.round(r)}% of last year's target ${f1(p.lastTp)}%`;
-      if (bf.hi && r > cfg.hi) C.bonus.push({ p, tk: ["hi"], why: `${w1} · above ${cfg.hi}%`, bad: null, note: "–" });
-      else if (bf.lo && r < cfg.lo) C.bonus.push({ p, tk: ["lo"], why: `${w1} · below ${cfg.lo}%`, bad: null, note: "–" });
+      if (flagOn(cfg, "bonus", "hi") && r > cfg.hi) C.bonus.push({ p, tk: ["hi"], why: `${w1} · above ${cfg.hi}%`, bad: null, note: "–" });
+      else if (flagOn(cfg, "bonus", "lo") && r < cfg.lo) C.bonus.push({ p, tk: ["lo"], why: `${w1} · below ${cfg.lo}%`, bad: null, note: "–" });
     }
     // Promotion
     if (p.promo) {
       C.promoted += 1;
       const w = [];
+      const wk = [];
       const lp = ctx.lastPromo(p);
       const info = lp ? `Last promoted ${lp.date ? `${lp.date} ` : ""}(${lp.cyc})` : p.histOk ? "No earlier promotion on record" : "Earlier promotions not read yet";
-      if (p.mr < cfg.promoRat) w.push(`Rating below ${cfg.promoRat}`);
-      if (entryOn(cfg, p.desg) && p.yoe < cfg.promoYrs) w.push(`Under ${cfg.promoYrs} yr as ${p.desg}`);
-      if (cfg.minGap > 0 && lp && lp.mo !== null && lp.mo < cfg.minGap) w.push(`Only ${lp.mo} months since last promotion`);
-      if (w.length || cfg.promoAll) C.promo.push({ p, why: (w.length ? `${w.join(" · ")} · ` : "") + info, bad: w.length > 0 });
+      if (flagOn(cfg, "promo", "pr") && p.mr < cfg.promoRat) { w.push(`Rating below ${cfg.promoRat}`); wk.push("pr"); }
+      if (flagOn(cfg, "promo", "yy") && entryOn(cfg, p.desg) && p.yoe < cfg.promoYrs) { w.push(`Under ${cfg.promoYrs} yr as ${p.desg}`); wk.push("yy"); }
+      if (flagOn(cfg, "promo", "gp") && cfg.minGap > 0 && lp && lp.mo !== null && lp.mo < cfg.minGap) { w.push(`Only ${lp.mo} months since last promotion`); wk.push("gp"); }
+      if (w.length || cfg.promoAll) C.promo.push({ p, tk: wk, why: (w.length ? `${w.join(" · ")} · ` : "") + info, bad: w.length > 0 });
     }
     // Allocated PB against the target for next year
     if (p.tp > 0) {
-      if (!(p.lastTp > 0)) C.next.push({ p, why: `New target PB ${f1(p.tp)}% (none last year)`, bad: null });
+      if (!(p.lastTp > 0)) { if (flagOn(cfg, "next", "nw")) C.next.push({ p, tk: ["nw"], why: `New target PB ${f1(p.tp)}% (none last year)`, bad: null }); }
       else {
         const r2 = (p.pb / p.tp) * 100;
-        if (r2 < cfg.lo || r2 > cfg.hi) C.next.push({ p, why: `PB ${f1(p.pb)}% is ${Math.round(r2)}% of next-year target ${f1(p.tp)}%`, bad: null });
+        if (flagOn(cfg, "next", "out") && (r2 < cfg.lo || r2 > cfg.hi)) C.next.push({ p, tk: ["out"], why: `PB ${f1(p.pb)}% is ${Math.round(r2)}% of next-year target ${f1(p.tp)}%`, bad: null });
       }
     }
     // No reward
     const tot = p.hk + p.pb + p.rb;
-    if (p.hk < cfg.noRew && p.pb < cfg.noRew && p.rb < 0.05) C.none.push({ p, why: "No hike, PB or RB", bad: loBad });
-    else if (cfg.red && pv && tot < pv.hk + pv.pb + pv.rb) C.none.push({ p, why: `Total reward ${f1(tot)}% is below last cycle ${f1(pv.hk + pv.pb + pv.rb)}%`, bad: loBad });
+    if (cfg.rwOn && flagOn(cfg, "none", "tw")) {
+      const ow = ckRsOut(cfg, cfg.rw, p, guide);
+      if (ow) {
+        const qw = ckRsOf(cfg, cfg.rw, p, guide);
+        C.none.push({ p, tk: ["tw"], why: `Total rewards hike ${f1(tot)}% is ${sideWord(ow)} the range ${ckRsFmt(qw.r)} (${qw.lab})`, bad: null });
+      }
+    }
+    if (p.hk < cfg.noRew && p.pb < cfg.noRew && p.rb < 0.05) { if (flagOn(cfg, "none", "nh")) C.none.push({ p, tk: ["nh"], why: "No hike, PB or RB", bad: loBad }); }
+    else if (cfg.red && flagOn(cfg, "none", "rl") && pv && tot < pv.hk + pv.pb + pv.rb) C.none.push({ p, tk: ["rl"], why: `Total reward ${f1(tot)}% is below last cycle ${f1(pv.hk + pv.pb + pv.rb)}%`, bad: loBad });
   });
   // One line per person, with every flag they hit.
-  const o = [];
-  const ix = new Map();
-  C.bonus.forEach((x) => {
-    const y = ix.get(x.p);
-    if (!y) { const n = { p: x.p, tk: x.tk.slice(), why: x.why, bad: x.bad, note: x.note }; ix.set(x.p, n); o.push(n); return; }
-    x.tk.forEach((t) => { if (y.tk.indexOf(t) < 0) y.tk.push(t); });
-    y.why += ` · ${x.why}`;
-  });
-  C.bonus = o;
+  C.bonus = onePerPerson(C.bonus);
+  C.none = onePerPerson(C.none);
+  // Cards HR added: the old "when all of these are true" conditions, then the rules below.
   cfg.custom.forEach((c) => {
-    C[c.id] = S.filter((p) => ckCMatch(c, p)).map((p) => ({ p, why: ckCWhy(c, p), bad: null }));
+    C[c.id] = c.conds && c.conds.length ? S.filter((p) => ckCMatch(c, p)).map((p) => ({ p, tk: ["cd"], why: ckCWhy(c, p), bad: null })) : [];
   });
-  // Custom rules set on a card (not Hike): "when <field> ..., flag <metric> below/above <n>%".
-  Object.keys(CKMSA).forEach((card) => {
+  // Rules set on a card (Hike has its own, above): a single-number rule "when <field> ..., flag <metric>
+  // below/above <n>%", or a range rule "metric outside the range set for each group".
+  cfg.cards.forEach((d) => {
+    const card = d.id;
     if (card === "hike") return;
-    const cf = (cfg.cc[card] || {}).f || {};
-    if (!cf.rule) return;
+    if (!flagOn(cfg, card, "rule")) return;
+    const ma = CKMSA[card] || Object.keys(CKMSR);
     C[card] = C[card] || [];
     ((cfg.cr || {})[card] || []).forEach((r, ri) => {
       const nm = r.n && r.n.trim() ? r.n.trim() : `Rule ${ri + 1}`;
+      const ms = r.ms || ma[0];
       S.forEach((p) => {
-        const a = p[r.f];
-        if (a === undefined || !(r.o === ">=" ? a >= r.v : a <= r.v)) return;
-        const mv = ckMv(r.ms, p);
-        if (!(r.h === "<" ? mv < r.hv : mv > r.hv)) return;
-        const why = `${nm}: ${CKMSR[r.ms]} ${f1(mv)}% is ${r.h === "<" ? "below" : "above"} ${r.hv}%`;
+        let why = "";
+        if (r.t === "r") {
+          const o = ckRsOut(cfg, { ...r, ms }, p, guide);
+          if (o) {
+            const q = ckRsOf(cfg, { ...r, ms }, p, guide);
+            why = `${nm}: ${CKMSR[ms]} ${f1(ckMv(ms, p))}% is ${sideWord(o)} the range ${ckRsFmt(q.r)} (${q.lab})`;
+          }
+        } else {
+          const a = fieldVal(cfg, p, r.f);
+          if (a !== undefined && (r.o === ">=" ? a >= r.v : a <= r.v)) {
+            const mv = ckMv(ms, p);
+            if (r.h === "<" ? mv < r.hv : mv > r.hv) why = `${nm}: ${CKMSR[ms]} ${f1(mv)}% is ${r.h === "<" ? "below" : "above"} ${r.hv}%`;
+          }
+        }
+        if (!why) return;
         const ex = C[card].find((x) => x.p === p);
         if (ex) {
           ex.tk = ex.tk || [];
@@ -559,7 +701,7 @@ export const ckAll = (cfg, S, ctx) => {
       });
     });
   });
-  C.hike = ckHike(cfg, S, ctx.roleId, ctx.defaults);
+  C.hike = ckHike(cfg, S, ctx.roleId, ctx.defaults, guide);
   return C;
 };
 
@@ -645,15 +787,16 @@ export const ckCfOk = (cf, x, k) => {
   return true;
 };
 
-// Two rules cannot be the same, or share a name.
+// Two rules cannot be the same, share a name, or look at the same metric.
 export const ckRuleDup = (rules, c, ix) => {
   const nm = (c.n || "").trim().toLowerCase();
   for (let j = 0; j < rules.length; j += 1) {
     if (j === ix) continue;
     const o = rules[j];
-    if (o.f === c.f && o.o === c.o && +o.v === +c.v && o.h === c.h && +o.hv === +c.hv) {
+    if (c.t !== "r" && o.t !== "r" && o.f === c.f && o.o === c.o && +o.v === +c.v && o.h === c.h && +o.hv === +c.hv && (o.hk || "num") === (c.hk || "num")) {
       return `This rule already exists (rule ${j + 1}). The same combination cannot be set again.`;
     }
+    if (c.ms && o.ms === c.ms) return `A metric can have only one rule (${CKMSR[c.ms] || c.ms} already has rule ${j + 1}).`;
     if (nm && (o.n || "").trim().toLowerCase() === nm) return `Another rule already has the name "${c.n.trim()}".`;
   }
   return "";
