@@ -684,7 +684,6 @@ import { useBudget } from "@/lib/budget-store";
 //   const [loading, setLoading] = useState(true);
 
 //   const [statusActionLoading, setStatusActionLoading] = useState(false);
-  const [individualStatusUpdatingIds, setIndividualStatusUpdatingIds] = useState(() => new Set());
 
 //   const initialTab = new URLSearchParams(window.location.search).get("tab");
 //   const allowedTabs = new Set(
@@ -4079,6 +4078,7 @@ export function EmployeeMaster() {
   const [loading, setLoading] = useState(true);
 
   const [statusActionLoading, setStatusActionLoading] = useState(false);
+  const [individualStatusUpdatingIds, setIndividualStatusUpdatingIds] = useState(() => new Set());
 
   const initialTab = new URLSearchParams(window.location.search).get("tab");
   const allowedTabs = new Set(
