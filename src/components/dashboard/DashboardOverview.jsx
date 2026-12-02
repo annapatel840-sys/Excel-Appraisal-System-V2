@@ -3,9 +3,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useBudget } from "@/lib/budget-store";
 import { useScopedRows } from "./useScopedRows";
+import { ColumnFilter } from "@/components/appraisal/ColumnFilter";
 import {
   FilterStatus,
-  FilterTh,
   ResizableCols,
   filterTableCss,
   resizableTableStyle,
@@ -689,18 +689,77 @@ export function PeopleList({ list, onClose, canOpenSheet }) {
 
 const Cell = ({ col, row }) => col.cell(row);
 
+/* One header cell of the budget table: label + the Appraisal Sheet's column filter.
+   The menu opens UPWARD from the filter icon (see BUD_POPUP_CSS / the effect in the component)
+   and is drawn a little smaller, so the value list AND the OK / Cancel buttons are all visible. */
+function BudTh({ tf, col, rz, noFilter = false, className = "" }) {
+  const sortIndex = tf.sorts.findIndex((x) => x.key === col.key);
+  return (
+    <th className={(className + " ft-th").trim()}>
+      <div className="ft-head">
+        <span className="ft-label" title={col.label}>
+          {col.label}
+        </span>
+        {!noFilter && (
+          <ColumnFilter
+            boxed
+            allowGroup={false}
+            columnKey={col.key}
+            label={col.label}
+            kind={col.kind}
+            filter={tf.filters[col.key]}
+            options={tf.optionsFor(col)}
+            allValues={col.kind === "number" ? tf.valuesFor(col) : []}
+            onChange={(f) => tf.setFilter(col.key, f)}
+            sortDirection={sortIndex >= 0 ? tf.sorts[sortIndex].dir : null}
+            sortLevel={sortIndex + 1}
+            onSortAsc={() => tf.addSort(col.key, "asc")}
+            onSortDesc={() => tf.addSort(col.key, "desc")}
+          />
+        )}
+      </div>
+      {rz && !noFilter && (
+        <div
+          role="separator"
+          aria-label={`Resize ${col.label} column`}
+          title="Drag to resize column"
+          className="ft-rz"
+          onPointerDown={rz.startResize(col.key)}
+        />
+      )}
+    </th>
+  );
+}
+
+/* The filter menu opens in a portal (outside the table), so it is made smaller through a
+   class on <body> that is set only while a filter of THIS table is open. */
+const BUD_POPUP_CSS = `
+body.bud-cf-open [data-radix-popper-content-wrapper] > [role="dialog"]{width:240px}
+body.bud-cf-open [data-radix-popper-content-wrapper] [role="menuitem"]{padding-top:2px;padding-bottom:2px;font-size:11.5px}
+body.bud-cf-open [data-radix-popper-content-wrapper] [role="menuitem"] > span.absolute:first-child{top:1px}
+body.bud-cf-open [data-radix-popper-content-wrapper] hr{margin:2px 0}
+body.bud-cf-open [data-radix-popper-content-wrapper] [class*="my-[5px]"]{margin-top:3px;margin-bottom:3px;padding-top:1px;padding-bottom:1px}
+body.bud-cf-open [data-radix-popper-content-wrapper] div.overflow-auto{height:clamp(44px, calc(var(--radix-popover-content-available-height, 400px) - 215px), 120px) !important}
+body.bud-cf-open [data-radix-popper-content-wrapper] div.overflow-auto label{padding-top:0;padding-bottom:0;font-size:11.5px;line-height:19px}
+body.bud-cf-open [data-radix-popper-content-wrapper] [class*="justify-end"]{padding-top:5px;padding-bottom:3px}
+body.bud-cf-open [data-radix-popper-content-wrapper] [class*="justify-end"] button{padding-top:2px;padding-bottom:2px}
+
+body.bud-cf-up [data-radix-popper-content-wrapper]{transform:none !important;top:auto !important;bottom:var(--bud-cf-bottom, 0px) !important;left:var(--bud-cf-left, 8px) !important}
+body.bud-cf-up [data-radix-popper-content-wrapper] div.overflow-auto{height:clamp(44px, calc(var(--bud-cf-avail, 300px) - 190px), 120px) !important}
+`;
+
 /* Budget table: starting widths (px) of the resizable columns, in column order.
    The last column (People) has no fixed width: it takes the room that is left. */
 const BUD_W = {
-  name: 260,
-  n: 110,
-  al: 150,
-  hike: 130,
-  pb: 130,
-  rb: 130,
-  total: 150,
-  rem: 170,
-  people: 100,
+  bud_name: 260,
+  bud_n: 110,
+  bud_al: 150,
+  bud_hike: 130,
+  bud_pb: 130,
+  bud_rb: 130,
+  bud_total: 150,
+  bud_rem: 170,
+  bud_people: 100,
 };
 const BUD_KEYS = Object.keys(BUD_W);
 
@@ -973,20 +1032,67 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   }, [budRows]);
   const budCols = useMemo(
     () => [
-      { key: "name", label: CMM ? "Comp Manager" : `${L0.n} / Team`, kind: "text", get: (r) => r.k },
-      { key: "n", label: "Team Size", kind: "number", num: true, get: (r) => r.n },
-      { key: "al", label: "Budget Allocated", kind: "number", num: true, get: (r) => (r.hasAl ? r.al : "") },
-      { key: "hike", label: "Hike", kind: "number", num: true, get: (r) => r.pt.hike },
-      { key: "pb", label: "PB", kind: "number", num: true, get: (r) => r.pt.pb },
-      { key: "rb", label: "RB", kind: "number", num: true, get: (r) => r.pt.rb },
-      { key: "total", label: "Total Utilised", kind: "number", num: true, get: (r) => r.pt.total },
-      { key: "rem", label: "Remaining Budget", kind: "number", num: true, get: (r) => (r.hasAl ? r.rem : 0) },
+      { key: "bud_name", label: CMM ? "Comp Manager" : `${L0.n} / Team`, kind: "text", get: (r) => r.k },
+      { key: "bud_n", label: "Team Size", kind: "number", num: true, get: (r) => r.n },
+      { key: "bud_al", label: "Budget Allocated", kind: "number", num: true, get: (r) => (r.hasAl ? r.al : "") },
+      { key: "bud_hike", label: "Hike", kind: "number", num: true, get: (r) => r.pt.hike },
+      { key: "bud_pb", label: "PB", kind: "number", num: true, get: (r) => r.pt.pb },
+      { key: "bud_rb", label: "RB", kind: "number", num: true, get: (r) => r.pt.rb },
+      { key: "bud_total", label: "Total Utilised", kind: "number", num: true, get: (r) => r.pt.total },
+      { key: "bud_rem", label: "Remaining Budget", kind: "number", num: true, get: (r) => (r.hasAl ? r.rem : 0) },
     ],
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [CMM, L0?.n],
   );
   const budTf = useTableFilters(budTop, budCols);
   const budRz = useColumnResize(BUD_W);
+  useEffect(() => {
+    const body = document.body;
+    const MENU_H = 310; // height of the (smaller) filter menu
+    let raf = 0;
+    const clear = () => {
+      cancelAnimationFrame(raf);
+      body.classList.remove("bud-cf-open", "bud-cf-up");
+    };
+    // Keep the menu glued to the filter icon (it sits just above it) while the page scrolls.
+    const follow = (btn) => {
+      const t0 = performance.now();
+      const tick = () => {
+        if (!body.classList.contains("bud-cf-up") || !btn.isConnected) return;
+        if (
+          performance.now() - t0 > 500 &&
+          !document.querySelector("[data-radix-popper-content-wrapper]")
+        )
+          return;
+        const r = btn.getBoundingClientRect();
+        const left = Math.max(8, Math.min(r.left, window.innerWidth - 240 - 8));
+        body.style.setProperty("--bud-cf-bottom", `${window.innerHeight - r.top + 4}px`);
+        body.style.setProperty("--bud-cf-left", `${left}px`);
+        body.style.setProperty("--bud-cf-avail", `${r.top - 8}px`);
+        raf = requestAnimationFrame(tick);
+      };
+      tick();
+    };
+    const down = (e) => {
+      const t = e.target;
+      if (!(t instanceof Element)) return;
+      const btn = t.closest(".bud-ft [data-colfilter]");
+      if (btn) {
+        cancelAnimationFrame(raf);
+        body.classList.add("bud-cf-open");
+        // Open upward when there is room above the icon; otherwise use the normal placement.
+        if (btn.getBoundingClientRect().top >= MENU_H) {
+          body.classList.add("bud-cf-up");
+          follow(btn);
+        } else body.classList.remove("bud-cf-up");
+      } else if (!t.closest("[data-radix-popper-content-wrapper]")) clear();
+    };
+    document.addEventListener("pointerdown", down, true);
+    return () => {
+      document.removeEventListener("pointerdown", down, true);
+      clear();
+    };
+  }, []);
 
   /* ---- ratings ---- */
   const ratingCounts = [1, 2, 3, 4, 5].map(
@@ -1428,7 +1534,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
       }
       budgetBody = (
         <div className="bud-ft">
-          <style>{filterTableCss(".bud-ft", "table") +
+          <style>{BUD_POPUP_CSS + filterTableCss(".bud-ft", "table") +
             ".bud-ft .tw table th.ft-th{position:sticky;top:0;z-index:2}" +
             ".bud-ft .tw{overflow-x:auto}" +
             ".bud-ft .tw table td{overflow:hidden}" +
@@ -1442,7 +1548,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
               <thead>
                 <tr>
                   {budCols.map((c) => (
-                    <FilterTh
+                    <BudTh
                       key={c.key}
                       tf={budTf}
                       rz={budRz}
@@ -1450,7 +1556,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                       className={c.num ? "n" : ""}
                     />
                   ))}
-                  <FilterTh tf={budTf} noFilter col={{ key: "people", label: "People" }} className="n" />
+                  <BudTh tf={budTf} noFilter col={{ key: "bud_people", label: "People" }} className="n" />
                 </tr>
               </thead>
               <tbody>

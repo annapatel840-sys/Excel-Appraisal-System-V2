@@ -3283,21 +3283,20 @@ export default function DelegationScreen({
           }))
           .filter((person) => person.id);
         setGlobalTechEdOptions(options);
-        setGlobalEmployeeOptions(
-          (Array.isArray(employees) ? employees : [])
-            .map((person) => ({
-              id: String(person.empId || "").trim(),
-              name: String(person.name || "").trim(),
-            }))
-            .filter((person) => person.id),
-        );
-        return options;
+        const employeeOptions = (Array.isArray(employees) ? employees : [])
+          .map((person) => ({
+            id: String(person.empId || "").trim(),
+            name: String(person.name || "").trim(),
+          }))
+          .filter((person) => person.id);
+        setGlobalEmployeeOptions(employeeOptions);
+        return { techEd: options, employees: employeeOptions };
       })
       .catch((error) => {
         globalTechEdOptionsRequest.current = null;
         console.error("Failed to load all Tech-Ed delegation options:", error);
         say(error?.message || "Unable to load Tech-Ed options.", true);
-        return [];
+        return { techEd: [], employees: [] };
       });
     return globalTechEdOptionsRequest.current;
   }, []);
@@ -4111,7 +4110,7 @@ export default function DelegationScreen({
     if (!directAssignment("comp")) await loadRequests().catch(() => {});
   };
 
-  const applyDefaultComp = (sourceKey) => {
+  const applyDefaultComp = async (sourceKey) => {
     const source = DEFAULT_COMP_SOURCES.find((o) => o.key === sourceKey);
     if (!source) return;
     saveDefaultComp(sourceKey);
@@ -4120,9 +4119,19 @@ export default function DelegationScreen({
         `Default Comp. Manager set to ${source.label}. It is applied when the delegation data is generated.`,
       );
     }
+    // Load the complete Employee_Master assignee list before resolving a
+    // name-only Reporting Manager. The options are otherwise loaded lazily
+    // only when Bulk Assign is opened, which left this resolver with names only.
+    const assigneeOptions = await loadGlobalTechEdOptions();
+    const allPeople = [
+      ...resolverRows,
+      ...(assigneeOptions?.employees || []),
+      ...(assigneeOptions?.techEd || []),
+    ];
+    const resolveDefault = makeResolver(allPeople);
     // Selected employees if any are ticked, otherwise every employee.
     const base = selIds.length ? scoped.filter((r) => sel[r.id]) : scoped;
-    const targets = defaultTargets(base, sourceKey, resolveName);
+    const targets = defaultTargets(base, sourceKey, resolveDefault);
     if (!targets.length) {
       return say(
         `Default Comp. Manager set to ${source.label}. No employees to change (empty or already the Comp. Manager).`,
@@ -5131,7 +5140,10 @@ export default function DelegationScreen({
                     {COLS.map((c) => (
                       <th
                         key={c.key}
-                        className={fzLeft(c.key) !== undefined ? "fz" : ""}
+                        className={
+                          (fzLeft(c.key) !== undefined ? "fz" : "") +
+                          (c.edit ? " ed" : "")
+                        }
                         style={
                           fzLeft(c.key) !== undefined
                             ? { left: fzLeft(c.key) }
@@ -5200,7 +5212,7 @@ export default function DelegationScreen({
                             );
                             const cur = resolveName(r[f]);
                             return (
-                              <td key={f}>
+                              <td key={f} className="ed">
                                 <PersonCombobox
                                   className={
                                     "in" + (prev && cur !== prev ? " c" : "")
@@ -6127,6 +6139,11 @@ const CSS = `
 .dg .dg-grid tbody tr:nth-child(odd) td{background:#fbfcfe}
 .dg .dg-grid tbody tr:nth-child(even) td{background:#f2f5f9}
 .dg .dg-grid tbody tr.sel td{background:#dcebff}
+/* Editable columns (Comp. Manager / Appraiser Tech-ED): same green family as the input columns on the Appraisal Sheet */
+.dg .dg-grid th.ed{background:#b9e1cb}
+.dg .dg-grid tbody tr:nth-child(odd) td.ed{background:#e1f4e9}
+.dg .dg-grid tbody tr:nth-child(even) td.ed{background:#cfebda}
+.dg .dg-grid tbody tr.sel td.ed{background:#e1f4e9;box-shadow:inset 0 0 0 1px #15803d}
 .dg .in{border:1px solid #b9dcc4;background:#eff8f1;border-radius:5px;padding:4px 6px;width:100%;color:#1f2a37}
 .dg .in.c{border-color:#e0914f;background:#fff4ea}
 .dg .in:disabled{background:#f3f5f8;border-color:#dfe4ea;color:#4b5563}

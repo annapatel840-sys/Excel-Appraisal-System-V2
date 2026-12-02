@@ -288,3 +288,28 @@
 .pfx .rp{top:var(--pfx-rp-top,116px);height:calc(100vh - var(--pfx-rp-top,116px) - 20px)}
 .pfx [hidden]{display:none!important}
 .pfx .rp[hidden]{display:none!important}
+
+/* ---- v2 fixes: Inter everywhere, real dropdowns, chart header, compare colours, resizable columns ---- */
+.pfx,.pfx *{font-family:var(--font)}
+.pfx select{appearance:none;-webkit-appearance:none;-moz-appearance:none;border:1px solid #D5DBE2;border-radius:8px;padding:6px 28px 6px 10px!important;background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%235B6B7F' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;color:#102A43;font-size:12.5px;font-weight:600;line-height:1.3;cursor:pointer;max-width:100%}
+.pfx select:hover{border-color:#27548A}
+.pfx select:focus{outline:2px solid #BFD3EE;outline-offset:1px}
+.pfx .ckl{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:#475569}
+.pfx .ckchart .btn{font-size:12.5px}
+/* compare columns: one colour per metric, header darker, rows keep their banding */
+.pfx .ag th.z0{background:#CFE8E3!important}.pfx .ag th.z1{background:#D3E1F4!important}.pfx .ag th.z2{background:#FADFB0!important}.pfx .ag th.z3{background:#E1D9F2!important}
+.pfx .ag tbody tr:nth-child(odd) td.z0{background:#E6F3F0!important}.pfx .ag tbody tr:nth-child(even) td.z0{background:#D9ECE7!important}
+.pfx .ag tbody tr:nth-child(odd) td.z1{background:#E7EEF9!important}.pfx .ag tbody tr:nth-child(even) td.z1{background:#DAE4F3!important}
+.pfx .ag tbody tr:nth-child(odd) td.z2{background:#FDF1DC!important}.pfx .ag tbody tr:nth-child(even) td.z2{background:#F8E6C6!important}
+.pfx .ag tbody tr:nth-child(odd) td.z3{background:#EFEBF8!important}.pfx .ag tbody tr:nth-child(even) td.z3{background:#E3DDF1!important}
+/* first column stays put and follows the row banding */
+.pfx .ag.ckfz th:first-child{z-index:4;background:#DFE8F3!important}
+.pfx .ag.ckfz tbody tr:nth-child(odd) td:first-child{background:#F4F7FB!important}
+.pfx .ag.ckfz tbody tr:nth-child(even) td:first-child{background:#DDE5EF!important}
+.pfx .ag.ckfz td:first-child,.pfx .ag.ckfz th:first-child{border-right:2px solid #B9C7DA!important}
+.pfx .ag.ckfz thead th{position:sticky;top:0}
+.pfx .ag th{position:sticky;position:-webkit-sticky;overflow:visible}
+.pfx .ag th.cresing{user-select:none}
+.pfx .cres{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:5;user-select:none}
+.pfx .cres::after{content:"";position:absolute;top:22%;bottom:22%;left:3px;width:1px;background:#9fb4ce}
+.pfx .cres:hover::after,.pfx th.cresing .cres::after{background:#27548A;width:2px;left:2px}
