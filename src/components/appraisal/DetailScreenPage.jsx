@@ -2299,7 +2299,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                       .slice(0, lastAt)
                       .filter(isExceptionRecord)
                       .reverse();
-                    const excVal = (v) => (Number(v) ? fmt(v) : "—");
+                    const excVal = (v) => fmt(v); // preserve numeric zero as 0, not a missing-value dash
                     const excEach = (render) =>
                       excRecs.map((rec, i) => (
                         <Fragment key={`${rec.cycleName}-${i}`}>
