@@ -8016,6 +8016,19 @@ export function createBulkOps(root, cfg) {
     if (pct) return v.toFixed(axis ? 1 : 1) + "%";
     return formatMoney(Math.round(v));
   }
+  function hcCmpF(k) {
+    if (!S.ly) return null;
+    if (k === "hikePct")
+      return function (e) {
+        var v = cmpAmt(e, 1);
+        return v == null || !e.basePay ? null : (v / e.basePay) * 100;
+      };
+    if (k === "hikeAmt")
+      return function (e) {
+        return cmpAmt(e, 1);
+      };
+    return null;
+  }
   function heroHtml(vr, p) {
     var opts = groupOpts();
     if (
@@ -8027,15 +8040,20 @@ export function createBulkOps(root, cfg) {
     var M = HMEAS[HS.meas] || HMEAS.hikePct;
     if (!HMEAS[HS.meas]) HS.meas = "hikePct";
     if (HS.stat === "sum" && M.pct) HS.stat = "avg";
-    var g = {};
+    var g = {},
+      CF = hcCmpF(HS.meas);
     vr.forEach(function (e) {
       var k = groupKey(e, GB),
         r = p.res[e.empId],
         a = r && r.st === "chg" ? r.after : null,
-        o = (g[k] = g[k] || { n: 0, b: [], a: [] });
+        o = (g[k] = g[k] || { n: 0, b: [], a: [], l: [] });
       o.n++;
       o.b.push(M.f(e, null));
       o.a.push(M.f(e, a));
+      if (CF) {
+        var lv = CF(e);
+        if (lv != null) o.l.push(lv);
+      }
     });
     var keys;
     if (GB === "rating") keys = ["5", "4", "3", "2", "1", "No Rating"];
@@ -8050,13 +8068,20 @@ export function createBulkOps(root, cfg) {
         });
     }
     var rows = keys.map(function (k) {
-      var o = g[k] || { n: 0, b: [], a: [] };
-      return { k: k, n: o.n, b: hStat(o.b, HS.stat), a: hStat(o.a, HS.stat) };
+      var o = g[k] || { n: 0, b: [], a: [], l: [] };
+      return {
+        k: k,
+        n: o.n,
+        b: hStat(o.b, HS.stat),
+        a: hStat(o.a, HS.stat),
+        l: CF ? hStat(o.l, HS.stat) : null,
+      };
     });
     var mx = 0;
     rows.forEach(function (r) {
       if (r.b != null) mx = Math.max(mx, r.b);
       if (r.a != null) mx = Math.max(mx, r.a);
+      if (r.l != null) mx = Math.max(mx, r.l);
     });
     if (mx <= 0) mx = 1;
     var st = niceStep((mx * 1.08) / 4),
@@ -8070,7 +8095,7 @@ export function createBulkOps(root, cfg) {
       iw = W - L0 - R0,
       ih = H - T0 - B0,
       gw = iw / rows.length,
-      bw = Math.min(9, gw / 4.5),
+      bw = Math.min(CF ? 7 : 9, gw / (CF ? 6 : 4.5)),
       gap = 2;
     var s =
       '<svg viewBox="0 0 ' +
@@ -8121,6 +8146,10 @@ export function createBulkOps(root, cfg) {
       var cx = L0 + gw * i + gw / 2,
         hb = r.b == null ? 0 : (ih * r.b) / top,
         ha = r.a == null ? 0 : (ih * r.a) / top,
+        hl = r.l == null ? 0 : (ih * r.l) / top,
+        x0 = CF ? cx - bw * 1.5 - gap : cx - bw - gap / 2,
+        x1 = CF ? cx - bw / 2 : cx + gap / 2,
+        x2 = cx + bw / 2 + gap,
         d = r.a != null && r.b != null ? r.a - r.b : null;
       var tip =
         "<b>" +
@@ -8134,6 +8163,7 @@ export function createBulkOps(root, cfg) {
             " → After <b>" +
             hFmt(r.a, M.pct) +
             "</b>" +
+            (CF ? " · " + cmpLbl() + " " + hFmt(r.l, M.pct) : "") +
             (d == null
               ? ""
               : ' <span class="' +
@@ -8160,7 +8190,7 @@ export function createBulkOps(root, cfg) {
       if (r.b != null)
         s +=
           '<rect x="' +
-          (cx - bw - gap / 2) +
+          x0 +
           '" y="' +
           (T0 + ih - hb) +
           '" width="' +
@@ -8171,7 +8201,7 @@ export function createBulkOps(root, cfg) {
       if (r.a != null) {
         s +=
           '<rect x="' +
-          (cx + gap / 2) +
+          x1 +
           '" y="' +
           (T0 + ih - ha) +
           '" width="' +
@@ -8182,13 +8212,24 @@ export function createBulkOps(root, cfg) {
         if (gw > 44)
           s +=
             '<text x="' +
-            (cx + gap / 2 + bw / 2) +
+            (x1 + bw / 2) +
             '" y="' +
             (T0 + ih - ha - 4) +
             '" font-size="9" font-weight="700" text-anchor="middle" fill="#102A43">' +
             hFmt(r.a, M.pct) +
             "</text>";
       }
+      if (CF && r.l != null)
+        s +=
+          '<rect x="' +
+          x2 +
+          '" y="' +
+          (T0 + ih - hl) +
+          '" width="' +
+          bw +
+          '" height="' +
+          hl +
+          '" rx="1.5" fill="#C4C9D1"/>';
       s +=
         '<text x="' +
         cx +
@@ -8253,7 +8294,14 @@ export function createBulkOps(root, cfg) {
       ) +
       cmpSelHtml("cmpSelSum") +
       "</div>" +
-      '<div class="hlg"><span><i style="background:#9DBDEB"></i>Now</span><span><i style="background:#27548A"></i>After This Change</span></div>' +
+      '<div class="hlg"><span><i style="background:#9DBDEB"></i>Now</span><span><i style="background:#27548A"></i>After This Change</span>' +
+      (CF
+        ? '<span><i style="background:#C4C9D1"></i>' + esc(cmpLbl()) + "</span>"
+        : "") +
+      "</div>" +
+      (S.ly && !CF
+        ? '<div class="wm">Compare to works for Hike % and Hike Amount.</div>'
+        : "") +
       '<div class="hscroll">' +
       s +
       "</div></div>"
