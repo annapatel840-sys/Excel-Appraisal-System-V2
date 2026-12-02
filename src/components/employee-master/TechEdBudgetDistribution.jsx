@@ -2251,22 +2251,29 @@ export function TechEdBudgetDistribution() {
                 </div>
               )}
               <div>
+                <div className="f-label">Buffer</div>
+                <div className="v">
+                  {budgetCardHasAllocation
+                    ? lakh(Math.max(0, budgetCardUpdated - allotted))
+                    : "—"}
+                </div>
+                <div className="d mut">Not passed down</div>
+              </div>
+              <div>
                 <div className="f-label">Utilised</div>
                 <div className={"v" + (over ? " over" : "")}>
                   {lakh(used)} ({usedPct.toFixed(0)}%)
                 </div>
-              </div>
-              <div>
-                <div className="f-label">{over ? "Over Budget" : "Buffer"}</div>
-                <div className={"v" + (over ? " over" : "")}>
-                  {budgetCardHasAllocation
-                    ? lakh(Math.abs(budgetCardUpdated - used))
-                    : "—"}
-                </div>
-                <div className="d mut">
-                  {over
-                    ? "Utilised − updated budget"
-                    : "Updated budget − utilised"}
+                <div className="d">
+                  {over ? (
+                    <span className="over">
+                      Over Budget {lakh(used - budgetCardUpdated)}
+                    </span>
+                  ) : (
+                    <span className="mut">
+                      Remaining {lakh(budgetCardUpdated - used)}
+                    </span>
+                  )}
                 </div>
               </div>
             </div>
