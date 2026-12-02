@@ -794,7 +794,7 @@ app.post(
         const rawField = String(meta.field || "")
           .trim()
           .toLowerCase()
-          .replace(/[\\s-]+/g, "_");
+          .replace(/[\s-]+/g, "_");
         const field = ["comp", "comp_manager", "compmanager"].includes(rawField)
           ? "comp"
           : [
