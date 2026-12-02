@@ -2772,18 +2772,54 @@ async function enrichPreviousAppraisalValues(
         assignmentMaster?.id,
     ).toLowerCase();
     // The first saved row (in table order) matching either identifier.
+    const eligibilitySnapshot = [
+      masterRowId && eligibilityByMasterId.get(masterRowId),
+      empKey && eligibilityByEmployeeId.get(String(empKey).toLowerCase()),
+    ].filter(Boolean)[0] || null;
+    const eligibilitySourceRow = cycleEligibilityRows.find((record) => {
+      const recordMasterId = historyReference(
+        record?.employee_master_id ?? record?.employee_master_row_id,
+      ).toLowerCase();
+      const recordEmpId = String(
+        record?.emp_id ?? record?.employee_id ?? "",
+      ).trim().toLowerCase();
+      return (
+        (masterRowId && recordMasterId === masterRowId) ||
+        (empKey && recordEmpId === String(empKey).toLowerCase())
+      );
+    });
+    const eligibilityChangedAt = String(
+      eligibilitySourceRow?.eligibility_updated_at ||
+        eligibilitySourceRow?.updated_at ||
+        eligibilitySourceRow?.evaluated_at ||
+        "",
+    ).trim();
     const savedDelegation = [
       currentDelegationByEmployee.get(masterRowId),
       currentDelegationByEmployee.get(String(empKey || "").toLowerCase()),
     ]
       .filter(Boolean)
-      // An inactive snapshot must not reappear when Employee_Master is
-      // reactivated. Generate Delegation creates a fresh Active snapshot.
-      .filter(
-        (entry) =>
-          String(entry.record?.status || "Active").trim().toLowerCase() ===
-          "active",
-      )
+      // Eligibility changes are staged until Generate Delegation. A saved
+      // delegation snapshot older than the latest Eligibility_List edit is
+      // not considered generated for the new eligibility state. The explicit
+      // fill action rewrites updated_at and makes the row visible again.
+      .filter((entry) => {
+        if (
+          String(entry.record?.status || "Active").trim().toLowerCase() !==
+          "active"
+        ) return false;
+        const delegationUpdatedAt = String(
+          entry.record?.updated_at ||
+            entry.record?.MODIFIEDTIME ||
+            entry.record?.CREATEDTIME ||
+            "",
+        ).trim();
+        return !(
+          eligibilityChangedAt &&
+          delegationUpdatedAt &&
+          delegationUpdatedAt < eligibilityChangedAt
+        );
+      })
       .sort((a, b) => a.index - b.index)[0]?.record;
     // Uploaded Previous Delegation first, then the snapshot saved on this
     // cycle's Delegation row, then the prior cycle's sheet / payroll.
@@ -4461,9 +4497,10 @@ async function getEmployees(req, res) {
           eligibleRecords.push({ masterId: masterId, empId: empId });
       });
 
-      // The active Appraisal Sheet is strictly driven by Eligibility_List.
-      // Do not keep legacy sheet rows when the employee has no eligibility
-      // record, is Not Eligible, or is no longer Active in Employee_Master.
+      // Appraisal_Sheet is a generated snapshot. Editing Eligibility_List
+      // must not change the visible sheet until the explicit Generate
+      // Appraisal Sheet action reconciles the snapshot. Employee Master
+      // Inactive status remains an immediate operational safety filter.
       const masterRowsForEligibility = employeeMasterRows;
       const masterByRowIdForEligibility = new Map(
         masterRowsForEligibility.map((master) => [
@@ -4503,15 +4540,9 @@ async function getEmployees(req, res) {
           const empId = String(row?.emp_id ?? row?.employee_id ?? "")
             .trim()
             .toLowerCase();
-          const decision =
-            (masterId && eligibilityByMasterId.get(masterId)) ||
-            (empId && eligibilityByEmployeeId.get(empId));
-          // An existing Appraisal_Sheet row is already generated cycle data.
-          // Do not hide it merely because Eligibility_List was cleared, not
-          // regenerated, or has no matching row after a location switch.
-          // An explicit Not Eligible decision still excludes the employee.
-          if (decision && !decision.eligible) return false;
-
+          // Do not consult the live Eligibility_List decision here. Its
+          // changes become effective on Appraisal_Sheet only after Generate
+          // Appraisal Sheet. The generated row's own status is the snapshot.
           const master =
             (masterId && masterByRowIdForEligibility.get(masterId)) ||
             (empId && masterByEmpIdForEligibility.get(empId));
@@ -4547,10 +4578,7 @@ async function getEmployees(req, res) {
           return {
             ...row,
             eligible_status:
-              decision?.status ||
-              row.eligible_status ||
-              row.eligibility_status ||
-              "Eligible",
+              row.eligible_status || row.eligibility_status || "Eligible",
           };
         });
 
