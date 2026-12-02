@@ -43,7 +43,8 @@ for(var i=0;i<640;i++){
  p.te=+p.cm.slice(-1)<=3?"Tech Ed 1":"Tech Ed 2";p.ap="Appraiser "+(1+Math.floor(rnd3()*4));p.risk=rnd3()<0.08;p.cc="Client "+"ABCDE".charAt(Math.floor(rnd3()*5));p.clm="Client Manager "+(1+Math.floor(rnd3()*5));
  p.prev.forEach(function(q,k){q.tot=Math.max(0,p.tot-(k+1));q.wex=Math.max(0,p.wex-(k+1));q.iv=Math.floor(rnd3()*13);q.rb=Math.round(rnd3()*50)/10;});
  P.push(p);}
-function scope(role){if(role==="HR")return P;if(role==="Tech ED")return P.filter(function(p){return +p.cm.slice(-1)<=3;});return P.filter(function(p){return p.cm==="Comp Manager 1";});}
+if(opts&&opts.people){P.length=0;opts.people.forEach(function(q){P.push(q);});}
+function scope(role){if(opts&&opts.people)return P;if(role==="HR")return P;if(role==="Tech ED")return P.filter(function(p){return +p.cm.slice(-1)<=3;});return P.filter(function(p){return p.cm==="Comp Manager 1";});}
 function at(p,k){return p.prev[k]?Object.assign({},p,p.prev[k]):null;}
 function prevRows(S,k){return S.map(function(p){return at(p,k);}).filter(Boolean);}
 function inr(n){return Math.round(n).toLocaleString("en-IN");}
