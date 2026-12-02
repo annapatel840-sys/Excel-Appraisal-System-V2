@@ -4,7 +4,6 @@ import { useBudget } from "@/lib/budget-store";
 import { useTeamChanges } from "@/lib/team-changes-api";
 import {
   buildChangeLog,
-  dateText,
   subtreeOf,
   TYPE_LABEL,
 } from "@/lib/budget-engine";
@@ -52,7 +51,7 @@ const TC_W = {
 const TC_COLS = [
   {
     key: "date",
-    label: "Date",
+    label: "Date & Time",
     kind: "text",
     get: (c) => formatTeamChangeDate(c.at || c.date),
     sort: (c) => c.at || c.date,
@@ -99,6 +98,8 @@ export function TeamChangesPage() {
   const [type, setType] = useState("all");
   const [manager, setManager] = useState("all");
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [pageSize, setPageSize] = useState(10);
 
   const safeEligibilityEvents = Array.isArray(eligibilityEvents)
     ? eligibilityEvents
@@ -147,6 +148,11 @@ export function TeamChangesPage() {
 
   const tf = useTableFilters(list, TC_COLS);
   const rz = useColumnResize(TC_W);
+  const totalPages = Math.max(1, Math.ceil(tf.rows.length / pageSize));
+  const currentPage = Math.min(page, totalPages);
+  const pageRows = tf.rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+  const firstRow = tf.rows.length ? (currentPage - 1) * pageSize + 1 : 0;
+  const lastRow = Math.min(currentPage * pageSize, tf.rows.length);
 
   return (
     <div className="em-tab-content tc-root">
@@ -173,7 +179,7 @@ export function TeamChangesPage() {
             <button
               key={t}
               type="button"
-              onClick={() => setType(t)}
+              onClick={() => { setType(t); setPage(1); }}
               aria-pressed={type === t}
               className={`rounded-full border px-3 py-1 text-xs ${
                 type === t
@@ -191,7 +197,7 @@ export function TeamChangesPage() {
             Search
             <input
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
               placeholder="Name or employee ID"
               className="h-8 rounded border border-[#cbd3df] px-2 text-sm outline-none focus:border-[#2563eb]"
             />
@@ -202,7 +208,7 @@ export function TeamChangesPage() {
               Manager
               <select
                 value={manager}
-                onChange={(e) => setManager(e.target.value)}
+                onChange={(e) => { setManager(e.target.value); setPage(1); }}
                 className="h-8 rounded border border-[#cbd3df] px-2 text-sm"
               >
                 <option value="all">All managers</option>
@@ -223,7 +229,7 @@ export function TeamChangesPage() {
         <div className="w-full min-w-0 overflow-x-auto">
           <table
             className="border-collapse border border-[#cbd5e1] text-[12.5px]"
-            style={resizableTableStyle(rz, TC_KEYS)}
+            style={{ ...resizableTableStyle(rz, TC_KEYS), width: "max-content" }}
           >
             <ResizableCols rz={rz} keys={TC_KEYS} />
             <thead>
@@ -254,10 +260,10 @@ export function TeamChangesPage() {
                   </td>
                 </tr>
               )}
-              {tf.rows.map((c, i) => (
+              {pageRows.map((c, i) => (
                 <tr key={i}>
                   <td className="border border-[#d7dce3] px-2.5 py-2">
-                    {dateText(c.date)}
+                    {formatTeamChangeDate(c.at || c.date)}
                   </td>
                   <td className="border border-[#d7dce3] px-2.5 py-2 font-bold">
                     {c.name}
@@ -285,6 +291,22 @@ export function TeamChangesPage() {
               ))}
             </tbody>
           </table>
+        </div>
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#cbd5e1] bg-white px-4 py-3 text-xs text-slate-600">
+          <div className="flex items-center gap-2">
+            <span>Rows per page</span>
+            <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} className="h-8 rounded border border-[#cbd5e1] px-2">
+              {[10, 25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
+            </select>
+            <span>{firstRow}–{lastRow} of {tf.rows.length}</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button type="button" disabled={currentPage <= 1} onClick={() => setPage(1)} className="rounded border px-2.5 py-1.5 disabled:opacity-40">First</button>
+            <button type="button" disabled={currentPage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded border px-2.5 py-1.5 disabled:opacity-40">Previous</button>
+            <span>Page {currentPage} of {totalPages}</span>
+            <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="rounded border px-2.5 py-1.5 disabled:opacity-40">Next</button>
+            <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage(totalPages)} className="rounded border px-2.5 py-1.5 disabled:opacity-40">Last</button>
+          </div>
         </div>
       </div>
     </div>
