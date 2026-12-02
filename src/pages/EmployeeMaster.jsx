@@ -1850,7 +1850,7 @@ import { useBudget } from "@/lib/budget-store";
 //      INDIVIDUAL ACTIVE / INACTIVE
 //      ============================================================ */
 
-//   const toggleEmployeeStatus = async (employee) => {
+  const toggleEmployeeStatus = async (employee) => {
     if (!canEditEmployees || !employee?.empId) {
       return;
     }
