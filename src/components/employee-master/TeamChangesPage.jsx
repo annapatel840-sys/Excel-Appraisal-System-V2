@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
 import { useBudget } from "@/lib/budget-store";
 import { useTeamChanges } from "@/lib/team-changes-api";
@@ -132,13 +132,17 @@ export function TeamChangesPage() {
   });
 
   const q = search.trim().toLowerCase();
-  const list = scoped.filter(
-    (c) =>
-      (type === "all" || c.type === type) &&
-      (manager === "all" || c.manager === manager) &&
-      (!q ||
-        c.name.toLowerCase().includes(q) ||
-        c.empId.toLowerCase().includes(q)),
+  const list = useMemo(
+    () =>
+      scoped.filter(
+        (c) =>
+          (type === "all" || c.type === type) &&
+          (manager === "all" || c.manager === manager) &&
+          (!q ||
+            String(c.name || "").toLowerCase().includes(q) ||
+            String(c.empId || "").toLowerCase().includes(q)),
+      ),
+    [scoped, type, manager, q],
   );
 
   const counts = { all: scoped.length };
@@ -148,11 +152,19 @@ export function TeamChangesPage() {
 
   const tf = useTableFilters(list, TC_COLS);
   const rz = useColumnResize(TC_W);
+
+  // Always return to page 1 when the selected filters/search change the result
+  // set. Keep the page slice tied to the filtered rows and the clamped page.
+  useEffect(() => {
+    setPage(1);
+  }, [type, manager, q, pageSize, tf.rows.length]);
+
   const totalPages = Math.max(1, Math.ceil(tf.rows.length / pageSize));
-  const currentPage = Math.min(page, totalPages);
-  const pageRows = tf.rows.slice((currentPage - 1) * pageSize, currentPage * pageSize);
-  const firstRow = tf.rows.length ? (currentPage - 1) * pageSize + 1 : 0;
-  const lastRow = Math.min(currentPage * pageSize, tf.rows.length);
+  const currentPage = Math.max(1, Math.min(page, totalPages));
+  const startIndex = (currentPage - 1) * pageSize;
+  const pageRows = tf.rows.slice(startIndex, startIndex + pageSize);
+  const firstRow = tf.rows.length ? startIndex + 1 : 0;
+  const lastRow = Math.min(startIndex + pageRows.length, tf.rows.length);
 
   return (
     <div className="em-tab-content tc-root">
@@ -310,9 +322,9 @@ export function TeamChangesPage() {
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end">
             <button type="button" disabled={currentPage <= 1} onClick={() => setPage(1)} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">First</button>
-            <button type="button" disabled={currentPage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+            <button type="button" disabled={currentPage <= 1} onClick={() => setPage(Math.max(1, currentPage - 1))} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
             <span className="whitespace-nowrap px-1">Page {currentPage} of {totalPages}</span>
-            <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+            <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage(Math.min(totalPages, currentPage + 1))} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
             <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage(totalPages)} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">Last</button>
           </div>
         </div>
