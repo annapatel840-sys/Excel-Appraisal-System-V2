@@ -79,13 +79,15 @@ const TABS = [
 ];
 // Hidden for now: the "Hike percentile" sub-tab. Set to true to bring it back.
 const SHOW_HIKE_PERCENTILE = false;
+// Hidden for now: the "Team changes" sub-tab. Set to true to bring it back.
+const SHOW_TEAM_CHANGES = false;
 const BUDGET_SUBS = [
   ["budget", "Budget"],
   ["team", "Team metrics"],
   ...(SHOW_HIKE_PERCENTILE ? [["pct", "Hike percentile"]] : []),
   ["nohike", "No hike"],
   ["pb", "PB paid vs target"],
-  ["changes", "Team changes"],
+  ...(SHOW_TEAM_CHANGES ? [["changes", "Team changes"]] : []),
 ];
 
 // Width limits. The maximum is not fixed: the page passes `maxWidth`, which is
