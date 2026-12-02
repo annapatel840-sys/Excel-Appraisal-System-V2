@@ -89,7 +89,6 @@ export function CatalystAuthGate({
           setState("signed-out");
           return;
         }
-        onSignedIn?.();
       } catch (error) {
         if (!mounted) return;
         if (isUnauthorizedError(error)) {
@@ -114,7 +113,10 @@ export function CatalystAuthGate({
         }
         const access = await response.json();
         if (!mounted) return;
-        primeAccessMe(accessUserIdentity(access, result));
+        // Share this exact access result with AccessProvider. Without the
+        // second argument the cache stays empty and the provider calls /me
+        // again immediately after login.
+        primeAccessMe(accessUserIdentity(access, result), access);
         if (access?.ok === false) {
           throw new Error(access.error || "You do not have access to the Compensation tool.");
         }
@@ -152,6 +154,14 @@ export function CatalystAuthGate({
         };
 
         applyHomeLocationOnSignIn(session.email || session.id, session.location);
+        // Start screen prefetch only after access resolution succeeds, so the
+        // login-critical /accessapi/me request is not competing with roster,
+        // history or feedback reads.
+        try {
+          onSignedIn?.();
+        } catch (_) {
+          /* a prefetch problem must never block sign-in */
+        }
         try {
           onSessionReady?.(session);
         } catch (_) {
