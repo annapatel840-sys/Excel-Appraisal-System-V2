@@ -4176,15 +4176,14 @@ async function calculateBudgetBases(
       }
     });
 
-    // Utilisation and Current Count retain their existing Active + Eligible
-    // rule; only the budget-base sum follows the unfiltered Appraisal Sheet.
+    // Use the exact per-employee utilisation amount already calculated from
+    // Appraisal_Sheet components above. This keeps Org, Tech-ED and Comp
+    // Manager roll-ups identical to Appraisal Sheet utilisation.
+    // Current Count and utilisation use the same Active + Eligible roster.
     cycleFilteredEmployees.forEach((employee) => {
       const techKey = ownerKey(employee.techEd);
       const compKey = ownerKey(employee.compManager);
-      const consumed =
-        n(employee.hike_amount) +
-        n(employee.allocated_pb_amount) +
-        n(employee.new_rb);
+      const consumed = n(employee.utilized_amount);
       orgUtilized += consumed;
       if (techKey) {
         const tech = techBases.get(techKey) || {
