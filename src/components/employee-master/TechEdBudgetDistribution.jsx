@@ -1824,11 +1824,9 @@ export function TechEdBudgetDistribution() {
     (num(liveTech?.percentage) > 0
       ? (num(liveTech?.calculated_budget) * 100) / num(liveTech?.percentage)
       : num(sharedBudgetTotals?.base));
-  // Team Size must use the same current generated Appraisal_Sheet roster
-  // as Budget Master and the backend allocation refresh. Do not apply a second
-  // Active/Eligible filter here; that made the Tech-Ed page disagree with the
-  // persisted Tech-Ed and Comp Manager counts.
-  const currentTeamCount = assignedTeam.length;
+  // Match the Appraisal Sheet's visible operational roster exactly:
+  // one current-cycle employee, Active in both master/sheet status, and Eligible.
+  const currentTeamCount = assignedTeam.filter(isActiveAndEligible).length;
 
   // Original Count is frontend-only: read the same cycle/Tech-Ed snapshot
   // saved by Budget Master. If an earlier bad browser snapshot equals today's
