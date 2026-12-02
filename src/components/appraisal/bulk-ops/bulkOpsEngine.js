@@ -1133,11 +1133,6 @@ export function createBulkOps(root, cfg) {
         '><option value="same"' +
         (r.method === "same" || txt ? " selected" : "") +
         ">Same Value for All</option>" +
-        (F.kind !== "txt" && isHrView()
-          ? '<option value="ted"' +
-            (ted ? " selected" : "") +
-            ">By Tech ED</option>"
-          : "") +
         (F.kind === "amt"
           ? '<option value="adj"' +
             (adj ? " selected" : "") +
@@ -5603,11 +5598,11 @@ export function createBulkOps(root, cfg) {
   } catch (x) {}
   var CMP_OPT = [
     ["off", "Off"],
-    ["ly", "Last Year"],
-    ["y2", "2 years ago"],
-    ["y3", "3 years ago"],
-    ["avg2", "Average of Last 2 Years"],
-    ["avg3", "Average of Last 3 Years"],
+    ["ly", "Last Cycle"],
+    ["y2", "2 Cycles Ago"],
+    ["y3", "3 Cycles Ago"],
+    ["avg2", "Average of Last 2 Cycles"],
+    ["avg3", "Average of Last 3 Cycles"],
   ];
   function cmpAmt(e, nl) {
     var a = e.hikeLY,
@@ -5635,12 +5630,12 @@ export function createBulkOps(root, cfg) {
   function cmpLbl() {
     return (
       {
-        ly: "Last Year",
-        y2: "2 years ago",
-        y3: "3 years ago",
-        avg2: "Avg of Last 2 Yrs",
-        avg3: "Avg of Last 3 Yrs",
-      }[S.cm] || "Last Year"
+        ly: "Last Cycle",
+        y2: "2 Cycles Ago",
+        y3: "3 Cycles Ago",
+        avg2: "Avg of Last 2 Cycles",
+        avg3: "Avg of Last 3 Cycles",
+      }[S.cm] || "Last Cycle"
     );
   }
   function cmpLow() {
@@ -5649,12 +5644,12 @@ export function createBulkOps(root, cfg) {
   function cmpShort() {
     return (
       {
-        ly: "last yr",
-        y2: "2 yrs ago",
-        y3: "3 yrs ago",
-        avg2: "avg 2 yrs",
-        avg3: "avg 3 yrs",
-      }[S.cm] || "last yr"
+        ly: "last cycle",
+        y2: "2 cycles ago",
+        y3: "3 cycles ago",
+        avg2: "avg 2 cycles",
+        avg3: "avg 3 cycles",
+      }[S.cm] || "last cycle"
     );
   }
   function cmpSelHtml(id) {
@@ -6559,10 +6554,10 @@ export function createBulkOps(root, cfg) {
   }
   function smYears(vr, p, K0) {
     var yrs = [
-        "3 years ago",
-        "2 years ago",
-        "Last Year",
-        "This Year (Proposed)",
+        "3 cycles ago",
+        "2 cycles ago",
+        "Last cycle",
+        "This cycle (proposed)",
       ],
       m = /([A-Za-z]{3})-(\d\d)/.exec(
         (ACTIVE_CYCLE && ACTIVE_CYCLE.name) || "",
@@ -6749,7 +6744,7 @@ export function createBulkOps(root, cfg) {
         .join("") +
       "</div>";
     return (
-      '<div class="sm-h">Average Hike % Over the Years</div><div class="wm" style="margin:0 0 4px">Dashed = this proposal. Demo history; the real figures come from the history table.</div>' +
+      '<div class="sm-h">Average Hike % Over the Cycles</div><div class="wm" style="margin:0 0 4px">Dashed = this proposal. Demo history; the real figures come from the history table.</div>' +
       lg +
       o
     );
@@ -6866,7 +6861,7 @@ export function createBulkOps(root, cfg) {
     if (LYK) h += smYears(vr, p, K0);
     else if (S.ly && K0 !== "hikeAmt")
       h +=
-        '<div class="wm">Last-year history is only in the demo for Hike.</div>';
+        '<div class="wm">Previous-cycle history is only in the demo for Hike.</div>';
     /* by Tech ED (HR / top management): budget, used after, skipped */
     var TT = tedTable(sc, p);
     if (TT.length > 1) {
@@ -6968,7 +6963,7 @@ export function createBulkOps(root, cfg) {
     {
       id: "rep",
       label: "Repeat Top Hike",
-      desc: "In the top group for hike % in each of the last years and again now.",
+      desc: "In the top group for hike % in each of the last cycles and again now.",
       sev: "info",
       pm: [
         { k: "top", l: "Top", u: "%", d: 25, step: 5 },
@@ -6978,7 +6973,7 @@ export function createBulkOps(root, cfg) {
     {
       id: "low",
       label: "Less than Before",
-      desc: "Hike % is lower than last year's, although the rating is the same or better.",
+      desc: "Hike % is lower than last cycle's, although the rating is the same or better.",
       sev: "warn",
       pm: [{ k: "pp", l: "Lower by More than", u: "pp", d: 1, step: 0.5 }],
     },
@@ -7214,7 +7209,7 @@ export function createBulkOps(root, cfg) {
             hp(e).toFixed(1) +
             "% vs " +
             l.toFixed(1) +
-            "% last year · rating " +
+            "% last cycle · rating " +
             e.ratingLY.toFixed(1) +
             " → " +
             e.rating.toFixed(1),
@@ -8370,7 +8365,7 @@ export function createBulkOps(root, cfg) {
     {
       id: "jump",
       label: "Jump Above the 3-Year Average",
-      desc: "Hike % is far above this person's own average of past years.",
+      desc: "Hike % is far above this person's own average of past cycles.",
       sev: "info",
       grp: "History",
       pm: [{ k: "pp", l: "Above Average by", u: "pp", d: 3, step: 0.5 }],
