@@ -2566,6 +2566,7 @@ const DEFAULT_COMP_SOURCES = [
   { key: "director", label: "Director" },
   { key: "rm", label: "Reporting Manager" },
   { key: "te", label: "Tech-ED" },
+  { key: "app", label: "Appraiser Tech-ED" },
 ];
 const testText = (raw, op, value) => {
   const v = String(value ?? "")
@@ -2645,6 +2646,39 @@ const normText = (v) =>
     .replace(/\s+/g, " ")
     .trim()
     .toLowerCase();
+/* Chains of single assignments (employee -> person). findLoops returns every
+   closed loop of two or more people (A -> B -> C -> A; two people pointing at
+   each other is a loop of 2). A self-assignment is not counted here.
+   wouldLoop tells whether pointing `id` at `target` would close a loop. */
+const findLoops = (map) => {
+  const loops = [];
+  const done = new Set();
+  for (const start of map.keys()) {
+    const path = [];
+    let x = start;
+    while (x && map.has(x) && !path.includes(x) && !done.has(x)) {
+      path.push(x);
+      x = map.get(x);
+    }
+    if (x && path.includes(x)) {
+      const loop = path.slice(path.indexOf(x));
+      if (loop.length > 1) loops.push(loop);
+    }
+    path.forEach((p) => done.add(p));
+  }
+  return loops;
+};
+const wouldLoop = (map, id, target) => {
+  const seen = new Set();
+  let x = target;
+  while (x && !seen.has(x)) {
+    if (x === id) return true;
+    seen.add(x);
+    x = map.get(x);
+  }
+  return false;
+};
+
 const makeResolver = (list) => {
   const byId = new Map();
   const nameCount = new Map();
@@ -3697,6 +3731,18 @@ export default function DelegationScreen({
       const empFull = resolveName(mutual[0].id);
       return `${nameOf(personFull)} cannot be the ${FIELDS.app} of ${nameOf(empFull)} because ${nameOf(empFull)} is already the ${FIELDS.app} of ${nameOf(personFull)}.`;
     }
+    // No circular chain (A > B > C > A): walk up from the chosen person
+    // through each employee's current (including unsaved) Appraiser Tech-ED.
+    const appOf = new Map();
+    rows.forEach((r) =>
+      appOf.set(normText(resolveName(r.id)), normText(resolveName(r.app))),
+    );
+    for (const t of targetRows) {
+      if (wouldLoop(appOf, normText(resolveName(t.id)), personKey)) {
+        const empFull = resolveName(t.id);
+        return `${nameOf(personFull)} cannot be the ${FIELDS.app} of ${nameOf(empFull)}: ${nameOf(empFull)} is already above ${nameOf(personFull)} in the ${FIELDS.app} chain (circular reference).`;
+      }
+    }
     return "";
   };
 
@@ -3746,15 +3792,15 @@ export default function DelegationScreen({
   //    Tech-ED of someone (B) whose team already has P as Comp. Manager.
   // The top of the chain (a person who is their own Appraiser Tech-ED) is
   // ignored. Works on current, including unsaved, values.
-  const hierarchyConflict = (targetRows, field, personValue) => {
+  const hierarchyCheck = (baseRows, resolve, targetRows, field, personValue) => {
     if (!personValue || !["comp", "app"].includes(field)) return "";
-    const key = (v) => normText(resolveName(v));
-    const personFull = resolveName(personValue);
+    const key = (v) => normText(resolve(v));
+    const personFull = resolve(personValue);
     const personKey = key(personValue);
     const appOf = new Map();
     const compOf = new Map();
     const teamOf = new Map(); // Appraiser Tech-ED key -> keys of people under them
-    rows.forEach((r) => {
+    baseRows.forEach((r) => {
       const id = key(r.id);
       const app = key(r.app);
       appOf.set(id, app);
@@ -3765,8 +3811,8 @@ export default function DelegationScreen({
       }
     });
     const labelOf = (k) => {
-      const r = rows.find((x) => key(x.id) === k);
-      return nameOf(r ? resolveName(r.id) : k);
+      const r = baseRows.find((x) => key(x.id) === k);
+      return nameOf(r ? resolve(r.id) : k);
     };
     const who = nameOf(personFull);
     if (field === "comp") {
@@ -3805,25 +3851,52 @@ export default function DelegationScreen({
     }
     return "";
   };
+  const hierarchyConflict = (targetRows, field, personValue) =>
+    hierarchyCheck(rows, resolveName, targetRows, field, personValue);
 
-  // Every row that breaks the hierarchy rule right now (current grid values,
-  // including unsaved ones): the Comp. Manager is the Appraiser Tech-ED of the
-  // employee's own Appraiser Tech-ED. Used to stop Generate Appraisal Sheet.
-  const hierarchyViolations = () => {
+  // Every problem in the grid right now (current values, including unsaved
+  // ones). Used to stop Generate Appraisal Sheet:
+  //  - nobody is their own Comp. Manager or Appraiser Tech-ED;
+  //  - no loops (A > B > C > A, or two people pointing at each other) in the
+  //    Comp. Manager chain or the Appraiser Tech-ED chain;
+  //  - the Comp. Manager is not the Appraiser Tech-ED of the employee's own
+  //    Appraiser Tech-ED.
+  const delegationProblems = () => {
     const key = (v) => normText(resolveName(v));
     const appOf = new Map();
-    rows.forEach((r) => appOf.set(key(r.id), key(r.app)));
+    const compOf = new Map();
+    const label = new Map();
+    rows.forEach((r) => {
+      appOf.set(key(r.id), key(r.app));
+      compOf.set(key(r.id), key(r.comp));
+      label.set(key(r.id), resolveName(r.id));
+    });
+    const lab = (k) => label.get(k) || k;
     const out = [];
     rows.forEach((r) => {
-      const b = key(r.app);
+      const id = key(r.id);
+      const b = appOf.get(id);
+      const c = compOf.get(id);
       const a = appOf.get(b);
-      const c = key(r.comp);
+      if (b && b === id)
+        out.push(`${lab(id)}: cannot be their own ${FIELDS.app}`);
+      if (c && c === id) out.push(`${lab(id)}: cannot be their own ${FIELDS.comp}`);
       if (b && a && c && a !== b && a === c) {
         out.push(
-          `${resolveName(r.id)}: Comp. Manager ${resolveName(r.comp)} is the Appraiser Tech-ED of ${resolveName(r.app)}`,
+          `${lab(id)}: ${FIELDS.comp} ${lab(c)} is the ${FIELDS.app} of ${lab(b)}`,
         );
       }
     });
+    findLoops(appOf).forEach((loop) =>
+      out.push(
+        `${FIELDS.app} loop: ${[...loop, loop[0]].map(lab).join(" > ")}`,
+      ),
+    );
+    findLoops(compOf).forEach((loop) =>
+      out.push(
+        `${FIELDS.comp} loop: ${[...loop, loop[0]].map(lab).join(" > ")}`,
+      ),
+    );
     return out;
   };
 
@@ -3935,10 +4008,34 @@ export default function DelegationScreen({
   // Default Comp. Manager: set Comp. Manager from the chosen source column of
   // each employee's own row (Previous Comp. Manager / Director / Reporting
   // Manager / Tech-ED).
-  const defaultTargets = (base, sourceKey, resolve) =>
-    base
-      .map((r) => ({ r, value: resolve(r[sourceKey]) }))
-      .filter(({ r, value }) => value && value !== resolve(r.comp));
+  // A source value that is the employee themselves, that would close a loop
+  // in the Comp. Manager chain (A > B > C > A), or that breaks the hierarchy
+  // rule (the Appraiser Tech-ED of the employee's own Appraiser Tech-ED), is
+  // replaced by the employee's Appraiser Tech-ED. If that is not valid either,
+  // the employee is skipped. `all` is every roster row.
+  const defaultTargets = (base, sourceKey, resolve, all = rows) => {
+    const compMap = new Map(
+      all.map((r) => [normText(resolve(r.id)), normText(resolve(r.comp))]),
+    );
+    const valid = (r, value) =>
+      value &&
+      normText(value) !== normText(resolve(r.id)) &&
+      !wouldLoop(compMap, normText(resolve(r.id)), normText(value)) &&
+      !hierarchyCheck(all, resolve, [r], "comp", value);
+    const out = [];
+    base.forEach((r) => {
+      let value = resolve(r[sourceKey]);
+      if (value && !valid(r, value)) {
+        const own = resolve(r.app);
+        value = valid(r, own) ? own : "";
+      }
+      if (value && value !== resolve(r.comp)) {
+        compMap.set(normText(resolve(r.id)), normText(value));
+        out.push({ r, value });
+      }
+    });
+    return out;
+  };
 
   const executeDefaultComp = async (targets, source) => {
     const why = `Default Comp. Manager: ${source.label}`;
@@ -4055,7 +4152,12 @@ export default function DelegationScreen({
     }
     const loaded = await loadRoster();
     if (Array.isArray(loaded) && loaded.length && (isHR || isTechEdUser)) {
-      const targets = defaultTargets(loaded, source.key, makeResolver(loaded));
+      const targets = defaultTargets(
+        loaded,
+        source.key,
+        makeResolver(loaded),
+        loaded,
+      );
       if (targets.length) await executeDefaultComp(targets, source);
     }
   };
@@ -4472,17 +4574,47 @@ export default function DelegationScreen({
   // Only HR generates the Appraisal Sheet; a Tech-ED's Save updates it.
   const generateSheet = () => {
     if (!isHR || !activeCycleId || sheetBusy) return;
-    const hierarchyIssues = hierarchyViolations();
+    const hierarchyIssues = delegationProblems();
     if (hierarchyIssues.length) {
+      // Offer the fix for Comp. Manager problems: set the Comp. Manager of each
+      // broken row to that employee's own Appraiser Tech-ED (staged; Save, then
+      // Generate again). Appraiser Tech-ED problems have to be changed by hand.
+      const keyOf = (v) => normText(resolveName(v));
+      const inCompLoop = new Set(
+        findLoops(new Map(rows.map((r) => [keyOf(r.id), keyOf(r.comp)]))).flat(),
+      );
+      const fixes = defaultTargets(
+        rows.filter((r) => {
+          const c = resolveName(r.comp);
+          return (
+            c &&
+            (normText(c) === keyOf(r.id) ||
+              inCompLoop.has(keyOf(r.id)) ||
+              hierarchyConflict([r], "comp", c))
+          );
+        }),
+        "app",
+        resolveName,
+      );
       setModal({
-        type: "notice",
-        title: "Fix the hierarchy before generating",
+        type: "confirm",
+        title: "Fix the delegation errors before generating",
         body:
-          `${hierarchyIssues.length} employee(s) break this rule: nobody under an Appraiser Tech-ED can have that Tech-ED's own Appraiser Tech-ED as Comp. Manager. ` +
-          hierarchyIssues.slice(0, 15).join(" | ") +
-          (hierarchyIssues.length > 15
-            ? ` | and ${hierarchyIssues.length - 15} more`
-            : ""),
+          `${hierarchyIssues.length} problem(s) found. ` +
+          hierarchyIssues.slice(0, 10).join(" | ") +
+          (hierarchyIssues.length > 10
+            ? ` | and ${hierarchyIssues.length - 10} more`
+            : "") +
+          (fixes.length
+            ? ` Click Confirm to set the Comp. Manager of ${fixes.length} employee(s) to their own Appraiser Tech-ED. Then click Save and Generate Appraisal Sheet again. Appraiser Tech-ED problems must be changed in the grid.`
+            : " Change them in the grid, Save, and try again."),
+        ok: () => {
+          if (fixes.length)
+            executeDefaultComp(fixes, {
+              key: "app",
+              label: "Appraiser Tech-ED (delegation fix)",
+            });
+        },
       });
       return;
     }

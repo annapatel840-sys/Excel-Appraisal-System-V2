@@ -4697,6 +4697,10 @@ async function generateAppraisalSheet(
   const managerIdOf = strictEmployeeIdResolver(employeeMasterRows);
   const missingManagers = [];
   const hierarchyProblems = [];
+  // Effective Appraiser Tech-ED / Comp. Manager per employee (lower-case
+  // Employee ID -> Employee ID), used to find loops such as A > B > C > A.
+  const techEffective = new Map();
+  const compEffective = new Map();
   eligibleRows.forEach((employee) => {
     const masterId = String(employee.employeeMasterRowId || "");
     const master = employeeMasterById.get(masterId);
@@ -4751,6 +4755,16 @@ async function generateAppraisalSheet(
     // Tech-ED is B) can have A as Comp. Manager. The top of the chain (a person
     // who is their own Appraiser Tech-ED) is ignored.
     const techId = managerIdOf(saved?.appraiser_tech_ed);
+    if (techId) techEffective.set(normalizeDelegationKey(empId), techId);
+    if (defaultManager)
+      compEffective.set(normalizeDelegationKey(empId), defaultManager);
+    if (techId && normalizeDelegationKey(techId) === normalizeDelegationKey(empId))
+      hierarchyProblems.push(`${empId} (cannot be their own Appraiser Tech-ED)`);
+    if (
+      defaultManager &&
+      normalizeDelegationKey(defaultManager) === normalizeDelegationKey(empId)
+    )
+      hierarchyProblems.push(`${empId} (cannot be their own Comp. Manager)`);
     if (defaultManager && techId) {
       const techRow = masterByEmpId.get(normalizeDelegationKey(techId));
       const techsTechId =
@@ -4775,9 +4789,49 @@ async function generateAppraisalSheet(
       409,
     );
   }
+  // People outside the eligible list still sit in the chains: use their saved
+  // Delegation values for the loop check.
+  delegationByEmployee.forEach((row, empKey) => {
+    const key = normalizeDelegationKey(empKey);
+    const t = managerIdOf(row?.appraiser_tech_ed);
+    const c = managerIdOf(row?.comp_manager);
+    if (t && !techEffective.has(key)) techEffective.set(key, t);
+    if (c && !compEffective.has(key)) compEffective.set(key, c);
+  });
+  const findIdLoops = (map) => {
+    const lowered = new Map(
+      [...map].map(([k, v]) => [k, normalizeDelegationKey(v)]),
+    );
+    const done = new Set();
+    const loops = [];
+    for (const start of lowered.keys()) {
+      const path = [];
+      let x = start;
+      while (x && lowered.has(x) && !path.includes(x) && !done.has(x)) {
+        path.push(x);
+        x = lowered.get(x);
+      }
+      if (x && path.includes(x)) {
+        const loop = path.slice(path.indexOf(x));
+        if (loop.length > 1) loops.push(loop);
+      }
+      path.forEach((p) => done.add(p));
+    }
+    return loops;
+  };
+  findIdLoops(techEffective).forEach((loop) =>
+    hierarchyProblems.push(
+      `Appraiser Tech-ED loop: ${[...loop, loop[0]].join(" > ")}`,
+    ),
+  );
+  findIdLoops(compEffective).forEach((loop) =>
+    hierarchyProblems.push(
+      `Comp. Manager loop: ${[...loop, loop[0]].join(" > ")}`,
+    ),
+  );
   if (hierarchyProblems.length) {
     throw new ApiError(
-      `Appraisal Sheet cannot be generated. Nobody under an Appraiser Tech-ED can have that Tech-ED's own Appraiser Tech-ED as Comp. Manager. Fix these in Delegation: ${hierarchyProblems.slice(0, 30).join("; ")}${hierarchyProblems.length > 30 ? `; and ${hierarchyProblems.length - 30} more` : ""}.`,
+      `Appraisal Sheet cannot be generated. Delegation rules: nobody can be their own Appraiser Tech-ED or Comp. Manager, there can be no loops (A > B > C > A) in either chain, and nobody under an Appraiser Tech-ED can have that Tech-ED's own Appraiser Tech-ED as Comp. Manager. Fix these in Delegation: ${hierarchyProblems.slice(0, 30).join("; ")}${hierarchyProblems.length > 30 ? `; and ${hierarchyProblems.length - 30} more` : ""}.`,
       409,
     );
   }
