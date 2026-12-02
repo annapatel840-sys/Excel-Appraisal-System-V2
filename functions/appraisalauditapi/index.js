@@ -1430,6 +1430,8 @@ async function getAuditHistory(req, res, a) {
     params.appraisal_year || params.appraisalYear || "",
   ).trim();
 
+  const sourceFilter = String(params.source || "").trim().toLowerCase();
+
   const requestedLimit = getPositiveInteger(params.limit, DEFAULT_LIMIT);
 
   const limit = Math.min(requestedLimit, MAX_LIMIT);
@@ -1460,6 +1462,13 @@ async function getAuditHistory(req, res, a) {
       if (rowEmpId.toLowerCase() !== empId.toLowerCase()) {
         return false;
       }
+    }
+
+    if (
+      sourceFilter &&
+      String(row.source || "").trim().toLowerCase() !== sourceFilter
+    ) {
+      return false;
     }
 
     if (appraisalYear) {

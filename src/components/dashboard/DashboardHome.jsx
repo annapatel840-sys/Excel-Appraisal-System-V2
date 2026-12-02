@@ -4,7 +4,6 @@ import { exportRowsToExcel } from "@/lib/table-export";
 import { hikeAmount as calcHikeAmount } from "@/lib/appraisal-data";
 import { calcHikePct, isPromoted, pctOfBase, ratingOf } from "@/lib/dashboard-overview";
 import { DashboardOverview } from "./DashboardOverview";
-import { DashboardAnalysis } from "./DashboardAnalysis";
 import { DashboardChecks } from "./DashboardChecks";
 import { useScopedRows } from "./useScopedRows";
 import { useSelectedLocation } from "@/lib/location-store";
@@ -12,21 +11,21 @@ import { fetchMyNotes, saveMyNote, useIsTechEdLogin } from "@/lib/my-notes-api";
 
 import "./overview.css";
 
-/* The home screen: a tab row under the app header (Overview | Dashboard | Dashboard2) with
+/* The home screen: a tab row under the app header (Overview | Dashboard) with
    "My notes" and "Menu" on the right, like the Home mock. The chosen tab is kept
    in the address (?tab=dashboard) so a refresh stays on it, and the "Compare With"
    cycles picked on one tab carry over to the other. */
 
 const TABS = [
   ["overview", "Overview"],
-  ["dashboard", "Dashboard"],
-  ["dashboard2", "Dashboard2"],
+  ["dashboard2", "Dashboard"],
 ];
 const NOTES_KEY = "home_notes";
 
 const tabFromUrl = () => {
   try {
-    const t = new URLSearchParams(window.location.search).get("tab");
+    let t = new URLSearchParams(window.location.search).get("tab");
+    if (t === "dashboard") t = "dashboard2"; // old links
     return TABS.some(([k]) => k === t) ? t : "overview";
   } catch {
     return "overview";
@@ -247,10 +246,8 @@ export function DashboardHome() {
 
       {tab === "overview" ? (
         <DashboardOverview cmp={cmp} onCmpChange={setCmp} />
-      ) : tab === "dashboard2" ? (
-        <DashboardChecks exportRef={checksExport} />
       ) : (
-        <DashboardAnalysis cmp={cmp} onCmpChange={setCmp} />
+        <DashboardChecks exportRef={checksExport} />
       )}
     </div>
   );

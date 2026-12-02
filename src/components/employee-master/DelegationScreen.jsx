@@ -3327,6 +3327,13 @@ export default function DelegationScreen({
       if (seq !== auditSeq.current) return;
       const saved = (Array.isArray(result.data) ? result.data : [])
         .map((record) => record?.Appraisal_Audit || record || {})
+        // Only the Delegation change history; the same table also holds the
+        // Appraisal Sheet history.
+        .filter(
+          (row) =>
+            String(row.source || "").trim().toLowerCase() ===
+            DELEGATION_AUDIT_SOURCE.toLowerCase(),
+        )
         .map((row, index) => {
           let d = {};
           try {
@@ -5574,7 +5581,7 @@ export default function DelegationScreen({
             <>
               <button
                 className="btn"
-                disabled={editLocked}
+                disabled={editLocked || !bulk.person}
                 onClick={() => {
                   // Clear everything: ticked employees and every field in the
                   // dialog go back to their starting values.
@@ -5587,7 +5594,11 @@ export default function DelegationScreen({
               <button className="btn" onClick={() => setModal(null)}>
                 Close
               </button>
-              <button className="btn p" disabled={editLocked} onClick={doBulk}>
+              <button
+                className="btn p"
+                disabled={editLocked || !bulk.person}
+                onClick={doBulk}
+              >
                 Apply
               </button>
             </>
