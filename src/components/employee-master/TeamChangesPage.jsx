@@ -18,22 +18,44 @@ import {
   useTableFilters,
 } from "./FilterableTable";
 
+const formatTeamChangeDate = (value) => {
+  if (!value) return "—";
+
+  const date = new Date(
+    String(value).includes("T")
+      ? value
+      : String(value).replace(" ", "T"),
+  );
+
+  if (Number.isNaN(date.getTime())) return String(value);
+
+  return new Intl.DateTimeFormat("en-GB", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  }).format(date);
+};
+
 const TC_W = {
-  date: 130,
+  date: 210,
   name: 200,
   empId: 120,
   change: 150,
   from: 190,
   to: 190,
-  source: 200,
+  source: 280,
 };
 const TC_COLS = [
   {
     key: "date",
     label: "Date",
     kind: "text",
-    get: (c) => dateText(c.date),
-    sort: (c) => c.date,
+    get: (c) => formatTeamChangeDate(c.at || c.date),
+    sort: (c) => c.at || c.date,
   },
   { key: "name", label: "Employee", kind: "text", get: (c) => c.name },
   { key: "empId", label: "Emp ID", kind: "text", get: (c) => c.empId },
@@ -198,9 +220,9 @@ export function TeamChangesPage() {
         </div>
 
         <FilterStatus tf={tf} noun="changes" />
-        <div className="overflow-x-auto">
+        <div className="w-full min-w-0 overflow-x-auto">
           <table
-            className="border-collapse text-[12.5px]"
+            className="border-collapse border border-[#cbd5e1] text-[12.5px]"
             style={resizableTableStyle(rz, TC_KEYS)}
           >
             <ResizableCols rz={rz} keys={TC_KEYS} />
@@ -212,7 +234,7 @@ export function TeamChangesPage() {
                     tf={tf}
                     rz={rz}
                     col={col}
-                    className="border-b border-[#d7dce3] bg-[#eef2f7] px-2.5 py-2 text-left text-[12px] font-bold text-[#1e3a5f]"
+                    className="border border-[#cbd5e1] bg-[#eef2f7] px-2.5 py-2 text-left text-[12px] font-bold text-[#1e3a5f]"
                   />
                 ))}
               </tr>
@@ -234,29 +256,29 @@ export function TeamChangesPage() {
               )}
               {tf.rows.map((c, i) => (
                 <tr key={i}>
-                  <td className="border-b border-[#edf0f4] px-2.5 py-2">
+                  <td className="border border-[#d7dce3] px-2.5 py-2">
                     {dateText(c.date)}
                   </td>
-                  <td className="border-b border-[#edf0f4] px-2.5 py-2 font-bold">
+                  <td className="border border-[#d7dce3] px-2.5 py-2 font-bold">
                     {c.name}
                   </td>
-                  <td className="border-b border-[#edf0f4] px-2.5 py-2 text-[#1859a8]">
+                  <td className="border border-[#d7dce3] px-2.5 py-2 text-[#1859a8]">
                     {c.empId}
                   </td>
-                  <td className="border-b border-[#edf0f4] px-2.5 py-2">
+                  <td className="border border-[#d7dce3] px-2.5 py-2">
                     <span
                       className={`rounded-full px-2 py-[1px] text-[11px] font-bold ${PILL_CLASS[c.type]}`}
                     >
                       {TYPE_LABEL[c.type]}
                     </span>
                   </td>
-                  <td className="border-b border-[#edf0f4] px-2.5 py-2">
+                  <td className="border border-[#d7dce3] px-2.5 py-2">
                     {c.from}
                   </td>
-                  <td className="border-b border-[#edf0f4] px-2.5 py-2">
+                  <td className="border border-[#d7dce3] px-2.5 py-2">
                     {c.to}
                   </td>
-                  <td className="border-b border-[#edf0f4] px-2.5 py-2 text-slate-600">
+                  <td className="border border-[#d7dce3] px-2.5 py-2 text-slate-600">
                     {c.source}
                   </td>
                 </tr>

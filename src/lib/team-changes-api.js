@@ -38,7 +38,13 @@ export function toGridChanges(changes) {
     name: c.name,
     from: c.from || "—",
     to: c.to || "—",
-    source: `Delegation · ${c.fieldLabel || c.field}`,
+    by: c.by || "—",
+    source: ["Delegation", c.fieldLabel || c.field
+      ,c.by ? `· ${c.by}` : "",
+    ]
+    .filter(Boolean)
+    .join(" . "), 
+    
   }));
 }
 
