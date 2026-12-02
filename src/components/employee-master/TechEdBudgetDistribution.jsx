@@ -2262,7 +2262,7 @@ export function TechEdBudgetDistribution() {
               <div>
                 <div className="f-label">Utilised</div>
                 <div className={"v" + (over ? " over" : "")}>
-                  {lakh(used)} ({usedPct.toFixed(0)}%)
+                  {lakh(used)} ({usedPct.toFixed(1)}%)
                 </div>
                 <div className="d">
                   {over ? (
