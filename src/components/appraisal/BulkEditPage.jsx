@@ -683,7 +683,7 @@ const BulkOperations = forwardRef(function BulkOperations(
           </div>
           <div className="tk">
             <span title="Target PB for next year, summed over all people">
-              Target PB (next year)
+              Target PB (Next Year)
             </span>
             <strong>{rupees(b0.tpb)}</strong>
           </div>
