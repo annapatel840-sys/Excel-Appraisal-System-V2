@@ -5140,7 +5140,10 @@ export default function DelegationScreen({
                     {COLS.map((c) => (
                       <th
                         key={c.key}
-                        className={fzLeft(c.key) !== undefined ? "fz" : ""}
+                        className={
+                          (fzLeft(c.key) !== undefined ? "fz" : "") +
+                          (c.edit ? " ed" : "")
+                        }
                         style={
                           fzLeft(c.key) !== undefined
                             ? { left: fzLeft(c.key) }
@@ -5209,7 +5212,7 @@ export default function DelegationScreen({
                             );
                             const cur = resolveName(r[f]);
                             return (
-                              <td key={f}>
+                              <td key={f} className="ed">
                                 <PersonCombobox
                                   className={
                                     "in" + (prev && cur !== prev ? " c" : "")
@@ -6136,6 +6139,11 @@ const CSS = `
 .dg .dg-grid tbody tr:nth-child(odd) td{background:#fbfcfe}
 .dg .dg-grid tbody tr:nth-child(even) td{background:#f2f5f9}
 .dg .dg-grid tbody tr.sel td{background:#dcebff}
+/* Editable columns (Comp. Manager / Appraiser Tech-ED): same green family as the input columns on the Appraisal Sheet */
+.dg .dg-grid th.ed{background:#b9e1cb}
+.dg .dg-grid tbody tr:nth-child(odd) td.ed{background:#e1f4e9}
+.dg .dg-grid tbody tr:nth-child(even) td.ed{background:#cfebda}
+.dg .dg-grid tbody tr.sel td.ed{background:#e1f4e9;box-shadow:inset 0 0 0 1px #15803d}
 .dg .in{border:1px solid #b9dcc4;background:#eff8f1;border-radius:5px;padding:4px 6px;width:100%;color:#1f2a37}
 .dg .in.c{border-color:#e0914f;background:#fff4ea}
 .dg .in:disabled{background:#f3f5f8;border-color:#dfe4ea;color:#4b5563}
