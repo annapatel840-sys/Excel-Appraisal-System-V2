@@ -263,11 +263,11 @@
 .pfx .cap,.pfx .tile small{letter-spacing:.07em;font-weight:700}
 .pfx .seg i,.pfx .mbar i,.pfx .ctog button{font-variant-numeric:tabular-nums}
 .pfx .ag table{border-collapse:separate;border-spacing:0}
-.pfx .ag.ckfz th{white-space:normal;line-height:1.25;vertical-align:middle}
+.pfx .ag.ckfz th{white-space:normal;line-height:1.25;vertical-align:top}
 .pfx .ag.ckfz td{white-space:normal;word-break:break-word;vertical-align:middle}
 .pfx .ag.ckfz th:first-child,.pfx .ag.ckfz td:first-child{position:sticky;left:0;z-index:2}
 .pfx .ag.ckfz td:first-child{background:#EEF3FA!important}
-.pfx .ag th{background:#DFE8F3!important;color:#102a43!important;font-size:12px;font-weight:600;border:1px solid #c9d8ec!important}
+.pfx .ag th{background:#C9D8EC!important;color:#0B2239!important;font-size:12px;font-weight:800;border:1px solid #A9BED8!important}
 .pfx .ag td{font-size:12.25px;font-weight:600;color:#111827!important;border:1px solid #dde3ec!important}
 .pfx .ag tbody tr:nth-child(odd) td{background:#fff!important}
 .pfx .ag tbody tr:nth-child(even) td{background:#E8EDF4!important}
@@ -297,13 +297,13 @@
 .pfx .ckl{display:inline-flex;align-items:center;gap:6px;font-weight:600;color:#475569}
 .pfx .ckchart .btn{font-size:12.5px}
 /* compare columns: one colour per metric, header darker, rows keep their banding */
-.pfx .ag th.z0{background:#CFE8E3!important}.pfx .ag th.z1{background:#D3E1F4!important}.pfx .ag th.z2{background:#FADFB0!important}.pfx .ag th.z3{background:#E1D9F2!important}
+.pfx .ag th.z0{background:#BDDDD5!important}.pfx .ag th.z1{background:#C2D5EE!important}.pfx .ag th.z2{background:#F5D08F!important}.pfx .ag th.z3{background:#D3C8EA!important}
 .pfx .ag tbody tr:nth-child(odd) td.z0{background:#E6F3F0!important}.pfx .ag tbody tr:nth-child(even) td.z0{background:#D9ECE7!important}
 .pfx .ag tbody tr:nth-child(odd) td.z1{background:#E7EEF9!important}.pfx .ag tbody tr:nth-child(even) td.z1{background:#DAE4F3!important}
 .pfx .ag tbody tr:nth-child(odd) td.z2{background:#FDF1DC!important}.pfx .ag tbody tr:nth-child(even) td.z2{background:#F8E6C6!important}
 .pfx .ag tbody tr:nth-child(odd) td.z3{background:#EFEBF8!important}.pfx .ag tbody tr:nth-child(even) td.z3{background:#E3DDF1!important}
 /* first column stays put and follows the row banding */
-.pfx .ag.ckfz th:first-child{z-index:4;background:#DFE8F3!important}
+.pfx .ag.ckfz th:first-child{z-index:4;background:#C9D8EC!important}
 .pfx .ag.ckfz tbody tr:nth-child(odd) td:first-child{background:#F4F7FB!important}
 .pfx .ag.ckfz tbody tr:nth-child(even) td:first-child{background:#DDE5EF!important}
 .pfx .ag.ckfz td:first-child,.pfx .ag.ckfz th:first-child{border-right:2px solid #B9C7DA!important}
@@ -313,3 +313,8 @@
 .pfx .cres{position:absolute;top:0;right:-3px;width:7px;height:100%;cursor:col-resize;z-index:5;user-select:none}
 .pfx .cres::after{content:"";position:absolute;top:22%;bottom:22%;left:3px;width:1px;background:#9fb4ce}
 .pfx .cres:hover::after,.pfx th.cresing .cres::after{background:#27548A;width:2px;left:2px}
+/* Dashboard table: its own horizontal scrollbar is replaced by a bar pinned to the bottom of the screen */
+.pfx .ag.ckfz{scrollbar-width:none;-ms-overflow-style:none}
+.pfx .ag.ckfz::-webkit-scrollbar{display:none}
+.pfx .ckhs{overflow-x:auto;overflow-y:hidden;height:16px;z-index:20;background:#EEF3FA;border:1px solid #A9BED8;border-radius:0 0 8px 8px;box-sizing:border-box}
+.pfx .ckhs>div{height:1px}
