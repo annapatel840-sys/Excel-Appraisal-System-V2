@@ -4013,14 +4013,14 @@ async function calculateBudgetBases(
           employee?.base,
       );
 
-    // The Appraisal Sheet API enriches each generated row with the employee's
-    // previous_appraisal_total_ctc_with_rewards value from the matching
-    // archived/shared payroll source. Use every employee in the generated
-    // Appraisal Sheet roster, matching the grid Total row when search, filters
-    // and Edited Only are cleared. Do not filter by Active/Eligible here.
-    // Never add employees that are not in the current generated sheet.
+    // Org Budget Base, Tech-Ed bases, Comp Manager bases and Current Count
+    // must use exactly the same live roster: employees currently Active and
+    // Eligible in the generated Appraisal Sheet. When an employee is removed
+    // from this operational roster (or re-added and made Eligible), their
+    // previous Total CTC is removed from (or added back to) every live base.
+    // Original Budget / Original Count remain separate first-allocation snapshots.
     const orgBaseRowsByEmployee = new Map();
-    appraisalSheetEmployees.forEach((employee) => {
+    cycleFilteredEmployees.forEach((employee) => {
       const employeeId = String(
         firstValue(employee, ["emp_id", "employeeId", "employee_id"]) ||
           employee.employeeId ||
@@ -4057,7 +4057,7 @@ async function calculateBudgetBases(
         .slice(0, 20),
       employeesWithBase: orgBaseRows.filter((row) => row.hasPreviousCtc).length,
       baseColumns:
-        "all current-cycle generated Appraisal_Sheet employees enriched with previous_appraisal_total_ctc_with_rewards; no status/eligibility filter and no additional employees",
+        "current-cycle generated Appraisal_Sheet employees who are Active and Eligible; same live roster as Current Count; each employee contributes their enriched previous_appraisal_total_ctc_with_rewards",
       budgetBaseSheetRowCountMismatch:
         currentAppraisalRows.length !== legacyEligibilityCount,
     };
@@ -4714,7 +4714,7 @@ async function calculateBudgetBases(
       : currentAppraisalRows.length;
     const orgFields = {
       ROWID: master.id,
-      // Live sum of previous-appraisal CTC for eligible employees in this cycle.
+      // Live sum of previous-appraisal Total CTC for the exact Active + Eligible current roster.
       // The original snapshot belongs in original_budget_base/original_base.
       org_budget_base: orgBase,
       [masterCalcField]: orgOriginal,
