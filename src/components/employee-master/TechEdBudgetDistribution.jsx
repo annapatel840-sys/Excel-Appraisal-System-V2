@@ -835,7 +835,7 @@
 //               <div>
 //                 <div className="f-label">Utilised</div>
 //                 <div className={"v" + (over ? " over" : "")}>
-//                   {lakh(used)} ({usedPct.toFixed(0)}%)
+//                   {lakh(used)} ({usedPctLabel})
 //                 </div>
 //                 <div className="d">
 //                   {over ? (
@@ -1911,8 +1911,10 @@ export function TechEdBudgetDistribution() {
     ? num(selectedCompManagerBudgetRow?.original_headcount) ||
       num(selectedManagerNode?.team0)
     : team0;
-  const usedPct = budgetCardUpdated ? (used / budgetCardUpdated) * 100 : 0;
-  const over = usedPct > 100;
+  const usedPct = budgetCardUpdated > 0 ? (used / budgetCardUpdated) * 100 : 0;
+  const usedPctLabel =
+    budgetCardUpdated > 0 ? usedPct.toFixed(0) + "%" : used > 0 ? "N/A" : "0%";
+  const over = used > budgetCardUpdated;
 
   // Tech ED history: newest first. The latest row carries today's roll-up;
   // older rows come from the audit trail (amount after each change).
