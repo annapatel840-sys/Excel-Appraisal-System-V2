@@ -819,10 +819,9 @@ app.post(
           assignment: newId,
           updatedBy: a.user.email || a.user.name || "",
         });
-      }
-      // Approved Tech-Ed requests are team changes too.
+        // Approved Tech-Ed requests are team changes too.
         try {
-          const cycleKey = String(meta.cycleId || activeCycleId || "").trim();
+          const cycleKey = String(meta.cycleId || "").trim();
           const labelOf = async (value) => {
             const raw = String(value || "").trim();
             if (!raw || /\s+-\s+/.test(raw)) return raw;
