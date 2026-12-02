@@ -782,9 +782,9 @@ app.post(
         meta = JSON.parse(row.old_value || "{}");
       } catch (_) {}
 
-      // Apply approved delegation assignments on the server, using the admin
-      // datastore context. The request is marked decided only after the employee
-      // assignment update succeeds, so failed updates remain in Pending.
+      // Approved delegation requests update only the Delegation snapshot.
+// They must never mutate Employee_Master or Appraisal_Sheet: the explicit
+// Generate Appraisal Sheet action is the sole operation that applies assignments.
       if (
         status === "approved" &&
         String(meta.requestType || "delegation").toLowerCase() !== "screen"
@@ -794,7 +794,7 @@ app.post(
         const rawField = String(meta.field || "")
           .trim()
           .toLowerCase()
-          .replace(/[\s-]+/g, "_");
+          .replace(/[\\s-]+/g, "_");
         const field = ["comp", "comp_manager", "compmanager"].includes(rawField)
           ? "comp"
           : [
@@ -811,133 +811,16 @@ app.post(
             "The delegation request is missing its employee, field, or new assignment.",
           );
         }
-
-        const s = SETTINGS.appraisalSheet;
-        const column = field === "comp" ? "comp_manager" : "appraiser_tech_ed";
-        // Appraisal_Sheet is the source of truth for these assignments.
-        // Updating Employee_Master as well can fail when that optional column
-        // is absent or protected, leaving the approval action appearing broken.
-        const allSheetRows = await selectAll(
-          ap.admin.zcql(),
-          s.table,
-          s.empId + " = '" + q(empId) + "'",
-        );
-        // Appraisal_Sheet keeps earlier cycles: change only the Active cycle's row.
-        const activeCycles = (
-          await selectAll(
-            ap.admin.zcql(),
-            SETTINGS.cycle.table,
-            SETTINGS.cycle.statusColumn +
-              " = '" +
-              SETTINGS.cycle.activeValue +
-              "'",
-          )
-        ).filter(
-          (c) =>
-            !["true", "1", "yes"].includes(
-              String(c.archived ?? "")
-                .trim()
-                .toLowerCase(),
-            ),
-        );
-        const activeCycleId = activeCycles.length
-          ? String(activeCycles[0].ROWID || "")
-          : "";
-        const found = activeCycleId
-          ? allSheetRows.filter(
-              (r) => String(r.cycle_id || "") === activeCycleId,
-            )
-          : allSheetRows;
-        const datastore = ap.admin.datastore();
-        if (!found.length) {
-          // Before Generate Appraisal Sheet: Delegation lives on Employee_Master
-          // (text "EMP001 - Name"); Generate copies it into the sheet.
-          const masters = await selectAll(
-            ap.admin.zcql(),
-            SETTINGS.employeeMaster.table,
-            SETTINGS.employeeMaster.empId + " = '" + q(empId) + "'",
-          );
-          if (!masters.length)
-            throw new HttpError(
-              404,
-              "Employee " + empId + " was not found in Employee Master.",
-            );
-          await datastore.table("74008000000035727").updateRow({
-            ROWID: masters[0].ROWID,
-            [column]: newId,
-          });
-        }
-        // Appraisal_Sheet.appraiser_tech_ed is a bigint lookup to Employee_Master.
-        // Delegation UI stores the selected person's employee ID/name, so resolve
-        // it to Employee_Master.ROWID before writing the lookup field.
-        let storedValue = newId;
-        if (field === "app") {
-          const masterRows = await selectAll(
-            ap.admin.zcql(),
-            SETTINGS.employeeMaster.table,
-          );
-          const normalizePerson = (value) =>
-            String(value || "")
-              .trim()
-              .toLowerCase()
-              .replace(/\s+/g, " ")
-              .replace(/[^a-z0-9@._ -]/g, "");
-          const selectedKey = normalizePerson(newId);
-          // Dropdown values are commonly formatted as "EMP001 - Prabhuprasad Parida".
-          const parts = newId.match(/^\s*(.*?)\s+-\s+(.*?)\s*$/);
-          const selectedEmpId = parts ? parts[1].trim() : newId.trim();
-          const selectedName = parts ? parts[2].trim() : newId.trim();
-          const master = masterRows.find((person) => {
-            const rowId = String(person.ROWID || person.rowid || "").trim();
-            const empIdValue = String(
-              person[SETTINGS.employeeMaster.empId] || "",
-            ).trim();
-            const nameValue = String(
-              person[SETTINGS.employeeMaster.name] || "",
-            ).trim();
-            const emailValue = String(
-              person[SETTINGS.employeeMaster.email] || "",
-            ).trim();
-            return (
-              rowId === newId ||
-              normalizePerson(rowId) === selectedKey ||
-              normalizePerson(empIdValue) === selectedKey ||
-              normalizePerson(nameValue) === selectedKey ||
-              normalizePerson(emailValue) === selectedKey ||
-              normalizePerson(empIdValue) === normalizePerson(selectedEmpId) ||
-              normalizePerson(nameValue) === normalizePerson(selectedName)
-            );
-          });
-          const masterRowId = String(
-            (master && (master.ROWID || master.rowid)) || "",
-          ).trim();
-          if (!masterRowId || !/^\d+$/.test(masterRowId)) {
-            throw new HttpError(
-              422,
-              "The selected Tech-Ed appraiser could not be matched to an Employee Master record. Check the employee ID/name and try again.",
-            );
-          }
-          storedValue = masterRowId;
-        }
-        // Catalyst Data Store writes must use the stable table ID. The logical
-        // table name works for ZCQL reads but can fail on updateRow with
-        // "No privileges to perform this action".
-        const appraisalTable = datastore.table("74008000000039094");
-        for (const row of found) {
-          await appraisalTable.updateRow({
-            ROWID: row.ROWID,
-            [column]: storedValue,
-          });
-        }
         await upsertDelegationData(ap, {
-          cycleId: String(meta.cycleId || activeCycleId || "").trim(),
-          empId: String(row.target || "").trim(),
+          cycleId: String(meta.cycleId || "").trim(),
+          empId,
           status: "Approved",
           field,
           assignment: newId,
           updatedBy: a.user.email || a.user.name || "",
         });
-        // Approved Tech-Ed requests are team changes too.
+      }
+      // Approved Tech-Ed requests are team changes too.
         try {
           const cycleKey = String(meta.cycleId || activeCycleId || "").trim();
           const labelOf = async (value) => {
