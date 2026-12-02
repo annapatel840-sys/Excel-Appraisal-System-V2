@@ -1891,11 +1891,13 @@ export function TechEdBudgetDistribution() {
   const allotted = isCompManagerView
     ? 0
     : cmNodes.reduce((s, n) => s + n.updated, 0);
-  // Budget utilization still includes only active, eligible employees;
-  // Team Size above intentionally counts the full current Appraisal_Sheet team.
-  const used = assignedTeam
-    .filter(isActiveAndEligible)
-    .reduce((sum, employee) => sum + employeeUtilized(employee), 0);
+  // Use the canonical roll-up returned by budgetmasterapi. It is calculated
+  // from the same current-cycle Appraisal_Sheet employee utilisation amounts
+  // used by the Appraisal Sheet and reconciled at Org / Tech-ED / Comp Manager.
+  // Do not recompute from a separately filtered browser roster here.
+  const used = isCompManagerView
+    ? num(selectedManagerNode?.liveUtilized)
+    : num(liveTech?.total_utilization);
   const budgetCardHasAllocation = isCompManagerView
     ? Boolean(selectedCompManagerBudgetRow?.id)
     : hasLiveAllocation;
@@ -2240,33 +2242,27 @@ export function TechEdBudgetDistribution() {
                 </div>
                 <div className="d mut">At allocation → now</div>
               </div>
-              {isCompManagerView ? (
+              {!isCompManagerView && (
                 <div>
-                  <div className="f-label">Remaining</div>
-                  <div
-                    className={
-                      "v" + (budgetCardUpdated - used < 0 ? " over" : "")
-                    }
-                  >
-                    {budgetCardHasAllocation
-                      ? lakh(budgetCardUpdated - used)
-                      : "—"}
-                  </div>
-                  <div className="d mut">Updated budget − utilised</div>
+                  <div className="f-label">Allotted to Reports</div>
+                  <div className="v">{lakh(allotted)}</div>
                 </div>
-              ) : (
-                <>
-                  <div>
-                    <div className="f-label">Allotted to Reports</div>
-                    <div className="v">{lakh(allotted)}</div>
-                  </div>
-                  <div>
-                    <div className="f-label">Buffer</div>
-                    <div className="v">{lakh(myUpdated - allotted)}</div>
-                    <div className="d mut">Not passed down</div>
-                  </div>
-                </>
               )}
+              <div>
+                <div className="f-label">
+                  {used > budgetCardUpdated ? "Over Budget" : "Remaining"}
+                </div>
+                <div className={"v" + (used > budgetCardUpdated ? " over" : "")}>
+                  {budgetCardHasAllocation
+                    ? lakh(Math.abs(budgetCardUpdated - used))
+                    : "—"}
+                </div>
+                <div className="d mut">
+                  {used > budgetCardUpdated
+                    ? "Utilised − updated budget"
+                    : "Updated budget − utilised"}
+                </div>
+              </div>
               <div>
                 <div className="f-label">Utilised</div>
                 <div className={"v" + (over ? " over" : "")}>
@@ -2275,11 +2271,11 @@ export function TechEdBudgetDistribution() {
                 <div className="d">
                   {over ? (
                     <span className="over">
-                      ▲ {lakh(used - budgetCardUpdated)} over
+                      ▲ Over Budget {lakh(used - budgetCardUpdated)}
                     </span>
                   ) : (
                     <span className="mut">
-                      Remaining {lakh(budgetCardUpdated - used)}
+                      {lakh(budgetCardUpdated - used)} remaining
                     </span>
                   )}
                 </div>
