@@ -3283,21 +3283,20 @@ export default function DelegationScreen({
           }))
           .filter((person) => person.id);
         setGlobalTechEdOptions(options);
-        setGlobalEmployeeOptions(
-          (Array.isArray(employees) ? employees : [])
-            .map((person) => ({
-              id: String(person.empId || "").trim(),
-              name: String(person.name || "").trim(),
-            }))
-            .filter((person) => person.id),
-        );
-        return options;
+        const employeeOptions = (Array.isArray(employees) ? employees : [])
+          .map((person) => ({
+            id: String(person.empId || "").trim(),
+            name: String(person.name || "").trim(),
+          }))
+          .filter((person) => person.id);
+        setGlobalEmployeeOptions(employeeOptions);
+        return { techEd: options, employees: employeeOptions };
       })
       .catch((error) => {
         globalTechEdOptionsRequest.current = null;
         console.error("Failed to load all Tech-Ed delegation options:", error);
         say(error?.message || "Unable to load Tech-Ed options.", true);
-        return [];
+        return { techEd: [], employees: [] };
       });
     return globalTechEdOptionsRequest.current;
   }, []);
@@ -4111,7 +4110,7 @@ export default function DelegationScreen({
     if (!directAssignment("comp")) await loadRequests().catch(() => {});
   };
 
-  const applyDefaultComp = (sourceKey) => {
+  const applyDefaultComp = async (sourceKey) => {
     const source = DEFAULT_COMP_SOURCES.find((o) => o.key === sourceKey);
     if (!source) return;
     saveDefaultComp(sourceKey);
@@ -4120,9 +4119,19 @@ export default function DelegationScreen({
         `Default Comp. Manager set to ${source.label}. It is applied when the delegation data is generated.`,
       );
     }
+    // Load the complete Employee_Master assignee list before resolving a
+    // name-only Reporting Manager. The options are otherwise loaded lazily
+    // only when Bulk Assign is opened, which left this resolver with names only.
+    const assigneeOptions = await loadGlobalTechEdOptions();
+    const allPeople = [
+      ...resolverRows,
+      ...(assigneeOptions?.employees || []),
+      ...(assigneeOptions?.techEd || []),
+    ];
+    const resolveDefault = makeResolver(allPeople);
     // Selected employees if any are ticked, otherwise every employee.
     const base = selIds.length ? scoped.filter((r) => sel[r.id]) : scoped;
-    const targets = defaultTargets(base, sourceKey, resolveName);
+    const targets = defaultTargets(base, sourceKey, resolveDefault);
     if (!targets.length) {
       return say(
         `Default Comp. Manager set to ${source.label}. No employees to change (empty or already the Comp. Manager).`,
