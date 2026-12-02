@@ -1157,7 +1157,7 @@ async function updateRosterEmployee(req, res, table, employeesTable, afterWrite,
         await delegationTable.updateRow({
           ROWID: delegationRowId,
           status: "Inactive",
-          updated_at: new Date().toISOString(),
+          updated_at: new Date(),
           updated_by: a?.user?.email || "Employee Master",
         });
       }
