@@ -5596,6 +5596,7 @@ export function createBulkOps(root, cfg) {
       S.cm = _c;
     }
   } catch (x) {}
+  S.ly = false; /* Compare to hidden: ignore any saved choice */
   var CMP_OPT = [
     ["off", "Off"],
     ["ly", "Last Cycle"],
@@ -5653,6 +5654,9 @@ export function createBulkOps(root, cfg) {
     );
   }
   function cmpSelHtml(id) {
+    /* Compare to is hidden for now (not working yet). To bring it back: delete this return and the S.ly reset below. */
+    return "";
+    // eslint-disable-next-line no-unreachable
     return (
       '<label class="cmpw">Compare to <select id="' +
       id +
