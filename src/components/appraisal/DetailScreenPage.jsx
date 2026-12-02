@@ -440,10 +440,34 @@ const normalizeHistoryRecord = (record) => {
     basePay,
     joiningBonus: Number(record?.joining_bonus) || 0,
     performanceBonus: Number(record?.performance_bonus) || 0,
-    retentionBonus: Number(record?.retention_bonus) || 0,
+    retentionBonus:
+      record?.retention_bonus !== null &&
+      record?.retention_bonus !== undefined &&
+      String(record.retention_bonus).trim() !== ""
+        ? Number(record.retention_bonus) || 0
+        : record?.total_bonus !== null &&
+            record?.total_bonus !== undefined &&
+            String(record.total_bonus).trim() !== ""
+          ? Math.max(
+              0,
+              (Number(record.total_bonus) || 0) -
+                (Number(record.performance_bonus) || 0) -
+                (Number(record.joining_bonus) || 0),
+            )
+          : Math.max(
+              0,
+              (Number(record?.new_ctc ?? record?.total_CTC_with_rewards) || 0) -
+                (Number(record?.new_base_pay) || basePay + hike) -
+                (Number(record?.performance_bonus) || 0) -
+                (Number(record?.joining_bonus) || 0),
+            ),
     totalBonus: Number(record?.total_bonus) || 0,
     hikeAmount: hike,
-    designation: record?.designation ? String(record.designation) : "—",
+    title: textOrDash(record?.title ?? record?.new_title ?? record?.newTitle),
+    designation:
+      record?.designation
+        ? String(record.designation)
+        : textOrDash(record?.title ?? record?.new_title ?? record?.newTitle),
     rating: record?.rating ? String(record.rating) : "—",
     feedback: record?.manager_rating ? String(record.manager_rating) : "—",
     targetPB:
@@ -3099,7 +3123,10 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                               feedbackData.items,
                               currentCycleName,
                             ) ||
-                              employee.designation ||
+                              (String(employee.eligibleForPromotion || "").toLowerCase() === "yes" &&
+                              employee.newTitle
+                                ? employee.newTitle
+                                : employee.designation) ||
                               "—"}
                           </div>
                         )}
@@ -3160,7 +3187,9 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                         ) ||
                           (h.designation && h.designation !== "—"
                             ? h.designation
-                            : "") ||
+                            : h.title && h.title !== "—"
+                              ? h.title
+                              : "") ||
                           "—"}
                       </div>
                     )}
