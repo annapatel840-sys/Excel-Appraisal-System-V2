@@ -3349,14 +3349,13 @@ async function calculateBudgetBases(
       rb_to_be_paid: previousRetention,
       previous_year_retention_bonus: previousRetention,
       previous_year_joining_bonus: previousJoining,
+      // Match Appraisal Sheet BudgetStatsBar exactly:
+      // Consumed = Hike Amount + Allocated PB Amount + New RB.
+      // Do not subtract prior-year bonus payments or include target PB/JB.
       utilized_amount:
         currentHike +
-        currentPerformance +
-        currentRetention +
-        currentJoining -
-        previousPerformance -
-        previousRetention -
-        previousJoining,
+        amount(["allocated_pb_amount", "allocatedPBAmount"]) +
+        currentRetention,
     });
   });
   const employees = Array.from(appraisalByEmployee.values());
