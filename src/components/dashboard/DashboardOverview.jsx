@@ -3,6 +3,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useBudget } from "@/lib/budget-store";
 import { useScopedRows } from "./useScopedRows";
+import {
+  FilterStatus,
+  FilterTh,
+  ResizableCols,
+  filterTableCss,
+  resizableTableStyle,
+  useColumnResize,
+  useTableFilters,
+} from "@/components/employee-master/FilterableTable";
 import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useCurrentCycleInfo } from "@/lib/current-cycle";
 import { HR_TAB_SCREENS, useAccess } from "@/lib/access-store";
@@ -680,6 +689,21 @@ export function PeopleList({ list, onClose, canOpenSheet }) {
 
 const Cell = ({ col, row }) => col.cell(row);
 
+/* Budget table: starting widths (px) of the resizable columns, in column order.
+   The last column (People) has no fixed width: it takes the room that is left. */
+const BUD_W = {
+  name: 230,
+  n: 110,
+  al: 150,
+  hike: 130,
+  pb: 130,
+  rb: 130,
+  total: 150,
+  rem: 170,
+  people: 100,
+};
+const BUD_KEYS = Object.keys(BUD_W);
+
 /* ---------------- main ---------------- */
 
 export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
@@ -932,6 +956,38 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
     (r) => !r.none && r.d === 0 && r.hasAl && r.pt.total > r.al,
   ).length;
 
+  /* Budget table filters + resizable columns (same kit as the Appraisal Sheet).
+     Filters work on the top-level rows (Tech ED / team); an opened row keeps
+     its Comp Managers underneath it. */
+  const budTop = useMemo(() => budRows.filter((r) => !r.none && r.d === 0), [budRows]);
+  const budKids = useMemo(() => {
+    const m = new Map();
+    let cur = null;
+    budRows.forEach((r) => {
+      if (!r.none && r.d === 0) {
+        cur = r.key;
+        m.set(cur, []);
+      } else if (cur) m.get(cur).push(r);
+    });
+    return m;
+  }, [budRows]);
+  const budCols = useMemo(
+    () => [
+      { key: "name", label: CMM ? "Comp Manager" : `${L0.n} / Team`, kind: "text", get: (r) => r.k },
+      { key: "n", label: "Team Size", kind: "number", num: true, get: (r) => r.n },
+      { key: "al", label: "Budget Allocated", kind: "number", num: true, get: (r) => (r.hasAl ? r.al : "") },
+      { key: "hike", label: "Hike", kind: "number", num: true, get: (r) => r.pt.hike },
+      { key: "pb", label: "PB", kind: "number", num: true, get: (r) => r.pt.pb },
+      { key: "rb", label: "RB", kind: "number", num: true, get: (r) => r.pt.rb },
+      { key: "total", label: "Total Utilised", kind: "number", num: true, get: (r) => r.pt.total },
+      { key: "rem", label: "Remaining Budget", kind: "number", num: true, get: (r) => (r.hasAl ? r.rem : 0) },
+    ],
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [CMM, L0?.n],
+  );
+  const budTf = useTableFilters(budTop, budCols);
+  const budRz = useColumnResize(BUD_W);
+
   /* ---- ratings ---- */
   const ratingCounts = [1, 2, 3, 4, 5].map(
     (r) => rows.filter((x) => ratingOf(x) === r).length,
@@ -941,6 +997,19 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
     value: c,
     color: RATING_COLORS[i],
   }));
+
+  /* ---- outliers (same rule as before) ---- */
+  const outliers = useMemo(
+    () =>
+      rows.filter((r) => {
+        const rt = ratingOf(r);
+        return (
+          (rt >= 4 && calcHikePct(r) < avgHike - 2) ||
+          (isPromoted(r) && rt > 0 && rt <= 2)
+        );
+      }),
+    [rows, avgHike],
+  );
 
   /* ---- compare with previous Annual cycles (same people only) ---- */
   const compareCycles = useCompareCycles();
@@ -1121,6 +1190,26 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
       </div>,
     );
   }
+  tiles.push(
+    <div
+      className={`tile click${list?.title === "Outliers to review" ? " sel" : ""}`}
+      key="outliers"
+      onClick={() =>
+        list?.title === "Outliers to review"
+          ? setList(null)
+          : openList("Outliers to review", outliers)
+      }
+    >
+      <small>Outliers to review</small>
+      <b className="big">{inr(outliers.length)}</b>
+      <div className="sub">
+        High rating with low hike, or promoted with a low rating
+      </div>
+      <button className="lnk" type="button" style={{ padding: "6px 0 0" }}>
+        Show the people ›
+      </button>
+    </div>,
+  );
   const tileRows = balanceRows(tiles, 5);
 
   /* ---- ratings tile ---- */
@@ -1310,76 +1399,116 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   let budgetBody = null;
   if (budRows.length) {
     if (budgetView === "t") {
+      const renderRow = (r) =>
+        r.none ? (
+          <tr key={r.key} className="data">
+            <td className="rl" colSpan={BUD_KEYS.length}>
+              {noCmName(r)}
+            </td>
+          </tr>
+        ) : (
+          <tr
+            key={r.key}
+            className={`data${r.kids ? " click" : ""}`}
+            onClick={
+              r.kids
+                ? () => setOpen((p) => ({ ...p, [r.key]: !p[r.key] }))
+                : undefined
+            }
+          >
+            <td className="rl">{rowName(r)}</td>
+            <td className="n">{inr(r.n)}</td>
+            <td
+              className="n"
+              data-tip={
+                r.hasAl
+                  ? money(r.al)
+                  : "No allocation found in Budget Master"
+              }
+            >
+              {fmAmt(r.al)}
+            </td>
+            {cell(r.pt.hike, r.al)}
+            {cell(r.pt.pb, r.al)}
+            {cell(r.pt.rb, r.al)}
+            {totCell(r.pt, r.al)}
+            <td className="n">{remText(r)}</td>
+            <td className="n">{peopleLink(r)}</td>
+          </tr>
+        );
+      // Total line: the whole scope, or only the rows left after filtering.
+      const filtered = budTf.activeCount > 0;
+      let totN = allRow.n,
+        totAl = allRow.al,
+        totPt = parts,
+        totRem = allRow.rem,
+        totHasAl = allRow.hasAl;
+      if (filtered) {
+        totN = 0;
+        totAl = 0;
+        totPt = { hike: 0, pb: 0, rb: 0, total: 0 };
+        budTf.rows.forEach((r) => {
+          totN += r.n;
+          totAl += r.hasAl ? r.al : 0;
+          ["hike", "pb", "rb", "total"].forEach((k) => {
+            totPt[k] += r.pt[k] || 0;
+          });
+        });
+        totHasAl = totAl > 0;
+        totRem = totHasAl ? totAl - totPt.total : null;
+      }
       budgetBody = (
-        <div className="tw">
-          <table>
-            <thead>
-              <tr>
-                <th>{CMM ? "Comp Manager" : `${L0.n} / Team`}</th>
-                <th className="n">Team Size</th>
-                <th className="n">Budget Allocated</th>
-                <th className="n">Hike</th>
-                <th className="n">PB</th>
-                <th className="n">RB</th>
-                <th className="n">Total Utilised</th>
-                <th className="n">Remaining Budget</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {budRows.map((r) =>
-                r.none ? (
-                  <tr key={r.key} className="data">
-                    <td className="rl" colSpan={9}>
-                      {noCmName(r)}
-                    </td>
+        <div className="bud-ft">
+          <style>{filterTableCss(".bud-ft", "table") +
+            ".bud-ft .tw table th.ft-th{position:sticky;top:0;z-index:2}" +
+            ".bud-ft .tw{overflow-x:auto}"}</style>
+          <FilterStatus tf={budTf} noun={CMM ? "teams" : `${L0.n}s`} />
+          <div className="tw">
+            <table style={resizableTableStyle(budRz, BUD_KEYS)}>
+              <ResizableCols rz={budRz} keys={BUD_KEYS} />
+              <thead>
+                <tr>
+                  {budCols.map((c) => (
+                    <FilterTh
+                      key={c.key}
+                      tf={budTf}
+                      rz={budRz}
+                      col={c}
+                      className={c.num ? "n" : ""}
+                    />
+                  ))}
+                  <FilterTh tf={budTf} noFilter col={{ key: "people", label: "People" }} className="n" />
+                </tr>
+              </thead>
+              <tbody>
+                {budTf.rows.length === 0 ? (
+                  <tr className="ft-empty">
+                    <td colSpan={BUD_KEYS.length}>No rows match the filters.</td>
                   </tr>
                 ) : (
-                  <tr
-                    key={r.key}
-                    className={`data${r.kids ? " click" : ""}`}
-                    onClick={
-                      r.kids
-                        ? () => setOpen((p) => ({ ...p, [r.key]: !p[r.key] }))
-                        : undefined
-                    }
-                  >
-                    <td className="rl">{rowName(r)}</td>
-                    <td className="n">{inr(r.n)}</td>
-                    <td
-                      className="n"
-                      data-tip={
-                        r.hasAl
-                          ? money(r.al)
-                          : "No allocation found in Budget Master"
-                      }
-                    >
-                      {fmAmt(r.al)}
+                  budTf.rows.flatMap((r) => [
+                    renderRow(r),
+                    ...(budKids.get(r.key) || []).map(renderRow),
+                  ])
+                )}
+                {CMM ? null : (
+                  <tr className="tot">
+                    <td className="rl">{filtered ? "Total (filtered)" : "Total"}</td>
+                    <td className="n">{inr(totN)}</td>
+                    <td className="n">{fmAmt(totAl)}</td>
+                    {cell(totPt.hike, totAl)}
+                    {cell(totPt.pb, totAl)}
+                    {cell(totPt.rb, totAl)}
+                    {totCell(totPt, totAl)}
+                    <td className="n">
+                      {remText({ hasAl: totHasAl, rem: totRem })}
                     </td>
-                    {cell(r.pt.hike, r.al)}
-                    {cell(r.pt.pb, r.al)}
-                    {cell(r.pt.rb, r.al)}
-                    {totCell(r.pt, r.al)}
-                    <td className="n">{remText(r)}</td>
-                    <td className="n">{peopleLink(r)}</td>
+                    <td />
                   </tr>
-                ),
-              )}
-              {CMM ? null : (
-                <tr className="tot">
-                  <td className="rl">Total</td>
-                  <td className="n">{inr(allRow.n)}</td>
-                  <td className="n">{fmAmt(allRow.al)}</td>
-                  {cell(parts.hike, allocated)}
-                  {cell(parts.pb, allocated)}
-                  {cell(parts.rb, allocated)}
-                  {totCell(parts, allocated)}
-                  <td className="n">{remText(allRow)}</td>
-                  <td />
-                </tr>
-              )}
-            </tbody>
-          </table>
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
       );
     } else if (budgetView === "b") {
