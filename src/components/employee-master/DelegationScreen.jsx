@@ -3806,6 +3806,27 @@ export default function DelegationScreen({
     return "";
   };
 
+  // Every row that breaks the hierarchy rule right now (current grid values,
+  // including unsaved ones): the Comp. Manager is the Appraiser Tech-ED of the
+  // employee's own Appraiser Tech-ED. Used to stop Generate Appraisal Sheet.
+  const hierarchyViolations = () => {
+    const key = (v) => normText(resolveName(v));
+    const appOf = new Map();
+    rows.forEach((r) => appOf.set(key(r.id), key(r.app)));
+    const out = [];
+    rows.forEach((r) => {
+      const b = key(r.app);
+      const a = appOf.get(b);
+      const c = key(r.comp);
+      if (b && a && c && a !== b && a === c) {
+        out.push(
+          `${resolveName(r.id)}: Comp. Manager ${resolveName(r.comp)} is the Appraiser Tech-ED of ${resolveName(r.app)}`,
+        );
+      }
+    });
+    return out;
+  };
+
   // Picking a person in the grid updates the cell at once (no popup). The
   // reason is asked when the Save button is clicked.
   const applyCellChange = async (row, field, person) => {
@@ -4451,6 +4472,20 @@ export default function DelegationScreen({
   // Only HR generates the Appraisal Sheet; a Tech-ED's Save updates it.
   const generateSheet = () => {
     if (!isHR || !activeCycleId || sheetBusy) return;
+    const hierarchyIssues = hierarchyViolations();
+    if (hierarchyIssues.length) {
+      setModal({
+        type: "notice",
+        title: "Fix the hierarchy before generating",
+        body:
+          `${hierarchyIssues.length} employee(s) break this rule: nobody under an Appraiser Tech-ED can have that Tech-ED's own Appraiser Tech-ED as Comp. Manager. ` +
+          hierarchyIssues.slice(0, 15).join(" | ") +
+          (hierarchyIssues.length > 15
+            ? ` | and ${hierarchyIssues.length - 15} more`
+            : ""),
+      });
+      return;
+    }
     const unsaved = Object.keys(stagedChanges).length;
     if (!unsaved && withoutComp > 0) {
       setModal({

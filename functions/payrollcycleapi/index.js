@@ -4696,6 +4696,7 @@ async function generateAppraisalSheet(
   // All generation prerequisites are checked before preparing or writing rows.
   const managerIdOf = strictEmployeeIdResolver(employeeMasterRows);
   const missingManagers = [];
+  const hierarchyProblems = [];
   eligibleRows.forEach((employee) => {
     const masterId = String(employee.employeeMasterRowId || "");
     const master = employeeMasterById.get(masterId);
@@ -4745,10 +4746,38 @@ async function generateAppraisalSheet(
       managerIdOf(previousManager) ||
       managerIdOf(director);
     if (!defaultManager) missingManagers.push(empId);
+    // Hierarchy rule: the Appraiser Tech-ED sits above the Comp. Manager. If A
+    // is the Appraiser Tech-ED of B, nobody under B (anyone whose Appraiser
+    // Tech-ED is B) can have A as Comp. Manager. The top of the chain (a person
+    // who is their own Appraiser Tech-ED) is ignored.
+    const techId = managerIdOf(saved?.appraiser_tech_ed);
+    if (defaultManager && techId) {
+      const techRow = masterByEmpId.get(normalizeDelegationKey(techId));
+      const techsTechId =
+        managerIdOf(delegationByEmployee.get(techId)?.appraiser_tech_ed) ||
+        managerIdOf(techRow?.appraiser_tech_ed);
+      const same = (a, b) =>
+        normalizeDelegationKey(a) === normalizeDelegationKey(b);
+      if (
+        techsTechId &&
+        !same(techsTechId, techId) &&
+        same(techsTechId, defaultManager)
+      ) {
+        hierarchyProblems.push(
+          `${empId} (Comp. Manager ${defaultManager} is the Appraiser Tech-ED of ${techId}, who is this employee's Appraiser Tech-ED)`,
+        );
+      }
+    }
   });
   if (missingManagers.length) {
     throw new ApiError(
       `Appraisal Sheet cannot be generated. Comp Manager is missing for: ${missingManagers.slice(0, 30).join(", ")}${missingManagers.length > 30 ? ", ..." : ""}. Set the previous year's Comp Manager or the current Director in Employee Master / Delegation for every listed employee.`,
+      409,
+    );
+  }
+  if (hierarchyProblems.length) {
+    throw new ApiError(
+      `Appraisal Sheet cannot be generated. Nobody under an Appraiser Tech-ED can have that Tech-ED's own Appraiser Tech-ED as Comp. Manager. Fix these in Delegation: ${hierarchyProblems.slice(0, 30).join("; ")}${hierarchyProblems.length > 30 ? `; and ${hierarchyProblems.length - 30} more` : ""}.`,
       409,
     );
   }
