@@ -226,7 +226,7 @@ export function TeamChangesPage() {
         </div>
 
         <FilterStatus tf={tf} noun="changes" />
-        <div className="w-full min-w-0 overflow-x-auto">
+        <div className="w-full min-w-0 max-h-[60vh] overflow-auto overscroll-contain">
           <table
             className="border-collapse border border-[#cbd5e1] text-[12.5px]"
             style={{ ...resizableTableStyle(rz, TC_KEYS), width: "max-content" }}
@@ -240,7 +240,7 @@ export function TeamChangesPage() {
                     tf={tf}
                     rz={rz}
                     col={col}
-                    className="border border-[#cbd5e1] bg-[#eef2f7] px-2.5 py-2 text-left text-[12px] font-bold text-[#1e3a5f]"
+                    className="sticky top-0 z-10 border border-[#cbd5e1] bg-[#eef2f7] px-2.5 py-2 text-left text-[12px] font-bold text-[#1e3a5f]"
                   />
                 ))}
               </tr>
@@ -262,7 +262,7 @@ export function TeamChangesPage() {
               )}
               {pageRows.map((c, i) => (
                 <tr key={i}>
-                  <td className="border border-[#d7dce3] px-2.5 py-2">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-2">
                     {formatTeamChangeDate(c.at || c.date)}
                   </td>
                   <td className="border border-[#d7dce3] px-2.5 py-2 font-bold">
