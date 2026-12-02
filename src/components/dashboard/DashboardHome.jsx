@@ -4,7 +4,7 @@ import { exportRowsToExcel } from "@/lib/table-export";
 import { hikeAmount as calcHikeAmount } from "@/lib/appraisal-data";
 import { calcHikePct, isPromoted, pctOfBase, ratingOf } from "@/lib/dashboard-overview";
 import { DashboardOverview } from "./DashboardOverview";
-import { DashboardChecks } from "./DashboardChecks";
+import { DashboardPf } from "./DashboardPf";
 import { useScopedRows } from "./useScopedRows";
 import { useSelectedLocation } from "@/lib/location-store";
 import { fetchMyNotes, saveMyNote, useIsTechEdLogin } from "@/lib/my-notes-api";
@@ -247,7 +247,7 @@ export function DashboardHome() {
       {tab === "overview" ? (
         <DashboardOverview cmp={cmp} onCmpChange={setCmp} />
       ) : (
-        <DashboardChecks exportRef={checksExport} />
+        <DashboardPf />
       )}
     </div>
   );
