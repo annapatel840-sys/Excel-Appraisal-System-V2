@@ -942,19 +942,6 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
     color: RATING_COLORS[i],
   }));
 
-  /* ---- outliers (same rule as before) ---- */
-  const outliers = useMemo(
-    () =>
-      rows.filter((r) => {
-        const rt = ratingOf(r);
-        return (
-          (rt >= 4 && calcHikePct(r) < avgHike - 2) ||
-          (isPromoted(r) && rt > 0 && rt <= 2)
-        );
-      }),
-    [rows, avgHike],
-  );
-
   /* ---- compare with previous Annual cycles (same people only) ---- */
   const compareCycles = useCompareCycles();
   const prev = usePreviousCycleData(rows, cmp.length > 0);
@@ -1134,26 +1121,6 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
       </div>,
     );
   }
-  tiles.push(
-    <div
-      className={`tile click${list?.title === "Outliers to review" ? " sel" : ""}`}
-      key="outliers"
-      onClick={() =>
-        list?.title === "Outliers to review"
-          ? setList(null)
-          : openList("Outliers to review", outliers)
-      }
-    >
-      <small>Outliers to review</small>
-      <b className="big">{inr(outliers.length)}</b>
-      <div className="sub">
-        High rating with low hike, or promoted with a low rating
-      </div>
-      <button className="lnk" type="button" style={{ padding: "6px 0 0" }}>
-        Show the people ›
-      </button>
-    </div>,
-  );
   const tileRows = balanceRows(tiles, 5);
 
   /* ---- ratings tile ---- */
