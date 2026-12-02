@@ -1222,14 +1222,14 @@ export function useDistributionBudget() {
         utilized: 0,
         name: manager,
       };
-      // Current Team Size is every current-cycle Appraisal_Sheet
-      // employee assigned to this Comp Manager, including inactive or
-      // not-eligible rows. Budget base and utilization remain eligible-only.
-      stats.count += 1;
+      // Current Count follows the operational Appraisal Sheet roster:
+      // active + eligible employees only. This keeps the count identical to
+      // the employees visible in the current-cycle sheet.
       if (!isActiveAndEligible(employee)) {
         managerStats.set(key, stats);
         return;
       }
+      stats.count += 1;
       const previousCtcValue =
         employee.previous_appraisal_total_ctc_with_rewards ??
         employee.Previous_Appraisal_total_CTC_with_rewards ??
