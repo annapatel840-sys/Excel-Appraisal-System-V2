@@ -1432,7 +1432,9 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
             ".bud-ft .tw table th.ft-th{position:sticky;top:0;z-index:2}" +
             ".bud-ft .tw{overflow-x:auto}" +
             ".bud-ft .tw table td{overflow:hidden}" +
-            ".bud-ft .tw table td.rl{min-width:0}"}</style>
+            ".bud-ft .tw table td.rl{min-width:0}" +
+            ".bud-ft .tw table td:first-child{position:sticky;left:0;z-index:3;box-shadow:2px 0 4px -2px rgba(16,42,67,.28)}" +
+            ".bud-ft .tw table th.ft-th:first-child{left:0;z-index:5;box-shadow:2px 0 4px -2px rgba(16,42,67,.28)}"}</style>
           <FilterStatus tf={budTf} noun={CMM ? "teams" : `${L0.n}s`} />
           <div className="tw">
             <table style={resizableTableStyle(budRz, BUD_KEYS)}>
