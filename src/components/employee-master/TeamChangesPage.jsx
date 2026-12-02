@@ -157,7 +157,7 @@ export function TeamChangesPage() {
   return (
     <div className="em-tab-content tc-root">
       <style>{filterTableCss(".tc-root", "table")}</style>
-      <div className="overflow-hidden rounded-lg border border-[#d4dbe5] bg-white">
+      <div className="w-full min-w-0 overflow-hidden rounded-lg border border-[#d4dbe5] bg-white">
         <div
           className="px-4 py-2.5 text-[13px] font-semibold text-white"
           style={{ background: "#17365d" }}
@@ -292,20 +292,28 @@ export function TeamChangesPage() {
             </tbody>
           </table>
         </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#cbd5e1] bg-white px-4 py-3 text-xs text-slate-600">
-          <div className="flex items-center gap-2">
-            <span>Rows per page</span>
-            <select value={pageSize} onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }} className="h-8 rounded border border-[#cbd5e1] px-2">
-              {[10, 25, 50, 100].map((size) => <option key={size} value={size}>{size}</option>)}
-            </select>
-            <span>{firstRow}–{lastRow} of {tf.rows.length}</span>
+        <div className="grid w-full min-w-0 grid-cols-1 gap-3 border-t border-[#cbd5e1] bg-white px-3 py-3 text-xs text-slate-600 sm:px-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+          <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
+            <label className="flex items-center gap-2 whitespace-nowrap">
+              <span>Rows per page</span>
+              <select
+                value={pageSize}
+                onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+                className="h-8 rounded border border-[#cbd5e1] bg-white px-2"
+              >
+                {[10, 25, 50, 100].map((size) => (
+                  <option key={size} value={size}>{size}</option>
+                ))}
+              </select>
+            </label>
+            <span className="whitespace-nowrap">{firstRow}–{lastRow} of {tf.rows.length}</span>
           </div>
-          <div className="flex items-center gap-2">
-            <button type="button" disabled={currentPage <= 1} onClick={() => setPage(1)} className="rounded border px-2.5 py-1.5 disabled:opacity-40">First</button>
-            <button type="button" disabled={currentPage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="rounded border px-2.5 py-1.5 disabled:opacity-40">Previous</button>
-            <span>Page {currentPage} of {totalPages}</span>
-            <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="rounded border px-2.5 py-1.5 disabled:opacity-40">Next</button>
-            <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage(totalPages)} className="rounded border px-2.5 py-1.5 disabled:opacity-40">Last</button>
+          <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end">
+            <button type="button" disabled={currentPage <= 1} onClick={() => setPage(1)} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">First</button>
+            <button type="button" disabled={currentPage <= 1} onClick={() => setPage((p) => Math.max(1, p - 1))} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
+            <span className="whitespace-nowrap px-1">Page {currentPage} of {totalPages}</span>
+            <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage((p) => Math.min(totalPages, p + 1))} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
+            <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage(totalPages)} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">Last</button>
           </div>
         </div>
       </div>
