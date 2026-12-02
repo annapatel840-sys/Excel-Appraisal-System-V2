@@ -142,97 +142,19 @@ const isActiveAndEligible = (employee) => {
   );
 };
 const employeeUtilized = (employee) => {
-  // Prefer the same Appraisal_Sheet-based calculation returned by budgetmasterapi.
-  // Fall back to the local calculation for older deployed API responses.
-  const serverAmount = Number(employee?.utilized_amount);
+  // budgetmasterapi returns the canonical per-employee utilisation calculated
+  // from Appraisal_Sheet. Preserve zero as a valid value; do not recalculate it
+  // differently in the Tech-ED/Comp Manager UI.
+  const serverAmount = employee?.utilized_amount;
   if (
-    employee?.utilized_amount !== null &&
-    employee?.utilized_amount !== undefined &&
-    String(employee.utilized_amount).trim() !== "" &&
-    Number.isFinite(serverAmount) &&
-    serverAmount !== 0
-  )
-    return serverAmount;
-
-  // Business rule: current-year awards minus previous-year awards.
-  // Ignore zero-filled aliases so another populated field can supply the value.
-  const amount = (keys) => {
-    for (const key of keys) {
-      const value = employee?.[key];
-      if (value === null || value === undefined || String(value).trim() === "")
-        continue;
-      const parsed = num(value);
-      if (parsed !== 0) return parsed;
-    }
-    return 0;
-  };
-
-  const currentHike = amount([
-    "hike_amount",
-    "hikeAmount",
-    "current_hike_amount",
-  ]);
-  // Appraisal_Sheet current-year performance bonus may be stored in the
-  // allocation/offer columns depending on the cycle's schema.
-  const currentPerformance = amount([
-    "new_pb_to_be_offered",
-    "newPBToBeOffered",
-    "current_performance_bonus",
-    "performance_bonus",
-    "performanceBonus",
-    "target_pb_allocated_for_may",
-    "targetPBAllocatedForMay",
-    "allocated_pb_amount",
-    "allocatedPBAmount",
-    "target_pb_next_year",
-    "targetPBNextYear",
-  ]);
-  const currentRetention = amount([
-    "new_rb",
-    "newRB",
-    "current_retention_bonus",
-    "retention_bonus",
-    "retentionBonus",
-  ]);
-  const currentJoining = amount([
-    "joining_bonus",
-    "joiningBonus",
-    "current_joining_bonus",
-  ]);
-
-  // PB/RB-to-be-paid are previous-year values in the appraisal sheet.
-  const previousPerformance = amount([
-    "previous_year_performance_bonus",
-    "previousPerformanceBonus",
-    "previous_year_pb",
-    "pb_to_be_paid",
-    "pbToBePaid",
-    "previous_pb",
-  ]);
-  const previousRetention = amount([
-    "previous_year_retention_bonus",
-    "previousRetentionBonus",
-    "previous_year_rb",
-    "rb_to_be_paid",
-    "rbToBePaid",
-    "previous_rb",
-  ]);
-  const previousJoining = amount([
-    "previous_year_joining_bonus",
-    "previousJoiningBonus",
-    "previous_year_jb",
-    "previous_joining_bonus",
-  ]);
-
-  return (
-    currentHike +
-    currentPerformance +
-    currentRetention +
-    currentJoining -
-    previousPerformance -
-    previousRetention -
-    previousJoining
-  );
+    serverAmount !== null &&
+    serverAmount !== undefined &&
+    String(serverAmount).trim() !== "" &&
+    Number.isFinite(Number(serverAmount))
+  ) {
+    return Number(serverAmount);
+  }
+  return 0;
 };
 // Read the immutable Tech-Ed headcount snapshot written by HR Budget Master.
 // Match the canonical employee ID/name aliases rather than assuming every page
