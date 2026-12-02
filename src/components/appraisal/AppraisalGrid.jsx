@@ -688,14 +688,36 @@ const normalizeHistoryRecord = (record) => {
     joiningBonus: Number(record?.joining_bonus) || 0,
     allocatedPB: Number(record?.allocated_pb) || 0,
     performanceBonus: Number(record?.performance_bonus) || 0,
-    retentionBonus: Number(record?.retention_bonus) || 0,
+    retentionBonus:
+      record?.retention_bonus !== null &&
+      record?.retention_bonus !== undefined &&
+      String(record.retention_bonus).trim() !== ""
+        ? Number(record.retention_bonus) || 0
+        : record?.total_bonus !== null &&
+            record?.total_bonus !== undefined &&
+            String(record.total_bonus).trim() !== ""
+          ? Math.max(
+              0,
+              (Number(record.total_bonus) || 0) -
+                (Number(record.performance_bonus) || 0) -
+                (Number(record.joining_bonus) || 0),
+            )
+          : Math.max(
+              0,
+              (Number(record?.new_ctc ?? record?.total_CTC_with_rewards) || 0) -
+                (Number(record?.new_base_pay) || basePay + hikeAmount) -
+                (Number(record?.performance_bonus) || 0) -
+                (Number(record?.joining_bonus) || 0),
+            ),
     totalPB: Number(record?.total_pb ?? record?.performance_bonus) || 0,
     totalBonus: Number(record?.total_bonus) || 0,
     hikeAmount,
     hikePct: Number(record?.hike_pct) || 0,
     promotion: textOrDash(record?.promotion),
-    title: textOrDash(record?.title),
-    designation: textOrDash(record?.designation),
+    title: textOrDash(record?.title ?? record?.new_title ?? record?.newTitle),
+    designation: textOrDash(
+      record?.designation ?? record?.title ?? record?.new_title ?? record?.newTitle,
+    ),
     rating: textOrDash(record?.rating),
     feedback: textOrDash(record?.manager_rating),
     targetPB:
@@ -793,7 +815,12 @@ const applyCurrentYearSheetValues = (
     hikePct: Number(row.hikePct) || 0,
     promotion: textOrDash(row.eligibleForPromotion),
     title: textOrDash(row.newTitle),
-    designation: row.designation ? String(row.designation) : "—",
+    designation:
+      String(row.eligibleForPromotion || "").toLowerCase() === "yes" && row.newTitle
+        ? String(row.newTitle)
+        : row.designation
+          ? String(row.designation)
+          : "—",
     targetPB: targetPBNextYear,
     newCTC: newBaseSalary + totalBonus,
     newBasePay: newBaseSalary,
