@@ -692,7 +692,7 @@ const Cell = ({ col, row }) => col.cell(row);
 /* Budget table: starting widths (px) of the resizable columns, in column order.
    The last column (People) has no fixed width: it takes the room that is left. */
 const BUD_W = {
-  name: 230,
+  name: 260,
   n: 110,
   al: 150,
   hike: 130,
@@ -998,19 +998,6 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
     color: RATING_COLORS[i],
   }));
 
-  /* ---- outliers (same rule as before) ---- */
-  const outliers = useMemo(
-    () =>
-      rows.filter((r) => {
-        const rt = ratingOf(r);
-        return (
-          (rt >= 4 && calcHikePct(r) < avgHike - 2) ||
-          (isPromoted(r) && rt > 0 && rt <= 2)
-        );
-      }),
-    [rows, avgHike],
-  );
-
   /* ---- compare with previous Annual cycles (same people only) ---- */
   const compareCycles = useCompareCycles();
   const prev = usePreviousCycleData(rows, cmp.length > 0);
@@ -1190,26 +1177,6 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
       </div>,
     );
   }
-  tiles.push(
-    <div
-      className={`tile click${list?.title === "Outliers to review" ? " sel" : ""}`}
-      key="outliers"
-      onClick={() =>
-        list?.title === "Outliers to review"
-          ? setList(null)
-          : openList("Outliers to review", outliers)
-      }
-    >
-      <small>Outliers to review</small>
-      <b className="big">{inr(outliers.length)}</b>
-      <div className="sub">
-        High rating with low hike, or promoted with a low rating
-      </div>
-      <button className="lnk" type="button" style={{ padding: "6px 0 0" }}>
-        Show the people ›
-      </button>
-    </div>,
-  );
   const tileRows = balanceRows(tiles, 5);
 
   /* ---- ratings tile ---- */
@@ -1284,16 +1251,18 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   const rowName = (r) => (
     <span
       style={{
-        display: "inline-flex",
+        display: "flex",
         alignItems: "center",
         gap: 6,
         paddingLeft: r.d * 22,
+        minWidth: 0,
       }}
     >
       {r.kids ? (
         <button
           type="button"
           className="ex"
+          style={{ flexShrink: 0 }}
           onClick={(e) => {
             e.stopPropagation();
             setOpen((p) => ({ ...p, [r.key]: !p[r.key] }));
@@ -1302,9 +1271,9 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
           {open[r.key] ? "▾" : "▸"}
         </button>
       ) : (
-        <span style={{ width: 14 }} />
+        <span style={{ width: 14, flexShrink: 0 }} />
       )}
-      <span style={{ fontWeight: r.d ? 500 : 700 }}>{r.k}</span>
+      <span style={{ fontWeight: r.d ? 500 : 700, minWidth: 0, overflowWrap: "anywhere" }}>{r.k}</span>
     </span>
   );
   const noCmName = (r) => (
@@ -1461,7 +1430,9 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
         <div className="bud-ft">
           <style>{filterTableCss(".bud-ft", "table") +
             ".bud-ft .tw table th.ft-th{position:sticky;top:0;z-index:2}" +
-            ".bud-ft .tw{overflow-x:auto}"}</style>
+            ".bud-ft .tw{overflow-x:auto}" +
+            ".bud-ft .tw table td{overflow:hidden}" +
+            ".bud-ft .tw table td.rl{min-width:0}"}</style>
           <FilterStatus tf={budTf} noun={CMM ? "teams" : `${L0.n}s`} />
           <div className="tw">
             <table style={resizableTableStyle(budRz, BUD_KEYS)}>
