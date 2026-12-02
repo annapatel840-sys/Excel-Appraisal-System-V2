@@ -4257,12 +4257,16 @@ function HRApplyBudget() {
               hasLegacyCount &&
               (!hasLocalCount || localLooksLikeLive) &&
               Number(legacyCount) !== liveCount;
-            existing.team0 = useLegacyMigration
-              ? amount(legacyCount)
-              : hasLocalCount
-                ? amount(savedCount)
-                : hasApiCount
-                  ? amount(originalCountValue)
+            // The persisted Budget Master value is authoritative. Browser
+            // snapshots are only a fallback for legacy schemas without the
+            // dedicated original_headcount field; otherwise stale local values
+            // can keep showing 5 after HR has corrected the table to 112.
+            existing.team0 = hasApiCount
+              ? amount(originalCountValue)
+              : useLegacyMigration
+                ? amount(legacyCount)
+                : hasLocalCount
+                  ? amount(savedCount)
                   : existing.originalCountIsSet
                     ? existing.team0
                     : existing.team0 > 0
@@ -4317,15 +4321,17 @@ function HRApplyBudget() {
           Number(legacyCount) !== currentCount;
         const originalCountIsSet =
           hasApiCount || hasLegacyCount || hasLocalCount;
-        const originalCount = useLegacyMigration
-          ? amount(legacyCount)
-          : hasLocalCount
-            ? amount(savedCount)
-            : hasApiCount
-              ? amount(originalCountValue)
-              : // Nothing saved anywhere yet: the baseline is the roster at first
-                // allocation. Seed it once from today's count; the snapshot effect
-                // below then freezes it, so later changes move Current Count only.
+        // Prefer the persisted Budget Master Original Count over browser
+        // localStorage snapshots. This lets an HR correction (e.g. 5 -> 112)
+        // appear consistently on every device/login instead of being masked by
+        // an older local snapshot.
+        const originalCount = hasApiCount
+          ? amount(originalCountValue)
+          : useLegacyMigration
+            ? amount(legacyCount)
+            : hasLocalCount
+              ? amount(savedCount)
+              : // Nothing saved anywhere yet: seed from today's count at first allocation.
                 row.percentage !== null &&
                   row.percentage !== undefined &&
                   String(row.percentage).trim() !== ""
@@ -4515,15 +4521,17 @@ function HRApplyBudget() {
     return ids.size;
   }, [locationEmployeeRows]);
   const localOrgOriginalCount = origSnap[selectedCycle]?.orgCount;
+  // The persisted Org Budget Master Original Count is authoritative;
+  // localStorage is only a fallback for older schemas without that column.
   const orgOriginalCount =
-    localOrgOriginalCount !== null &&
-    localOrgOriginalCount !== undefined &&
-    Number.isFinite(Number(localOrgOriginalCount))
-      ? amount(localOrgOriginalCount)
-      : orgOriginalCountValue !== null &&
-          orgOriginalCountValue !== undefined &&
-          String(orgOriginalCountValue).trim() !== ""
-        ? amount(orgOriginalCountValue)
+    orgOriginalCountValue !== null &&
+    orgOriginalCountValue !== undefined &&
+    String(orgOriginalCountValue).trim() !== ""
+      ? amount(orgOriginalCountValue)
+      : localOrgOriginalCount !== null &&
+          localOrgOriginalCount !== undefined &&
+          Number.isFinite(Number(localOrgOriginalCount))
+        ? amount(localOrgOriginalCount)
         : total.team0;
   const orgCurrentCount =
     orgCurrentCountValue !== null &&
