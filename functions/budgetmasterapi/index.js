@@ -1329,11 +1329,20 @@ async function readEmployeeRoster(app) {
         managerId && managerName
           ? managerId + " - " + managerName
           : managerName || managerRaw;
-      const employeeStatus = String(
-        readField(master, ["emp_status", "status"]) ||
-          readField(row, ["emp_status", "status"]) ||
-          "",
+      const masterStatus = String(
+        readField(master, ["emp_status", "status"]) || "",
       ).trim();
+      const sheetStatus = String(
+        readField(row, ["emp_status", "status"]) || "",
+      ).trim();
+      // Budget headcount must use the same operational population as the
+      // Appraisal Sheet: a master-inactive OR sheet-inactive employee is not
+      // counted, even if the other table still says Active.
+      const employeeStatus =
+        masterStatus.toLowerCase() === "inactive" ||
+        sheetStatus.toLowerCase() === "inactive"
+          ? "Inactive"
+          : masterStatus || sheetStatus;
       const rawEligibility = String(
         readField(master, [
           "eligible_status",
