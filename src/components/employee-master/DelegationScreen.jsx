@@ -4162,7 +4162,10 @@ export default function DelegationScreen({
       const targets = defaultTargets(
         loaded,
         source.key,
-        makeResolver(loaded),
+        // Resolve name-only Reporting Manager values against the full
+        // Employee_Master option list so the saved Comp. Manager is always
+        // canonical "EMP-ID - Name", not a bare name.
+        makeResolver([...loaded, ...globalEmployeeOptions, ...globalTechEdOptions]),
         loaded,
       );
       if (targets.length) await executeDefaultComp(targets, source);
