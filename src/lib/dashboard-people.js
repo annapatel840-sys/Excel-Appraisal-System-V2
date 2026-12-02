@@ -11,10 +11,10 @@ const findRecord = (hist, key) => (hist || []).find((h) => cycleKeyOf(h.cycleNam
 const MAX_PREV = 3;
 
 /* ctx.historyOf(empId) -> history records or null
-   ctx.regCycles        earlier regular cycles, newest first: { key, name }
+   ctx.cycles           the last 3 finished cycles of any type, newest first: { key, name }
    ctx.excCycles        recent Exceptional cycles: { key }                                   */
 export function toPfPeople(rows, ctx = {}) {
-  const regs = (ctx.regCycles || []).slice(0, MAX_PREV);
+  const regs = (ctx.cycles || []).slice(0, MAX_PREV);
   return (rows || []).map((r) => {
     const base = num(r.currentAnnualBasePay);
     const hist = ctx.historyOf ? ctx.historyOf(r.empId) : null;
