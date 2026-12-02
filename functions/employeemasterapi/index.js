@@ -121,6 +121,15 @@ function readRequestBody(req) {
 // STATUS NORMALIZATION
 // ============================================================
 
+// Catalyst Data Store DateTime columns require "YYYY-MM-DD HH:mm:ss" text in IST.
+// ISO strings and JavaScript Date objects are rejected by this table schema.
+function dataStoreNow(date = new Date()) {
+  return new Date(date.getTime() + 330 * 60 * 1000)
+    .toISOString()
+    .replace("T", " ")
+    .slice(0, 19);
+}
+
 function normalizeStatus(value) {
   const status = String(value || "")
     .trim()
@@ -1157,7 +1166,7 @@ async function updateRosterEmployee(req, res, table, employeesTable, afterWrite,
         await delegationTable.updateRow({
           ROWID: delegationRowId,
           status: "Inactive",
-          updated_at: new Date(),
+          updated_at: dataStoreNow(),
           updated_by: a?.user?.email || "Employee Master",
         });
       }
