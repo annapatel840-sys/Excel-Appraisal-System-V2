@@ -453,13 +453,15 @@ async function loadDelegation(zcql, cycleIds) {
   const z = zq(zcql);
   const e = SETTINGS.employeeMaster, s = SETTINGS.appraisalSheet;
   const activeCycleSet = new Set((Array.isArray(cycleIds) ? cycleIds : [cycleIds]).map((id) => String(id || "").trim()).filter(Boolean));
-  // COMP_MANAGER_TRANSFER START
-  const transferHistoryRows = await selectAll(z, "Comp_Manager_Transfer_History").catch(() => []);
-  // COMP_MANAGER_TRANSFER END
-  const [allDelegationRows, masterRows, sheetRows, locationRows] = await Promise.all([
+  // Keep the login access bootstrap lightweight. The previous implementation
+  // scanned the entire Appraisal_Sheet and Comp_Manager_Transfer_History on
+  // every cold start, even though access assignments are already represented
+  // by the active-cycle Delegation snapshot and Employee_Master fallback.
+  // These full-table scans can exceed Catalyst's request time limit and cause
+  // /accessapi/me to return 408 before the landing page can render.
+  const [allDelegationRows, masterRows, locationRows] = await Promise.all([
     activeCycleSet.size ? selectAll(z, d.table) : Promise.resolve([]),
     selectAll(z, e.table),
-    selectAll(z, s.table),
     selectAll(z, "Location_Master").catch(() => []),
   ]);
   // A lookup value as text: Catalyst may return a ROWID or an object. Defined
@@ -498,10 +500,13 @@ async function loadDelegation(zcql, cycleIds) {
   const rows = allDelegationRows.filter((row) =>
     activeCycleSet.has(lookupText(row[d.cycleColumn])),
   );
-  const cycleSheetRows = activeCycleSet.size
-    ? sheetRows.filter((r) => activeCycleSet.has(cycleOf(r)))
-    : [];
-  const noCycleSheetRows = sheetRows.filter((r) => !cycleOf(r));
+  // The generated Delegation table is the current-cycle assignment
+  // snapshot. Do not scan Appraisal_Sheet here: Generate Appraisal Sheet
+  // writes the same assignments, but that table is much larger and is not
+  // required to establish login team scope. Employee_Master is the fallback
+  // before a delegation snapshot exists.
+  const cycleSheetRows = [];
+  const noCycleSheetRows = [];
 
   // Employee_Master people, reachable by employee ID and by ROWID (lookup
   // columns and Delegation.emp_id hold the ROWID).
@@ -630,25 +635,10 @@ async function loadDelegation(zcql, cycleIds) {
     [r.comp_manager, r.comp_manager_id, r.compManager, r.comp_manager_name, r.comp_manager_display],
   ));
 
-  // COMP_MANAGER_TRANSFER START
-  // Keep the original Comp Manager's access to the transferred employees for
-  // this cycle only; unrelated Tech-Ed teams and cycles are not included.
-  transferHistoryRows.forEach((row) => {
-    if (!activeCycleSet.has(lookupText(row.appraisal_cycle_id))) return;
-    const sourceKey = managerKey(row.source_comp_manager_id);
-    if (!sourceKey) return;
-    let ids = [];
-    try { ids = JSON.parse(String(row.employee_ids || "[]")); } catch (_) {}
-    (Array.isArray(ids) ? ids : []).forEach((rawEmpId) => {
-      const empId = employeeOf(rawEmpId);
-      if (!empId) return;
-      const key = norm(empId);
-      const members = out.teamCompMgr[sourceKey] || (out.teamCompMgr[sourceKey] = []);
-      if (!members.some((existing) => norm(existing) === key)) members.push(empId);
-      out.compMgr[sourceKey] = (out.compMgr[sourceKey] || 0) + 1;
-    });
-  });
-  // COMP_MANAGER_TRANSFER END
+  // Comp Manager transfer visibility is already represented by the active
+  // cycle Delegation snapshot. Avoid scanning transfer history during login;
+  // that audit table is not a prerequisite for resolving current assignments.
+
   Object.values(out.byEmp).forEach(({ empId, techEd: t, compMgr: c }) => {
     if (t) { out.techEd[t] = (out.techEd[t] || 0) + 1; (out.teamTechEd[t] = out.teamTechEd[t] || []).push(empId); }
     if (c) { out.compMgr[c] = (out.compMgr[c] || 0) + 1; (out.teamCompMgr[c] = out.teamCompMgr[c] || []).push(empId); }
