@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useBudget } from "@/lib/budget-store";
 import { useTeamChanges } from "@/lib/team-changes-api";
@@ -94,6 +94,12 @@ export function TeamChangesPage() {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(10);
+  // Gap kept between the pagination footer and the bottom of the window
+  // (12px gap + ~12px of app-shell padding).
+  const BOTTOM_GAP = 24;
+  const tableWrapRef = useRef(null);
+  const footerRef = useRef(null);
+  const [tableAreaH, setTableAreaH] = useState(null);
 
   const safeEligibilityEvents = Array.isArray(eligibilityEvents)
     ? eligibilityEvents
@@ -163,6 +169,23 @@ export function TeamChangesPage() {
   const pageRows = tf.rows.slice(startIndex, startIndex + pageSize);
   const firstRow = tf.rows.length ? startIndex + 1 : 0;
   const lastRow = Math.min(startIndex + pageRows.length, tf.rows.length);
+
+  useLayoutEffect(() => {
+    const measure = () => {
+      const wrap = tableWrapRef.current;
+      if (!wrap) return;
+      const top = wrap.getBoundingClientRect().top + window.scrollY;
+      const footerH = footerRef.current ? footerRef.current.offsetHeight : 0;
+      const h = Math.max(
+        200,
+        Math.floor(window.innerHeight - top - footerH - BOTTOM_GAP),
+      );
+      setTableAreaH((prev) => (prev === h ? prev : h));
+    };
+    measure();
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  });
 
   return (
     <div className="em-tab-content tc-root w-full flex flex-col overflow-visible">
@@ -243,12 +266,24 @@ export function TeamChangesPage() {
         </div>
 
         <FilterStatus tf={tf} noun="changes" />
-        <div className="w-full min-w-0 max-h-[calc(100vh-340px)] min-h-[200px] overflow-auto overscroll-contain rounded-b border border-[#cbd5e1]">
+        <div
+          ref={tableWrapRef}
+          className="w-full min-w-0 min-h-[200px] overflow-auto overscroll-contain rounded-b border border-[#cbd5e1]"
+          style={
+            tableAreaH
+              ? pageRows.length >= 10
+                ? { height: tableAreaH }
+                : { maxHeight: tableAreaH }
+              : undefined
+          }
+        >
           <table
             className="border-collapse border border-[#cbd5e1] text-[12.5px]"
             style={{
               ...resizableTableStyle(rz, TC_KEYS),
               width: "max-content",
+              minWidth: "100%",
+              height: pageRows.length >= 10 ? "100%" : undefined,
             }}
           >
             <ResizableCols rz={rz} keys={TC_KEYS} />
@@ -312,7 +347,7 @@ export function TeamChangesPage() {
             </tbody>
           </table>
         </div>
-        <div className="relative z-20 grid w-full min-w-0 shrink-0 grid-cols-1 gap-3 border-x border-b border-t border-[#cbd5e1] bg-white px-3 py-2.5 text-xs text-slate-600 sm:px-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+        <div ref={footerRef} className="relative z-20 grid w-full min-w-0 shrink-0 grid-cols-1 gap-3 border-x border-b border-t border-[#cbd5e1] bg-white px-3 py-2.5 text-xs text-slate-600 sm:px-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <label className="flex items-center gap-2 whitespace-nowrap">
               <span>Rows per page</span>
