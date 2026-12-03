@@ -3161,18 +3161,26 @@ async function enrichPreviousAppraisalValues(
       // generation validation can stop and HR can correct the source data.
       // COMP_MANAGER_TRANSFER START
       delegation_comp_manager:
+        // The saved cycle Delegation row is the authoritative current
+        // assignment. A later HR Save must override an older transfer snapshot.
+        strictPersonLabel(savedDelegation?.comp_manager, employeeMasterMap) ||
         strictPersonLabel(
           transferredCompManagerByEmployee.get(
             String(empKey || "").toLowerCase(),
           ),
           employeeMasterMap,
         ) ||
-        strictPersonLabel(savedDelegation?.comp_manager, employeeMasterMap) ||
         strictPersonLabel(previousCompManager, employeeMasterMap) ||
         strictPersonLabel(
           master.director || employee.director,
           employeeMasterMap,
         ),
+      // Current Appraiser Tech-ED must come from the saved Delegation row,
+      // not the stale Employee_Master / Appraisal_Sheet projection.
+      delegation_appraiser_tech_ed: strictPersonLabel(
+        savedDelegation?.appraiser_tech_ed,
+        employeeMasterMap,
+      ) || strictPersonLabel(employee.appraiser_tech_ed, employeeMasterMap),
       current_annual_base_pay: payrollAnnualBasePay,
       // The date column is sourced from the archived cycle's effective_date,
       // never from stale demo values or the cycle-name label.
