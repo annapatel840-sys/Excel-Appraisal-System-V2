@@ -963,7 +963,7 @@ function ckPUsed(k){var u=false,chk=function(r){if(r&&(r.by===k||r.f===k))u=true
 function ckDv(p,k){if(k==="all")return "Everyone";if(k==="ys"){var y=ckYs(p);if(y.st==="never")return y.st==="never"?"Never promoted":"New";}if(CKNUM[k]){var v=CKNUM[k](p),c=CK.cuts[k],i=0;while(i<c.length&&v>=c[i])i++;return ckBands(k)[i];}return k==="mr"?"Rating "+p.mr:k==="desg"?p.desg:k==="cm"?p.cm:p.te;}
 function ckOrder(k,S){if(CKNUM[k])return ckBands(k);var s={};S.forEach(function(p){s[ckDv(p,k)]=1;});return Object.keys(s).sort();}
 var CKMS={hk:["Hike %",function(p){return p.hk;}],pbrb:["PB + RB % of base",function(p){return p.pb+p.rb;}],pb:["PB % of base",function(p){return p.pb;}],rb:["RB % of base",function(p){return p.rb;}],
- pbt:["PB as % of last year's target",function(p){var q=p.prev[0];return q&&q.tp>0?p.pb/q.tp*100:null;}],pr:["Promoted (people)",function(p){return p.promo?1:0;},"n"],
+ pbt:["PB as % of last year's target",function(p){var t=ckTl(p);return t?ckPa(p)/t*100:null;}],pr:["Promoted (people)",function(p){return p.promo?1:0;},"n"],
  nx:["PB as % of next-year target",function(p){return p.tp>0?p.pb/p.tp*100:null;}],ys:["Years since last promotion",function(p){var y=ckYs(p);return y.st==="never"?null:y.v;}],tr:["Total reward % (hike + PB + RB)",function(p){return p.hk+p.pb+p.rb;}]};
 var CKMO={hike:["tr","hk","pb","rb"],bonus:["pbrb","pb","rb","pbt"],promo:["ys","pr"],next:["nx"],none:["tr"]};
 function ckChartHtml(card,S){var v=CK.cv[card],ms=CKMO[card].concat(["tr","hk","pb","rb"].filter(function(k){return CKMO[card].indexOf(k)<0;})),dims=CKDIMS.filter(function(d){return CK.ag[d[0]];});
@@ -1050,7 +1050,7 @@ function ckAll(S){var C={hike:[],bonus:[],promo:[],next:[],tw:[],none:[]},promot
  S.forEach(function(p){var pv=p.prev[0],hiBad=p.mr<=CK.loRat,loBad=p.mr>=CK.hiRat;
   var ex=(p.ex.e26||0)+(p.ex.e25||0),ty=[];if(CK.types.pb&&p.pb>0)ty.push("PB "+f1(p.pb)+"%");if(CK.types.rb&&p.rb>0)ty.push("RB "+f1(p.rb)+"%");if(CK.types.ex&&ex>0)ty.push("Exceptional "+f1(ex)+"%");
   var need=(CK.types.pb?1:0)+(CK.types.rb?1:0)+(CK.types.ex?1:0);if(need>=2&&ty.length===need)C.bonus.push({p:p,tk:["mb"],why:"Multiple bonuses: "+ty.join(" + "),bad:null,note:"–"});
-  if(pv&&pv.tp>0){var r=p.pb/pv.tp*100,w1="PB "+f1(p.pb)+"% is "+Math.round(r)+"% of last year's target "+f1(pv.tp)+"%";
+  var tlA=ckTl(p);if(tlA){var paA=ckPa(p),r=paA/tlA*100,w1="PB "+inr(paA)+" is "+Math.round(r)+"% of the target PB set last year ("+inr(tlA)+")";
    if(r>CK.hi)C.bonus.push({p:p,tk:["hi"],why:w1+" · above "+CK.hi+"%",bad:null});else if(r<CK.lo)C.bonus.push({p:p,tk:["lo"],why:w1+" · below "+CK.lo+"%",bad:null});}
   if(p.promo){promoted++;var w=[],wk=[],y=ckYs(p),rsn=CK.ds1[p.desg]?CK.rs1:CK.rs2,nd=ckNewDesg(p),dm=CKDM[p.desg]||{},
     info=y.st==="ok"?"Last promoted "+ckFd(y.date)+" ("+y.cyc+") · "+y.v+" yrs ago":y.st==="never"?"Never promoted in the cycles picked":"New, not in the first cycle picked · years counted from joining (Wissen experience)";
@@ -1403,6 +1403,9 @@ function ckAmt(p,k){var m=/^(hp|pp|rp|tp)([0-2])$/.exec(k),q,b,h,pb;
  if(m){q=p.prev&&p.prev[+m[2]];if(!q||q.hk===undefined)return null;b=q.base;h=q.ha!==undefined?q.ha:b*q.hk/100;pb=b*q.pb/100;var rb=b*q.rb/100;return m[1]==="hp"?h:m[1]==="pp"?pb:m[1]==="rp"?rb:h+pb+rb;}
  return k==="hk"?p.ha:k==="pb"?p.base*p.pb/100:k==="rb"?p.base*p.rb/100:k==="tr"?p.ha+p.base*(p.pb+p.rb)/100:null;}
 function ckAmtTxt(v){return v===null||v===undefined||isNaN(v)?"–":Math.round(v).toLocaleString("en-IN");}
+/* Target PB set last year (amount) and the PB allocated now (amount). Real people carry both from the Appraisal Sheet; sample people fall back to the earlier cycle. */
+function ckTl(p){if(p.tl!==undefined)return p.tl>0?p.tl:null;var q=p.prev&&p.prev[0];return q&&q.tp>0?q.base*q.tp/100:null;}
+function ckPa(p){return p.pa!==undefined?p.pa:p.base*p.pb/100;}
 function ckAmtOnly(k){return /^(pb|rb|tr|pp\d|rp\d|tp\d)$/.test(k);}
 function ckAmtCell(cls,amt){return '<td class="'+cls+'"><span class="amt">'+ckAmtTxt(amt)+'</span></td>';}
 function ckPcCell(cls,amt,pct,extra){return '<td class="'+cls+'"><span class="amt">'+ckAmtTxt(amt)+'</span><div class="sub2">'+(pct===null||pct===undefined||isNaN(pct)?"–":pct.toFixed(1)+"%")+(extra||"")+'</div></td>';}

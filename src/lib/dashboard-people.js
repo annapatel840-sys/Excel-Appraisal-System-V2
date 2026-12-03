@@ -75,6 +75,9 @@ export function toPfPeople(rows, ctx = {}) {
       pb,
       rb,
       tp: pctOfBase(r.targetPBNextYear, base),
+      // Target PB set last year (Appraisal Sheet column) and the PB allocated now, both as amounts.
+      tl: num(r.targetPBAllocatedForMay),
+      pa: num(r.allocatedPBAmount),
       trh: hk + pb + rb,
       promo: isPromoted(r),
       risk: hasAtRisk(r),
