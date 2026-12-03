@@ -167,7 +167,7 @@ export function TeamChangesPage() {
   const lastRow = Math.min(startIndex + pageRows.length, tf.rows.length);
 
   return (
-    <div className="em-tab-content tc-root">
+    <div className="em-tab-content tc-root w-full flex flex-col overflow-visible">
       <style>{filterTableCss(".tc-root", "table")}</style>
       <div className="w-full min-w-0 overflow-hidden rounded-lg border border-[#d4dbe5] bg-white">
         <div
@@ -238,7 +238,7 @@ export function TeamChangesPage() {
         </div>
 
         <FilterStatus tf={tf} noun="changes" />
-        <div className="w-full min-w-0 max-h-[60vh] overflow-auto overscroll-contain">
+        <div className="w-full min-w-0 max-h-[55vh] overflow-auto overscroll-contain rounded-b border border-[#cbd5e1]">
           <table
             className="border-collapse border border-[#cbd5e1] text-[12.5px]"
             style={{ ...resizableTableStyle(rz, TC_KEYS), width: "max-content" }}
@@ -304,7 +304,7 @@ export function TeamChangesPage() {
             </tbody>
           </table>
         </div>
-        <div className="grid w-full min-w-0 grid-cols-1 gap-3 border-t border-[#cbd5e1] bg-white px-3 py-3 text-xs text-slate-600 sm:px-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+        <div className="relative z-20 grid w-full min-w-0 shrink-0 grid-cols-1 gap-3 border-x border-b border-t border-[#cbd5e1] bg-white px-3 py-4 text-xs text-slate-600 sm:px-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <label className="flex items-center gap-2 whitespace-nowrap">
               <span>Rows per page</span>
