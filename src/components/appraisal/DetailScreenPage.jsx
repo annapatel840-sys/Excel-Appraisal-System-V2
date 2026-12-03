@@ -1031,14 +1031,14 @@ function Cell({ children, strong, align }) {
   );
 }
 
-function ReadOnlyInput({ value, bold }) {
+function ReadOnlyInput({ value, bold, tall = false }) {
   return (
     <input
       type="text"
       readOnly
       disabled
       value={value}
-      className="h-[42px] w-full min-w-0 rounded border px-2.5 text-[15.5px]"
+      className={`${tall ? "h-[64px]" : "h-[42px]"} w-full min-w-0 rounded border px-2.5 text-[15.5px]`}
       style={{
         borderColor: "#AEBBC9",
         background: "#D3DBE4",
@@ -2786,7 +2786,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                                   ? undefined
                                   : LOCKED_TITLE
                               }
-                              className="w-full min-w-0 resize-none rounded border px-2.5 py-1.5 text-[15px] outline-none focus:border-[#0B7A75]"
+                              className="h-[42px] w-full min-w-0 resize-none rounded border px-2.5 py-1.5 text-[15px] outline-none focus:border-[#0B7A75]"
                               style={
                                 canEditF("targetPBCriteria")
                                   ? fieldStyle(isEdited("targetPBCriteria"))
@@ -2916,7 +2916,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                 style={{ borderTop: `1px solid ${LINE}` }}
               >
                 <div className="flex w-full items-center justify-between gap-3">
-                  <span className="text-[12px]" style={{ color: MUTED }}>
+                  <span className="text-[13px]" style={{ color: MUTED }}>
                     <b style={{ color: INK }}>{safeIndex + 1}</b> of{" "}
                     {rows.length} · {scopeLabel}
                   </span>
@@ -2926,7 +2926,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => goTo(safeIndex - 1)}
                       disabled={safeIndex <= 0}
-                      className="rounded border px-2.5 py-1 text-[11.5px] font-semibold"
+                      className="rounded border px-3 py-[5px] text-[12.5px] font-semibold"
                       style={{
                         borderColor: LINE,
                         background: "#fff",
@@ -2939,7 +2939,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => goTo(safeIndex + 1)}
-                      className="rounded px-3 py-1 text-[11.5px] font-bold"
+                      className="rounded px-3.5 py-[5px] text-[12.5px] font-bold"
                       style={{ background: NAVY, color: "#fff" }}
                     >
                       Save &amp; next ›
