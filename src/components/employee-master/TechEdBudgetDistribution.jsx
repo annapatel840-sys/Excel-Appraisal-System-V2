@@ -1410,12 +1410,19 @@ function ChangeCell({ from, to }) {
   if (Math.abs(d) < 1) return <span className="mut">—</span>;
   const p = from ? (d / from) * 100 : 0;
   return (
-    <>
+    <span
+      style={{
+        display: "inline-block",
+        maxWidth: "100%",
+        whiteSpace: "normal",
+        textAlign: "right",
+      }}
+    >
       <Chg d={d} />{" "}
       <span className={d > 0 ? "up" : "down"}>
         ({(d > 0 ? "+" : "") + p.toFixed(1)}%)
       </span>
-    </>
+    </span>
   );
 }
 
