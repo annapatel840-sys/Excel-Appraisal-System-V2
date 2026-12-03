@@ -1772,6 +1772,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
     >
       <div className="ovw-tip" ref={tipRef} />
 
+      <div className="ovw-top">
       <div className="ttl">
         <h2>Appraisal Cycle: {cycleName || "—"}</h2>
         {cycleName ? (
@@ -1813,18 +1814,10 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
         <span className="mut" style={{ fontSize: 11 }}>
           All appraisal cycles, same people only
         </span>
-        <span className="sp">
-          <Toggle
-            value={unit}
-            onChange={setUnit}
-            options={[
-              ["n", "Numbers"],
-              ["p", "%"],
-            ]}
-          />
-        </span>
+      </div>
       </div>
 
+      <div className="ovw-sub">
       <div className="stabs">
         <button
           type="button"
@@ -1840,6 +1833,17 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
         >
           Recent Activity
         </button>
+      </div>
+        <span className="sp">
+          <Toggle
+            value={unit}
+            onChange={setUnit}
+            options={[
+              ["n", "Numbers"],
+              ["p", "%"],
+            ]}
+          />
+        </span>
       </div>
 
       {tab === "s" ? (

@@ -358,3 +358,11 @@
 /* Flags column: every flag chip stays in one piece; chips wrap to the next line, never inside a chip */
 .ovw td .src { display: inline-block; white-space: nowrap; margin: 0 4px 4px 0; line-height: 1.4; }
 .ovw td:has(> .src) { min-width: 280px; white-space: normal; }
+
+/* Overview header: cycle title left + Compare With right; tabs left + Numbers/% right */
+.ovw .ovw-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 20px; margin-bottom: 10px; }
+.ovw .ovw-top .ttl { margin-bottom: 0; flex: 1 1 520px; min-width: 0; }
+.ovw .ovw-top .cmp { margin: 0; flex: 0 1 auto; justify-content: flex-end; min-width: 0; }
+.ovw .ovw-sub { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
+.ovw .ovw-sub .stabs { margin: 0; }
+.ovw .ovw-sub .sp { margin-left: auto; }
