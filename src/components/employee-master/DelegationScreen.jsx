@@ -487,10 +487,10 @@
 //         te: String(item.appraiser_tech_ed || "").trim(),
 //         comp: String(item.delegation_comp_manager || item.comp_manager || "").trim(),
 //         // Show the persisted cycle Delegation assignment after HR Save.
-        // item.appraiser_tech_ed may still be the older sheet/master value.
-        app: String(
-          item.delegation_appraiser_tech_ed || item.appraiser_tech_ed || "",
-        ).trim(),
+//         // item.appraiser_tech_ed may still be the older sheet/master value.
+//         app: String(
+//           item.delegation_appraiser_tech_ed || item.appraiser_tech_ed || "",
+//         ).trim(),
 //         prevComp: String(item.previous_comp_manager || item.prev_comp_manager || "").trim(),
 //         prevApp: String(item.previous_appraiser_tech_ed || item.previous_tech_ed || item.prev_appraiser_tech_ed || "").trim(),
 //         base: "",
