@@ -2,7 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useBudget } from "@/lib/budget-store";
-import { useViewAs, currentUserMatchesManager } from "@/lib/view-as-store";
+import {
+  useViewAs,
+  useSelectedCompManager,
+  managerIdentityMatches,
+  currentUserMatchesManager,
+} from "@/lib/view-as-store";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { splitStamp } from "@/lib/budget-audit-local";
 
@@ -277,6 +282,10 @@ export function useDistributionBudget() {
     roleText === "compmgr" ||
     roleText === "compmanager";
   const isCompManagerView = isCompManagerPreview || isCompManagerLogin;
+  const {
+    selectedCompManager,
+    setSelectedCompManager,
+  } = useSelectedCompManager();
   const {
     isHR,
     budgetDistributionRows,
@@ -1226,6 +1235,12 @@ export function useDistributionBudget() {
           // the restricted Appraisal Sheet roster omits their employee row or
           // their team temporarily has no Active + Eligible employees. Requiring
           // managerStats here made cmNodes empty and hid all saved budget values.
+          if (isCompManagerPreview) {
+            // A Tech-ED preview is allowed to choose any Comp Manager under
+            // this Tech-ED. Do not match the child row against the Tech-ED's
+            // own authenticated identity.
+            return true;
+          }
           if (isCompManagerView) {
             const aliases = [
               user?.id,
@@ -1456,9 +1471,16 @@ export function useDistributionBudget() {
     employeeRows.length,
   ]);
 
-  // A Tech-Ed preview may only see a Comp Manager allocation if the signed-in
-  // employee is itself that Comp Manager. Never default to another manager.
-  const selectedManagerNode = isCompManagerView ? cmNodes[0] || null : null;
+  // In a Tech-ED Comp Manager preview, show the explicitly selected manager.
+  // Default to the first available manager until the user makes a selection.
+  // A real Comp Manager login remains restricted to its server-authorized row.
+  const selectedManagerNode = isCompManagerView
+    ? isCompManagerPreview
+      ? cmNodes.find((node) =>
+          managerIdentityMatches(node.name, selectedCompManager),
+        ) || cmNodes[0] || null
+      : cmNodes[0] || null
+    : null;
   // Use the same selected allocation row/value as Dashboard, Appraisal Sheet,
   // and Detail Screen so the Tech-Ed allocation cannot drift across screens.
   // A budget row can exist before HR applies a percentage. Do not present
@@ -1499,7 +1521,10 @@ export function useDistributionBudget() {
     user,
     myName,
     isCompManagerView,
+    isCompManagerPreview,
     isCompManagerLogin,
+    selectedCompManager,
+    setSelectedCompManager,
     cycleRows,
     activeCycleId,
     cycleLoading,
