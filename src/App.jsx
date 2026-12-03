@@ -28,7 +28,7 @@ import {
   prefetchAppraisalRoster,
 } from "@/lib/employee-roster";
 import { clearSignedInUserData } from "@/lib/roster-snapshot";
-import { getViewAsSelected } from "@/lib/view-as-store";
+import { getViewAsSelected, useViewAs } from "@/lib/view-as-store";
 import { getSelectedLocation } from "@/lib/location-store";
 import { getSelectedCycleType } from "@/lib/cycle-type-store";
 import { useCurrencyConfig } from "@/lib/currency-format";
