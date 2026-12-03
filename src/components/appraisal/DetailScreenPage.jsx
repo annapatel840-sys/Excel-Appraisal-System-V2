@@ -1311,7 +1311,7 @@ function DiffValue({ value, caption }) {
   const color = value < 0 ? RED : value > 0 ? GREEN : MUTED;
   return (
     <>
-      <span style={{ color, fontWeight: 800, fontSize: 16 }}>
+      <span style={{ color, fontWeight: 600, fontSize: 14.5 }}>
         {signedNum(value)}
       </span>
       {caption ? <span style={subNote}>{caption}</span> : null}
