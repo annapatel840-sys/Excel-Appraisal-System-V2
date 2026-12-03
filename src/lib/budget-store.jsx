@@ -12,7 +12,12 @@ import {
 import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useAccess } from "@/lib/access-store";
 import { useAppraisal } from "@/lib/appraisal-store";
-import { useViewAs, currentUserMatchesManager } from "@/lib/view-as-store";
+import {
+  useViewAs,
+  useSelectedCompManager,
+  managerIdentityMatches,
+  currentUserMatchesManager,
+} from "@/lib/view-as-store";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import {
   appraisalRosterSettled,
@@ -153,6 +158,7 @@ export function BudgetProvider({ children }) {
   const { effectiveId, actualId } = useViewAs();
   const isCompManagerPreview =
     effectiveId === "compmanager" && actualId === "teched";
+  const { selectedCompManager } = useSelectedCompManager();
   const currentUser = useMemo(
     () => ({
       name:
@@ -1065,6 +1071,13 @@ export function BudgetProvider({ children }) {
 
     if (isCompManagerPreview || isCompManagerLogin) {
       const matchesCurrentManager = (raw) => {
+        if (
+          isCompManagerPreview &&
+          selectedCompManager &&
+          managerIdentityMatches(raw, selectedCompManager)
+        )
+          return true;
+        if (isCompManagerPreview) return false;
         if (currentUserMatchesManager(raw, authenticatedUser, employeeRows))
           return true;
         const rawKey = normalizeOwner(
@@ -1183,12 +1196,18 @@ export function BudgetProvider({ children }) {
       const directManagerRows = budgetCompManagerRows.filter((row) => {
         if (String(row.appraisal_cycle_id || "") !== activeBudgetCycleId)
           return false;
-        if (
-          !isCompManagerPreview &&
+        if (isCompManagerPreview) {
+          if (
+            !selectedCompManager ||
+            !managerIdentityMatches(row.comp_manager, selectedCompManager)
+          )
+            return false;
+        } else if (
           !isCompManagerLogin &&
           !matchesCurrentManager(row.comp_manager)
-        )
+        ) {
           return false;
+        }
         return budgetDistributionRows.some(
           (parent) =>
             String(parent.id || "") ===
@@ -1389,6 +1408,7 @@ export function BudgetProvider({ children }) {
     activeBudgetCycleId,
     isCompManagerPreview,
     isCompManagerLogin,
+    selectedCompManager,
     authenticatedUser,
   ]);
 
