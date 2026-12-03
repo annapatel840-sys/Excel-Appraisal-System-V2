@@ -4684,13 +4684,31 @@ async function generateAppraisalSheet(
     }
   });
   // Saved Delegation values are applied only inside this explicit generation flow.
+  const delegationReferenceId = (value) => {
+    if (value && typeof value === "object") {
+      return String(
+        value.ROWID ??
+          value.rowid ??
+          value.id ??
+          value.ID ??
+          value.value ??
+          value.emp_id ??
+          value.employee_id ??
+          "",
+      ).trim();
+    }
+    return String(value ?? "").trim();
+  };
   const delegationByEmployee = new Map();
-  delegationRows
-    .filter((row) => String(row.cycle_id || "") === String(cycle.id))
-    .forEach((row) => {
-      const key = String(row.emp_id || "").trim();
-      if (key) delegationByEmployee.set(key, row);
-    });
+  delegationRows.forEach((row) => {
+    // Delegation employee and cycle columns may be expanded Catalyst lookup
+    // objects. Resolve both to ROWIDs so saved assignments are actually used.
+    if (delegationReferenceId(row.cycle_id) !== String(cycle.id).trim()) {
+      return;
+    }
+    const key = delegationReferenceId(row.emp_id);
+    if (key) delegationByEmployee.set(key, row);
+  });
 
   // All generation prerequisites are checked before preparing or writing rows.
   const managerIdOf = strictEmployeeIdResolver(employeeMasterRows);
