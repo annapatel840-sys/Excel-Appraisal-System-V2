@@ -158,7 +158,12 @@ const FIRST_SCREEN_PATHS = [
 ];
 
 // With access rules (/me ok): the path to show, or null when nothing is allowed.
-function accessAllowedPath(path, access, isTechEd = false) {
+function accessAllowedPath(
+  path,
+  access,
+  isTechEd = false,
+  isCompManagerPreview = false,
+) {
   const hrTabs = Object.keys(HR_TAB_SCREENS).filter((tab) =>
     access.canScreen(HR_TAB_SCREENS[tab]),
   );
@@ -170,7 +175,11 @@ function accessAllowedPath(path, access, isTechEd = false) {
     const firstAllowed = FIRST_SCREEN_PATHS.find(([key]) => access.canScreen(key));
     return firstAllowed ? firstAllowed[1] : null;
   }
-  // Budget Distribution follows the access rule even for Tech-ED.
+  // A Tech-ED previewing Comp Manager must be able to open the scoped
+  // Comp Manager Budget Distribution page even if the Tech-ED role's screen
+  // matrix does not separately expose that preview-only navigation item.
+  if (isCompManagerPreview && path === "/budget-distribution") return path;
+  // Other Tech-ED routes continue to follow the existing access rules.
   if (isTechEd && path !== "/budget-distribution" && TECH_ED_PATHS.includes(path))
     return path;
   const allowed =
@@ -194,14 +203,17 @@ function AppRoutes() {
   const [path, setPath] = useState(window.location.pathname);
   const user = useCatalystUser();
   const access = useAccess();
+  const { effectiveId, actualId } = useViewAs();
   const role = String(user?.role || "")
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
   const isTechEd = role.includes("teched");
+  const isCompManagerPreview =
+    effectiveId === "compmanager" && actualId === "teched";
   // Access rules replace the hard-coded Tech-ED restriction only when /me answered.
   const targetPath = access.ok
-    ? accessAllowedPath(path, access, isTechEd)
+    ? accessAllowedPath(path, access, isTechEd, isCompManagerPreview)
     : isTechEd && !TECH_ED_PATHS.includes(path)
       ? "/"
       : path;
