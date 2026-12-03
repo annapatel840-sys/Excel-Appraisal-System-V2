@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import { useViewAs } from "@/lib/view-as-store";
 import { isAllLocations, useSelectedLocation } from "@/lib/location-store";
-import { useCurrentCycleName } from "@/lib/current-cycle";
+import { useCurrentCycleInfo } from "@/lib/current-cycle";
 import { useBudget } from "@/lib/budget-store";
 import { allocationFor, cycleKeyOf, num, storedPercentage } from "@/lib/dashboard-overview";
 import { toPfPeople } from "@/lib/dashboard-people";
@@ -76,7 +76,7 @@ function DashboardPfInner() {
   const { effectiveId } = useViewAs();
   const { rows, loading: rowsLoading } = useScopedRows();
   const [selectedLocation] = useSelectedLocation();
-  const cycleName = useCurrentCycleName();
+  const { name: cycleName, info: cycleInfo } = useCurrentCycleInfo();
   const { cycles: compareCycles, loaded: cyclesLoaded } = useCompareCyclesLoaded();
   const prev = usePreviousCycleData(rows, true);
   const budgetCtx = useBudget();
@@ -111,13 +111,16 @@ function DashboardPfInner() {
     [rows, cycles, excCycles, busy],
   );
   const cycleNames = useMemo(() => cycles.map((c) => c.name), [cycles]);
+  const cycleDates = useMemo(() => cycles.map((c) => c.when || ""), [cycles]);
   const role = ROLE_LABEL[effectiveId] || "HR";
 
   // Latest values for the effects below (which only re-run when the people on screen change).
   const latest = useRef({});
-  latest.current = { people, cycleNames, busy, role, budget };
+  latest.current = { people, cycleNames, cycleDates, busy, role, budget, cycleName, cycleInfo };
   const shown = useRef({ people: null, busy: null });
-  const waitingForRows = rowsLoading && !rows.length;
+  // The screen is drawn only once the earlier cycles are read too. Drawn sooner, the counts (promotion, hike ...)
+  // would be worked out without anyone's history and then jump when it arrives.
+  const waitingForRows = (rowsLoading && !rows.length) || (rows.length > 0 && busy);
 
   // A layout effect, so the screen is drawn before the first paint (no empty frame).
   // The shell is put in here, not through dangerouslySetInnerHTML: React 19 rewrites that HTML on every
@@ -134,6 +137,8 @@ function DashboardPfInner() {
       cycleNames: now.cycleNames.length ? now.cycleNames : undefined,
       loading: now.busy,
       budget: now.budget,
+      cycle: { name: now.cycleName, status: now.cycleInfo?.status, close: now.cycleInfo?.end },
+      cycleDates: now.cycleDates,
     });
     api.current.setRole(now.role);
 
@@ -179,7 +184,7 @@ function DashboardPfInner() {
   if (waitingForRows) {
     return (
       <div className="pfx" style={{ padding: 24 }}>
-        Loading the current cycle…
+        Loading the cycle data…
       </div>
     );
   }
