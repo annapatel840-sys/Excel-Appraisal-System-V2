@@ -648,7 +648,7 @@ async function loadDelegation(zcql, cycleIds) {
 function hasTeam(deleg, empId) { const k = norm(empId); return deleg.techEd[k] != null || deleg.compMgr[k] != null; }
 function emRow(r) {
   const e = SETTINGS.employeeMaster;
-  return { empId: String(r[e.empId] || '').trim(), rowId: String(r.ROWID || r.rowid || '').trim(), name: r[e.name] || String(r[e.empId]), email: String(r[e.email] || '').trim().toLowerCase(), location: String(r.location || r.work_location || r.location_name || r.location_code || r.emp_location || r.system_location || '').trim(), active: String(r[e.status] || '').trim().toLowerCase() === e.activeValue.toLowerCase(), inEM: true };
+  return { empId: String(r[e.empId] || '').trim(), rowId: String(r.ROWID || r.rowid || '').trim(), name: r[e.name] || String(r[e.empId]), email: String(r[e.email] || '').trim().toLowerCase(), location: [r.location, r.work_location, r.location_name, r.location_code, r.emp_location, r.system_location].map(lookupText).find(Boolean) || '', active: String(r[e.status] || '').trim().toLowerCase() === e.activeValue.toLowerCase(), inEM: true };
 }
 async function findEmployee(zcql, by, value) {
   const e = SETTINGS.employeeMaster, z = zq(zcql);
