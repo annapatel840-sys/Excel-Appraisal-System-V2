@@ -648,7 +648,7 @@ async function loadDelegation(zcql, cycleIds) {
 function hasTeam(deleg, empId) { const k = norm(empId); return deleg.techEd[k] != null || deleg.compMgr[k] != null; }
 function emRow(r) {
   const e = SETTINGS.employeeMaster;
-  return { empId: String(r[e.empId] || '').trim(), rowId: String(r.ROWID || r.rowid || '').trim(), name: r[e.name] || String(r[e.empId]), email: String(r[e.email] || '').trim().toLowerCase(), location: String(r.location || r.emp_location || '').trim(), active: String(r[e.status] || '').trim().toLowerCase() === e.activeValue.toLowerCase(), inEM: true };
+  return { empId: String(r[e.empId] || '').trim(), rowId: String(r.ROWID || r.rowid || '').trim(), name: r[e.name] || String(r[e.empId]), email: String(r[e.email] || '').trim().toLowerCase(), location: String(r.location || r.work_location || r.location_name || r.location_code || r.emp_location || r.system_location || '').trim(), active: String(r[e.status] || '').trim().toLowerCase() === e.activeValue.toLowerCase(), inEM: true };
 }
 async function findEmployee(zcql, by, value) {
   const e = SETTINGS.employeeMaster, z = zq(zcql);
@@ -830,7 +830,9 @@ async function get(cat, opts, context) {
   const ovs = (person ? base.overridesBy[norm(person.empId)] : null) || base.overridesBy[norm(email)] || [];
   const locationHrRoleName = String(catalystRole || '').trim().toLowerCase();
   const isLocationHr = locationHrRoleName === 'location hr';
-  let assignedLocation = '';
+  // Employee_Master is the home-location source for Tech-ED and Comp Manager.
+  // Location HR keeps its dedicated Location_HR_Details assignment below.
+  let assignedLocation = String(person?.location || '').trim();
   if (isLocationHr) {
     if (!person || !person.rowId || !person.active) throw fail(403, 'Your Location HR account must match an active Employee Master record. Please contact Global HR.');
     const assignments = await selectAll(z, SETTINGS.locationHr.table);
