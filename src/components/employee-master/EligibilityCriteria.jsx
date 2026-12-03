@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { createPortal } from "react-dom";
 import { Check, X } from "lucide-react";
 import { loadDesignationMaster } from "@/lib/designation-master-api";
 import { useSelectedLocation } from "@/lib/location-store";
@@ -663,7 +662,6 @@ export function EligibilityCriteria({
 
   return (
     <div className="elx-crit">
-      {actionsHost ? createPortal(actionButtons, actionsHost) : <div className="elx-actions">{actionButtons}</div>}
       {strip && <div className={`elx-strip${amber ? " amber" : ""}`}>{strip}</div>}
 
       <div className="elx-cwrap">
@@ -701,6 +699,7 @@ export function EligibilityCriteria({
             <span>＋ Add parameter</span>
             <span>▾</span>
           </button>
+          <div className="elx-actions elx-actions-in-nav">{actionButtons}</div>
           {addOpen && addPos && (
             <div
               ref={addMenuRef}
