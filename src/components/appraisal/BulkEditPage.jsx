@@ -50,6 +50,7 @@ import {
   saveBulkScenario,
   deleteBulkScenario,
 } from "@/lib/bulk-state-api";
+import { managerIdentityMatches } from "@/lib/view-as-store";
 import { createBulkOps } from "@/components/appraisal/bulk-ops/bulkOpsEngine";
 import BULK_OPS_MARKUP from "@/components/appraisal/bulk-ops/bulkOpsMarkup";
 import logoUrl from "@/assets/wissen-logo.png";
@@ -311,7 +312,17 @@ const BulkOperations = forwardRef(function BulkOperations(
      employees and never move with this screen's filters or a rule preview. */
   const sheetHdr = useMemo(() => {
     if (!budgetCtx || !sheetRows.length) return null;
-    const live = sheetRows.filter(isLive);
+    const live = sheetRows
+      .filter(isLive)
+      .filter(
+        (row) =>
+          !distBudget?.isCompManagerPreview ||
+          (distBudget.selectedManagerNode?.name &&
+            managerIdentityMatches(
+              row.comp_manager_display || row.comp_manager || row.compManager,
+              distBudget.selectedManagerNode.name,
+            )),
+      );
     const useDist = !!distBudget && distBudget.applies;
     const { allocated } = useDist
       ? { allocated: distBudget.updatedBudget }
@@ -333,6 +344,8 @@ const BulkOperations = forwardRef(function BulkOperations(
     distBudget?.applies,
     distBudget?.updatedBudget,
     distBudget?.pending,
+    distBudget?.isCompManagerPreview,
+    distBudget?.selectedManagerNode?.name,
     sheetRows,
   ]);
 
