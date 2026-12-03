@@ -1216,12 +1216,12 @@ function checks0(role){var S=scope(role),C=ckAll(S),h="";CK._C=C;
     if(k==="cm"||k==="promo")return '<td>'+r+'</td>';
     if(k==="fl")return '<td>'+x.tags.map(function(g){return '<span class="src o" style="margin-right:4px">'+g+'</span>';}).join('')+'</td>';
     if(k.charAt(0)==="g"&&k!=="gm"){var g=x.gs[+k.slice(1)];return ckPcCell("n",p.base*g.v/100,g.v,' ('+sg(g.gap,' pts')+')');}
-    if(ckIsPc(k)&&r!==null)return ckPcCell("n"+zc,ckAmt(p,k),r);return '<td class="n'+zc+'">'+(r===null?'–':k==="mr"?r:r.toFixed(1))+'</td>';};
+    if(ckIsPc(k)&&r!==null)return ckAmtOnly(k)?ckAmtCell("n"+zc,ckAmt(p,k)):ckPcCell("n"+zc,ckAmt(p,k),r);return '<td class="n'+zc+'">'+(r===null?'–':k==="mr"?r:r.toFixed(1))+'</td>';};
    h+='<tr class="data">'+CK._cols.map(function(c){return cell(c.k);}).join('')+ckXd(CK.sel,p)+'</tr>';return;}
   var tag=x.bad===true?'<span class="src v">'+(CK.sel==="promo"?'Check':'Check: does not justify')+'</span>':x.bad===false?'<span class="src o">Looks justified</span>':'<span class="mut">'+(x.note||'–')+'</span>';
   var cs={name:'<td class="rl">'+p.name+'<div class="mut" style="font-weight:600;font-size:11px">'+p.id+' · '+p.desg+'</div></td>',cm:'<td>'+p.cm+'</td>',mr:'<td class="n">'+p.mr+'</td>',tot:'<td class="n">'+p.yoe.toFixed(1)+'</td>',fl:'<td>'+(CK.sel==="bonus"?x.tk.map(function(k){return '<span class="src o" style="margin-right:4px">'+ckFN("bonus",k,BKF[k])+'</span>';}).join(''):x.why)+'</td>',rt:'<td>'+tag+'</td>'};
   if(CK.sel==="promo"){cs.wex='<td class="n">'+p.wex.toFixed(1)+'</td>';cs.lp='<td>'+ckRaw(x,"lp")+'</td>';cs.ys='<td class="n">'+(ckRaw(x,"ys")===null?'–':ckRaw(x,"ys").toFixed(1))+'</td>';}
-  h+='<tr class="data">'+CK._cols.map(function(c){if(/^tp/.test(c.k)){var v=ckRaw(x,c.k);return v===null?'<td class="n z2">–</td>':ckPcCell("n z2",ckAmt(x.p,c.k),v);}return cs[c.k]||'';}).join('')+ckXd(CK.sel,p)+'</tr>';});
+  h+='<tr class="data">'+CK._cols.map(function(c){if(/^tp/.test(c.k)){var v=ckRaw(x,c.k);return v===null?'<td class="n z2">–</td>':ckAmtOnly(c.k)?ckAmtCell("n z2",ckAmt(x.p,c.k)):ckPcCell("n z2",ckAmt(x.p,c.k),v);}return cs[c.k]||'';}).join('')+ckXd(CK.sel,p)+'</tr>';});
  h+='</tbody></table></div>';
  if(L.length){var pn=Math.ceil(L.length/20),pc=Math.min(CK.pg||0,pn-1),pb=function(i,t,on,dis){return '<button type="button" data-ckpg="'+i+'"'+(dis?' disabled':'')+' style="min-width:30px;height:28px;border:1px solid #D1D5DB;border-radius:6px;background:'+(on?'#1D3B5E':'#fff')+';color:'+(on?'#fff':'#102A43')+';font-weight:700;cursor:pointer;margin-left:4px">'+t+'</button>';},pbs='',ps=Math.max(0,Math.min(pc-2,pn-5)),pi;for(pi=ps;pi<Math.min(pn,ps+5);pi++)pbs+=pb(pi,pi+1,pi===pc,false);h+='<div class="ckfoot" id="ckfoot"><div class="ckhs" id="ckhs"><div></div></div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:12.5px"><span class="mut">Showing '+(pc*20+1)+'-'+Math.min(L.length,pc*20+20)+' of '+L.length+' '+(L.length===1?'person':'people')+'</span><span>'+pb(Math.max(0,pc-1),'‹',false,pc===0)+pbs+pb(Math.min(pn-1,pc+1),'›',false,pc>=pn-1)+'</span></div></div>';}
  if(CK.sel==="promo")h+='<div class="mut" style="font-size:11.5px;margin-top:8px">The grid check uses stand-in mapping data in this demo; the real tool reads the Designation Master (Next type and next designations).</div>';
@@ -1251,7 +1251,7 @@ function ckFoot(){var home=$("home"),tw=home&&home.querySelector(".ckfz"),ft=hom
  if(ft.classList.contains("ckpin")!==pin)ft.classList.toggle("ckpin",pin);}
 function ckFootWatch(){if(_fo){_fo.disconnect();_fo=null;}ckFoot();if(!window.ResizeObserver)return;var home=$("home"),tw=home&&home.querySelector(".ckfz");if(!tw)return;
  _fo=new ResizeObserver(function(){ckFoot();});_fo.observe(tw);_fo.observe(realDoc.documentElement);var tb=tw.querySelector("table");if(tb)_fo.observe(tb);}
-document.addEventListener("scroll",ckFoot,true);
+document.addEventListener("scroll",function(e){var t=e&&e.target;if(t&&t.classList&&t.classList.contains("ckhs"))return;ckFoot();},true);
 if(window.MutationObserver){_mo=new MutationObserver(function(){var tb=$("home")&&$("home").querySelector(".ckfz table");if(tb)ckApplyW(tb);ckFootWatch();});_mo.observe($("home"),{childList:true});}
 
 /* v67: gear on the report = bring Appraisal Sheet columns */
@@ -1403,6 +1403,8 @@ function ckAmt(p,k){var m=/^(hp|pp|rp|tp)([0-2])$/.exec(k),q,b,h,pb;
  if(m){q=p.prev&&p.prev[+m[2]];if(!q||q.hk===undefined)return null;b=q.base;h=q.ha!==undefined?q.ha:b*q.hk/100;pb=b*q.pb/100;var rb=b*q.rb/100;return m[1]==="hp"?h:m[1]==="pp"?pb:m[1]==="rp"?rb:h+pb+rb;}
  return k==="hk"?p.ha:k==="pb"?p.base*p.pb/100:k==="rb"?p.base*p.rb/100:k==="tr"?p.ha+p.base*(p.pb+p.rb)/100:null;}
 function ckAmtTxt(v){return v===null||v===undefined||isNaN(v)?"–":Math.round(v).toLocaleString("en-IN");}
+function ckAmtOnly(k){return /^(pb|rb|tr|pp\d|rp\d|tp\d)$/.test(k);}
+function ckAmtCell(cls,amt){return '<td class="'+cls+'"><span class="amt">'+ckAmtTxt(amt)+'</span></td>';}
 function ckPcCell(cls,amt,pct,extra){return '<td class="'+cls+'"><span class="amt">'+ckAmtTxt(amt)+'</span><div class="sub2">'+(pct===null||pct===undefined||isNaN(pct)?"–":pct.toFixed(1)+"%")+(extra||"")+'</div></td>';}
 function ckTh(c){var f=CK.cf[c.k],act=ckCfAct(f)||CK.sort.k===c.k;return '<th data-cw="'+c.k+'" class="'+(c.t==="n"?'n':'')+(c.z>=0?' z'+c.z:'')+'"><span style="display:flex;align-items:center;gap:6px;justify-content:'+(c.t==="n"?'flex-end':'space-between')+'">'+c.l+'<button type="button" data-ckfn="'+c.k+'" title="Sort and filter" style="position:relative;width:24px;height:24px;flex:none;background:#fff;border:1px solid #9fb4ce;border-radius:5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center">'+CKFN+(act?'<i style="position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:#E6B800;border:1px solid #fff"></i>':'')+'</button></span>'+'<i class="cres" title="Drag to resize"></i></th>';}
 function ckMenuClose(){var m=document.getElementById("ckmenu");if(m)m.remove();}
