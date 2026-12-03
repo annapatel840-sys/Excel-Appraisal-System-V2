@@ -2,7 +2,8 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import { useViewAs } from "@/lib/view-as-store";
 import { useCurrentCycleName } from "@/lib/current-cycle";
-import { cycleKeyOf } from "@/lib/dashboard-overview";
+import { useBudget } from "@/lib/budget-store";
+import { allocationFor, cycleKeyOf, num, storedPercentage } from "@/lib/dashboard-overview";
 import { toPfPeople } from "@/lib/dashboard-people";
 import { useCompareCyclesLoaded, usePreviousCycleData } from "@/lib/overview-compare";
 import { useScopedRows } from "./useScopedRows";
@@ -40,6 +41,34 @@ const SHELL = `
 
 const ROLE_LABEL = { hr: "HR", teched: "Tech ED", compmanager: "Comp Manager" };
 
+/* The budget % for the guideline, from the Budget Master: the % typed for the organisation, for each Tech ED
+   (Budget Distribution) and for each Comp Manager. Where no % was typed, the allocation as a % of the base pay
+   of the people it covers. Keys are the same labels the people carry (cm / te). */
+function budgetPercents(rows, budgetCtx) {
+  const label = (v) => String(v ?? "").trim() || "Unassigned";
+  const groups = (field) => {
+    const by = new Map();
+    (rows || []).forEach((r) => {
+      const k = label(r[field]);
+      if (!by.has(k)) by.set(k, []);
+      by.get(k).push(r);
+    });
+    return by;
+  };
+  const one = (level, field) => {
+    const out = {};
+    groups(field).forEach((list, k) => {
+      if (k === "Unassigned") return;
+      const al = allocationFor(level, k, budgetCtx);
+      const bs = list.reduce((sum, r) => sum + num(r.currentAnnualBasePay), 0);
+      const v = storedPercentage(level, k, budgetCtx) ?? (al > 0 && bs > 0 ? (al / bs) * 100 : null);
+      if (v !== null && Number.isFinite(v)) out[k] = v;
+    });
+    return out;
+  };
+  return { org: storedPercentage("org", "", budgetCtx), te: one("te", "appraiserTechED"), cm: one("cm", "compManager") };
+}
+
 function DashboardPfInner() {
   const host = useRef(null);
   const api = useRef(null);
@@ -48,6 +77,8 @@ function DashboardPfInner() {
   const cycleName = useCurrentCycleName();
   const { cycles: compareCycles, loaded: cyclesLoaded } = useCompareCyclesLoaded();
   const prev = usePreviousCycleData(rows, true);
+  const budgetCtx = useBudget();
+  const budget = useMemo(() => budgetPercents(rows, budgetCtx), [rows, budgetCtx]);
   const currentKey = cycleKeyOf(cycleName);
   // The last 3 finished cycles of any type (Annual, Exceptional, Mid-year ...), newest first.
   // The menu above the table lists these by name; each person's history is read per cycle.
@@ -82,7 +113,7 @@ function DashboardPfInner() {
 
   // Latest values for the effects below (which only re-run when the people on screen change).
   const latest = useRef({});
-  latest.current = { people, cycleNames, busy, role };
+  latest.current = { people, cycleNames, busy, role, budget };
   const shown = useRef({ people: null, busy: null });
   const waitingForRows = rowsLoading && !rows.length;
 
@@ -99,6 +130,7 @@ function DashboardPfInner() {
       people: now.people.length ? now.people : undefined,
       cycleNames: now.people.length && now.cycleNames.length ? now.cycleNames : undefined,
       loading: now.busy,
+      budget: now.budget,
     });
     api.current.setRole(now.role);
 
@@ -126,6 +158,16 @@ function DashboardPfInner() {
     shown.current = { people, busy };
     api.current.update(people, cycleNames, busy);
   }, [people, busy, cycleNames]);
+
+  // The Budget Master finished loading (or changed): hand the new % to the screen that is already open.
+  // Compared by content, so a store refresh that changes nothing does not redraw the screen.
+  const budgetKey = useMemo(() => JSON.stringify(budget), [budget]);
+  const budgetShown = useRef(budgetKey);
+  useEffect(() => {
+    if (!api.current || budgetShown.current === budgetKey) return;
+    budgetShown.current = budgetKey;
+    api.current.setBudget(latest.current.budget);
+  }, [budgetKey]);
 
   useEffect(() => {
     api.current?.setRole(role);
