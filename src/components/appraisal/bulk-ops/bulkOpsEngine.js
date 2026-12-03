@@ -1076,6 +1076,8 @@ export function createBulkOps(root, cfg) {
         return af.hikeAmt / e.basePay;
       case "newBase":
         return e.basePay + af.hikeAmt;
+      case "ctcB":
+        return e.basePay + e.hikeAmt + e.newPB + e.newRB;
       case "ctc":
         return e.basePay + af.hikeAmt + af.newPB + af.newRB;
     }
@@ -1088,8 +1090,8 @@ export function createBulkOps(root, cfg) {
     S.rules.forEach(function (r, idx) {
       var F = FIELDS[r.field],
         txt = F.kind === "txt",
-        dist = r.method === "dist" && F.kind === "amt",
-        adj = r.method === "adj" && F.kind === "amt",
+        dist = r.method === "dist" && (F.kind === "amt" || F.kind === "pct"),
+        adj = r.method === "adj" && (F.kind === "amt" || F.kind === "pct"),
         ted = r.method === "ted" && F.kind !== "txt",
         taken = usedKeys(r.uid);
       h += '<div class="rrow" data-uid="' + r.uid + '">';
@@ -1133,7 +1135,7 @@ export function createBulkOps(root, cfg) {
         '><option value="same"' +
         (r.method === "same" || txt ? " selected" : "") +
         ">Same Value for All</option>" +
-        (F.kind === "amt"
+        (F.kind === "amt" || F.kind === "pct"
           ? '<option value="adj"' +
             (adj ? " selected" : "") +
             '>Add or Reduce</option><option value="dist"' +
@@ -1177,11 +1179,17 @@ export function createBulkOps(root, cfg) {
           (r.adjDir === "sub" ? " selected" : "") +
           ">Reduce</option></select></div>";
         h +=
-          '<div class="f"><label>By Amount</label><input type="number" data-k="adjAmt" step="any" min="0" value="' +
+          '<div class="f"><label>' +
+          (r.field === "hikePct" ? "By %" : "By Amount") +
+          '</label><input type="number" data-k="adjAmt" step="any" min="0" value="' +
           esc(r.adjAmt) +
           '" style="width:130px;text-align:right"></div>';
         h +=
-          '<div class="mini" style="width:100%">Added to or taken off each row\'s current value. It never goes below 0 or below the amount to be paid.</div>';
+          '<div class="mini" style="width:100%">' +
+          (r.field === "hikePct"
+            ? "Added to or taken off each row\'s current hike, as a % of its Base Pay. It never goes below 0."
+            : "Added to or taken off each row\'s current value. It never goes below 0 or below the amount to be paid.") +
+          "</div>";
       } else if (dist) {
         h +=
           '<div class="f"><label>Total from</label><select data-k="distSrc"><option value="amount"' +
@@ -1327,7 +1335,9 @@ export function createBulkOps(root, cfg) {
           mark(r.uid, sel, "Cannot be negative");
           return;
         }
-        var pl = r.field === "hikePct" || (F.unitPick && r.unit === "pct");
+        var pl =
+          (r.field === "hikePct" && r.method !== "dist") ||
+          (F.unitPick && r.unit === "pct");
         if (pl && n >= 100) mark(r.uid, sel, "Must be less than 100%");
       }
       if (F.kind !== "txt") {
@@ -1398,7 +1408,11 @@ export function createBulkOps(root, cfg) {
       );
     }
     if (r.method === "adj")
-      return t + (r.adjDir === "sub" ? "reduce by " : "add ") + inr(r.adjAmt);
+      return (
+        t +
+        (r.adjDir === "sub" ? "reduce by " : "add ") +
+        (r.field === "hikePct" ? r.adjAmt + "%" : inr(r.adjAmt))
+      );
     if (r.method === "dist")
       return (
         t +
@@ -1483,7 +1497,7 @@ export function createBulkOps(root, cfg) {
         return !S.off[e.empId] && !(S.skipHand && e.hand);
       });
     S.rules.forEach(function (r) {
-      if (r.method !== "dist" || FIELDS[r.field].kind !== "amt") return;
+      if (r.method !== "dist" || FIELDS[r.field].kind === "txt") return;
       var total = distTotal(r),
         m = {};
       out[r.uid] = m;
@@ -1524,8 +1538,9 @@ export function createBulkOps(root, cfg) {
       return;
     }
     if (r.method === "adj") {
-      var a = Number(r.adjAmt) || 0,
-        v = (Number(e[F.key]) || 0) + (r.adjDir === "sub" ? -a : a);
+      var a = Number(r.adjAmt) || 0;
+      if (F.kind === "pct") a = amtFromPct(hikeBasis(e), a);
+      var v = (Number(e[F.key]) || 0) + (r.adjDir === "sub" ? -a : a);
       if (v < 0) {
         v = 0;
         notes.push({ t: "warn", k: "adj", m: F.label + " limited to 0" });
@@ -1897,6 +1912,8 @@ export function createBulkOps(root, cfg) {
     if (!fHid("newBaseSalary"))
       c.push({ k: "newBase", t: "New Base Salary (After)", r: 1 });
     if (!fHid("totalCTCWithRewards"))
+      c.push({ k: "ctcB", t: "Total CTC with Rewards (Before)", r: 1 });
+    if (!fHid("totalCTCWithRewards"))
       c.push({ k: "ctc", t: "Total CTC with Rewards (After)", r: 1 });
     c.push({ k: "note", t: "Note", ns: 1 });
     return c;
@@ -1980,7 +1997,7 @@ export function createBulkOps(root, cfg) {
   }
   /* Column filters: Excel-style menu from the ▾ button on each header, same model as the Appraisal Sheet.
    S.colF[key] = Set of picked values, or {op,value,value2}. Values are listed from every row in scope. */
-  var NUM_COLS = { rating: 1, basePay: 1, hikePct: 1, newBase: 1, ctc: 1 };
+  var NUM_COLS = { rating: 1, basePay: 1, hikePct: 1, newBase: 1, ctcB: 1, ctc: 1 };
   function isNumCol(k) {
     return !!NUM_COLS[k] || /^(cur|prop|chg)\d+$/.test(k);
   }
@@ -2597,7 +2614,7 @@ export function createBulkOps(root, cfg) {
               ? 120
               : c.k === "newBase"
                 ? 130
-                : c.k === "ctc"
+                : c.k === "ctc" || c.k === "ctcB"
                   ? 150
                   : 110;
   }
@@ -2756,6 +2773,11 @@ export function createBulkOps(root, cfg) {
         (fHid("totalCTCWithRewards")
           ? ""
           : '<td class="r">' +
+            inr(e.basePay + e.hikeAmt + e.newPB + e.newRB) +
+            "</td>") +
+        (fHid("totalCTCWithRewards")
+          ? ""
+          : '<td class="r">' +
             inr(e.basePay + af.hikeAmt + af.newPB + af.newRB) +
             "</td>") +
         "<td>" +
@@ -2771,6 +2793,7 @@ export function createBulkOps(root, cfg) {
     var sBase = 0,
       sNew = 0,
       sCtc = 0,
+      sCtcB = 0,
       sc = S.rules.map(function () {
         return { c: 0, p: 0 };
       });
@@ -2779,6 +2802,7 @@ export function createBulkOps(root, cfg) {
       sBase += e.basePay;
       sNew += e.basePay + af.hikeAmt;
       sCtc += e.basePay + af.hikeAmt + af.newPB + af.newRB;
+      sCtcB += e.basePay + e.hikeAmt + e.newPB + e.newRB;
       S.rules.forEach(function (r, i) {
         sc[i].c += fieldNum(r, e, e);
         sc[i].p += fieldNum(r, e, af);
@@ -2789,9 +2813,9 @@ export function createBulkOps(root, cfg) {
       total +
       " employee" +
       (total === 1 ? "" : "s") +
-      '</td><td></td><td></td><td class="r">' +
-      inr(sBase) +
-      "</td>";
+      "</td>" +
+      (fHid("managerRating") ? "" : "<td></td>") +
+      (fHid("currentAnnualBasePay") ? "" : '<td class="r">' + inr(sBase) + "</td>");
     S.rules.forEach(function (r, i) {
       var amt = FIELDS[r.field].kind === "amt";
       f +=
@@ -2804,12 +2828,12 @@ export function createBulkOps(root, cfg) {
         "</td>";
     });
     f +=
-      (showHp() ? "<td></td>" : "") +
-      '<td class="r">' +
-      inr(sNew) +
-      '</td><td class="r">' +
-      inr(sCtc) +
-      "</td><td></td>";
+      (showHp() && !fHid("hikePct") && !fHid("hikeAmount") ? "<td></td>" : "") +
+      (fHid("newBaseSalary") ? "" : '<td class="r">' + inr(sNew) + "</td>") +
+      (fHid("totalCTCWithRewards")
+        ? ""
+        : '<td class="r">' + inr(sCtcB) + '</td><td class="r">' + inr(sCtc) + "</td>") +
+      "<td></td>";
     $("ft").innerHTML = f;
     applyWrap();
     var selN = rows.filter(function (e) {
@@ -2928,14 +2952,18 @@ export function createBulkOps(root, cfg) {
         if (String(p.after[k]) === String(e[k])) return;
         var v = p.after[k];
         var ovr = S.ov[e.empId] != null;
-        if (r.field === "hikePct" && !ovr)
+        var pctSend =
+          r.field === "hikePct" &&
+          !ovr &&
+          (r.method === "same" || r.method === "ted");
+        if (pctSend)
           v =
             r.method === "ted"
               ? Number((r.tedVals || {})[e.superManager])
               : Number(r.value); // the server turns Hike % into Hike Amount
         out.push({
           empId: e.empId,
-          field: r.field === "hikePct" && !ovr ? "hikePct" : k,
+          field: pctSend ? "hikePct" : k,
           value: v,
         });
         o[k] = e[k];
@@ -3382,6 +3410,7 @@ export function createBulkOps(root, cfg) {
     head.push(
       "Hike% (After)",
       "New Base Salary (After)",
+      "Total CTC with Rewards (Before)",
       "Total CTC with Rewards (After)",
       "Note",
     );
@@ -3428,6 +3457,7 @@ export function createBulkOps(root, cfg) {
       row.push(
         Number(((af.hikeAmt / e.basePay) * 100).toFixed(2)),
         e.basePay + af.hikeAmt,
+        e.basePay + e.hikeAmt + e.newPB + e.newRB,
         e.basePay + af.hikeAmt + af.newPB + af.newRB,
         note,
       );
