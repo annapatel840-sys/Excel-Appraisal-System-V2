@@ -352,3 +352,7 @@
 .pfx .pill, .pfx .btn { white-space: normal; }
 .pfx td .src, .pfx td .flag { display: inline-block; white-space: nowrap; margin: 0 4px 4px 0; }
 .pfx td:has(> .src), .pfx td:has(> .flag) { min-width: 280px; white-space: normal; }
+
+/* Settings drawer: card list and flag pane scroll with the drawer (no sticky), so they never overlap the rule condition */
+.pfx #ckDrawer .cks .cknav, .pfx #ckDrawer .cks .ckpane { position: static; max-height: none; overflow: visible; }
+.pfx #ckDrawer .cks .ckmain { position: relative; }
