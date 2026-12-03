@@ -363,10 +363,11 @@ const DS_CSS = `
 .ds-left{height:100%}
 .ds-panel-scroll{position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden}
 .ds-fit{position:absolute;top:0;left:0;transform-origin:top left}
-.ds-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:6px 12px;border-top:1px solid #E3E9EC;background:#fff}
+.ds-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:4px 12px;border-top:1px solid #E3E9EC;background:#fff}
 .ds-side,.ds-side *{font-family:"Inter","Segoe UI",system-ui,Arial,sans-serif}
 .ds-side{position:relative;min-width:0;min-height:0;overflow:hidden}
 .ds-side>.ds-card{width:100%;height:100%}
+.ds-side .rp{zoom:.88}
 .ds-scroll{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#C4CED6 transparent}
 .ds-hist{margin:0 12px 14px;min-height:240px}
 .ds-vbtn{writing-mode:vertical-rl;transform:rotate(180deg)}
@@ -1526,7 +1527,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
     [sharedNotices, distributionBudget],
   );
   const [cardOpen, setCardOpen] = useState(true);
-  const [feedbackWidth, setFeedbackWidth] = useState(360);
+  const [feedbackWidth, setFeedbackWidth] = useState(330);
 
   // The side panel may grow only up to the divider between "Budget Allocated"
   // and "Consumed" in the budget bar above. Measure it, and keep re-measuring
@@ -2915,7 +2916,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                 style={{ borderTop: `1px solid ${LINE}` }}
               >
                 <div className="flex w-full items-center justify-between gap-3">
-                  <span className="text-[14px]" style={{ color: MUTED }}>
+                  <span className="text-[12px]" style={{ color: MUTED }}>
                     <b style={{ color: INK }}>{safeIndex + 1}</b> of{" "}
                     {rows.length} · {scopeLabel}
                   </span>
@@ -2925,7 +2926,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => goTo(safeIndex - 1)}
                       disabled={safeIndex <= 0}
-                      className="rounded border px-3 py-1.5 text-[13.5px] font-semibold"
+                      className="rounded border px-2.5 py-1 text-[11.5px] font-semibold"
                       style={{
                         borderColor: LINE,
                         background: "#fff",
@@ -2938,7 +2939,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
                       onClick={() => goTo(safeIndex + 1)}
-                      className="rounded px-4 py-1.5 text-[13.5px] font-bold"
+                      className="rounded px-3 py-1 text-[11.5px] font-bold"
                       style={{ background: NAVY, color: "#fff" }}
                     >
                       Save &amp; next ›
