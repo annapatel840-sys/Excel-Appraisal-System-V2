@@ -1,4 +1,4 @@
-import { memo, useEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import { useViewAs } from "@/lib/view-as-store";
 import { useCurrentCycleName } from "@/lib/current-cycle";
@@ -21,7 +21,8 @@ import "./pf/pf.css";
 
    Opening is instant: the current cycle is already in the Appraisal store, so the screen is built
    from it straight away. Previous cycles are read in the background (they usually already started
-   while Overview was open) and swapped in without rebuilding the screen, so nothing jumps. */
+   while Overview was open) and swapped in without rebuilding the screen, so nothing jumps and no
+   loading message is shown. */
 
 const SHELL = `
 <div id="tip"></div>
@@ -85,9 +86,13 @@ function DashboardPfInner() {
   const shown = useRef({ people: null, busy: null });
   const waitingForRows = rowsLoading && !rows.length;
 
-  useEffect(() => {
+  // A layout effect, so the screen is drawn before the first paint (no empty frame).
+  // The shell is put in here, not through dangerouslySetInnerHTML: React 19 rewrites that HTML on every
+  // re-render, which would wipe the table and the styles the screen adds to its own container.
+  useLayoutEffect(() => {
     const el = host.current;
     if (!el || waitingForRows) return undefined;
+    el.innerHTML = SHELL;
     const now = latest.current;
     shown.current = { people: now.people, busy: now.busy };
     api.current = mountPf(el, {
@@ -133,20 +138,8 @@ function DashboardPfInner() {
       </div>
     );
   }
-  const { done, total } = prev.progress;
-  // The container is rebuilt only when the people or the current cycle change; previous cycles do not rebuild it.
-  return (
-    <>
-      {busy ? (
-        <div className="pfhist" role="status">
-          <span>
-            Reading previous cycles in the background{total && prev.loading ? ` (${done} of ${total})` : ""}. The current cycle is ready to use; comparisons with earlier cycles switch on when this finishes.
-          </span>
-        </div>
-      ) : null}
-      <div className="pfx" key={`${rows.length}-${currentKey}`} ref={host} dangerouslySetInnerHTML={{ __html: SHELL }} />
-    </>
-  );
+  // Previous cycles are read quietly in the background: nothing about it is shown on screen.
+  return <div className="pfx" ref={host} />;
 }
 
 export const DashboardPf = memo(DashboardPfInner);
