@@ -1,7 +1,7 @@
 // Turns the real Appraisal Sheet rows into the "people" the Dashboard tab (Home mock) works with.
 // Previous cycles come from each person's own history (the same read the Detailed Screen uses).
 // A cycle with no history record for that person counts as 0 (hike, PB, RB, amounts), never blank.
-import { hikeAmount as calcHikeAmount } from "@/lib/appraisal-data";
+import { COLUMNS, hikeAmount as calcHikeAmount } from "@/lib/appraisal-data";
 import { calcHikePct, cycleKeyOf, hasAtRisk, isPromoted, num, pctOfBase, ratingOf, recordHikePct } from "@/lib/dashboard-overview";
 import { toNum } from "@/lib/dashboard-analysis";
 
@@ -9,6 +9,18 @@ const text = (v) => String(v ?? "").trim();
 const finite = (x) => x !== null && x !== undefined && Number.isFinite(x);
 const findRecord = (hist, key) => (hist || []).find((h) => cycleKeyOf(h.cycleName) === key) || null;
 const MAX_PREV = 3;
+
+function sheetValues(r) {
+  const out = {};
+  COLUMNS.forEach((c) => {
+    try {
+      out[c.label] = typeof c.fn === "function" ? c.fn(r) : r[c.key];
+    } catch {
+      out[c.label] = r[c.key];
+    }
+  });
+  return out;
+}
 
 /* ctx.historyOf(empId) -> history records or null
    ctx.cycles           the last 3 finished cycles of any type, newest first: { key, name }
@@ -76,6 +88,8 @@ export function toPfPeople(rows, ctx = {}) {
       rb,
       tp: pctOfBase(r.targetPBNextYear, base),
       // Target PB set last year (Appraisal Sheet column) and the PB allocated now, both as amounts.
+      // Every Appraisal Sheet column by its label, worked out the way the sheet does it (the "Columns" menu reads these).
+      x: sheetValues(r),
       tl: num(r.targetPBAllocatedForMay),
       pa: num(r.allocatedPBAmount),
       trh: hk + pb + rb,
