@@ -118,9 +118,10 @@ function DashboardPfInner() {
   const latest = useRef({});
   latest.current = { people, cycleNames, cycleDates, busy, role, budget, cycleName, cycleInfo };
   const shown = useRef({ people: null, busy: null });
-  // The screen is drawn only once the earlier cycles are read too. Drawn sooner, the counts (promotion, hike ...)
-  // would be worked out without anyone's history and then jump when it arrives.
-  const waitingForRows = (rowsLoading && !rows.length) || (rows.length > 0 && busy);
+  // The screen opens as soon as the current cycle's people are there. Previous cycles are read in the
+  // background and handed to the open screen by the effect below (the "Compare with previous cycles"
+  // box stays disabled until they arrive), so this never waits on those reads.
+  const waitingForRows = rowsLoading && !rows.length;
 
   // A layout effect, so the screen is drawn before the first paint (no empty frame).
   // The shell is put in here, not through dangerouslySetInnerHTML: React 19 rewrites that HTML on every

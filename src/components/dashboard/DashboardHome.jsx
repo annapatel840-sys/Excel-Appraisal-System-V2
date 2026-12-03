@@ -1,8 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 
-import { exportRowsToExcel } from "@/lib/table-export";
-import { hikeAmount as calcHikeAmount } from "@/lib/appraisal-data";
-import { calcHikePct, isPromoted, pctOfBase, ratingOf } from "@/lib/dashboard-overview";
 import { DashboardOverview } from "./DashboardOverview";
 import { DashboardPf } from "./DashboardPf";
 import { useScopedRows } from "./useScopedRows";
@@ -13,7 +10,7 @@ import { fetchMyNotes, saveMyNote, useIsTechEdLogin } from "@/lib/my-notes-api";
 import "./overview.css";
 
 /* The home screen: a tab row under the app header (Overview | Dashboard) with
-   "My notes" and "Menu" on the right, like the Home mock. The chosen tab is kept
+   "My notes" on the right, like the Home mock. The chosen tab is kept
    in the address (?tab=dashboard) so a refresh stays on it, and the "Compare With"
    cycles picked on one tab carry over to the other. */
 
@@ -33,23 +30,6 @@ const tabFromUrl = () => {
   }
 };
 
-const EXPORT_COLUMNS = [
-  { header: "Employee ID", value: (r) => r.empId },
-  { header: "Name", value: (r) => r.name },
-  { header: "Designation", value: (r) => r.designation },
-  { header: "Tech-ED", value: (r) => r.appraiserTechED },
-  { header: "Comp Manager", value: (r) => r.compManager },
-  { header: "Manager Rating", value: (r) => ratingOf(r) || "" },
-  { header: "Current Base Pay", value: (r) => Number(r.currentAnnualBasePay) || 0, numFmt: "#,##0" },
-  { header: "Hike Amount", value: (r) => calcHikeAmount(r), numFmt: "#,##0" },
-  { header: "Hike %", value: (r) => Number(calcHikePct(r).toFixed(2)), numFmt: "0.00" },
-  { header: "PB", value: (r) => Number(r.allocatedPBAmount) || 0, numFmt: "#,##0" },
-  { header: "PB % of base", value: (r) => Number(pctOfBase(r.allocatedPBAmount, r.currentAnnualBasePay).toFixed(2)), numFmt: "0.00" },
-  { header: "RB", value: (r) => Number(r.newRB) || 0, numFmt: "#,##0" },
-  { header: "RB % of base", value: (r) => Number(pctOfBase(r.newRB, r.currentAnnualBasePay).toFixed(2)), numFmt: "0.00" },
-  { header: "Promoted", value: (r) => (isPromoted(r) ? "Yes" : "No") },
-];
-
 export function DashboardHome() {
   const { rows, loading: rowsLoading } = useScopedRows();
   // The current cycle is already in the Appraisal store, so the Dashboard tab can open at once. While
@@ -60,7 +40,7 @@ export function DashboardHome() {
   }, [rows, rowsLoading]);
   const [tab, setTab] = useState(tabFromUrl);
   const [cmp, setCmp] = useState([]); // compared cycle keys, shared by both tabs
-  const [pop, setPop] = useState(null); // "notes" | "menu" | null
+  const [pop, setPop] = useState(null); // "notes" | null
   const readLocalNotes = () => {
     try { return window.localStorage.getItem(NOTES_KEY) || ""; } catch { return ""; }
   };
@@ -75,11 +55,7 @@ export function DashboardHome() {
   const noteDirty = useRef(false);
   const latest = useRef({ notes: "", location: "" });
   latest.current = { notes, location };
-  const [busy, setBusy] = useState(false);
-  const [msg, setMsg] = useState("");
   const bar = useRef(null);
-  // Dashboard2 hands over what it lists, so Menu > Export to Excel exports that list.
-  const checksExport = useRef(null);
 
   const pick = (k) => {
     setTab(k);
@@ -91,7 +67,7 @@ export function DashboardHome() {
     } catch { /* address bar is optional */ }
   };
 
-  // Close the notes / menu pop-ups on an outside click or Escape.
+  // Close the notes pop-up on an outside click or Escape.
   useEffect(() => {
     if (!pop) return undefined;
     const close = (e) => { if (bar.current && !bar.current.contains(e.target)) setPop(null); };
@@ -103,12 +79,6 @@ export function DashboardHome() {
       document.removeEventListener("keydown", esc);
     };
   }, [pop]);
-
-  useEffect(() => {
-    if (!msg) return undefined;
-    const t = setTimeout(() => setMsg(""), 2600);
-    return () => clearTimeout(t);
-  }, [msg]);
 
   const sendNotes = async (text, forLocation) => {
     noteDirty.current = false;
@@ -170,29 +140,6 @@ export function DashboardHome() {
     noteTimer.current = setTimeout(() => { noteTimer.current = null; sendNotes(v, location); }, 800);
   };
 
-  const exportExcel = async () => {
-    setPop(null);
-    if (busy) return;
-    const checks = tab === "dashboard2" && checksExport.current ? checksExport.current() : null;
-    if (checks ? !checks.rows.length : !rows.length) { setMsg("Nothing to export yet."); return; }
-    setBusy(true);
-    try {
-      const n = await exportRowsToExcel(
-        checks || {
-          filename: `Dashboard_${new Date().toISOString().slice(0, 10)}`,
-          sheetName: "Dashboard",
-          columns: EXPORT_COLUMNS,
-          rows,
-        },
-      );
-      setMsg(`Exported ${n.toLocaleString("en-IN")} people.`);
-    } catch (e) {
-      setMsg(`Export failed: ${e?.message || e}`);
-    } finally {
-      setBusy(false);
-    }
-  };
-
   return (
     <div className="dhx">
       <div className="dhx-tabrow" ref={bar}>
@@ -211,7 +158,6 @@ export function DashboardHome() {
           ))}
         </div>
         <div className="dhx-right">
-          {msg ? <span className="dhx-msg">{msg}</span> : null}
           <div className="dhx-wrap">
             <button type="button" className="dhx-btn" aria-expanded={pop === "notes"} onClick={() => setPop(pop === "notes" ? null : "notes")}>
               My Notes
@@ -233,18 +179,6 @@ export function DashboardHome() {
                   {noteState === "saved" ? "Saved to your account" : null}
                   {noteState === "failed" ? "Could not reach your account. Kept in this browser." : null}
                 </small>
-              </div>
-            ) : null}
-          </div>
-          <div className="dhx-wrap">
-            <button type="button" className="dhx-btn pri" aria-expanded={pop === "menu"} onClick={() => setPop(pop === "menu" ? null : "menu")}>
-              Menu ▾
-            </button>
-            {pop === "menu" ? (
-              <div className="dhx-pop">
-                <button type="button" className="dhx-item" onClick={exportExcel} disabled={busy}>
-                  {busy ? "Exporting…" : "Export to Excel"}
-                </button>
               </div>
             ) : null}
           </div>
