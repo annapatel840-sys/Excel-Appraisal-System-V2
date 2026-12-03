@@ -2278,9 +2278,22 @@ app.post(
         entry = { existing: !!existing, patch };
         patchByEmployee.set(key, entry);
       }
+      // Delegation assignment columns are text employee IDs, not display
+      // labels. The UI sends "EMP001 - Name"; persist the canonical ID so
+      // every reader (including HR refreshes and Appraisal Sheet generation)
+      // resolves the same saved assignment consistently.
+      const selectedMaster = masterByEmployeeId.get(
+        selectedEmployeeId(change.assignment),
+      );
+      if (!selectedMaster) {
+        throw new HttpError(
+          422,
+          "Selected assignment for " + change.empId + " could not be matched to Employee Master.",
+        );
+      }
       entry.patch[
         change.field === "comp" ? d.compManagerId : d.appraiserTechEdId
-      ] = change.assignment;
+      ] = String(selectedMaster[e.empId] || "").trim();
       existingByMasterId.set(masterRowId, entry.patch);
     }
 
