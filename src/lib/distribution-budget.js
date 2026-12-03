@@ -1242,10 +1242,11 @@ export function useDistributionBudget() {
           // their team temporarily has no Active + Eligible employees. Requiring
           // managerStats here made cmNodes empty and hid all saved budget values.
           if (isCompManagerPreview) {
-            // A Tech-ED preview is allowed to choose any Comp Manager under
-            // this Tech-ED. Do not match the child row against the Tech-ED's
-            // own authenticated identity.
-            return true;
+            // The preview list must contain only Comp Managers assigned to
+            // the signed-in Tech-ED in the active-cycle Appraisal Sheet.
+            // A child allocation row alone is not sufficient: legacy/orphaned
+            // rows may exist for managers belonging to another Tech-ED.
+            return managerStats.has(ownerKey(resolved));
           }
           if (isCompManagerView) {
             const aliases = [
