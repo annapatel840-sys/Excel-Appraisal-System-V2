@@ -1943,7 +1943,7 @@ export function TechEdBudgetDistribution() {
     : team0;
   const usedPct = budgetCardUpdated > 0 ? (used / budgetCardUpdated) * 100 : 0;
   const usedPctLabel =
-    budgetCardUpdated > 0 ? usedPct.toFixed(0) + "%" : used > 0 ? "N/A" : "0%";
+    budgetCardUpdated > 0 ? usedPct.toFixed(1) + "%" : used > 0 ? "N/A" : "0%";
   const over = used > budgetCardUpdated;
 
   // Tech ED history: newest first. The latest row carries today's roll-up;
