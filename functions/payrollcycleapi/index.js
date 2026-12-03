@@ -82,14 +82,36 @@ const cycleLocationKey = (cycle) => {
     : value.toLowerCase();
 };
 const rawEmployeeLocation = (master) => {
-  const value = master && (
-    master.location || master.work_location || master.location_name ||
-    master.office_location || master.base_location || master.system_location ||
-    master.emp_location || master.location_code || master.location_id
-  );
-  const keys = ["location_name", "name", "location_code", "code", "ROWID", "rowid", "id", "value", "display_value"];
+  const value =
+    master &&
+    (master.location ||
+      master.work_location ||
+      master.location_name ||
+      master.office_location ||
+      master.base_location ||
+      master.system_location ||
+      master.emp_location ||
+      master.location_code ||
+      master.location_id);
+  const keys = [
+    "location_name",
+    "name",
+    "location_code",
+    "code",
+    "ROWID",
+    "rowid",
+    "id",
+    "value",
+    "display_value",
+  ];
   if (value && typeof value === "object") {
-    for (const key of keys) if (value[key] !== undefined && value[key] !== null && String(value[key]).trim()) return String(value[key]).trim();
+    for (const key of keys)
+      if (
+        value[key] !== undefined &&
+        value[key] !== null &&
+        String(value[key]).trim()
+      )
+        return String(value[key]).trim();
     return "";
   }
   return String(value || "").trim();
@@ -119,12 +141,15 @@ const employeeLocationName = (master, locations = []) => {
 };
 const locationAliases = (value, locations = []) => {
   const key = normalizedLocationValue(value);
-  const match = locations.find(
-    (location) =>
-      [
-        location.location_name, location.name, location.location_code,
-        location.code, location.ROWID, location.rowid,
-      ].some((candidate) => normalizedLocationValue(candidate) === key),
+  const match = locations.find((location) =>
+    [
+      location.location_name,
+      location.name,
+      location.location_code,
+      location.code,
+      location.ROWID,
+      location.rowid,
+    ].some((candidate) => normalizedLocationValue(candidate) === key),
   );
   return new Set(
     [
@@ -606,9 +631,9 @@ function requirePayrollAccess(a, resource, method) {
     return;
   }
   if (resource === "generate-sheet" && method === "POST") {
-  access.requireScreen(a, "cycleMaster", "edit");
-  return;
-}
+    access.requireScreen(a, "cycleMaster", "edit");
+    return;
+  }
   // import: the Upload screen's Payroll / Review and Feedback upload.
   if (
     ["validate", "commit", "undo", "import"].includes(resource) &&
@@ -1187,10 +1212,18 @@ function normalizeCycle(row) {
       typeof value === "string" ? value.trim().toLowerCase() : value,
     );
   const rawLocation = row.location ?? row.location_name ?? row.cycle_location;
-  const location = rawLocation && typeof rawLocation === "object"
-    ? rawLocation.location_name || rawLocation.location_code || rawLocation.name ||
-      rawLocation.display_value || rawLocation.value || rawLocation.ROWID || rawLocation.rowid || rawLocation.id || ""
-    : rawLocation;
+  const location =
+    rawLocation && typeof rawLocation === "object"
+      ? rawLocation.location_name ||
+        rawLocation.location_code ||
+        rawLocation.name ||
+        rawLocation.display_value ||
+        rawLocation.value ||
+        rawLocation.ROWID ||
+        rawLocation.rowid ||
+        rawLocation.id ||
+        ""
+      : rawLocation;
   return {
     id,
     sourceRowId,
@@ -1239,7 +1272,12 @@ function isTechEd(user) {
 }
 
 function canAccessPayroll(user) {
-  return isHR(user) || roleName(user) === "location hr" || roleName(user) === "comp. manager" || isTechEd(user);
+  return (
+    isHR(user) ||
+    roleName(user) === "location hr" ||
+    roleName(user) === "comp. manager" ||
+    isTechEd(user)
+  );
 }
 
 function getCurrentUserMatchValues(user) {
@@ -3146,6 +3184,29 @@ async function moveSheetToPayroll(tables, cycle, actor, beforeWrite = null) {
     removed: ids.length,
   };
 }
+// Delegation can hold more than one row for an employee and cycle. Every
+// reader in Generate must use the same one: the most recently saved row
+// (updated_at / MODIFIEDTIME, then the later ROWID).
+function delegationRecency(row) {
+  return String(
+    row?.updated_at ||
+      row?.MODIFIEDTIME ||
+      row?.modifiedtime ||
+      row?.CREATEDTIME ||
+      row?.createdtime ||
+      "",
+  );
+}
+function isNewerDelegationRow(candidate, current) {
+  if (!current) return true;
+  const a = delegationRecency(candidate);
+  const b = delegationRecency(current);
+  if (a !== b) return a > b;
+  return (
+    Number(candidate?.ROWID || candidate?.rowid || 0) >=
+    Number(current?.ROWID || current?.rowid || 0)
+  );
+}
 
 // Compare a value already stored on a sheet row with the value generation
 // would write, ignoring type/format noise (number vs text, date vs date-time).
@@ -3456,20 +3517,25 @@ async function generateAppraisalSheet(
         master?.rowid,
     );
     const employeeKey = normalizeDelegationKey(empId);
-    const saved = currentCycleDelegations.find((row) => {
-      const employeeKeys = [
-        readDelegationField(row, "emp_id"),
-        readDelegationField(row, "employee_id"),
-        readDelegationField(row, "emp_master_row_id"),
-        readDelegationField(row, "employee_master_row_id"),
-      ]
-        .map(normalizeDelegationKey)
-        .filter(Boolean);
-      return (
-        (masterId && employeeKeys.includes(masterId)) ||
-        (employeeKey && employeeKeys.includes(employeeKey))
+    const saved = currentCycleDelegations
+      .filter((row) => {
+        const employeeKeys = [
+          readDelegationField(row, "emp_id"),
+          readDelegationField(row, "employee_id"),
+          readDelegationField(row, "emp_master_row_id"),
+          readDelegationField(row, "employee_master_row_id"),
+        ]
+          .map(normalizeDelegationKey)
+          .filter(Boolean);
+        return (
+          (masterId && employeeKeys.includes(masterId)) ||
+          (employeeKey && employeeKeys.includes(employeeKey))
+        );
+      })
+      .reduce(
+        (latest, row) => (isNewerDelegationRow(row, latest) ? row : latest),
+        undefined,
       );
-    });
     const techEd = readDelegationField(
       saved,
       "appraiser_tech_ed",
@@ -4472,7 +4538,9 @@ async function generateAppraisalSheet(
         String(b.cycle.changedAt || "").localeCompare(
           String(a.cycle.changedAt || ""),
         ) ||
-        String(b.cycle.effective || b.cycle.end || b.cycle.start || "").localeCompare(
+        String(
+          b.cycle.effective || b.cycle.end || b.cycle.start || "",
+        ).localeCompare(
           String(a.cycle.effective || a.cycle.end || a.cycle.start || ""),
         ) ||
         b.rowTime.localeCompare(a.rowTime, undefined, { numeric: true })
@@ -4707,7 +4775,8 @@ async function generateAppraisalSheet(
       return;
     }
     const key = delegationReferenceId(row.emp_id);
-    if (key) delegationByEmployee.set(key, row);
+    if (key && isNewerDelegationRow(row, delegationByEmployee.get(key)))
+      delegationByEmployee.set(key, row);
   });
 
   // All generation prerequisites are checked before preparing or writing rows.
@@ -4775,8 +4844,13 @@ async function generateAppraisalSheet(
     if (techId) techEffective.set(normalizeDelegationKey(empId), techId);
     if (defaultManager)
       compEffective.set(normalizeDelegationKey(empId), defaultManager);
-    if (techId && normalizeDelegationKey(techId) === normalizeDelegationKey(empId))
-      hierarchyProblems.push(`${empId} (cannot be their own Appraiser Tech-ED)`);
+    if (
+      techId &&
+      normalizeDelegationKey(techId) === normalizeDelegationKey(empId)
+    )
+      hierarchyProblems.push(
+        `${empId} (cannot be their own Appraiser Tech-ED)`,
+      );
     if (
       defaultManager &&
       normalizeDelegationKey(defaultManager) === normalizeDelegationKey(empId)
@@ -5682,10 +5756,21 @@ async function validateUpload(tables, body, accessContext = null) {
 
     const master = masterByEmpId.get(empId.toLowerCase());
     if (accessContext?.role === "locationHr") {
-      const assignedLocation = String(accessContext.scope?.location || "").trim().toLowerCase();
-      if (!master || !access.inScope(accessContext, empId)) errors.push("Employee is outside your assigned location.");
-      if (!rowCycle || !assignedLocation || String(rowCycle.location || "").trim().toLowerCase() !== assignedLocation)
-        errors.push("Payroll can be uploaded only into an appraisal cycle for your assigned location.");
+      const assignedLocation = String(accessContext.scope?.location || "")
+        .trim()
+        .toLowerCase();
+      if (!master || !access.inScope(accessContext, empId))
+        errors.push("Employee is outside your assigned location.");
+      if (
+        !rowCycle ||
+        !assignedLocation ||
+        String(rowCycle.location || "")
+          .trim()
+          .toLowerCase() !== assignedLocation
+      )
+        errors.push(
+          "Payroll can be uploaded only into an appraisal cycle for your assigned location.",
+        );
     }
     const masterRowId = String(master?.ROWID ?? master?.rowid ?? "").trim();
     const key = `${masterRowId || empId.toLowerCase()}|${rowCycle?.id || ""}`;
@@ -6137,7 +6222,13 @@ async function syncFeedbackToAppraisalSheet(
   };
 }
 
-async function importRows(tables, body, actor = "", writeDeadline = 0, accessContext = null) {
+async function importRows(
+  tables,
+  body,
+  actor = "",
+  writeDeadline = 0,
+  accessContext = null,
+) {
   const screen = String(body.screen || "")
     .trim()
     .toLowerCase();
@@ -6179,10 +6270,21 @@ async function importRows(tables, body, actor = "", writeDeadline = 0, accessCon
     throw new ApiError("The selected cycle is archived.", 409);
   if (accessContext?.role === "locationHr") {
     const locationRows = await getAllRows(tables.locations);
-    const assignedAliases = locationAliases(accessContext.scope?.location || "", locationRows);
-    const cycleAliases = cycle ? locationAliases(cycle.location || "", locationRows) : new Set();
-    if (!cycle || ![...assignedAliases].some((alias) => cycleAliases.has(alias)))
-      throw new access.HttpError(403, "You can import only into a cycle in your assigned location.");
+    const assignedAliases = locationAliases(
+      accessContext.scope?.location || "",
+      locationRows,
+    );
+    const cycleAliases = cycle
+      ? locationAliases(cycle.location || "", locationRows)
+      : new Set();
+    if (
+      !cycle ||
+      ![...assignedAliases].some((alias) => cycleAliases.has(alias))
+    )
+      throw new access.HttpError(
+        403,
+        "You can import only into a cycle in your assigned location.",
+      );
   }
   if (
     ["fb", "sheet"].includes(screen) &&
@@ -6259,8 +6361,20 @@ async function importRows(tables, body, actor = "", writeDeadline = 0, accessCon
 
   const employeeRows = await getAllRows(tables.employeeMaster);
   if (accessContext?.role === "locationHr") {
-    const outside = records.map((record) => String(record?.empId || record?.emp_id || record?.employee_id || "").trim()).filter((empId) => empId && !access.inScope(accessContext, empId));
-    if (outside.length) throw new access.HttpError(403, "You can import only employees in your assigned location: " + [...new Set(outside)].join(", ") + ".");
+    const outside = records
+      .map((record) =>
+        String(
+          record?.empId || record?.emp_id || record?.employee_id || "",
+        ).trim(),
+      )
+      .filter((empId) => empId && !access.inScope(accessContext, empId));
+    if (outside.length)
+      throw new access.HttpError(
+        403,
+        "You can import only employees in your assigned location: " +
+          [...new Set(outside)].join(", ") +
+          ".",
+      );
   }
   const employeeIds = new Set(
     employeeRows
@@ -7610,7 +7724,12 @@ async function routeRequest(req, res, identity, resource, a) {
   access.guard(a, () => requirePayrollAccess(a, resource, req.method));
 
   const isCycleWrite = resource.startsWith("cycles/") && req.method !== "GET";
-  if (!enforced && isCycleWrite && !isHR(identity.user) && roleName(identity.user) !== "location hr") {
+  if (
+    !enforced &&
+    isCycleWrite &&
+    !isHR(identity.user) &&
+    roleName(identity.user) !== "location hr"
+  ) {
     return sendJson(res, 403, {
       success: false,
       message: "HR role is required to administer appraisal cycles.",
@@ -7666,11 +7785,20 @@ async function routeRequest(req, res, identity, resource, a) {
   const tables = await requirePayrollTables(adminApp);
   const query = getQuery(req);
   if (a && a.role === "locationHr") {
-    const assigned = String(a.assignedLocation || a.scope?.location || "").trim();
-    if (!assigned) throw new access.HttpError(403, "No location is assigned to your Location HR account.");
+    const assigned = String(
+      a.assignedLocation || a.scope?.location || "",
+    ).trim();
+    if (!assigned)
+      throw new access.HttpError(
+        403,
+        "No location is assigned to your Location HR account.",
+      );
     const requested = String(query.location || "").trim();
     if (requested && requested.toLowerCase() !== assigned.toLowerCase())
-      throw new access.HttpError(403, "You can access only your assigned location: " + assigned + ".");
+      throw new access.HttpError(
+        403,
+        "You can access only your assigned location: " + assigned + ".",
+      );
     query.location = assigned;
   }
   const actor = identity.name || identity.email;
@@ -7690,13 +7818,20 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "cycles" && req.method === "GET") {
     const cycleRows = await getAllRows(tables.cycles);
-    const locationRowsForCycles = a?.role === "locationHr" ? await getAllRows(tables.locations) : [];
-    const assignedLocationKey = normalizedLocationValue(query.location || a?.scope?.location || "");
+    const locationRowsForCycles =
+      a?.role === "locationHr" ? await getAllRows(tables.locations) : [];
+    const assignedLocationKey = normalizedLocationValue(
+      query.location || a?.scope?.location || "",
+    );
     const cycles = cycleRows
       .map(normalizeCycle)
-      .filter((item) =>
-        a?.role !== "locationHr" ||
-        (assignedLocationKey && locationAliases(item.location, locationRowsForCycles).has(assignedLocationKey)),
+      .filter(
+        (item) =>
+          a?.role !== "locationHr" ||
+          (assignedLocationKey &&
+            locationAliases(item.location, locationRowsForCycles).has(
+              assignedLocationKey,
+            )),
       );
     if (String(query.payrollReadiness || "") === "1") {
       const locationRows = await getAllRows(tables.locations);
@@ -7751,12 +7886,28 @@ async function routeRequest(req, res, identity, resource, a) {
     const cycleId = String(query.cycleId || query.cycle_id || "").trim();
     if (!cycleId) throw new ApiError("Appraisal cycle ID is required.", 400);
     if (a?.role === "locationHr") {
-      const [cycleRows, locationRows] = await Promise.all([getAllRows(tables.cycles), getAllRows(tables.locations)]);
-      const selected = cycleRows.map(normalizeCycle).find((item) => item.id === cycleId);
-      const assignedAliases = locationAliases(a.scope?.location || "", locationRows);
-      const cycleAliases = selected ? locationAliases(selected.location || "", locationRows) : new Set();
-      if (!selected || ![...assignedAliases].some((alias) => cycleAliases.has(alias)))
-        throw new access.HttpError(403, "You can view Appraisal Sheet status only for your assigned location.");
+      const [cycleRows, locationRows] = await Promise.all([
+        getAllRows(tables.cycles),
+        getAllRows(tables.locations),
+      ]);
+      const selected = cycleRows
+        .map(normalizeCycle)
+        .find((item) => item.id === cycleId);
+      const assignedAliases = locationAliases(
+        a.scope?.location || "",
+        locationRows,
+      );
+      const cycleAliases = selected
+        ? locationAliases(selected.location || "", locationRows)
+        : new Set();
+      if (
+        !selected ||
+        ![...assignedAliases].some((alias) => cycleAliases.has(alias))
+      )
+        throw new access.HttpError(
+          403,
+          "You can view Appraisal Sheet status only for your assigned location.",
+        );
     }
     let rows = null;
     let reason = "";
@@ -7809,9 +7960,9 @@ async function routeRequest(req, res, identity, resource, a) {
       .trim()
       .toLowerCase();
     // Location HR must always resolve Eligibility against its assigned location,
-// regardless of a stale/global location value sent by the client.
+    // regardless of a stale/global location value sent by the client.
     const requestedLocation = String(
-      a?.role === "locationHr" ? (a.scope?.location || "") : (query.location || ""),
+      a?.role === "locationHr" ? a.scope?.location || "" : query.location || "",
     )
       .trim()
       .toLowerCase();
@@ -7901,8 +8052,15 @@ async function routeRequest(req, res, identity, resource, a) {
     const cycle = targetCycles[0] || null;
     // A supplied cycle ID is authoritative for ordinary users, but Location HR
     // must never read another location's Eligibility List through a stale cycle selection.
-    if (a?.role === "locationHr" && cycle && !cycleMatchesRequestedLocation(cycle)) {
-      throw new access.HttpError(403, "You can access Eligibility List only for your assigned location.");
+    if (
+      a?.role === "locationHr" &&
+      cycle &&
+      !cycleMatchesRequestedLocation(cycle)
+    ) {
+      throw new access.HttpError(
+        403,
+        "You can access Eligibility List only for your assigned location.",
+      );
     }
     // If activation was correctly blocked, HR may still open the Eligibility
     // step from the Upcoming cycle. Surface the same payroll prerequisite
@@ -8041,22 +8199,64 @@ async function routeRequest(req, res, identity, resource, a) {
   if (resource === "eligibility" && req.method === "POST") {
     const body = await readBody(req);
     if (a && a.role === "locationHr") {
-      const assigned = String(a.assignedLocation || a.scope?.location || "").trim();
+      const assigned = String(
+        a.assignedLocation || a.scope?.location || "",
+      ).trim();
       const requested = String(body.location || "").trim();
-      if (!assigned || (requested && !locationAliases(requested, await getAllRows(tables.locations)).has(normalizedLocationValue(assigned))))
-        throw new access.HttpError(403, "You can update Eligibility only for your assigned location.");
-      const cycleId = String(body.cycleId || body.cycle_id || body.appraisal_cycle_id ||
-        (Array.isArray(body.records) && body.records[0] && (body.records[0].appraisal_cycle_id || body.records[0].cycle_id)) || "").trim();
-      if (!cycleId) throw new access.HttpError(400, "Appraisal cycle ID is required.");
-      const [cycleRows, locationRows] = await Promise.all([getAllRows(tables.cycles), getAllRows(tables.locations)]);
-      const selectedCycle = cycleRows.map(normalizeCycle).find((item) => item.id === cycleId);
+      if (
+        !assigned ||
+        (requested &&
+          !locationAliases(requested, await getAllRows(tables.locations)).has(
+            normalizedLocationValue(assigned),
+          ))
+      )
+        throw new access.HttpError(
+          403,
+          "You can update Eligibility only for your assigned location.",
+        );
+      const cycleId = String(
+        body.cycleId ||
+          body.cycle_id ||
+          body.appraisal_cycle_id ||
+          (Array.isArray(body.records) &&
+            body.records[0] &&
+            (body.records[0].appraisal_cycle_id || body.records[0].cycle_id)) ||
+          "",
+      ).trim();
+      if (!cycleId)
+        throw new access.HttpError(400, "Appraisal cycle ID is required.");
+      const [cycleRows, locationRows] = await Promise.all([
+        getAllRows(tables.cycles),
+        getAllRows(tables.locations),
+      ]);
+      const selectedCycle = cycleRows
+        .map(normalizeCycle)
+        .find((item) => item.id === cycleId);
       const assignedAliases = locationAliases(assigned, locationRows);
-      const cycleAliases = selectedCycle ? locationAliases(selectedCycle.location || "", locationRows) : new Set();
-      if (!selectedCycle || ![...assignedAliases].some((alias) => cycleAliases.has(alias)))
-        throw new access.HttpError(403, "You can update Eligibility only for a cycle in your assigned location.");
-      const touched = (Array.isArray(body.records) ? body.records : [body]).map((row) => String(row?.emp_id || row?.empId || row?.employee_id || "").trim()).filter(Boolean);
+      const cycleAliases = selectedCycle
+        ? locationAliases(selectedCycle.location || "", locationRows)
+        : new Set();
+      if (
+        !selectedCycle ||
+        ![...assignedAliases].some((alias) => cycleAliases.has(alias))
+      )
+        throw new access.HttpError(
+          403,
+          "You can update Eligibility only for a cycle in your assigned location.",
+        );
+      const touched = (Array.isArray(body.records) ? body.records : [body])
+        .map((row) =>
+          String(row?.emp_id || row?.empId || row?.employee_id || "").trim(),
+        )
+        .filter(Boolean);
       const outside = touched.filter((id) => !access.inScope(a, id));
-      if (outside.length) throw new access.HttpError(403, "You cannot update employees outside your assigned location: " + outside.join(", ") + ".");
+      if (outside.length)
+        throw new access.HttpError(
+          403,
+          "You cannot update employees outside your assigned location: " +
+            outside.join(", ") +
+            ".",
+        );
     }
     // Access -> Fields -> Eligibility List: every change here changes Eligibility; a reason
     // also needs the Reason field.
@@ -8148,16 +8348,27 @@ async function routeRequest(req, res, identity, resource, a) {
     const body = await readBody(req);
     const cycleId = String(body.cycleId || body.cycle_id || "").trim();
     if (!cycleId) throw new ApiError("Appraisal cycle ID is required.", 400);
-    const [cycleRows, locationRows] = await Promise.all([getAllRows(tables.cycles), a?.role === "locationHr" ? getAllRows(tables.locations) : Promise.resolve([])]);
+    const [cycleRows, locationRows] = await Promise.all([
+      getAllRows(tables.cycles),
+      a?.role === "locationHr"
+        ? getAllRows(tables.locations)
+        : Promise.resolve([]),
+    ]);
     const cycles = cycleRows.map(normalizeCycle);
     const cycle = cycles.find((item) => item.id === cycleId);
     if (!cycle)
       throw new ApiError("The selected appraisal cycle was not found.", 404);
     if (a?.role === "locationHr") {
-      const assignedAliases = locationAliases(a.scope?.location || "", locationRows);
+      const assignedAliases = locationAliases(
+        a.scope?.location || "",
+        locationRows,
+      );
       const cycleAliases = locationAliases(cycle.location || "", locationRows);
       if (![...assignedAliases].some((alias) => cycleAliases.has(alias)))
-        throw new access.HttpError(403, "You can generate Appraisal Sheet only for your assigned location.");
+        throw new access.HttpError(
+          403,
+          "You can generate Appraisal Sheet only for your assigned location.",
+        );
     }
     const result = await generateAppraisalSheet(
       tables,
@@ -8178,7 +8389,10 @@ async function routeRequest(req, res, identity, resource, a) {
     if (a?.role === "locationHr") {
       const assignedAliases = locationAliases(a.scope?.location || "", rows);
       locationRows = rows.filter((row) => {
-        const aliases = locationAliases(row.location_name || row.location_code || row.ROWID || row.rowid, rows);
+        const aliases = locationAliases(
+          row.location_name || row.location_code || row.ROWID || row.rowid,
+          rows,
+        );
         return [...assignedAliases].some((alias) => aliases.has(alias));
       });
     }
@@ -8235,18 +8449,44 @@ async function routeRequest(req, res, identity, resource, a) {
     }
     const rows = await getAllRows(tables.locations);
     if (a?.role === "locationHr") {
-      if (!locationId) throw new access.HttpError(403, "Location HR can update only its assigned Location Master record.");
-      const existingLocation = rows.find((row) => String(row.ROWID || row.rowid || row.id || "") === locationId);
+      if (!locationId)
+        throw new access.HttpError(
+          403,
+          "Location HR can update only its assigned Location Master record.",
+        );
+      const existingLocation = rows.find(
+        (row) => String(row.ROWID || row.rowid || row.id || "") === locationId,
+      );
       const assignedAliases = locationAliases(a.scope?.location || "", rows);
       const existingAliases = existingLocation
-        ? locationAliases(existingLocation.location_name || existingLocation.location_code || existingLocation.ROWID || existingLocation.rowid, rows)
+        ? locationAliases(
+            existingLocation.location_name ||
+              existingLocation.location_code ||
+              existingLocation.ROWID ||
+              existingLocation.rowid,
+            rows,
+          )
         : new Set();
-      if (!existingLocation || ![...assignedAliases].some((alias) => existingAliases.has(alias)))
-        throw new access.HttpError(403, "You can update only your assigned Location Master record.");
       if (
-        String(existingLocation.location_name || "").trim().toLowerCase() !== locationName.toLowerCase() ||
-        String(existingLocation.location_code || "").trim().toLowerCase() !== locationCode.toLowerCase()
-      ) throw new access.HttpError(403, "Location HR cannot rename or recode its assigned location.");
+        !existingLocation ||
+        ![...assignedAliases].some((alias) => existingAliases.has(alias))
+      )
+        throw new access.HttpError(
+          403,
+          "You can update only your assigned Location Master record.",
+        );
+      if (
+        String(existingLocation.location_name || "")
+          .trim()
+          .toLowerCase() !== locationName.toLowerCase() ||
+        String(existingLocation.location_code || "")
+          .trim()
+          .toLowerCase() !== locationCode.toLowerCase()
+      )
+        throw new access.HttpError(
+          403,
+          "Location HR cannot rename or recode its assigned location.",
+        );
     }
     const duplicate = rows.find((row) => {
       const rowId = String(row.ROWID || row.rowid || row.id || "");
@@ -8367,25 +8607,58 @@ async function routeRequest(req, res, identity, resource, a) {
     // history (that belongs to the HR-only Feedback & Rating Master screen).
     if (a && a.scope && !a.scope.all) {
       let visibleCycles = data.cycles;
-      let visibleFeedbackRows = data.rows.filter((row) => access.inScope(a, row.id));
+      let visibleFeedbackRows = data.rows.filter((row) =>
+        access.inScope(a, row.id),
+      );
       if (a.role === "locationHr") {
         const locationRows = await getAllRows(tables.locations);
-        const assignedAliases = locationAliases(a.scope?.location || "", locationRows);
+        const assignedAliases = locationAliases(
+          a.scope?.location || "",
+          locationRows,
+        );
         const matchesLocation = (cycle) => {
           const location = String(cycle?.location || "").trim();
-          if (!location || ["all", "all locations"].includes(location.toLowerCase())) return true;
+          if (
+            !location ||
+            ["all", "all locations"].includes(location.toLowerCase())
+          )
+            return true;
           const aliases = locationAliases(location, locationRows);
           return [...assignedAliases].some((alias) => aliases.has(alias));
         };
-        const cycleById = new Map((data.cycles || []).map((cycle) => [String(cycle.id || cycle.cycleId || ""), cycle]));
-        const cycleByName = new Map((data.cycles || []).map((cycle) => [String(cycle.name || cycle.cycleName || "").trim().toLowerCase(), cycle]));
+        const cycleById = new Map(
+          (data.cycles || []).map((cycle) => [
+            String(cycle.id || cycle.cycleId || ""),
+            cycle,
+          ]),
+        );
+        const cycleByName = new Map(
+          (data.cycles || []).map((cycle) => [
+            String(cycle.name || cycle.cycleName || "")
+              .trim()
+              .toLowerCase(),
+            cycle,
+          ]),
+        );
         visibleCycles = (data.cycles || []).filter((cycle) => {
           const location = String(cycle?.location || "").trim();
-          return location && !["all", "all locations"].includes(location.toLowerCase()) && matchesLocation(cycle);
+          return (
+            location &&
+            !["all", "all locations"].includes(location.toLowerCase()) &&
+            matchesLocation(cycle)
+          );
         });
         visibleFeedbackRows = visibleFeedbackRows.filter((row) => {
-          const ref = String(row.cid || row.cycleId || row.appraisal_cycle_id || row.appraisal_cycle_name || row.cycle || "").trim();
-          const cycle = cycleById.get(ref) || cycleByName.get(ref.toLowerCase());
+          const ref = String(
+            row.cid ||
+              row.cycleId ||
+              row.appraisal_cycle_id ||
+              row.appraisal_cycle_name ||
+              row.cycle ||
+              "",
+          ).trim();
+          const cycle =
+            cycleById.get(ref) || cycleByName.get(ref.toLowerCase());
           return Boolean(cycle && matchesLocation(cycle));
         });
       }
@@ -8419,21 +8692,29 @@ async function routeRequest(req, res, identity, resource, a) {
     );
     const cycles = cycleRowsForAudit.map(normalizeCycle);
     const cycleById = new Map(cycles.map((cycle) => [cycle.id, cycle]));
-    const locationRowsForAudit = a?.role === "locationHr" ? await getAllRows(tables.locations) : [];
-    const assignedAliasesForAudit = a?.role === "locationHr"
-      ? locationAliases(a.scope?.location || "", locationRowsForAudit)
-      : new Set();
-    const scopedAuditRows = a?.role === "locationHr"
-      ? auditRows.filter((row) => {
-          if (row.source === "cycle") {
-            const cycle = cycleById.get(String(row.batch_id || ""));
-            if (!cycle) return false;
-            const cycleAliases = locationAliases(cycle.location || "", locationRowsForAudit);
-            return [...assignedAliasesForAudit].some((alias) => cycleAliases.has(alias));
-          }
-          return Boolean(row.emp_id && access.inScope(a, row.emp_id));
-        })
-      : auditRows;
+    const locationRowsForAudit =
+      a?.role === "locationHr" ? await getAllRows(tables.locations) : [];
+    const assignedAliasesForAudit =
+      a?.role === "locationHr"
+        ? locationAliases(a.scope?.location || "", locationRowsForAudit)
+        : new Set();
+    const scopedAuditRows =
+      a?.role === "locationHr"
+        ? auditRows.filter((row) => {
+            if (row.source === "cycle") {
+              const cycle = cycleById.get(String(row.batch_id || ""));
+              if (!cycle) return false;
+              const cycleAliases = locationAliases(
+                cycle.location || "",
+                locationRowsForAudit,
+              );
+              return [...assignedAliasesForAudit].some((alias) =>
+                cycleAliases.has(alias),
+              );
+            }
+            return Boolean(row.emp_id && access.inScope(a, row.emp_id));
+          })
+        : auditRows;
     const entries = scopedAuditRows
       .map((row) => {
         const details = auditDetails(row);
@@ -8463,13 +8744,29 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "history" && req.method === "GET") {
     const auditRows = await getAllRows(tables.audit);
-    const batchRowsForScope = a?.role === "locationHr" ? await getAllRows(tables.payroll) : [];
+    const batchRowsForScope =
+      a?.role === "locationHr" ? await getAllRows(tables.payroll) : [];
     const batches = auditRows
       .filter((row) => {
         if (row.source !== "payroll_upload") return false;
         if (a?.role !== "locationHr") return true;
-        const ownedRows = batchRowsForScope.filter((payrollRow) => String(payrollRow.source_batch || "") === String(row.batch_id || ""));
-        return ownedRows.length > 0 && ownedRows.every((payrollRow) => access.inScope(a, payrollRow.emp_id || payrollRow.employee_id || payrollRow.ROWID || payrollRow.rowid));
+        const ownedRows = batchRowsForScope.filter(
+          (payrollRow) =>
+            String(payrollRow.source_batch || "") ===
+            String(row.batch_id || ""),
+        );
+        return (
+          ownedRows.length > 0 &&
+          ownedRows.every((payrollRow) =>
+            access.inScope(
+              a,
+              payrollRow.emp_id ||
+                payrollRow.employee_id ||
+                payrollRow.ROWID ||
+                payrollRow.rowid,
+            ),
+          )
+        );
       })
       .map((row) => {
         const details = auditDetails(row);
@@ -8557,29 +8854,41 @@ async function routeRequest(req, res, identity, resource, a) {
         )
       : null;
 
-    const visibleRows = enforced || a?.role === "locationHr"
-      ? rows.filter((row) => {
-          if (a?.role !== "locationHr" && !access.inScope(a, row)) return false;
-          if (a?.role !== "locationHr") return true;
-          // Always scope by the employee's Employee_Master location. Cycle
-          // location alone is insufficient because All Locations cycles contain
-          // employees from every country.
-          const employeeRefs = lookupReferenceValues(row.emp_id);
-          const employee = employeeRefs.map((ref) => employeeById.get(ref.toLowerCase())).find(Boolean);
-          if (!employee) return false;
-          const assignedAliases = locationAliases(a.scope?.location || "", locationRows);
-          const employeeAliases = locationAliases(rawEmployeeLocation(employee), locationRows);
-          return [...assignedAliases].some((alias) => employeeAliases.has(alias));
-        })
-      : assignedEmpIds
-        ? rows.filter((row) =>
-            assignedEmpIds.has(
-              String(row.emp_id || "")
-                .trim()
-                .toLowerCase(),
-            ),
-          )
-        : rows;
+    const visibleRows =
+      enforced || a?.role === "locationHr"
+        ? rows.filter((row) => {
+            if (a?.role !== "locationHr" && !access.inScope(a, row))
+              return false;
+            if (a?.role !== "locationHr") return true;
+            // Always scope by the employee's Employee_Master location. Cycle
+            // location alone is insufficient because All Locations cycles contain
+            // employees from every country.
+            const employeeRefs = lookupReferenceValues(row.emp_id);
+            const employee = employeeRefs
+              .map((ref) => employeeById.get(ref.toLowerCase()))
+              .find(Boolean);
+            if (!employee) return false;
+            const assignedAliases = locationAliases(
+              a.scope?.location || "",
+              locationRows,
+            );
+            const employeeAliases = locationAliases(
+              rawEmployeeLocation(employee),
+              locationRows,
+            );
+            return [...assignedAliases].some((alias) =>
+              employeeAliases.has(alias),
+            );
+          })
+        : assignedEmpIds
+          ? rows.filter((row) =>
+              assignedEmpIds.has(
+                String(row.emp_id || "")
+                  .trim()
+                  .toLowerCase(),
+              ),
+            )
+          : rows;
 
     return sendJson(
       res,
@@ -8605,7 +8914,14 @@ async function routeRequest(req, res, identity, resource, a) {
     const body = await readBody(req);
     if (a?.role === "locationHr") {
       const assigned = String(a.scope?.location || "").trim();
-      if (body.location && String(body.location).trim().toLowerCase() !== assigned.toLowerCase()) throw new access.HttpError(403, "You can upload payroll only for your assigned location.");
+      if (
+        body.location &&
+        String(body.location).trim().toLowerCase() !== assigned.toLowerCase()
+      )
+        throw new access.HttpError(
+          403,
+          "You can upload payroll only for your assigned location.",
+        );
       body.location = assigned;
     }
     // The table rows validateUpload passes on to commit are not sent back.
@@ -8621,7 +8937,14 @@ async function routeRequest(req, res, identity, resource, a) {
     const body = await readBody(req);
     if (a?.role === "locationHr") {
       const assigned = String(a.scope?.location || "").trim();
-      if (body.location && String(body.location).trim().toLowerCase() !== assigned.toLowerCase()) throw new access.HttpError(403, "You can upload payroll only for your assigned location.");
+      if (
+        body.location &&
+        String(body.location).trim().toLowerCase() !== assigned.toLowerCase()
+      )
+        throw new access.HttpError(
+          403,
+          "You can upload payroll only for your assigned location.",
+        );
       body.location = assigned;
     }
     const result = await validateUpload(tables, body, a);
@@ -8814,8 +9137,18 @@ async function routeRequest(req, res, identity, resource, a) {
       (row) => String(row.source_batch || "") === batchId,
     );
     if (a?.role === "locationHr") {
-      const outside = batchRows.filter((row) => !access.inScope(a, row.emp_id || row.employee_id || row.ROWID || row.rowid));
-      if (outside.length) throw new access.HttpError(403, "You can undo only payroll batches for employees in your assigned location.");
+      const outside = batchRows.filter(
+        (row) =>
+          !access.inScope(
+            a,
+            row.emp_id || row.employee_id || row.ROWID || row.rowid,
+          ),
+      );
+      if (outside.length)
+        throw new access.HttpError(
+          403,
+          "You can undo only payroll batches for employees in your assigned location.",
+        );
     }
     if (batchRows.length !== succeeded) {
       throw new ApiError(
@@ -8849,7 +9182,11 @@ async function routeRequest(req, res, identity, resource, a) {
   }
 
   if (resource.startsWith("cycles/") && req.method === "POST") {
-    if (!enforced && !isHR(identity.user) && roleName(identity.user) !== "location hr") {
+    if (
+      !enforced &&
+      !isHR(identity.user) &&
+      roleName(identity.user) !== "location hr"
+    ) {
       return sendJson(res, 403, {
         success: false,
         message: "HR role is required to administer appraisal cycles.",
@@ -8862,23 +9199,39 @@ async function routeRequest(req, res, identity, resource, a) {
     const existing = cycles.find((cycle) => cycle.id === id);
     if (a?.role === "locationHr") {
       const assigned = String(a.scope?.location || "").trim();
-      if (!assigned) throw new access.HttpError(403, "No location is assigned to your Location HR account.");
+      if (!assigned)
+        throw new access.HttpError(
+          403,
+          "No location is assigned to your Location HR account.",
+        );
       const locationRows = await getAllRows(tables.locations);
       const assignedAliases = locationAliases(assigned, locationRows);
       const sameAssignedLocation = (raw) => {
         const candidateAliases = locationAliases(raw || "", locationRows);
-        return Boolean(raw) && [...assignedAliases].some((alias) => candidateAliases.has(alias));
+        return (
+          Boolean(raw) &&
+          [...assignedAliases].some((alias) => candidateAliases.has(alias))
+        );
       };
       const actionName = resource.split("/")[1] || "";
       if (actionName === "create") {
         if (body.location && !sameAssignedLocation(body.location))
-          throw new access.HttpError(403, "Location HR can create cycles only for the assigned location.");
+          throw new access.HttpError(
+            403,
+            "Location HR can create cycles only for the assigned location.",
+          );
         body.location = assigned;
       } else {
         if (!existing || !sameAssignedLocation(existing.location))
-          throw new access.HttpError(403, "You can manage cycles only in your assigned location.");
+          throw new access.HttpError(
+            403,
+            "You can manage cycles only in your assigned location.",
+          );
         if (body.location && !sameAssignedLocation(body.location))
-          throw new access.HttpError(403, "A Location HR cycle cannot be moved outside the assigned location.");
+          throw new access.HttpError(
+            403,
+            "A Location HR cycle cannot be moved outside the assigned location.",
+          );
       }
     }
     const validDate = (value) => {
