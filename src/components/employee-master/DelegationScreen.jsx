@@ -2768,15 +2768,15 @@ const findAssignmentProblems = (list) => {
         const loop = path.slice(path.indexOf(cur));
         const names = loop.map((k) => labelOf.get(k) || k);
         if (loop.length === 1) {
-          problems.push(`${label}: ${names[0]} is assigned as their own ${label}.`);
+          problems.push(
+            `${label}: ${names[0]} is assigned as their own ${label}.`,
+          );
         } else if (loop.length === 2) {
           problems.push(
             `${label}: ${names[0]} and ${names[1]} are each other's ${label}.`,
           );
         } else {
-          problems.push(
-            `${label} loop: ${[...names, names[0]].join(" → ")}.`,
-          );
+          problems.push(`${label} loop: ${[...names, names[0]].join(" → ")}.`);
         }
       }
       path.forEach((k) => done.add(k));
@@ -3330,8 +3330,9 @@ export default function DelegationScreen({
         // Appraisal Sheet history.
         .filter(
           (row) =>
-            String(row.source || "").trim().toLowerCase() ===
-            DELEGATION_AUDIT_SOURCE.toLowerCase(),
+            String(row.source || "")
+              .trim()
+              .toLowerCase() === DELEGATION_AUDIT_SOURCE.toLowerCase(),
         )
         .map((row, index) => {
           let d = {};
@@ -3492,8 +3493,7 @@ export default function DelegationScreen({
       const empId = String(row.id || "").trim();
       if (!empId) return;
       const label =
-        resolveName(empId) ||
-        (row.name ? `${empId} - ${row.name}` : empId);
+        resolveName(empId) || (row.name ? `${empId} - ${row.name}` : empId);
       const key = normText(empId);
       if (!key) return;
       uniquePeople.set(key, { id: label, name: label, roles: [] });
@@ -3798,7 +3798,13 @@ export default function DelegationScreen({
   //    Tech-ED of someone (B) whose team already has P as Comp. Manager.
   // The top of the chain (a person who is their own Appraiser Tech-ED) is
   // ignored. Works on current, including unsaved, values.
-  const hierarchyCheck = (baseRows, resolve, targetRows, field, personValue) => {
+  const hierarchyCheck = (
+    baseRows,
+    resolve,
+    targetRows,
+    field,
+    personValue,
+  ) => {
     if (!personValue || !["comp", "app"].includes(field)) return "";
     const key = (v) => normText(resolve(v));
     const personFull = resolve(personValue);
@@ -3886,7 +3892,8 @@ export default function DelegationScreen({
       const a = appOf.get(b);
       if (b && b === id)
         out.push(`${lab(id)}: cannot be their own ${FIELDS.app}`);
-      if (c && c === id) out.push(`${lab(id)}: cannot be their own ${FIELDS.comp}`);
+      if (c && c === id)
+        out.push(`${lab(id)}: cannot be their own ${FIELDS.comp}`);
       if (b && a && c && a !== b && a === c) {
         out.push(
           `${lab(id)}: ${FIELDS.comp} ${lab(c)} is the ${FIELDS.app} of ${lab(b)}`,
@@ -4174,7 +4181,11 @@ export default function DelegationScreen({
         // Resolve name-only Reporting Manager values against the full
         // Employee_Master option list so the saved Comp. Manager is always
         // canonical "EMP-ID - Name", not a bare name.
-        makeResolver([...loaded, ...globalEmployeeOptions, ...globalTechEdOptions]),
+        makeResolver([
+          ...loaded,
+          ...globalEmployeeOptions,
+          ...globalTechEdOptions,
+        ]),
         loaded,
       );
       if (targets.length) await executeDefaultComp(targets, source);
@@ -4600,7 +4611,9 @@ export default function DelegationScreen({
       // Generate again). Appraiser Tech-ED problems have to be changed by hand.
       const keyOf = (v) => normText(resolveName(v));
       const inCompLoop = new Set(
-        findLoops(new Map(rows.map((r) => [keyOf(r.id), keyOf(r.comp)]))).flat(),
+        findLoops(
+          new Map(rows.map((r) => [keyOf(r.id), keyOf(r.comp)])),
+        ).flat(),
       );
       const fixes = defaultTargets(
         rows.filter((r) => {
@@ -5233,7 +5246,8 @@ export default function DelegationScreen({
                                     // An employee is never their own Comp. Manager.
                                     const ownKey = normText(resolveName(r.id));
                                     return list.filter(
-                                      (p) => normText(resolveName(p.id)) !== ownKey,
+                                      (p) =>
+                                        normText(resolveName(p.id)) !== ownKey,
                                     );
                                   })()}
                                   onOpen={loadGlobalTechEdOptions}
@@ -5330,8 +5344,8 @@ export default function DelegationScreen({
           <div className="dg-help">
             <b>How it works:</b>{" "}
             {isHR
-              ? "Tech-ED and Reporting Manager come from the Employee Master. Comp. Manager defaults to last cycle's; for new employees it defaults to the Tech-ED. Save writes your assignment changes directly to the Delegation table. Generate Appraisal Sheet applies the saved assignments to the sheet."
-              : "You see employees whose Tech-ED is you. Your Comp. Manager and Appraiser Tech-ED changes are saved directly to the Delegation table. Generate Appraisal Sheet applies the saved assignments to the sheet."}
+              ? "Tech-ED and Reporting Manager come from the Employee Master. Comp. Manager defaults to last cycle's; for new employees it defaults to the Tech-ED. Save updates only the Delegation table. Click Generate Appraisal Sheet to apply saved assignments and process newly eligible employees."
+              : "You see employees whose Tech-ED is you. Save updates the Delegation table and matching existing Appraisal Sheet rows. It does not create new Appraisal Sheet rows."}
           </div>
         </div>
 
@@ -5678,7 +5692,7 @@ export default function DelegationScreen({
           <div className="note">
             {isHR
               ? "HR Admin: applied immediately."
-              : "Delegation assignments are saved directly to the Delegation table; Generate Appraisal Sheet applies them to the sheet."}
+              : "Tech-ED Save updates Delegation and matching existing Appraisal Sheet rows. It does not generate new Appraisal Sheet rows."}
           </div>
         </Modal>
       )}

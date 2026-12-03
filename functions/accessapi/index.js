@@ -206,7 +206,10 @@ async function requireHR(ap) {
 async function requireHRorLocationHR(ap) {
   const me = await A.get(ap.user, ap.admin);
   if (me.role !== "hr" && me.role !== "locationHr")
-    throw new HttpError(403, "Only Global HR or Location HR can open this Access screen.");
+    throw new HttpError(
+      403,
+      "Only Global HR or Location HR can open this Access screen.",
+    );
   return me;
 }
 async function insertMany(table, rows) {
@@ -560,35 +563,78 @@ app.get(
     if (!["hr", "techEd", "compMgr", "locationHr"].includes(a.role))
       throw new HttpError(403, "You do not have access to the request queue.");
     // The active-cycle lookup and the AccessLog scan are independent: read them together.
-    const activeCyclePromise = a.role === "locationHr"
-      ? (async () => {
-          const zcql = ap.admin.zcql();
-          const [cycles, locations] = await Promise.all([
-            selectAll(zcql, A.SETTINGS.cycle.table),
-            selectAll(zcql, "Location_Master").catch(() => []),
-          ]);
-          const assigned = String(a.scope?.location || "").trim().toLowerCase();
-          const requestedCycleType = String(new URL(req.url, "https://x").searchParams.get("cycleType") || "").trim().toLowerCase();
-          const locationRow = locations.find((row) =>
-            String(row.location_name || "").trim().toLowerCase() === assigned ||
-            String(row.location_code || "").trim().toLowerCase() === assigned
-          );
-          const aliases = new Set([
-            assigned,
-            String(locationRow?.location_name || "").trim().toLowerCase(),
-            String(locationRow?.location_code || "").trim().toLowerCase(),
-            String(locationRow?.ROWID || locationRow?.rowid || "").trim().toLowerCase(),
-          ].filter(Boolean));
-          const cfg = A.SETTINGS.cycle;
-          const matches = cycles.filter((cycle) =>
-            String(cycle[cfg.statusColumn] || "").trim().toLowerCase() === String(cfg.activeValue).toLowerCase() &&
-            aliases.has(String(cycle.location || cycle.cycle_location || cycle.cycleLocation || "").trim().toLowerCase()) &&
-            (!requestedCycleType || String(cycle.cycle_type || cycle.cycleType || "").trim().toLowerCase() === requestedCycleType)
-          );
-          matches.sort((left, right) => String(right.CREATEDTIME || right.createdtime || "").localeCompare(String(left.CREATEDTIME || left.createdtime || "")));
-          return matches[0] ? String(matches[0].ROWID || matches[0].rowid || "") : "";
-        })()
-      : A.activeCycleId(ap.admin.zcql());
+    const activeCyclePromise =
+      a.role === "locationHr"
+        ? (async () => {
+            const zcql = ap.admin.zcql();
+            const [cycles, locations] = await Promise.all([
+              selectAll(zcql, A.SETTINGS.cycle.table),
+              selectAll(zcql, "Location_Master").catch(() => []),
+            ]);
+            const assigned = String(a.scope?.location || "")
+              .trim()
+              .toLowerCase();
+            const requestedCycleType = String(
+              new URL(req.url, "https://x").searchParams.get("cycleType") || "",
+            )
+              .trim()
+              .toLowerCase();
+            const locationRow = locations.find(
+              (row) =>
+                String(row.location_name || "")
+                  .trim()
+                  .toLowerCase() === assigned ||
+                String(row.location_code || "")
+                  .trim()
+                  .toLowerCase() === assigned,
+            );
+            const aliases = new Set(
+              [
+                assigned,
+                String(locationRow?.location_name || "")
+                  .trim()
+                  .toLowerCase(),
+                String(locationRow?.location_code || "")
+                  .trim()
+                  .toLowerCase(),
+                String(locationRow?.ROWID || locationRow?.rowid || "")
+                  .trim()
+                  .toLowerCase(),
+              ].filter(Boolean),
+            );
+            const cfg = A.SETTINGS.cycle;
+            const matches = cycles.filter(
+              (cycle) =>
+                String(cycle[cfg.statusColumn] || "")
+                  .trim()
+                  .toLowerCase() === String(cfg.activeValue).toLowerCase() &&
+                aliases.has(
+                  String(
+                    cycle.location ||
+                      cycle.cycle_location ||
+                      cycle.cycleLocation ||
+                      "",
+                  )
+                    .trim()
+                    .toLowerCase(),
+                ) &&
+                (!requestedCycleType ||
+                  String(cycle.cycle_type || cycle.cycleType || "")
+                    .trim()
+                    .toLowerCase() === requestedCycleType),
+            );
+            matches.sort((left, right) =>
+              String(
+                right.CREATEDTIME || right.createdtime || "",
+              ).localeCompare(
+                String(left.CREATEDTIME || left.createdtime || ""),
+              ),
+            );
+            return matches[0]
+              ? String(matches[0].ROWID || matches[0].rowid || "")
+              : "";
+          })()
+        : A.activeCycleId(ap.admin.zcql());
     const [activeCycleValue, rows] = await Promise.all([
       activeCyclePromise,
       selectAll(ap.admin.zcql(), T.log),
@@ -644,7 +690,10 @@ app.get(
         (r) =>
           r.cycleId === activeCycleId &&
           (a.role === "hr" ||
-            (a.role === "locationHr" ? A.inScope(a, r.empId) : String(r.byId).toLowerCase() === String(a.user.email || "").toLowerCase())),
+            (a.role === "locationHr"
+              ? A.inScope(a, r.empId)
+              : String(r.byId).toLowerCase() ===
+                String(a.user.email || "").toLowerCase())),
       )
       .sort((x, y) => String(y.on).localeCompare(String(x.on)));
     send(res, { requests });
@@ -783,8 +832,8 @@ app.post(
       } catch (_) {}
 
       // Approved delegation requests update only the Delegation snapshot.
-// They must never mutate Employee_Master or Appraisal_Sheet: the explicit
-// Generate Appraisal Sheet action is the sole operation that applies assignments.
+      // They must never mutate Employee_Master or Appraisal_Sheet: the explicit
+      // Generate Appraisal Sheet action is the sole operation that applies assignments.
       if (
         status === "approved" &&
         String(meta.requestType || "delegation").toLowerCase() !== "screen"
@@ -936,7 +985,8 @@ app.get(
       selectAll(zcql, SETTINGS.employeeMaster.table),
       catalystUsers(ap.admin),
     ]);
-    if (me.role !== "locationHr") await syncCatalystRoles(ap.admin, roles, users, me.user.email);
+    if (me.role !== "locationHr")
+      await syncCatalystRoles(ap.admin, roles, users, me.user.email);
     // People are listed for the cycle chosen on the screen (?cycle=), else the Active one.
     // Effective access still uses the Active cycle only (deleg).
     const askedCycle = String((req.query && req.query.cycle) || "").trim();
@@ -951,14 +1001,22 @@ app.get(
       selectAll(zcql, T.log),
     ]);
     const shown = listDeleg || deleg;
-    const locationAssignmentRows = await selectAll(zcql, "Location_HR_Details").catch(() => []);
+    const locationAssignmentRows = await selectAll(
+      zcql,
+      "Location_HR_Details",
+    ).catch(() => []);
     const locationByEmployeeRowId = new Map();
     locationAssignmentRows.forEach((row) => {
       const value = row.employee_id;
-      const rowId = value && typeof value === "object"
-        ? (value.ROWID || value.rowid || value.id || value.value)
-        : value;
-      if (rowId) locationByEmployeeRowId.set(String(rowId).trim(), String(row.assigned_location || "").trim());
+      const rowId =
+        value && typeof value === "object"
+          ? value.ROWID || value.rowid || value.id || value.value
+          : value;
+      if (rowId)
+        locationByEmployeeRowId.set(
+          String(rowId).trim(),
+          String(row.assigned_location || "").trim(),
+        );
     });
     delete m.rowids;
     delete m.locRowids;
@@ -1045,7 +1103,8 @@ app.get(
       row.catalystUserId = u.id || "";
       row.catalystEmail = u.email || "";
       row.catalystActive = u.active !== false;
-      row.assignedLocation = p && p.rowId ? (locationByEmployeeRowId.get(String(p.rowId)) || "") : "";
+      row.assignedLocation =
+        p && p.rowId ? locationByEmployeeRowId.get(String(p.rowId)) || "" : "";
       if (!row.name || row.name === row.empId) row.name = u.name || row.name;
     });
     // Location HR must see the same complete Users, role matrix, Actions,
@@ -1166,12 +1225,30 @@ app.post(
       const where = "Change " + (i + 1) + ": ";
       if (isLocationHr) {
         if (!["screen", "action", "field"].includes(c.kind))
-          throw new HttpError(403, where + "Location HR can change only role permission settings.");
+          throw new HttpError(
+            403,
+            where + "Location HR can change only role permission settings.",
+          );
         if (!["techEd", "compMgr"].includes(String(c.role || "")))
-          throw new HttpError(403, where + "Location HR can edit only Tech-ED and Comp Manager permissions.");
-        if (c.kind === "screen" &&
-          String(c.location || "").trim().toLowerCase() !== String(me.assignedLocation || "").trim().toLowerCase())
-          throw new HttpError(403, where + "You can change screen permissions only for your assigned location.");
+          throw new HttpError(
+            403,
+            where +
+              "Location HR can edit only Tech-ED and Comp Manager permissions.",
+          );
+        if (
+          c.kind === "screen" &&
+          String(c.location || "")
+            .trim()
+            .toLowerCase() !==
+            String(me.assignedLocation || "")
+              .trim()
+              .toLowerCase()
+        )
+          throw new HttpError(
+            403,
+            where +
+              "You can change screen permissions only for your assigned location.",
+          );
       }
       if (c.kind === "roleAdd") {
         const r = c.role || {};
@@ -2202,6 +2279,49 @@ app.post(
     // assignments to the current cycle's sheet.
     const sheetUpdates = [];
 
+    if (me.role === "techEd") {
+      const sheetUpdatesByRowId = new Map();
+      for (const change of normalizedChanges) {
+        //Teched can only chan  ge comp manager, so we only need to update the sheet if the field is comp
+        if (change.field === "comp") continue;
+        const employeeKey = change.empId.toLowerCase();
+        const existingSheetRow = sheetByEmployeeId.get(employeeKey);
+        //Never create an Appraisal_Sheet row from Tech-ED save.
+        if (!existingSheetRow) continue;
+
+        const selectedId = selectedEmployeeId(change.assignment);
+        const selectedEmployee = masterByEmployeeId.get(selectedId);
+
+        if (!selectedEmployee) {
+          throw new HttpError(
+            422,
+            `Comp. Manager for ${change.empId} could not be matched to Employee Master.`,
+          );
+        }
+
+        const sheetRowId = String(
+          existingSheetRow.ROWID || existingSheetRow.rowid || "",
+        ).trim();
+
+        if (!sheetRowId) continue;
+
+        sheetUpdatesByRowId.set(sheetRowId, {
+          ROWID: sheetRowId,
+          comp_manager: String(selectedEmployee[e.empId] || "").trim(),
+        });
+      }
+
+      sheetUpdates.push(...sheetUpdatesByRowId.values());
+
+      const sheetTable = ap.admin.datastore().table(APPRAISAL_SHEET_TABLE_ID);
+
+      for (let i = 0; i < sheetUpdates.length; i += BATCH) {
+        await A.whenNotBusy(() =>
+          sheetTable.updateRows(sheetUpdates.slice(i, i + BATCH)),
+        );
+      }
+    }
+
     // Record who moved from where to where, for the Team Changes screen.
     const changedAt = nowDT();
     const changeBatch = "delegation:" + cycleId + ":" + Date.now();
@@ -2248,7 +2368,7 @@ app.post(
       employeesUpdated: patchByEmployee.size,
       inserted: inserts.length,
       updated: updates.length,
-      sheetRowsUpdated: 0,
+      sheetRowsUpdated: sheetUpdates.length,
       teamChangesLogged,
     });
   }),
@@ -2777,54 +2897,129 @@ app.post(
     const ap = apps(req);
     const me = await requireHR(ap);
     const body = req.body || {};
-    const email = String(body.email || "").trim().toLowerCase();
+    const email = String(body.email || "")
+      .trim()
+      .toLowerCase();
     let location = String(body.location || "").trim();
     if (!email || email.length > 254)
       throw new HttpError(422, "Choose a Location HR user.");
     const users = await catalystUsers(ap.admin);
-    const catalystUser = (users || []).find((u) => String(u.email || "").toLowerCase() === email);
-    if (!catalystUser || String(catalystUser.role || "").trim().toLowerCase() !== "location hr")
-      throw new HttpError(403, "Only Catalyst users with the Location HR role can be assigned.");
-    const masters = await selectAll(ap.admin.zcql(), SETTINGS.employeeMaster.table);
-    const employee = masters.find((row) => String(row[SETTINGS.employeeMaster.email] || "").trim().toLowerCase() === email);
-    const employeeRowId = String(employee && (employee.ROWID || employee.rowid) || "").trim();
+    const catalystUser = (users || []).find(
+      (u) => String(u.email || "").toLowerCase() === email,
+    );
+    if (
+      !catalystUser ||
+      String(catalystUser.role || "")
+        .trim()
+        .toLowerCase() !== "location hr"
+    )
+      throw new HttpError(
+        403,
+        "Only Catalyst users with the Location HR role can be assigned.",
+      );
+    const masters = await selectAll(
+      ap.admin.zcql(),
+      SETTINGS.employeeMaster.table,
+    );
+    const employee = masters.find(
+      (row) =>
+        String(row[SETTINGS.employeeMaster.email] || "")
+          .trim()
+          .toLowerCase() === email,
+    );
+    const employeeRowId = String(
+      (employee && (employee.ROWID || employee.rowid)) || "",
+    ).trim();
     if (location) {
       const locations = await selectAll(ap.admin.zcql(), "Location_Master");
-      const matchedLocation = locations.find((row) =>
-        String(row.location_name || "").trim().toLowerCase() === location.toLowerCase() ||
-        String(row.location_code || "").trim().toLowerCase() === location.toLowerCase()
+      const matchedLocation = locations.find(
+        (row) =>
+          String(row.location_name || "")
+            .trim()
+            .toLowerCase() === location.toLowerCase() ||
+          String(row.location_code || "")
+            .trim()
+            .toLowerCase() === location.toLowerCase(),
       );
-      if (!matchedLocation || String(matchedLocation.status || "Active").trim().toLowerCase() === "inactive")
-        throw new HttpError(422, "Choose an active location from Location Master.");
-      location = String(matchedLocation.location_name || matchedLocation.location_code || "").trim();
+      if (
+        !matchedLocation ||
+        String(matchedLocation.status || "Active")
+          .trim()
+          .toLowerCase() === "inactive"
+      )
+        throw new HttpError(
+          422,
+          "Choose an active location from Location Master.",
+        );
+      location = String(
+        matchedLocation.location_name || matchedLocation.location_code || "",
+      ).trim();
     }
     if (!employeeRowId)
-      throw new HttpError(422, "This Location HR login must match an Employee Master record before a location can be assigned.");
-    if (String(employee[SETTINGS.employeeMaster.status] || "").trim().toLowerCase() !== String(SETTINGS.employeeMaster.activeValue || "Active").trim().toLowerCase())
-      throw new HttpError(422, "Only an active Employee Master user can be assigned as Location HR.");
+      throw new HttpError(
+        422,
+        "This Location HR login must match an Employee Master record before a location can be assigned.",
+      );
+    if (
+      String(employee[SETTINGS.employeeMaster.status] || "")
+        .trim()
+        .toLowerCase() !==
+      String(SETTINGS.employeeMaster.activeValue || "Active")
+        .trim()
+        .toLowerCase()
+    )
+      throw new HttpError(
+        422,
+        "Only an active Employee Master user can be assigned as Location HR.",
+      );
     const table = ap.admin.datastore().table("74008000000568347");
     const rows = await selectAll(ap.admin.zcql(), "Location_HR_Details");
-    const matchingAssignments = rows.filter((row) => {
-      const value = row.employee_id;
-      const rowId = value && typeof value === "object"
-        ? (value.ROWID || value.rowid || value.id || value.value)
-        : value;
-      return String(rowId || "").trim() === employeeRowId;
-    }).sort((left, right) => Number(right.ROWID || right.rowid || 0) - Number(left.ROWID || left.rowid || 0));
+    const matchingAssignments = rows
+      .filter((row) => {
+        const value = row.employee_id;
+        const rowId =
+          value && typeof value === "object"
+            ? value.ROWID || value.rowid || value.id || value.value
+            : value;
+        return String(rowId || "").trim() === employeeRowId;
+      })
+      .sort(
+        (left, right) =>
+          Number(right.ROWID || right.rowid || 0) -
+          Number(left.ROWID || left.rowid || 0),
+      );
     const existing = matchingAssignments[0] || null;
-    const previousLocation = String(existing && existing.assigned_location || "").trim();
+    const previousLocation = String(
+      (existing && existing.assigned_location) || "",
+    ).trim();
     const writeAssignmentAudit = async (nextLocation) => {
-      await ap.admin.datastore().table(T.log).insertRow({
-        changed_at: nowDT(), changed_by: me.user.email || "", kind: "locationHrAssignment",
-        target: email, role: "Location HR", old_value: previousLocation, new_value: nextLocation,
-        reason: nextLocation ? "Global HR assigned Location HR location" : "Global HR removed Location HR location",
-        batch_id: "LHR" + Date.now(),
-      });
+      await ap.admin
+        .datastore()
+        .table(T.log)
+        .insertRow({
+          changed_at: nowDT(),
+          changed_by: me.user.email || "",
+          kind: "locationHrAssignment",
+          target: email,
+          role: "Location HR",
+          old_value: previousLocation,
+          new_value: nextLocation,
+          reason: nextLocation
+            ? "Global HR assigned Location HR location"
+            : "Global HR removed Location HR location",
+          batch_id: "LHR" + Date.now(),
+        });
     };
     if (!location) {
-      for (const row of matchingAssignments) if (row.ROWID || row.rowid) await table.deleteRow(row.ROWID || row.rowid);
+      for (const row of matchingAssignments)
+        if (row.ROWID || row.rowid)
+          await table.deleteRow(row.ROWID || row.rowid);
       await writeAssignmentAudit("");
-      await A.bumpVersion(ap.admin, me.user.email, "Location HR assignment removed");
+      await A.bumpVersion(
+        ap.admin,
+        me.user.email,
+        "Location HR assignment removed",
+      );
       send(res, { email, location: "" });
       return;
     }
@@ -2837,12 +3032,18 @@ app.post(
     if (existing && (existing.ROWID || existing.rowid)) {
       const existingId = existing.ROWID || existing.rowid;
       await table.updateRow(Object.assign({ ROWID: existingId }, record));
-      for (const duplicate of matchingAssignments.slice(1)) if (duplicate.ROWID || duplicate.rowid) await table.deleteRow(duplicate.ROWID || duplicate.rowid);
+      for (const duplicate of matchingAssignments.slice(1))
+        if (duplicate.ROWID || duplicate.rowid)
+          await table.deleteRow(duplicate.ROWID || duplicate.rowid);
     } else {
       await table.insertRow(record);
     }
     await writeAssignmentAudit(location);
-    await A.bumpVersion(ap.admin, me.user.email, "Location HR assigned to " + location);
+    await A.bumpVersion(
+      ap.admin,
+      me.user.email,
+      "Location HR assigned to " + location,
+    );
     send(res, { email, location });
   }),
 );
@@ -2925,8 +3126,16 @@ app.get(
     }
     // Names that start with the search text first, then alphabetical.
     results.sort((a, b) => {
-      const as = a.name.toLowerCase().startsWith(term) || a.empId.toLowerCase().startsWith(term) ? 0 : 1;
-      const bs = b.name.toLowerCase().startsWith(term) || b.empId.toLowerCase().startsWith(term) ? 0 : 1;
+      const as =
+        a.name.toLowerCase().startsWith(term) ||
+        a.empId.toLowerCase().startsWith(term)
+          ? 0
+          : 1;
+      const bs =
+        b.name.toLowerCase().startsWith(term) ||
+        b.empId.toLowerCase().startsWith(term)
+          ? 0
+          : 1;
       return as - bs || a.name.localeCompare(b.name);
     });
     send(res, { results: results.slice(0, 20) });
@@ -2937,29 +3146,46 @@ app.get(
 async function findLogin(ap, userId, email) {
   const users = await catalystUsers(ap.admin);
   if (users === null)
-    throw new HttpError(503, "Could not read the login users from Catalyst. Please try again.");
+    throw new HttpError(
+      503,
+      "Could not read the login users from Catalyst. Please try again.",
+    );
   const id = String(userId || "").trim();
-  const mail = String(email || "").trim().toLowerCase();
-  const hit = users.find((u) => (id && u.id === id) || (!id && mail && u.email === mail));
-  if (!hit || !hit.id) throw new HttpError(404, "This user was not found in Catalyst Authentication.");
+  const mail = String(email || "")
+    .trim()
+    .toLowerCase();
+  const hit = users.find(
+    (u) => (id && u.id === id) || (!id && mail && u.email === mail),
+  );
+  if (!hit || !hit.id)
+    throw new HttpError(
+      404,
+      "This user was not found in Catalyst Authentication.",
+    );
   return hit;
 }
 async function logUserChange(ap, me, kind, target, oldValue, newValue, reason) {
   try {
-    await ap.admin.datastore().table(T.log).insertRow({
-      changed_at: nowDT(),
-      changed_by: me.user.email || "",
-      kind,
-      target,
-      role: "",
-      old_value: oldValue,
-      new_value: newValue,
-      reason,
-      batch_id: "USR" + Date.now(),
-    });
+    await ap.admin
+      .datastore()
+      .table(T.log)
+      .insertRow({
+        changed_at: nowDT(),
+        changed_by: me.user.email || "",
+        kind,
+        target,
+        role: "",
+        old_value: oldValue,
+        new_value: newValue,
+        reason,
+        batch_id: "USR" + Date.now(),
+      });
     await A.bumpVersion(ap.admin, me.user.email, reason);
   } catch (err) {
-    console.error("User change audit/version write failed (change was made):", err);
+    console.error(
+      "User change audit/version write failed (change was made):",
+      err,
+    );
   }
 }
 
@@ -2972,17 +3198,29 @@ app.post(
     const body = req.body || {};
     const active = body.active === true || body.active === "true";
     const target = await findLogin(ap, body.userId, body.email);
-    if (target.email && target.email === String(me.user.email || "").toLowerCase())
+    if (
+      target.email &&
+      target.email === String(me.user.email || "").toLowerCase()
+    )
       throw new HttpError(403, "You cannot deactivate your own login.");
     try {
-      await ap.admin.userManagement().updateUserStatus(target.id, active ? "enable" : "disable");
+      await ap.admin
+        .userManagement()
+        .updateUserStatus(target.id, active ? "enable" : "disable");
     } catch (err) {
       console.error("updateUserStatus failed:", err);
-      throw new HttpError(502, "Could not change the user status in Catalyst Authentication.");
+      throw new HttpError(
+        502,
+        "Could not change the user status in Catalyst Authentication.",
+      );
     }
     await logUserChange(
-      ap, me, "userStatus", target.email,
-      target.active ? "Active" : "Inactive", active ? "Active" : "Inactive",
+      ap,
+      me,
+      "userStatus",
+      target.email,
+      target.active ? "Active" : "Inactive",
+      active ? "Active" : "Inactive",
       "Global HR set " + target.email + (active ? " active" : " inactive"),
     );
     send(res, { email: target.email, active });
@@ -2997,16 +3235,27 @@ app.post(
     const me = await requireHR(ap);
     const body = req.body || {};
     const target = await findLogin(ap, body.userId, body.email);
-    if (target.email && target.email === String(me.user.email || "").toLowerCase())
+    if (
+      target.email &&
+      target.email === String(me.user.email || "").toLowerCase()
+    )
       throw new HttpError(403, "You cannot delete your own login.");
     try {
       await ap.admin.userManagement().deleteUser(target.id);
     } catch (err) {
       console.error("deleteUser failed:", err);
-      throw new HttpError(502, "Could not delete the user in Catalyst Authentication.");
+      throw new HttpError(
+        502,
+        "Could not delete the user in Catalyst Authentication.",
+      );
     }
     await logUserChange(
-      ap, me, "userDeleted", target.email, target.role || "", "",
+      ap,
+      me,
+      "userDeleted",
+      target.email,
+      target.role || "",
+      "",
       "Global HR deleted the login " + target.email,
     );
     send(res, { email: target.email });
@@ -3032,7 +3281,11 @@ app.post(
 
     const e = SETTINGS.employeeMaster;
     const zcql = ap.admin.zcql();
-    const rows = await selectAll(zcql, e.table, e.empId + " = '" + q(empId) + "'");
+    const rows = await selectAll(
+      zcql,
+      e.table,
+      e.empId + " = '" + q(empId) + "'",
+    );
     const master = rows.find(
       (r) =>
         String(r[e.empId] || "")
@@ -3040,11 +3293,18 @@ app.post(
           .toLowerCase() === empId.toLowerCase(),
     );
     if (!master)
-      throw new HttpError(404, "Employee " + empId + " was not found in Employee Master.");
+      throw new HttpError(
+        404,
+        "Employee " + empId + " was not found in Employee Master.",
+      );
     const person = A.emRow(master);
-    if (!person.rowId) throw new HttpError(422, "Employee Master record has no row ID.");
+    if (!person.rowId)
+      throw new HttpError(422, "Employee Master record has no row ID.");
     if (!person.active)
-      throw new HttpError(422, "Only an active Employee Master employee can be added as a user.");
+      throw new HttpError(
+        422,
+        "Only an active Employee Master employee can be added as a user.",
+      );
 
     const users = await catalystUsers(ap.admin);
     if (users === null)
@@ -3055,20 +3315,28 @@ app.post(
     const loginEmails = new Set(
       users.map((u) => String(u.email || "").toLowerCase()).filter(Boolean),
     );
-    if (loginEmails.has(email) || (person.email && loginEmails.has(person.email)))
-      throw new HttpError(409, person.name + " is already a user of this application.");
+    if (
+      loginEmails.has(email) ||
+      (person.email && loginEmails.has(person.email))
+    )
+      throw new HttpError(
+        409,
+        person.name + " is already a user of this application.",
+      );
 
     const previousEmail = person.email;
     const emailChanged = email !== previousEmail;
     if (emailChanged) {
       // One email = one person: the login is matched to Employee Master by email.
-      const clash = (await selectAll(zcql, e.table, e.email + " = '" + q(email) + "'")).find(
-        (r) => String(r.ROWID || r.rowid || "").trim() !== person.rowId,
-      );
+      const clash = (
+        await selectAll(zcql, e.table, e.email + " = '" + q(email) + "'")
+      ).find((r) => String(r.ROWID || r.rowid || "").trim() !== person.rowId);
       if (clash)
         throw new HttpError(
           409,
-          "This email already belongs to " + String(clash[e.name] || clash[e.empId]) + " in Employee Master.",
+          "This email already belongs to " +
+            String(clash[e.name] || clash[e.empId]) +
+            " in Employee Master.",
         );
     }
 
@@ -3080,47 +3348,70 @@ app.post(
     if (!selectedRole)
       throw new HttpError(422, "Choose a valid active application role.");
     const table = ap.admin.datastore().table(EMPLOYEE_MASTER_TABLE_ID);
-    if (emailChanged) await table.updateRow({ ROWID: person.rowId, [e.email]: email });
+    if (emailChanged)
+      await table.updateRow({ ROWID: person.rowId, [e.email]: email });
 
     const nm = splitName(person.name, email.split("@")[0]);
     try {
-      await ap.admin.userManagement().registerUser(
-        { platform_type: "web" },
-        { first_name: nm.first, last_name: nm.last, email_id: email, role_id: roleId },
-      );
+      await ap.admin
+        .userManagement()
+        .registerUser(
+          { platform_type: "web" },
+          {
+            first_name: nm.first,
+            last_name: nm.last,
+            email_id: email,
+            role_id: roleId,
+          },
+        );
     } catch (err) {
       // Do not leave Employee Master changed when the login could not be created.
       if (emailChanged) {
         try {
-          await table.updateRow({ ROWID: person.rowId, [e.email]: previousEmail });
+          await table.updateRow({
+            ROWID: person.rowId,
+            [e.email]: previousEmail,
+          });
         } catch (revertErr) {
-          console.error("Could not restore Employee Master email after a failed Add User:", revertErr);
+          console.error(
+            "Could not restore Employee Master email after a failed Add User:",
+            revertErr,
+          );
         }
       }
       console.error("registerUser failed:", err);
-      const detail = String((err && (err.message || err.error_message)) || "").slice(0, 200);
+      const detail = String(
+        (err && (err.message || err.error_message)) || "",
+      ).slice(0, 200);
       throw new HttpError(
         502,
-        "Could not create the login in Catalyst Authentication" + (detail ? ": " + detail : "."),
+        "Could not create the login in Catalyst Authentication" +
+          (detail ? ": " + detail : "."),
       );
     }
 
     // Keep Catalyst Authentication as App User. Store the selected business
     // role as a person-level application override for accessCore to resolve.
     try {
-      await ap.admin.datastore().table(T.override).insertRow({
-        emp_id: person.empId,
-        ov_type: "role",
-        target_key: "",
-        value: selectedRole.key,
-        end_date: null,
-        reason: "Application role assigned when user was created",
-        set_by: me.user.email || "",
-        set_at: nowDT(),
-        removed: false,
-      });
+      await ap.admin
+        .datastore()
+        .table(T.override)
+        .insertRow({
+          emp_id: person.empId,
+          ov_type: "role",
+          target_key: "",
+          value: selectedRole.key,
+          end_date: null,
+          reason: "Application role assigned when user was created",
+          set_by: me.user.email || "",
+          set_at: nowDT(),
+          removed: false,
+        });
     } catch (err) {
-      console.error("Application role assignment failed after Catalyst user creation:", err);
+      console.error(
+        "Application role assignment failed after Catalyst user creation:",
+        err,
+      );
       throw new HttpError(
         500,
         "The Catalyst App User was created, but the application role could not be assigned. Contact Global HR before creating this user again.",
@@ -3129,25 +3420,42 @@ app.post(
 
     // Audit + cache version. A failed log write must not turn a good add into an error.
     try {
-      await ap.admin.datastore().table(T.log).insertRow({
-        changed_at: nowDT(),
-        changed_by: me.user.email || "",
-        kind: "userAdded",
-        target: email,
-        role: selectedRole.label,
-        old_value: emailChanged ? previousEmail : "",
-        new_value: emailChanged ? email : "",
-        reason:
-          "Global HR added " + person.name + " (" + person.empId + ") as App User with application role " + selectedRole.label +
-          (emailChanged ? "; Employee Master email changed" : ""),
-        batch_id: "USR" + Date.now(),
-      });
+      await ap.admin
+        .datastore()
+        .table(T.log)
+        .insertRow({
+          changed_at: nowDT(),
+          changed_by: me.user.email || "",
+          kind: "userAdded",
+          target: email,
+          role: selectedRole.label,
+          old_value: emailChanged ? previousEmail : "",
+          new_value: emailChanged ? email : "",
+          reason:
+            "Global HR added " +
+            person.name +
+            " (" +
+            person.empId +
+            ") as App User with application role " +
+            selectedRole.label +
+            (emailChanged ? "; Employee Master email changed" : ""),
+          batch_id: "USR" + Date.now(),
+        });
       await A.bumpVersion(ap.admin, me.user.email, "User added: " + email);
     } catch (err) {
-      console.error("Add User audit/version write failed (user was added):", err);
+      console.error(
+        "Add User audit/version write failed (user was added):",
+        err,
+      );
     }
     send(res, {
-      user: { empId: person.empId, name: person.name, email, role: APP_USER_ROLE_NAME, applicationRole: selectedRole.label },
+      user: {
+        empId: person.empId,
+        name: person.name,
+        email,
+        role: APP_USER_ROLE_NAME,
+        applicationRole: selectedRole.label,
+      },
       emailChanged,
     });
   }),
@@ -3162,23 +3470,42 @@ app.post(
 async function catalystRoleId(adm, roleName) {
   const roles = await adm.userManagement().getAllRoles();
   const hit = (Array.isArray(roles) ? roles : []).find(
-    (r) => String(r.role_name || "").trim().toLowerCase() === String(roleName || "").trim().toLowerCase(),
+    (r) =>
+      String(r.role_name || "")
+        .trim()
+        .toLowerCase() ===
+      String(roleName || "")
+        .trim()
+        .toLowerCase(),
   );
   return hit && hit.role_id ? String(hit.role_id) : "";
 }
 async function setLoginRole(adm, target, roleName) {
-  const roleId = String(roleName).toLowerCase() === APP_USER_ROLE_NAME.toLowerCase()
-    ? await appUserRoleId(adm)
-    : await catalystRoleId(adm, roleName);
-  if (!roleId) throw new HttpError(422, "The Catalyst role “" + roleName + "” was not found in Authentication → Roles.");
+  const roleId =
+    String(roleName).toLowerCase() === APP_USER_ROLE_NAME.toLowerCase()
+      ? await appUserRoleId(adm)
+      : await catalystRoleId(adm, roleName);
+  if (!roleId)
+    throw new HttpError(
+      422,
+      "The Catalyst role “" +
+        roleName +
+        "” was not found in Authentication → Roles.",
+    );
   const nm = splitName(target.name, String(target.email || "").split("@")[0]);
   try {
     await adm.userManagement().updateUserDetails(target.id, {
-      first_name: nm.first, last_name: nm.last, email_id: target.email, role_id: roleId,
+      first_name: nm.first,
+      last_name: nm.last,
+      email_id: target.email,
+      role_id: roleId,
     });
   } catch (err) {
     console.error("updateUserDetails (role) failed:", err);
-    throw new HttpError(502, "Could not change the login role in Catalyst Authentication.");
+    throw new HttpError(
+      502,
+      "Could not change the login role in Catalyst Authentication.",
+    );
   }
 }
 app.post(
@@ -3190,47 +3517,92 @@ app.post(
     const roleKey = String(body.roleKey || "").trim();
     if (!roleKey) throw new HttpError(422, "Choose an application role.");
     const target = await findLogin(ap, body.userId, body.email);
-    if (target.email && target.email === String(me.user.email || "").toLowerCase())
+    if (
+      target.email &&
+      target.email === String(me.user.email || "").toLowerCase()
+    )
       throw new HttpError(403, "You cannot change your own role.");
     const zcql = ap.admin.zcql();
-    const [roles, ovRows] = await Promise.all([A.loadRoles(zcql), selectAll(zcql, T.override)]);
+    const [roles, ovRows] = await Promise.all([
+      A.loadRoles(zcql),
+      selectAll(zcql, T.override),
+    ]);
     const selectedRole = roles.find((r) => r.key === roleKey && !r.retired);
-    if (!selectedRole) throw new HttpError(422, "Choose a valid active application role.");
+    if (!selectedRole)
+      throw new HttpError(422, "Choose a valid active application role.");
     const empKey = String(body.empId || "").trim() || target.email;
     const mine = ovRows.filter(
-      (o) => String(o.emp_id || "").trim().toLowerCase() === empKey.toLowerCase() && String(o.ov_type) === "role" && !bool(o.removed),
+      (o) =>
+        String(o.emp_id || "")
+          .trim()
+          .toLowerCase() === empKey.toLowerCase() &&
+        String(o.ov_type) === "role" &&
+        !bool(o.removed),
     );
-    const lc = (x) => String(x || "").trim().toLowerCase();
+    const lc = (x) =>
+      String(x || "")
+        .trim()
+        .toLowerCase();
     const currentCat = target.role || "";
     const trackedCatalyst = (name) =>
-      roles.some((r) => r.source === "catalyst" && r.catalystRole && lc(r.catalystRole) === lc(name)) ||
-      SETTINGS.bootstrapHrRoles.some((n) => lc(n) === lc(name));
+      roles.some(
+        (r) =>
+          r.source === "catalyst" &&
+          r.catalystRole &&
+          lc(r.catalystRole) === lc(name),
+      ) || SETTINGS.bootstrapHrRoles.some((n) => lc(n) === lc(name));
     const viaCatalyst = selectedRole.source === "catalyst";
     if (viaCatalyst && !selectedRole.catalystRole)
-      throw new HttpError(422, selectedRole.label + " has no Catalyst role set, so it cannot be assigned here.");
+      throw new HttpError(
+        422,
+        selectedRole.label +
+          " has no Catalyst role set, so it cannot be assigned here.",
+      );
 
     // Already in this state? Nothing to do.
     const same = viaCatalyst
       ? lc(currentCat) === lc(selectedRole.catalystRole) && !mine.length
-      : mine.length === 1 && mine[0].value === roleKey && !trackedCatalyst(currentCat);
-    if (same) { send(res, { empId: empKey, roleKey, unchanged: true }); return; }
+      : mine.length === 1 &&
+        mine[0].value === roleKey &&
+        !trackedCatalyst(currentCat);
+    if (same) {
+      send(res, { empId: empKey, roleKey, unchanged: true });
+      return;
+    }
 
     const prevLabel = (() => {
-      if (mine[0]) return (roles.find((r) => r.key === mine[0].value) || {}).label || mine[0].value;
-      const hit = roles.find((r) => r.source === "catalyst" && r.catalystRole && lc(r.catalystRole) === lc(currentCat));
+      if (mine[0])
+        return (
+          (roles.find((r) => r.key === mine[0].value) || {}).label ||
+          mine[0].value
+        );
+      const hit = roles.find(
+        (r) =>
+          r.source === "catalyst" &&
+          r.catalystRole &&
+          lc(r.catalystRole) === lc(currentCat),
+      );
       return hit ? hit.label : currentCat || "No role";
     })();
 
     // 1) Catalyst login role (only when it has to change)
     let catalystChangedFrom = "";
-    const wantCat = viaCatalyst ? selectedRole.catalystRole : (trackedCatalyst(currentCat) ? APP_USER_ROLE_NAME : "");
+    const wantCat = viaCatalyst
+      ? selectedRole.catalystRole
+      : trackedCatalyst(currentCat)
+        ? APP_USER_ROLE_NAME
+        : "";
     if (wantCat && lc(wantCat) !== lc(currentCat)) {
       await setLoginRole(ap.admin, target, wantCat);
       catalystChangedFrom = currentCat;
     }
     const undoCatalyst = async () => {
       if (catalystChangedFrom) {
-        try { await setLoginRole(ap.admin, target, catalystChangedFrom); } catch (e) { console.error("Could not restore the Catalyst role:", e); }
+        try {
+          await setLoginRole(ap.admin, target, catalystChangedFrom);
+        } catch (e) {
+          console.error("Could not restore the Catalyst role:", e);
+        }
       }
     };
 
@@ -3241,27 +3613,68 @@ app.post(
     let insertedId = "";
     try {
       for (const o of mine) {
-        await t.updateRow({ ROWID: o.ROWID, removed: true, removed_by: me.user.email || "", removed_at: at });
+        await t.updateRow({
+          ROWID: o.ROWID,
+          removed: true,
+          removed_by: me.user.email || "",
+          removed_at: at,
+        });
         marked.push(o);
       }
       if (!viaCatalyst) {
         const r = await t.insertRow({
-          emp_id: empKey, ov_type: "role", target_key: "", value: selectedRole.key, end_date: null,
-          reason: "Application role changed by Global HR", set_by: me.user.email || "", set_at: at, removed: false,
+          emp_id: empKey,
+          ov_type: "role",
+          target_key: "",
+          value: selectedRole.key,
+          end_date: null,
+          reason: "Application role changed by Global HR",
+          set_by: me.user.email || "",
+          set_at: at,
+          removed: false,
         });
         insertedId = r && r.ROWID;
       }
     } catch (err) {
       console.error("Role change failed; restoring:", err);
       for (const o of marked) {
-        try { await t.updateRow({ ROWID: o.ROWID, removed: false, removed_by: "", removed_at: null }); } catch (e) { /* best effort */ }
+        try {
+          await t.updateRow({
+            ROWID: o.ROWID,
+            removed: false,
+            removed_by: "",
+            removed_at: null,
+          });
+        } catch (e) {
+          /* best effort */
+        }
       }
       await undoCatalyst();
-      throw new HttpError(500, "Could not change the role. Nothing was changed.");
+      throw new HttpError(
+        500,
+        "Could not change the role. Nothing was changed.",
+      );
     }
-    await logUserChange(ap, me, "userRole", target.email, prevLabel, selectedRole.label,
-      "Global HR changed the application role of " + target.email + " from " + prevLabel + " to " + selectedRole.label);
-    send(res, { empId: empKey, roleKey: selectedRole.key, role: selectedRole.label, id: insertedId || undefined });
+    await logUserChange(
+      ap,
+      me,
+      "userRole",
+      target.email,
+      prevLabel,
+      selectedRole.label,
+      "Global HR changed the application role of " +
+        target.email +
+        " from " +
+        prevLabel +
+        " to " +
+        selectedRole.label,
+    );
+    send(res, {
+      empId: empKey,
+      roleKey: selectedRole.key,
+      role: selectedRole.label,
+      id: insertedId || undefined,
+    });
   }),
 );
 

@@ -606,10 +606,9 @@ function requirePayrollAccess(a, resource, method) {
     return;
   }
   if (resource === "generate-sheet" && method === "POST") {
-    if (a.role === "techEd") access.requireScreen(a, "delegation", "edit");
-    else access.requireScreen(a, "cycleMaster", "edit");
-    return;
-  }
+  access.requireScreen(a, "cycleMaster", "edit");
+  return;
+}
   // import: the Upload screen's Payroll / Review and Feedback upload.
   if (
     ["validate", "commit", "undo", "import"].includes(resource) &&
