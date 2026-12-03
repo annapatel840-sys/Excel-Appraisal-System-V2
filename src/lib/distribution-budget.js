@@ -1139,9 +1139,15 @@ export function useDistributionBudget() {
       // A real Comp Manager login receives only its own employees from
       // budgetmasterapi. Trust that server-side scope instead of requiring a
       // second browser identity match against a roster that omits the manager.
+      // A Tech-ED preview must build the full Comp Manager list under
+      // the signed-in Tech-ED. The selected manager is applied when choosing
+      // the summary node and filtering the employee-facing screens, not while
+      // building cmNodes; otherwise every other manager disappears and the
+      // preview cannot switch between them.
       if (
         !isCompManagerLogin &&
         isCompManagerView &&
+        !isCompManagerPreview &&
         !isSignedInManager(rawManager) &&
         !isSignedInManager(manager)
       )
