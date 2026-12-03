@@ -104,17 +104,21 @@ export function setSelectedLocation(value) {
 // cannot change another user's view in the same browser.
 export function applyHomeLocationOnSignIn(userKey, homeLocation) {
   const who = norm(userKey);
-  const home = String(homeLocation ?? "").trim();
+  const employeeHome = String(homeLocation ?? "").trim();
   if (!who) return;
   activeUserKey = who;
-  // The saved choice only wins while the user's Employee Master location is unchanged.
-  // If HR moved the employee to another location (e.g. Australia -> India), the new
-  // Employee Master location is used, not the choice saved for the old one.
-  const homeChanged = !!home && norm(readStoredHome(who)) !== norm(home);
-  selected = (homeChanged ? home : readStored(who) || home) || ALL_LOCATIONS;
+  const previousHome = readStoredHome(who);
+  // Employee_Master location wins when HR changes the user's assigned location.
+  // If no location is recorded yet, first-time users start in India; an existing
+  // manually selected location is still preserved on later sign-ins.
+  const home = employeeHome || previousHome || "India";
+  const homeChanged =
+    !!employeeHome && norm(previousHome) !== norm(employeeHome);
+  selected = (homeChanged ? employeeHome : readStored(who) || home) || home;
   try {
     window.localStorage.setItem(storageKeyForUser(who), selected);
-    if (home) window.localStorage.setItem(homeKeyForUser(who), home);
+    if (employeeHome || !previousHome)
+      window.localStorage.setItem(homeKeyForUser(who), home);
   } catch (_) {
     /* storage is optional */
   }
