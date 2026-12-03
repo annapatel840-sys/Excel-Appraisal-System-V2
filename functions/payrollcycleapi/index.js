@@ -3228,6 +3228,12 @@ function sameSheetValue(stored, next) {
     Number.isFinite(Number(a)) &&
     Number.isFinite(Number(b))
   ) {
+    // Whole numbers of 16+ digits (for example the 17-digit Employee_Master
+    // ROWID stored in Appraiser Tech-ED) cannot be compared as numbers: two
+    // different IDs that are close together round to the same number, so a
+    // changed Tech-ED looked "unchanged" and Generate said "up to date".
+    // The values already differ as text, so treat them as different.
+    if (/^[+-]?\d{16,}$/.test(a) || /^[+-]?\d{16,}$/.test(b)) return false;
     return Number(a) === Number(b);
   }
   if (/^\d{4}-\d{2}-\d{2}/.test(a) && /^\d{4}-\d{2}-\d{2}/.test(b)) {
