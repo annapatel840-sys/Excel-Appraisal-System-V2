@@ -2,11 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 
 import { useBudget } from "@/lib/budget-store";
 import { useTeamChanges } from "@/lib/team-changes-api";
-import {
-  buildChangeLog,
-  subtreeOf,
-  TYPE_LABEL,
-} from "@/lib/budget-engine";
+import { buildChangeLog, subtreeOf, TYPE_LABEL } from "@/lib/budget-engine";
 import {
   FilterStatus,
   FilterTh,
@@ -21,9 +17,7 @@ const formatTeamChangeDate = (value) => {
   if (!value) return "—";
 
   const date = new Date(
-    String(value).includes("T")
-      ? value
-      : String(value).replace(" ", "T"),
+    String(value).includes("T") ? value : String(value).replace(" ", "T"),
   );
 
   if (Number.isNaN(date.getTime())) return String(value);
@@ -139,8 +133,12 @@ export function TeamChangesPage() {
           (type === "all" || c.type === type) &&
           (manager === "all" || c.manager === manager) &&
           (!q ||
-            String(c.name || "").toLowerCase().includes(q) ||
-            String(c.empId || "").toLowerCase().includes(q)),
+            String(c.name || "")
+              .toLowerCase()
+              .includes(q) ||
+            String(c.empId || "")
+              .toLowerCase()
+              .includes(q)),
       ),
     [scoped, type, manager, q],
   );
@@ -191,7 +189,10 @@ export function TeamChangesPage() {
             <button
               key={t}
               type="button"
-              onClick={() => { setType(t); setPage(1); }}
+              onClick={() => {
+                setType(t);
+                setPage(1);
+              }}
               aria-pressed={type === t}
               className={`rounded-full border px-3 py-1 text-xs ${
                 type === t
@@ -209,7 +210,10 @@ export function TeamChangesPage() {
             Search
             <input
               value={search}
-              onChange={(e) => { setSearch(e.target.value); setPage(1); }}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
               placeholder="Name or employee ID"
               className="h-8 rounded border border-[#cbd3df] px-2 text-sm outline-none focus:border-[#2563eb]"
             />
@@ -220,7 +224,10 @@ export function TeamChangesPage() {
               Manager
               <select
                 value={manager}
-                onChange={(e) => { setManager(e.target.value); setPage(1); }}
+                onChange={(e) => {
+                  setManager(e.target.value);
+                  setPage(1);
+                }}
                 className="h-8 rounded border border-[#cbd3df] px-2 text-sm"
               >
                 <option value="all">All managers</option>
@@ -241,7 +248,10 @@ export function TeamChangesPage() {
         <div className="w-full min-w-0 max-h-[55vh] overflow-auto overscroll-contain rounded-b border border-[#cbd5e1]">
           <table
             className="border-collapse border border-[#cbd5e1] text-[12.5px]"
-            style={{ ...resizableTableStyle(rz, TC_KEYS), width: "max-content" }}
+            style={{
+              ...resizableTableStyle(rz, TC_KEYS),
+              width: "max-content",
+            }}
           >
             <ResizableCols rz={rz} keys={TC_KEYS} />
             <thead>
@@ -310,22 +320,59 @@ export function TeamChangesPage() {
               <span>Rows per page</span>
               <select
                 value={pageSize}
-                onChange={(e) => { setPageSize(Number(e.target.value)); setPage(1); }}
+                onChange={(e) => {
+                  setPageSize(Number(e.target.value));
+                  setPage(1);
+                }}
                 className="h-8 rounded border border-[#cbd5e1] bg-white px-2"
               >
                 {[10, 25, 50, 100].map((size) => (
-                  <option key={size} value={size}>{size}</option>
+                  <option key={size} value={size}>
+                    {size}
+                  </option>
                 ))}
               </select>
             </label>
-            <span className="whitespace-nowrap">{firstRow}–{lastRow} of {tf.rows.length}</span>
+            <span className="whitespace-nowrap">
+              {firstRow}–{lastRow} of {tf.rows.length}
+            </span>
           </div>
           <div className="flex min-w-0 flex-wrap items-center gap-2 md:justify-end">
-            <button type="button" disabled={currentPage <= 1} onClick={() => setPage(1)} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">First</button>
-            <button type="button" disabled={currentPage <= 1} onClick={() => setPage(Math.max(1, currentPage - 1))} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">Previous</button>
-            <span className="whitespace-nowrap px-1">Page {currentPage} of {totalPages}</span>
-            <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage(Math.min(totalPages, currentPage + 1))} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">Next</button>
-            <button type="button" disabled={currentPage >= totalPages} onClick={() => setPage(totalPages)} className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40">Last</button>
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setPage(1)}
+              className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              First
+            </button>
+            <button
+              type="button"
+              disabled={currentPage <= 1}
+              onClick={() => setPage(Math.max(1, currentPage - 1))}
+              className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Previous
+            </button>
+            <span className="whitespace-nowrap px-1">
+              Page {currentPage} of {totalPages}
+            </span>
+            <button
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() => setPage(Math.min(totalPages, currentPage + 1))}
+              className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Next
+            </button>
+            <button
+              type="button"
+              disabled={currentPage >= totalPages}
+              onClick={() => setPage(totalPages)}
+              className="whitespace-nowrap rounded border border-[#cbd5e1] bg-white px-3 py-2 disabled:cursor-not-allowed disabled:opacity-40"
+            >
+              Last
+            </button>
           </div>
         </div>
       </div>
