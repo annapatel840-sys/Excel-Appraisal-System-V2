@@ -745,12 +745,14 @@ const editableStyle = {
   background: EDITABLE_BG,
   color: "#0E2A3B",
   fontWeight: 600,
+  fontSize: 14,
 };
 const editedStyle = {
   borderColor: EDITED_BORDER,
   background: EDITED_BG,
   color: "#073B33",
   fontWeight: 700,
+  fontSize: 14,
 };
 const fieldStyle = (edited) => (edited ? editedStyle : editableStyle);
 
@@ -1198,7 +1200,7 @@ function PayRow({
         </div>
       </Cell>
       <Cell align="right">
-        <span style={{ color, fontWeight: 800, fontSize: 13 }}>
+        <span style={{ color, fontWeight: 600, fontSize: 12.5 }}>
           {signedNum(diffValue)}
         </span>
         <span style={{ color: MUTED, fontSize: 11.5 }}>vs to be paid</span>
@@ -1287,8 +1289,8 @@ function FieldCell({ children, label, right, last, exc }) {
         flexDirection: "column",
         justifyContent: label ? "flex-start" : "center",
         alignItems: right ? "flex-end" : "stretch",
-        gap: 3,
-        padding: label ? "8px 12px" : "6px 10px",
+        gap: 2,
+        padding: label ? "5px 12px" : "3px 10px",
         minWidth: 0,
         fontSize: label ? 13 : 12.5,
         lineHeight: label ? 1.2 : undefined,
@@ -1311,7 +1313,7 @@ function DiffValue({ value, caption }) {
   const color = value < 0 ? RED : value > 0 ? GREEN : MUTED;
   return (
     <>
-      <span style={{ color, fontWeight: 800, fontSize: 16 }}>
+      <span style={{ color, fontWeight: 600, fontSize: 14.5 }}>
         {signedNum(value)}
       </span>
       {caption ? <span style={subNote}>{caption}</span> : null}
