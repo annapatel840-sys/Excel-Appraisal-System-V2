@@ -2109,6 +2109,7 @@ export default function DelegationScreen({
       const parts = [];
       if (d.created) parts.push(`${d.created} added`);
       if (d.updated) parts.push(`${d.updated} updated`);
+      if (d.unchanged) parts.push(`${d.unchanged} skipped (already identical)`);
       if (d.removedStaleRows) parts.push(`${d.removedStaleRows} removed`);
       let summary = d.alreadyGenerated
         ? `Appraisal Sheet updated: ${parts.join(", ") || "changes applied"}.`

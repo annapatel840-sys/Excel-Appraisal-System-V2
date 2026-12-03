@@ -3184,17 +3184,24 @@ async function moveSheetToPayroll(tables, cycle, actor, beforeWrite = null) {
     removed: ids.length,
   };
 }
+
 // Delegation can hold more than one row for an employee and cycle. Every
 // reader in Generate must use the same one: the most recently saved row
 // (updated_at / MODIFIEDTIME, then the later ROWID).
+function delegationTime(value) {
+  // Catalyst system times look like "2026-12-03 10:15:30:123"; updated_at is
+  // written by different functions in different shapes. Normalise to ms.
+  const text = String(value ?? "").trim();
+  if (!text) return 0;
+  const m = text.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}:\d{2}:\d{2})/);
+  const parsed = Date.parse(m ? m[1] + "T" + m[2] + "Z" : text);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
 function delegationRecency(row) {
-  return String(
-    row?.updated_at ||
-      row?.MODIFIEDTIME ||
-      row?.modifiedtime ||
-      row?.CREATEDTIME ||
-      row?.createdtime ||
-      "",
+  return (
+    delegationTime(row?.MODIFIEDTIME ?? row?.modifiedtime) ||
+    delegationTime(row?.updated_at) ||
+    delegationTime(row?.CREATEDTIME ?? row?.createdtime)
   );
 }
 function isNewerDelegationRow(candidate, current) {
@@ -4778,6 +4785,25 @@ async function generateAppraisalSheet(
     if (key && isNewerDelegationRow(row, delegationByEmployee.get(key)))
       delegationByEmployee.set(key, row);
   });
+  // One lookup for the pre-check's matching rules (case-insensitive master
+  // ROWID or Employee ID); when both forms exist the newest row wins.
+  const delegationByLowerKey = new Map();
+  delegationByEmployee.forEach((row, key) => {
+    const lower = String(key).toLowerCase();
+    if (isNewerDelegationRow(row, delegationByLowerKey.get(lower)))
+      delegationByLowerKey.set(lower, row);
+  });
+  const savedDelegationFor = (masterId, empId) => {
+    const byMaster = delegationByLowerKey.get(
+      String(masterId || "").toLowerCase(),
+    );
+    const byEmp = delegationByLowerKey.get(String(empId || "").toLowerCase());
+    return byMaster && byEmp
+      ? isNewerDelegationRow(byEmp, byMaster)
+        ? byEmp
+        : byMaster
+      : byMaster || byEmp;
+  };
 
   // All generation prerequisites are checked before preparing or writing rows.
   const managerIdOf = strictEmployeeIdResolver(employeeMasterRows);
@@ -4791,8 +4817,7 @@ async function generateAppraisalSheet(
     const masterId = String(employee.employeeMasterRowId || "");
     const master = employeeMasterById.get(masterId);
     const empId = String(employee.empId || "").trim();
-    const saved =
-      delegationByEmployee.get(masterId) || delegationByEmployee.get(empId);
+    const saved = savedDelegationFor(masterId, empId);
     // Generation requires the current-cycle Delegation assignment itself.
     // Employee_Master's default Tech-ED is displayed as a starting value in
     // Delegation, but must be saved there before Appraisal Sheet generation.
@@ -4971,6 +4996,8 @@ async function generateAppraisalSheet(
   let created = 0;
   let updated = 0;
   let unchanged = 0;
+  // Existing rows whose Appraiser Tech-ED or Comp. Manager is being changed.
+  let assignmentsUpdated = 0;
   const sheetInserts = [];
   const sheetUpdates = [];
   const compManagerEmployeeId = strictEmployeeIdResolver(employeeMasterRows);
@@ -5001,8 +5028,7 @@ async function generateAppraisalSheet(
     const existing =
       byKey.get(`master:${masterId}`) ||
       byKey.get(`emp:${empId.toLowerCase()}`);
-    const savedDelegation =
-      delegationByEmployee.get(masterId) || delegationByEmployee.get(empId);
+    const savedDelegation = savedDelegationFor(masterId, empId);
     const delegatedAppraiser = String(
       savedDelegation?.appraiser_tech_ed || "",
     ).trim();
@@ -5389,11 +5415,26 @@ async function generateAppraisalSheet(
     if (!finalCompManager) compManagerMissing.push(empId);
     if (existing) {
       // Only touch rows where something differs from what is already stored.
+      // A lookup column can come back as an object; compare its row ID.
+      const storedValue = (key) =>
+        key === "appraiser_tech_ed"
+          ? delegationReferenceId(existing[key])
+          : existing[key];
       const differs = Object.keys(payload).some(
         (key) =>
-          key !== "ROWID" && !sameSheetValue(existing[key], payload[key]),
+          key !== "ROWID" && !sameSheetValue(storedValue(key), payload[key]),
       );
       if (differs) {
+        if (
+          (payload.comp_manager !== undefined &&
+            !sameSheetValue(existing.comp_manager, payload.comp_manager)) ||
+          (payload.appraiser_tech_ed !== undefined &&
+            !sameSheetValue(
+              storedValue("appraiser_tech_ed"),
+              payload.appraiser_tech_ed,
+            ))
+        )
+          assignmentsUpdated += 1;
         sheetUpdates.push(payload);
       } else {
         unchanged += 1;
@@ -5490,6 +5531,10 @@ async function generateAppraisalSheet(
     created,
     updated,
     unchanged,
+    // Same numbers under the names the Delegation screen shows.
+    inserted: created,
+    skipped: unchanged,
+    assignmentsUpdated,
     removedStaleRows: staleSheetRowIds.length,
     eligible: eligibleRows.length,
     // Employees left without a Comp Manager (not set, or not found in
