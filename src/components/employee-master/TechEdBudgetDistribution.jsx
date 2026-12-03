@@ -1613,10 +1613,15 @@ export function TechEdBudgetDistribution() {
   const { effectiveId, actualId } = useViewAs();
   const isCompManagerPreview =
     effectiveId === "compmanager" && actualId === "teched";
-  // This component is no longer mounted for Comp Manager logins.
-  // Keep the Comp Manager presentation only for HR's explicit View As preview.
-  const isCompManagerLogin = false;
-  const isCompManagerView = isCompManagerPreview;
+  const roleText = String(user?.role || "")
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]/g, "");
+  const isCompManagerLogin =
+    actualId === "compmanager" ||
+    roleText === "compmanager" ||
+    roleText === "compmgr";
+  const isCompManagerView = isCompManagerPreview || isCompManagerLogin;
   const {
     selectedCompManager,
     setSelectedCompManager,
@@ -2279,67 +2284,105 @@ export function TechEdBudgetDistribution() {
         )}
         {pane.mine && (
           <>
-            <div className="bsum flat">
-              <div>
-                <div className="f-label">Original Allotted</div>
-                <div className="v">
-                  {budgetCardHasAllocation ? lakh(budgetCardOriginal) : "—"}
+            {isCompManagerView ? (
+              <div className="bsum flat">
+                <div>
+                  <div className="f-label">Original Budget</div>
+                  <div className="v">
+                    {budgetCardHasAllocation ? lakh(budgetCardOriginal) : "—"}
+                  </div>
+                  <div className="d mut">Fixed at first allocation</div>
                 </div>
-                <div className="d mut">Fixed at allocation</div>
+                <div>
+                  <div className="f-label">Current Budget</div>
+                  <div className="v">
+                    {budgetCardHasAllocation ? lakh(budgetCardUpdated) : "—"}
+                  </div>
+                  <div className="d mut">Current saved allocation</div>
+                </div>
+                <div>
+                  <div className="f-label">Utilised Amount</div>
+                  <div className={"v" + (over ? " over" : "")}>
+                    {lakh(used)}
+                  </div>
+                  <div className="d mut">Active-cycle appraisal utilisation</div>
+                </div>
+                <div>
+                  <div className="f-label">Utilisation %</div>
+                  <div className="v">{usedPctLabel}</div>
+                  <div className="d mut">Utilised ÷ Current Budget</div>
+                </div>
+                <div>
+                  <div className="f-label">Remaining Budget</div>
+                  <div className={"v" + (over ? " over" : "")}>
+                    {budgetCardHasAllocation
+                      ? lakh(budgetCardUpdated - used)
+                      : "—"}
+                  </div>
+                  <div className="d mut">Current Budget − Utilised Amount</div>
+                </div>
               </div>
-              <div>
-                <div className="f-label">Updated Budget</div>
-                <div className="v">
-                  {budgetCardHasAllocation ? lakh(budgetCardUpdated) : "—"}
+            ) : (
+              <div className="bsum flat">
+                <div>
+                  <div className="f-label">Original Allotted</div>
+                  <div className="v">
+                    {budgetCardHasAllocation ? lakh(budgetCardOriginal) : "—"}
+                  </div>
+                  <div className="d mut">Fixed at allocation</div>
                 </div>
-                <div className="d">
-                  {budgetCardHasAllocation ? (
-                    <Chg d={budgetCardUpdated - budgetCardOriginal} />
-                  ) : (
-                    "—"
-                  )}
+                <div>
+                  <div className="f-label">Updated Budget</div>
+                  <div className="v">
+                    {budgetCardHasAllocation ? lakh(budgetCardUpdated) : "—"}
+                  </div>
+                  <div className="d">
+                    {budgetCardHasAllocation ? (
+                      <Chg d={budgetCardUpdated - budgetCardOriginal} />
+                    ) : (
+                      "—"
+                    )}
+                  </div>
                 </div>
-              </div>
-              <div>
-                <div className="f-label">Team Size</div>
-                <div className="v">
-                  {budgetCardOriginalTeam} → {currentTeamCount}
+                <div>
+                  <div className="f-label">Team Size</div>
+                  <div className="v">
+                    {budgetCardOriginalTeam} → {currentTeamCount}
+                  </div>
+                  <div className="d mut">At allocation → now</div>
                 </div>
-                <div className="d mut">At allocation → now</div>
-              </div>
-              {!isCompManagerView && (
                 <div>
                   <div className="f-label">Allotted to Reports</div>
                   <div className="v">{lakh(allotted)}</div>
                 </div>
-              )}
-              <div>
-                <div className="f-label">Buffer</div>
-                <div className="v">
-                  {budgetCardHasAllocation
-                    ? lakh(Math.max(0, budgetCardUpdated - allotted))
-                    : "—"}
+                <div>
+                  <div className="f-label">Buffer</div>
+                  <div className="v">
+                    {budgetCardHasAllocation
+                      ? lakh(Math.max(0, budgetCardUpdated - allotted))
+                      : "—"}
+                  </div>
+                  <div className="d mut">Not passed down</div>
                 </div>
-                <div className="d mut">Not passed down</div>
+                <div>
+                  <div className="f-label">Utilised</div>
+                  <div className={"v" + (over ? " over" : "")}>
+                    {lakh(used)} ({usedPct.toFixed(1)}%)
+                  </div>
+                  <div className="d">
+                    {over ? (
+                      <span className="over">
+                        Over Budget {lakh(used - budgetCardUpdated)}
+                      </span>
+                    ) : (
+                      <span className="mut">
+                        Remaining {lakh(budgetCardUpdated - used)}
+                      </span>
+                    )}
+                  </div>
+                </div>
               </div>
-              <div>
-                <div className="f-label">Utilised</div>
-                <div className={"v" + (over ? " over" : "")}>
-                  {lakh(used)} ({usedPct.toFixed(1)}%)
-                </div>
-                <div className="d">
-                  {over ? (
-                    <span className="over">
-                      Over Budget {lakh(used - budgetCardUpdated)}
-                    </span>
-                  ) : (
-                    <span className="mut">
-                      Remaining {lakh(budgetCardUpdated - used)}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </div>
+            )}
             <div className="ubar-wide">
               <div className={"ubar" + (over ? " over" : "")}>
                 <span style={{ width: Math.min(usedPct, 100) + "%" }} />
