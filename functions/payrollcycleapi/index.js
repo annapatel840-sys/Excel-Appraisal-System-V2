@@ -5358,16 +5358,21 @@ async function generateAppraisalSheet(
     }
     // Appraisal_Sheet.appraiser_tech_ed is a bigint lookup/reference, not a display name.
     // Resolve imported names/employee IDs to the matching Employee_Master ROWID.
+    // Catalyst may preserve Excel-style column casing (for example Appraiser_Tech_ED),
+    // so always resolve the actual destination column case-insensitively.
     const appraiserReference = resolveEmployeeReference(
       delegatedAppraiser || employee.appraiser_tech_ed,
       employeeMasterRows,
     );
+    const appraiserSheetColumn = appraisalSheetColumnByLower
+      ? appraisalSheetColumnByLower.get("appraiser_tech_ed")
+      : "appraiser_tech_ed";
     if (
       appraiserReference &&
       /^\d+$/.test(appraiserReference) &&
-      (!appraisalSheetColumns || appraisalSheetColumns.has("appraiser_tech_ed"))
+      (!appraisalSheetColumns || appraiserSheetColumn)
     ) {
-      payload.appraiser_tech_ed = appraiserReference;
+      payload[appraiserSheetColumn || "appraiser_tech_ed"] = appraiserReference;
     }
     // Default Comp Manager: preserve an explicit Delegation / existing valid
     // assignment; otherwise use the previous year's Comp Manager, then the
@@ -5396,42 +5401,73 @@ async function generateAppraisalSheet(
         "director_emp_id",
       ) ?? "",
     ).trim();
-    const storedCompManager = String(existing?.comp_manager || "").trim();
+    // Read existing values case-insensitively and unwrap Catalyst lookup refs.
+    // The table may expose Comp_Manager rather than comp_manager.
+    const compManagerSheetColumn = appraisalSheetColumnByLower
+      ? appraisalSheetColumnByLower.get("comp_manager")
+      : "comp_manager";
+    const storedCompManager = delegationReferenceId(
+      fieldValue(existing || {}, "comp_manager"),
+    );
     const delegatedId = compManagerEmployeeId(delegatedCompManager);
     const storedId = compManagerEmployeeId(storedCompManager);
     const previousManagerId = compManagerEmployeeId(previousPayrollCompManager);
     const directorId = compManagerEmployeeId(currentDirector);
     const finalCompManager =
       delegatedId || storedId || previousManagerId || directorId || "";
-    if (!appraisalSheetColumns || appraisalSheetColumns.has("comp_manager")) {
+    if (!appraisalSheetColumns || compManagerSheetColumn) {
       // Write when it differs (this also blanks an old free-text value).
       if (
-        finalCompManager !== storedCompManager &&
-        (finalCompManager || storedCompManager)
+        finalCompManager !== storedId &&
+        (finalCompManager || storedId)
       ) {
-        payload.comp_manager = finalCompManager.slice(0, 30);
+        payload[compManagerSheetColumn || "comp_manager"] =
+          finalCompManager.slice(0, 30);
       }
     }
     if (!finalCompManager) compManagerMissing.push(empId);
     if (existing) {
       // Only touch rows where something differs from what is already stored.
       // A lookup column can come back as an object; compare its row ID.
-      const storedValue = (key) =>
-        key === "appraiser_tech_ed"
-          ? delegationReferenceId(existing[key])
-          : existing[key];
+      const storedValue = (key) => {
+        const value = fieldValue(existing, key);
+        const lower = String(key).toLowerCase();
+        if (lower === "appraiser_tech_ed")
+          return delegationReferenceId(value);
+        if (lower === "comp_manager")
+          return compManagerEmployeeId(delegationReferenceId(value));
+        return value;
+      };
+      const comparableNextValue = (key, value) => {
+        const lower = String(key).toLowerCase();
+        if (lower === "appraiser_tech_ed")
+          return delegationReferenceId(value);
+        if (lower === "comp_manager")
+          return compManagerEmployeeId(delegationReferenceId(value));
+        return value;
+      };
       const differs = Object.keys(payload).some(
         (key) =>
-          key !== "ROWID" && !sameSheetValue(storedValue(key), payload[key]),
+          key !== "ROWID" &&
+          !sameSheetValue(storedValue(key), comparableNextValue(key, payload[key])),
       );
       if (differs) {
+        const nextCompManager = Object.keys(payload).find(
+          (key) => key.toLowerCase() === "comp_manager",
+        );
+        const nextAppraiser = Object.keys(payload).find(
+          (key) => key.toLowerCase() === "appraiser_tech_ed",
+        );
         if (
-          (payload.comp_manager !== undefined &&
-            !sameSheetValue(existing.comp_manager, payload.comp_manager)) ||
-          (payload.appraiser_tech_ed !== undefined &&
+          (nextCompManager &&
             !sameSheetValue(
-              storedValue("appraiser_tech_ed"),
-              payload.appraiser_tech_ed,
+              storedValue(nextCompManager),
+              comparableNextValue(nextCompManager, payload[nextCompManager]),
+            )) ||
+          (nextAppraiser &&
+            !sameSheetValue(
+              storedValue(nextAppraiser),
+              comparableNextValue(nextAppraiser, payload[nextAppraiser]),
             ))
         )
           assignmentsUpdated += 1;
@@ -5498,6 +5534,7 @@ async function generateAppraisalSheet(
   const upToDate =
     created === 0 &&
     updated === 0 &&
+    assignmentsUpdated === 0 &&
     staleSheetRowIds.length === 0 &&
     remaining === 0;
   // A run that changed nothing is not worth an audit entry.
