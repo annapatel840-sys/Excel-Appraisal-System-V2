@@ -1333,6 +1333,7 @@ import { useBudget } from "@/lib/budget-store";
 import { useAppraisal } from "@/lib/appraisal-store";
 import {
   useViewAs,
+  useSelectedCompManager,
   managerIdentityMatches,
   currentUserMatchesManager,
 } from "@/lib/view-as-store";
@@ -1617,6 +1618,10 @@ export function TechEdBudgetDistribution() {
   const isCompManagerLogin = false;
   const isCompManagerView = isCompManagerPreview;
   const {
+    selectedCompManager,
+    setSelectedCompManager,
+  } = useSelectedCompManager();
+  const {
     budgetDistributionRows,
     budgetCompManagerRows,
     budgetMasterRows,
@@ -1665,6 +1670,19 @@ export function TechEdBudgetDistribution() {
     myUpdated,
   } = useDistributionBudget();
 
+  useEffect(() => {
+    if (!isCompManagerPreview || !cmNodes.length) return;
+    const selectionExists = cmNodes.some((node) =>
+      managerIdentityMatches(node.name, selectedCompManager),
+    );
+    if (!selectionExists) setSelectedCompManager(cmNodes[0].name);
+  }, [
+    isCompManagerPreview,
+    cmNodes,
+    selectedCompManager,
+    setSelectedCompManager,
+  ]);
+
   const cycleLabel = String(
     activeCycle?.name ||
       liveMaster?.appraisal_cycle_name ||
@@ -1693,8 +1711,8 @@ export function TechEdBudgetDistribution() {
   // My Budget must represent the authenticated manager's complete active-cycle
   // allocation, which may span multiple Tech-Ed parents. Transfer selection is
   // deliberately separate and must never blank or replace the normal budget card.
-  const selectedCompManager = isCompManagerView
-    ? selectedManagerNode?.name || ""
+  const selectedCompManagerName = isCompManagerView
+    ? selectedManagerNode?.name || selectedCompManager || ""
     : "";
   const selectedCompManagerBudgetRow =
     isCompManagerView && selectedManagerNode
@@ -1773,8 +1791,8 @@ export function TechEdBudgetDistribution() {
       }
       const manager = compManagerOfRow(employee);
       return (
-        Boolean(selectedCompManager) &&
-        managerIdentityMatches(manager, selectedCompManager)
+        Boolean(selectedCompManagerName) &&
+        managerIdentityMatches(manager, selectedCompManagerName)
       );
     });
     // The roster can contain multiple Appraisal_Sheet rows for the same
@@ -1811,7 +1829,7 @@ export function TechEdBudgetDistribution() {
     activeCycleId,
     isCompManagerView,
     isCompManagerLogin,
-    selectedCompManager,
+    selectedCompManagerName,
     sheetEmployeeIds,
   ]);
   // cmNodes is already built from the active-cycle Appraisal_Sheet roster
@@ -2182,6 +2200,44 @@ export function TechEdBudgetDistribution() {
         <span>
           <b>{isCompManagerView ? LEVELS[1] : LEVELS[0]}</b>
         </span>
+        {isCompManagerPreview && (
+          <>
+            <span className="sep" />
+            <label
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: 6,
+                fontSize: 11,
+                fontWeight: 600,
+                color: "#334155",
+              }}
+            >
+              View Comp Manager
+              <select
+                value={selectedManagerNode?.name || selectedCompManager || ""}
+                onChange={(event) => setSelectedCompManager(event.target.value)}
+                disabled={!cmNodes.length}
+                style={{
+                  minWidth: 190,
+                  maxWidth: 280,
+                  border: "1px solid #cbd5e1",
+                  borderRadius: 5,
+                  background: "#fff",
+                  padding: "5px 8px",
+                  color: "#12304f",
+                }}
+              >
+                {!cmNodes.length && <option value="">No Comp Managers</option>}
+                {cmNodes.map((node) => (
+                  <option key={node.liveId || node.name} value={node.name}>
+                    {node.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </>
+        )}
         <span className="sep" />
         <span className="applied">
           {isCompManagerView
