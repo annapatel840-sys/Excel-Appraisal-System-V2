@@ -1466,22 +1466,22 @@ const AUDIT_W = {
   owner: 190,
   from: 64,
   to: 64,
-  before: 96,
-  after: 96,
+  before: 115,
+  after: 115,
   by: 150,
   reason: 220,
 };
 const ALLOC_W = {
-  level: 96,
+  level: 100,
   owner: 190,
-  base: 104,
-  original: 104,
-  updated: 104,
-  change: 140,
-  team0: 70,
-  team: 70,
-  last: 120,
-  pct: 72,
+  base: 125,
+  original: 125,
+  updated: 125,
+  change: 215,
+  team0: 100,
+  team: 100,
+  last: 130,
+  pct: 90,
 };
 const AUDIT_COLS = { with: auditCols(true), without: auditCols(false) };
 
