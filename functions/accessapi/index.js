@@ -2080,6 +2080,22 @@ app.post(
       const parts = assignment.match(/^\s*(.*?)\s+-\s+(.*?)\s*$/);
       return (parts ? parts[1] : assignment).trim().toLowerCase();
     };
+    // Catalyst lookup columns can be returned as expanded objects rather
+    // than plain ROWID strings. Normalize them before matching saved rows.
+    const lookupReferenceId = (value) => {
+      if (value && typeof value === "object") {
+        return String(
+          value.ROWID ??
+            value.rowid ??
+            value.id ??
+            value.ID ??
+            value.value ??
+            value.lookup_id ??
+            "",
+        ).trim();
+      }
+      return String(value ?? "").trim();
+    };
     const managerEmployeeId = (value) => {
       const raw = String(value || "").trim();
       if (!raw) return "";
@@ -2111,7 +2127,7 @@ app.post(
     });
     const delegationByEmployeeId = new Map();
     delegationRows.forEach((row) => {
-      const storedEmployeeKey = String(row[d.empId] || "").trim();
+      const storedEmployeeKey = lookupReferenceId(row[d.empId]);
       const master =
         masterByRowId.get(storedEmployeeKey) ||
         masterByEmployeeId.get(storedEmployeeKey.toLowerCase());
@@ -2177,11 +2193,19 @@ app.post(
     const existingByMasterId = new Map();
     const existingByEmployeeId = new Map();
     delegationRows.forEach((row) => {
-      const id = String(row[d.empId] || "").trim();
-      if (!id) return;
-      if (!existingByMasterId.has(id)) existingByMasterId.set(id, row);
-      if (!existingByEmployeeId.has(id.toLowerCase()))
-        existingByEmployeeId.set(id.toLowerCase(), row);
+      const storedKey = lookupReferenceId(row[d.empId]);
+      if (!storedKey) return;
+      if (!existingByMasterId.has(storedKey))
+        existingByMasterId.set(storedKey, row);
+
+      const master =
+        masterByRowId.get(storedKey) ||
+        masterByEmployeeId.get(storedKey.toLowerCase());
+      const employeeId = String(master?.[e.empId] || storedKey)
+        .trim()
+        .toLowerCase();
+      if (employeeId && !existingByEmployeeId.has(employeeId))
+        existingByEmployeeId.set(employeeId, row);
     });
 
     // "EMP001 - Name" label for an Employee ID, Employee_Master ROWID or
@@ -2282,8 +2306,8 @@ app.post(
     if (me.role === "techEd") {
       const sheetUpdatesByRowId = new Map();
       for (const change of normalizedChanges) {
-        //Teched can only chan  ge comp manager, so we only need to update the sheet if the field is comp
-        if (change.field === "comp") continue;
+        // Tech-ED can change only Comp. Manager. Ignore all other fields.
+        if (change.field !== "comp") continue;
         const employeeKey = change.empId.toLowerCase();
         const existingSheetRow = sheetByEmployeeId.get(employeeKey);
         //Never create an Appraisal_Sheet row from Tech-ED save.
