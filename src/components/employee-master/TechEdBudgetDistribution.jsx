@@ -2205,44 +2205,7 @@ export function TechEdBudgetDistribution() {
         <span>
           <b>{isCompManagerView ? LEVELS[1] : LEVELS[0]}</b>
         </span>
-        {isCompManagerPreview && (
-          <>
-            <span className="sep" />
-            <label
-              style={{
-                display: "inline-flex",
-                alignItems: "center",
-                gap: 6,
-                fontSize: 11,
-                fontWeight: 600,
-                color: "#334155",
-              }}
-            >
-              View Comp Manager
-              <select
-                value={selectedManagerNode?.name || selectedCompManager || ""}
-                onChange={(event) => setSelectedCompManager(event.target.value)}
-                disabled={!cmNodes.length}
-                style={{
-                  minWidth: 190,
-                  maxWidth: 280,
-                  border: "1px solid #cbd5e1",
-                  borderRadius: 5,
-                  background: "#fff",
-                  padding: "5px 8px",
-                  color: "#12304f",
-                }}
-              >
-                {!cmNodes.length && <option value="">No Comp Managers</option>}
-                {cmNodes.map((node) => (
-                  <option key={node.liveId || node.name} value={node.name}>
-                    {node.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-          </>
-        )}
+
         <span className="sep" />
         <span className="applied">
           {isCompManagerView
