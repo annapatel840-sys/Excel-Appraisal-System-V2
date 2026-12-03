@@ -567,17 +567,20 @@ export function AppShell({ children, headerActions, notifications }) {
       "designation-master",
       "historical-import",
     ].some((tab) => access.canScreen(HR_TAB_SCREENS[tab]));
-  // "View as": HR previewing another role sees that role's menu.
-  const previewNav = isTechEd
-    ? [
-        ...fallbackNav,
-        {
-          to: "/budget-distribution",
-          label: "Budget Distribution",
-          icon: WalletCards,
-        },
-      ]
-    : fallbackNav;
+  // Tech-ED previewing Comp Manager must retain the Comp Manager's
+  // Budget Distribution entry. The preview role changes the menu, not the
+  // authenticated Tech-ED's backend permissions or data scope.
+  const previewNav =
+    isTechEd || isCompManager
+      ? [
+          ...fallbackNav,
+          {
+            to: "/budget-distribution",
+            label: "Budget Distribution",
+            icon: WalletCards,
+          },
+        ]
+      : fallbackNav;
   const nav = preview
     ? previewNav
     : access.ok
