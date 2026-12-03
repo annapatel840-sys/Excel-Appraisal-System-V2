@@ -355,8 +355,8 @@ const EDIT_FIELDS = [
    If your app header is not 72px tall, change --ds-offset.
    ------------------------------------------------------------------ */
 const DS_CSS = `
-.ds-root{--ds-offset:70px;height:calc(100dvh - var(--ds-offset));overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#C4CED6 transparent}
-.ds-screen{display:grid;grid-template-rows:auto minmax(0,1fr);row-gap:4px;height:calc(100dvh - var(--ds-offset));min-height:0;overflow:hidden}
+.ds-root{--ds-offset:66px;margin-top:-6px;height:calc(100dvh - var(--ds-offset));overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#C4CED6 transparent}
+.ds-screen{display:grid;grid-template-rows:auto minmax(0,1fr);row-gap:6px;height:calc(100dvh - var(--ds-offset));min-height:0;overflow:hidden}
 .ds-main{display:grid;grid-template-columns:var(--ds-cols);grid-template-rows:minmax(0,1fr);gap:8px;padding:0 12px 4px;min-width:0;min-height:0;overflow:hidden}
 .ds-main>*{min-width:0;min-height:0}
 .ds-card{display:flex;flex-direction:column;background:#fff;border:1px solid #E3E9EC;border-radius:10px;box-shadow:0 1px 2px rgba(16,42,67,.04);overflow:hidden;min-width:0;min-height:0}
