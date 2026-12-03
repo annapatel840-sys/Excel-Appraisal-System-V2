@@ -178,7 +178,8 @@ export function TeamChangesPage() {
             : "no allocation snapshot configured"}
         </div>
 
-        <div className="flex flex-wrap gap-2 px-4 pt-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#e1e5eb] px-4 py-3">
+          <div className="flex flex-wrap gap-2">
           {[
             ["all", "All"],
             ["left", "Resigned"],
@@ -203,9 +204,9 @@ export function TeamChangesPage() {
               {label} ({counts[t]})
             </button>
           ))}
-        </div>
+          </div>
 
-        <div className="flex flex-wrap items-center gap-3 border-b border-[#e1e5eb] px-4 py-3">
+          <div className="ml-auto flex flex-wrap items-center gap-3">
           <label className="flex items-center gap-1.5 text-xs text-slate-500">
             Search
             <input
@@ -238,14 +239,11 @@ export function TeamChangesPage() {
             </label>
           )}
 
-          <span className="ml-auto text-xs text-slate-500">
-            Resigned / Added come from the eligibility list · Transfers come
-            from Delegation (Comp. Manager / Appraiser Tech-ED changes)
-          </span>
+          </div>
         </div>
 
         <FilterStatus tf={tf} noun="changes" />
-        <div className="w-full min-w-0 max-h-[calc(100vh-300px)] overflow-auto overscroll-contain rounded-b border border-[#cbd5e1]">
+        <div className="w-full min-w-0 max-h-[calc(100vh-340px)] min-h-[200px] overflow-auto overscroll-contain rounded-b border border-[#cbd5e1]">
           <table
             className="border-collapse border border-[#cbd5e1] text-[12.5px]"
             style={{
@@ -284,29 +282,29 @@ export function TeamChangesPage() {
               )}
               {pageRows.map((c, i) => (
                 <tr key={i}>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-2">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5">
                     {formatTeamChangeDate(c.at || c.date)}
                   </td>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-2 font-bold">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5 font-bold">
                     {c.name}
                   </td>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-2 text-[#1859a8]">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5 text-[#1859a8]">
                     {c.empId}
                   </td>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-2">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5">
                     <span
                       className={`rounded-full px-2 py-[1px] text-[11px] font-bold ${PILL_CLASS[c.type]}`}
                     >
                       {TYPE_LABEL[c.type]}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-2">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5">
                     {c.from}
                   </td>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-2">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5">
                     {c.to}
                   </td>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-2 text-slate-600">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5 text-slate-600">
                     {c.source}
                   </td>
                 </tr>
@@ -314,7 +312,7 @@ export function TeamChangesPage() {
             </tbody>
           </table>
         </div>
-        <div className="relative z-20 grid w-full min-w-0 shrink-0 grid-cols-1 gap-3 border-x border-b border-t border-[#cbd5e1] bg-white px-3 py-3 text-xs text-slate-600 sm:px-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
+        <div className="relative z-20 grid w-full min-w-0 shrink-0 grid-cols-1 gap-3 border-x border-b border-t border-[#cbd5e1] bg-white px-3 py-2.5 text-xs text-slate-600 sm:px-4 md:grid-cols-[minmax(0,1fr)_auto] md:items-center">
           <div className="flex min-w-0 flex-wrap items-center gap-x-3 gap-y-2">
             <label className="flex items-center gap-2 whitespace-nowrap">
               <span>Rows per page</span>
