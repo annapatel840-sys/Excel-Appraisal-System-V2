@@ -4736,13 +4736,14 @@ export default function DelegationScreen({
         );
       }
       setStagedChanges({});
-      // Delegation changes are logged server-side; refresh Team Changes.
+      // Read the just-saved assignments back from Catalyst so the grid is
+      // showing persisted Delegation values, not only the cleared local edits.
+      await loadRoster();
       notifyTeamChangesUpdated();
-      // The grid already reflects these staged assignments. Save also writes
-      // them onto the Appraisal Sheet (accessapi), so the sheet and budget
-      // screens reload their data; Generate stays an HR-only operation.
+      // HR Save never updates Appraisal_Sheet. Tech-ED's existing Comp Manager
+      // save path may update already-existing sheet rows.
       const sheetRows = Number(payload.sheetRowsUpdated || 0);
-      if (sheetRows > 0 && typeof window !== "undefined") {
+      if (isTechEdUser && sheetRows > 0 && typeof window !== "undefined") {
         window.dispatchEvent(new CustomEvent("appraisal:payroll-data-updated"));
         window.dispatchEvent(new CustomEvent("appraisal:budget-data-updated"));
       }
@@ -4752,10 +4753,10 @@ export default function DelegationScreen({
           " delegation change(s) for " +
           displayCycleName +
           "." +
-          (sheetRows > 0
-            ? " The Appraisal Sheet is updated."
+          (isTechEdUser && sheetRows > 0
+            ? " Existing Appraisal Sheet rows are updated."
             : isHR
-              ? " Click Generate Appraisal Sheet to apply them to the sheet."
+              ? " Assignments are reloaded from Delegation. Click Generate Appraisal Sheet to apply them."
               : ""),
       );
     } catch (error) {
