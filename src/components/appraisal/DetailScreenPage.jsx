@@ -355,9 +355,9 @@ const EDIT_FIELDS = [
    If your app header is not 72px tall, change --ds-offset.
    ------------------------------------------------------------------ */
 const DS_CSS = `
-.ds-root{--ds-offset:72px;height:calc(100dvh - var(--ds-offset));overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#C4CED6 transparent}
-.ds-screen{display:grid;grid-template-rows:auto minmax(0,1fr);height:calc(100dvh - var(--ds-offset));min-height:0;overflow:hidden}
-.ds-main{display:grid;grid-template-columns:var(--ds-cols);grid-template-rows:minmax(0,1fr);gap:8px;padding:4px 12px 8px;min-width:0;min-height:0;overflow:hidden}
+.ds-root{--ds-offset:70px;height:calc(100dvh - var(--ds-offset));overflow-y:auto;overflow-x:hidden;scrollbar-width:thin;scrollbar-color:#C4CED6 transparent}
+.ds-screen{display:grid;grid-template-rows:auto minmax(0,1fr);row-gap:4px;height:calc(100dvh - var(--ds-offset));min-height:0;overflow:hidden}
+.ds-main{display:grid;grid-template-columns:var(--ds-cols);grid-template-rows:minmax(0,1fr);gap:8px;padding:0 12px 4px;min-width:0;min-height:0;overflow:hidden}
 .ds-main>*{min-width:0;min-height:0}
 .ds-card{display:flex;flex-direction:column;background:#fff;border:1px solid #E3E9EC;border-radius:10px;box-shadow:0 1px 2px rgba(16,42,67,.04);overflow:hidden;min-width:0;min-height:0}
 .ds-left{height:100%}
@@ -773,6 +773,7 @@ const toNum = (v) => {
    100%, floored at MIN. Re-measures on resize / employee / content change.
    ------------------------------------------------------------------ */
 const FIT_BASE_WIDTH = 700;
+const FIT_MAX = 1.3; // table may grow past 100% to use spare height
 const FIT_MIN = 0.55; // below this the table scrolls instead of shrinking
 function useFitScale(ready = true) {
   const boxRef = useRef(null);
@@ -800,7 +801,7 @@ function useFitScale(ready = true) {
       const zoomIn = Math.max(1, dpr / baseDprRef.current);
       const s = Math.max(
         FIT_MIN,
-        Math.min(1, (availH / needH) * zoomIn, availW / FIT_BASE_WIDTH),
+        Math.min(FIT_MAX, (availH / needH) * zoomIn, availW / FIT_BASE_WIDTH),
       );
       setScale((prev) => (Math.abs(prev - s) > 0.004 ? s : prev));
       // Zoomed in: the table is taller than the panel, so the panel scrolls.
@@ -2136,7 +2137,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
       <div className="ds-screen">
         <div
           className="flex flex-col gap-2"
-          style={{ padding: "6px 12px 2px", minWidth: 0 }}
+          style={{ padding: "0 12px 0", minWidth: 0 }}
         >
           {/* Notice (half width) + budget summary bar beside it */}
           <div className="flex items-stretch gap-2">
