@@ -2025,7 +2025,7 @@ app.post(
     // Read each source table once for the whole Save operation. Previously the
     // browser called this endpoint once per changed cell, repeating three full
     // table scans for every employee and exhausting the shared COMPONENT limit.
-    const [masters, delegationRows, sheetRows, cycles] = await Promise.all([
+    const [masters, queriedDelegationRows, sheetRows, cycles] = await Promise.all([
       selectAll(zcql, e.table),
       selectAll(zcql, d.table, d.cycleColumn + " = '" + q(cycleId) + "'"),
       selectAll(
@@ -2039,6 +2039,28 @@ app.post(
         SETTINGS.cycle.idColumn + " = " + cycleId,
       ),
     ]);
+    // Delegation.cycle_id is a Catalyst lookup. If ZCQL's lookup comparison
+    // returns no rows, read and filter by the resolved lookup ROWID instead
+    // of inserting duplicate rows for employees already delegated.
+    const lookupReferenceId = (value) => {
+      if (value && typeof value === "object") {
+        return String(
+          value.ROWID ??
+            value.rowid ??
+            value.id ??
+            value.ID ??
+            value.value ??
+            value.lookup_id ??
+            "",
+        ).trim();
+      }
+      return String(value ?? "").trim();
+    };
+    const delegationRows = queriedDelegationRows.length
+      ? queriedDelegationRows
+      : (await selectAll(zcql, d.table)).filter(
+          (row) => lookupReferenceId(row[d.cycleColumn]) === String(cycleId),
+        );
     const cycleStatus = String(cycles[0]?.[SETTINGS.cycle.statusColumn] || "")
       .trim()
       .toLowerCase();
@@ -2080,22 +2102,7 @@ app.post(
       const parts = assignment.match(/^\s*(.*?)\s+-\s+(.*?)\s*$/);
       return (parts ? parts[1] : assignment).trim().toLowerCase();
     };
-    // Catalyst lookup columns can be returned as expanded objects rather
-    // than plain ROWID strings. Normalize them before matching saved rows.
-    const lookupReferenceId = (value) => {
-      if (value && typeof value === "object") {
-        return String(
-          value.ROWID ??
-            value.rowid ??
-            value.id ??
-            value.ID ??
-            value.value ??
-            value.lookup_id ??
-            "",
-        ).trim();
-      }
-      return String(value ?? "").trim();
-    };
+    // lookupReferenceId above also normalizes employee lookup references.
     const managerEmployeeId = (value) => {
       const raw = String(value || "").trim();
       if (!raw) return "";
@@ -2192,11 +2199,25 @@ app.post(
 
     const existingByMasterId = new Map();
     const existingByEmployeeId = new Map();
+    const rowRecency = (row) =>
+      String(
+        row?.updated_at ||
+          row?.MODIFIEDTIME ||
+          row?.modifiedtime ||
+          row?.CREATEDTIME ||
+          row?.createdtime ||
+          row?.ROWID ||
+          "",
+      );
+    const preferLatest = (map, key, row) => {
+      if (!key) return;
+      const previous = map.get(key);
+      if (!previous || rowRecency(row) >= rowRecency(previous)) map.set(key, row);
+    };
     delegationRows.forEach((row) => {
       const storedKey = lookupReferenceId(row[d.empId]);
       if (!storedKey) return;
-      if (!existingByMasterId.has(storedKey))
-        existingByMasterId.set(storedKey, row);
+      preferLatest(existingByMasterId, storedKey, row);
 
       const master =
         masterByRowId.get(storedKey) ||
@@ -2204,8 +2225,7 @@ app.post(
       const employeeId = String(master?.[e.empId] || storedKey)
         .trim()
         .toLowerCase();
-      if (employeeId && !existingByEmployeeId.has(employeeId))
-        existingByEmployeeId.set(employeeId, row);
+      preferLatest(existingByEmployeeId, employeeId, row);
     });
 
     // "EMP001 - Name" label for an Employee ID, Employee_Master ROWID or
