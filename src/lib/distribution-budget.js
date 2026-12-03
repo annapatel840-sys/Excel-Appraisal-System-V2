@@ -1474,6 +1474,19 @@ export function useDistributionBudget() {
   // In a Tech-ED Comp Manager preview, show the explicitly selected manager.
   // Default to the first available manager until the user makes a selection.
   // A real Comp Manager login remains restricted to its server-authorized row.
+  useEffect(() => {
+    if (!isCompManagerPreview || !cmNodes.length) return;
+    const selectionExists = cmNodes.some((node) =>
+      managerIdentityMatches(node.name, selectedCompManager),
+    );
+    if (!selectionExists) setSelectedCompManager(cmNodes[0].name);
+  }, [
+    isCompManagerPreview,
+    cmNodes,
+    selectedCompManager,
+    setSelectedCompManager,
+  ]);
+
   const selectedManagerNode = isCompManagerView
     ? isCompManagerPreview
       ? cmNodes.find((node) =>
