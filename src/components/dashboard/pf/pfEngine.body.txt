@@ -1217,7 +1217,7 @@ function checks0(role){var S=scope(role),C=ckAll(S),h="";CK._C=C;
   var tag=x.bad===true?'<span class="src v">'+(CK.sel==="promo"?'Check':'Check: does not justify')+'</span>':x.bad===false?'<span class="src o">Looks justified</span>':'<span class="mut">'+(x.note||'–')+'</span>';
   h+='<tr class="data"><td class="rl">'+p.name+'<div class="mut" style="font-weight:600;font-size:11px">'+p.id+' · '+p.desg+'</div></td><td>'+p.cm+'</td><td class="n">'+p.mr+'</td><td class="n">'+p.yoe.toFixed(1)+'</td>'+(CK.sel==="promo"?'<td class="n">'+p.wex.toFixed(1)+'</td><td>'+ckRaw(x,"lp")+'</td><td class="n">'+(ckRaw(x,"ys")===null?'–':ckRaw(x,"ys").toFixed(1))+'</td>':'')+(CK.cmp&&CK.sel!=="bonus"?CK._cols.filter(function(c){return /^tp/.test(c.k);}).map(function(c){var v=ckRaw(x,c.k);return '<td class="n z2">'+(v===null?'–':v.toFixed(1))+'</td>';}).join(''):'')+'<td>'+(CK.sel==="bonus"?x.tk.map(function(k){return '<span class="src o" style="margin-right:4px">'+ckFN("bonus",k,BKF[k])+'</span>';}).join(''):x.why)+'</td>'+(L.some(function(y){return y.bad===true||y.bad===false||(y.note&&y.note!=="–");})?'<td>'+tag+'</td>':'')+ckXd(CK.sel,p)+'</tr>';});
  h+='</tbody></table></div>';
- if(L.length){var pn=Math.ceil(L.length/20),pc=Math.min(CK.pg||0,pn-1),pb=function(i,t,on,dis){return '<button type="button" data-ckpg="'+i+'"'+(dis?' disabled':'')+' style="min-width:30px;height:28px;border:1px solid #D1D5DB;border-radius:6px;background:'+(on?'#1D3B5E':'#fff')+';color:'+(on?'#fff':'#102A43')+';font-weight:700;cursor:pointer;margin-left:4px">'+t+'</button>';},pbs='',ps=Math.max(0,Math.min(pc-2,pn-5)),pi;for(pi=ps;pi<Math.min(pn,ps+5);pi++)pbs+=pb(pi,pi+1,pi===pc,false);h+='<div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:12.5px"><span class="mut">Showing '+(pc*20+1)+'-'+Math.min(L.length,pc*20+20)+' of '+L.length+' '+(L.length===1?'person':'people')+'</span><span>'+pb(Math.max(0,pc-1),'‹',false,pc===0)+pbs+pb(Math.min(pn-1,pc+1),'›',false,pc>=pn-1)+'</span></div>';}
+ if(L.length){var pn=Math.ceil(L.length/20),pc=Math.min(CK.pg||0,pn-1),pb=function(i,t,on,dis){return '<button type="button" data-ckpg="'+i+'"'+(dis?' disabled':'')+' style="min-width:30px;height:28px;border:1px solid #D1D5DB;border-radius:6px;background:'+(on?'#1D3B5E':'#fff')+';color:'+(on?'#fff':'#102A43')+';font-weight:700;cursor:pointer;margin-left:4px">'+t+'</button>';},pbs='',ps=Math.max(0,Math.min(pc-2,pn-5)),pi;for(pi=ps;pi<Math.min(pn,ps+5);pi++)pbs+=pb(pi,pi+1,pi===pc,false);h+='<div class="ckfoot" id="ckfoot"><div class="ckhs" id="ckhs"><div></div></div><div style="display:flex;align-items:center;justify-content:space-between;margin-top:8px;font-size:12.5px"><span class="mut">Showing '+(pc*20+1)+'-'+Math.min(L.length,pc*20+20)+' of '+L.length+' '+(L.length===1?'person':'people')+'</span><span>'+pb(Math.max(0,pc-1),'‹',false,pc===0)+pbs+pb(Math.min(pn-1,pc+1),'›',false,pc>=pn-1)+'</span></div></div>';}
  if(CK.sel==="promo")h+='<div class="mut" style="font-size:11.5px;margin-top:8px">The grid check uses stand-in mapping data in this demo; the real tool reads the Designation Master (Next type and next designations).</div>';
  return h;}
 
@@ -1225,13 +1225,28 @@ function checks0(role){var S=scope(role),C=ckAll(S),h="";CK._C=C;
 var CKW={},_mo=null,CKMW={name:170,cm:120,fl:280,rt:200};
 var _mc=null;
 function ckMinW(th){var cs=getComputedStyle(th),f=cs.fontStyle+" "+cs.fontWeight+" "+cs.fontSize+" "+cs.fontFamily,cv=_mc||(_mc=document.createElement("canvas")),cx=cv.getContext("2d"),mw=0,ws=(th.textContent||"").replace(/\s+/g," ").trim().split(" "),i,pad=(parseFloat(cs.paddingLeft)||0)+(parseFloat(cs.paddingRight)||0);cx.font=f;for(i=0;i<ws.length;i++)mw=Math.max(mw,cx.measureText(ws[i]).width);return Math.ceil(mw+pad+(th.querySelector("button")?36:6)+6);}
-function ckSizeTbl(tb){var w=0,ths=tb.querySelectorAll("thead th"),i;for(i=0;i<ths.length;i++)w+=parseFloat(ths[i].style.width)||ths[i].offsetWidth;tb.style.width=w+"px";}
+function ckSizeTbl(tb){var w=0,ths=tb.querySelectorAll("thead th"),i;for(i=0;i<ths.length;i++)w+=parseFloat(ths[i].style.width)||ths[i].offsetWidth;tb.style.width=w+"px";ckFoot();}
 function ckApplyW(tb){if(!tb)return;var m=(CKW[CK.sel]=CKW[CK.sel]||{}),ths=tb.querySelectorAll("thead th"),i,w,kk;tb.style.tableLayout="fixed";tb.style.minWidth="100%";for(i=0;i<ths.length;i++){kk=ths[i].getAttribute("data-cw");w=m[kk]||CKMW[kk]||(ths[i].textContent.length>22?136:100);w=Math.max(w,ckMinW(ths[i]));ths[i].style.width=w+"px";ths[i].style.minWidth=w+"px";}ckSizeTbl(tb);}
 document.addEventListener("mousedown",function(e){var g=e.target.closest&&e.target.closest(".cres");if(!g)return;e.preventDefault();e.stopPropagation();var th=g.parentNode,tb=th.closest("table"),key=th.getAttribute("data-cw"),x0=e.clientX,m=(CKW[CK.sel]=CKW[CK.sel]||{}),ths=tb.querySelectorAll("thead th"),i;for(i=0;i<ths.length;i++)m[ths[i].getAttribute("data-cw")]=ths[i].offsetWidth;ckApplyW(tb);var w0=th.offsetWidth,mnw=Math.max(56,ckMinW(th));th.classList.add("cresing");
  function mv(ev){var w=Math.max(mnw,w0+ev.clientX-x0);m[key]=w;th.style.width=w+"px";th.style.minWidth=w+"px";ckSizeTbl(tb);}
  function up(){window.removeEventListener("mousemove",mv);window.removeEventListener("mouseup",up);th.classList.remove("cresing");}
  window.addEventListener("mousemove",mv);window.addEventListener("mouseup",up);});
-if(window.MutationObserver){_mo=new MutationObserver(function(){var tb=$("home")&&$("home").querySelector(".ckfz table");if(tb)ckApplyW(tb);});_mo.observe($("home"),{childList:true});}
+/* Dashboard table footer: the horizontal scrollbar + "Showing x-y of n" + pages stay at the bottom of the screen
+   whenever at least two rows are visible above them. With fewer rows in view the footer stays under the table.
+   The table's own scrollbar is hidden, so the bar in the footer is kept in step with it. */
+var _fo=null;
+function ckFoot(){var home=$("home"),tw=home&&home.querySelector(".ckfz"),ft=home&&home.querySelector(".ckfoot");if(!tw||!ft)return;
+ var hs=ft.querySelector(".ckhs"),tb=tw.querySelector("table"),sw=Math.max(tb?tb.offsetWidth:0,tw.scrollWidth),over=sw>tw.clientWidth+1;
+ if(hs){hs.style.display=over?"":"none";hs.firstChild.style.width=sw+"px";
+  if(!ft._sy){ft._sy=1;hs.addEventListener("scroll",function(){if(tw.scrollLeft!==hs.scrollLeft)tw.scrollLeft=hs.scrollLeft;});tw.addEventListener("scroll",function(){if(hs.scrollLeft!==tw.scrollLeft)hs.scrollLeft=tw.scrollLeft;});}
+  if(hs.scrollLeft!==tw.scrollLeft)hs.scrollLeft=tw.scrollLeft;}
+ var vh=window.innerHeight||realDoc.documentElement.clientHeight,fh=ft.offsetHeight,rows=tw.querySelectorAll("tbody tr.data"),r=rows[Math.min(1,rows.length-1)],pin=false;
+ if(r){var rb=r.getBoundingClientRect().bottom,tr=tw.getBoundingClientRect();pin=rb<=vh-fh&&tr.bottom+fh>vh;}
+ if(ft.classList.contains("ckpin")!==pin)ft.classList.toggle("ckpin",pin);}
+function ckFootWatch(){if(_fo){_fo.disconnect();_fo=null;}ckFoot();if(!window.ResizeObserver)return;var home=$("home"),tw=home&&home.querySelector(".ckfz");if(!tw)return;
+ _fo=new ResizeObserver(function(){ckFoot();});_fo.observe(tw);_fo.observe(realDoc.documentElement);var tb=tw.querySelector("table");if(tb)_fo.observe(tb);}
+document.addEventListener("scroll",ckFoot,true);
+if(window.MutationObserver){_mo=new MutationObserver(function(){var tb=$("home")&&$("home").querySelector(".ckfz table");if(tb)ckApplyW(tb);ckFootWatch();});_mo.observe($("home"),{childList:true});}
 
 /* v67: gear on the report = bring Appraisal Sheet columns */
 CK.xc={};CK.xcOpen=0;
@@ -1467,5 +1482,5 @@ document.addEventListener("dblclick",function(e){var t=e.target;if(t&&t.classLis
 document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest)return;var b=t.closest("[data-cksm]");if(b){CK.cso=CK.cso?0:1;render();return;}if(CK.cso&&!t.closest(".cmpm")){CK.cso=0;render();}});
 return {
   setRole:function(r){var v=$("viewAs");if(!v||v.value===r)return;v.value=r;if(v.onchange)v.onchange.call(v);},
-  destroy:function(){if(_mo)_mo.disconnect();subs.forEach(function(s){realDoc.removeEventListener(s[0],s[1],s[2]);});subs.length=0;}
+  destroy:function(){if(_mo)_mo.disconnect();if(_fo){_fo.disconnect();_fo=null;}subs.forEach(function(s){realDoc.removeEventListener(s[0],s[1],s[2]);});subs.length=0;}
 };

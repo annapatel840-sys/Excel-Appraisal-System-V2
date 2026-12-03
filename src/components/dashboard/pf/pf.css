@@ -316,5 +316,14 @@
 /* Dashboard table: its own horizontal scrollbar is replaced by a bar pinned to the bottom of the screen */
 .pfx .ag.ckfz{scrollbar-width:none;-ms-overflow-style:none}
 .pfx .ag.ckfz::-webkit-scrollbar{display:none}
-.pfx .ckhs{overflow-x:auto;overflow-y:hidden;height:16px;z-index:20;background:#EEF3FA;border:1px solid #A9BED8;border-radius:0 0 8px 8px;box-sizing:border-box}
+.pfx .ckhs{overflow-x:auto;overflow-y:hidden;height:16px;background:#EEF3FA;border:1px solid #A9BED8;border-radius:8px;box-sizing:border-box;scrollbar-color:#8FA6C4 #EEF3FA}
 .pfx .ckhs>div{height:1px}
+.pfx .ckhs::-webkit-scrollbar{height:12px}
+.pfx .ckhs::-webkit-scrollbar-track{background:#EEF3FA;border-radius:8px}
+.pfx .ckhs::-webkit-scrollbar-thumb{background:#8FA6C4;border-radius:8px;border:2px solid #EEF3FA}
+.pfx .ckhs::-webkit-scrollbar-thumb:hover{background:#6F8BB0}
+/* Footer (scrollbar + Showing x-y + pages): pinned to the bottom of the screen while 2+ rows are visible (class set by ckFoot) */
+.pfx .ckfoot{background:#EDF2F7;margin:0 -16px;padding:2px 16px 10px}
+.pfx .ckfoot.ckpin{position:sticky;bottom:0;z-index:30;border-top:1px solid #C9D8EC;padding-top:8px;box-shadow:0 -6px 12px -8px rgba(16,42,67,.28)}
+/* overflow:clip keeps the rounded corners but, unlike hidden, lets the footer stick to the window */
+.pfx .pane{overflow:hidden;overflow:clip}
