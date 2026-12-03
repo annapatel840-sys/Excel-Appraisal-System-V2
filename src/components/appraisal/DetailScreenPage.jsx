@@ -1038,7 +1038,7 @@ function ReadOnlyInput({ value, bold, tall = false }) {
       readOnly
       disabled
       value={value}
-      className={`${tall ? "h-[64px]" : "h-[42px]"} w-full min-w-0 rounded border px-2.5 text-[15.5px]`}
+      className="h-[30px] w-full min-w-0 rounded border px-2.5 text-[12.5px]"
       style={{
         borderColor: "#AEBBC9",
         background: "#D3DBE4",
@@ -1102,7 +1102,7 @@ function EditInput({
       onKeyDown={(e) => {
         if (e.key === "Enter") e.currentTarget.blur();
       }}
-      className={`h-[42px] w-full min-w-0 rounded border px-2.5 text-[15.5px] outline-none focus:border-[#0B7A75] ${className}`}
+      className={`h-[30px] w-full min-w-0 rounded border px-2.5 text-[12.5px] outline-none focus:border-[#0B7A75] ${className}`}
       style={
         locked
           ? lockedStyle
@@ -1264,7 +1264,7 @@ function FieldHead({ children, right, exc }) {
         background: exc ? "#FBF3E6" : "#F4F7FA",
         color: exc ? EXCEPTION_NAME : MUTED,
         fontWeight: 700,
-        fontSize: 12.5,
+        fontSize: 11.5,
         letterSpacing: ".04em",
         textTransform: "uppercase",
         padding: "11px 12px",
@@ -1290,7 +1290,7 @@ function FieldCell({ children, label, right, last, exc }) {
         gap: 3,
         padding: label ? "8px 12px" : "6px 10px",
         minWidth: 0,
-        fontSize: label ? 17.5 : 15,
+        fontSize: label ? 13 : 12.5,
         lineHeight: label ? 1.2 : undefined,
         fontWeight: label ? 700 : 400,
         color: INK,
@@ -1303,7 +1303,7 @@ function FieldCell({ children, label, right, last, exc }) {
   );
 }
 
-const subNote = { fontSize: 12.5, color: MUTED, lineHeight: 1.3 };
+const subNote = { fontSize: 10.5, color: MUTED, lineHeight: 1.3 };
 
 // Green / red signed difference with a small caption underneath.
 function DiffValue({ value, caption }) {
@@ -2351,7 +2351,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                           color: "#1F2937",
                           borderRadius: 4,
                           padding: "4px 8px",
-                          fontSize: 13,
+                          fontSize: 12.5,
                         }}
                       >
                         n/a this cycle
@@ -2360,7 +2360,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                     const lab = { ...subNote, textAlign: "center" };
                     return (
                       <div
-                        className="grid text-[15px]"
+                        className="grid text-[12.5px]"
                         style={{
                           gridTemplateColumns: fieldCols(excRecs.length),
                         }}
@@ -2606,7 +2606,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                                   onChange={(e) =>
                                     commit("pbInstallment", e.target.value)
                                   }
-                                  className="h-[42px] w-[64px] shrink-0 rounded border px-1 text-[14.5px] outline-none focus:border-[#0B7A75] disabled:cursor-not-allowed disabled:opacity-60"
+                                  className="h-[30px] w-[64px] shrink-0 rounded border px-1 text-[12px] outline-none focus:border-[#0B7A75] disabled:cursor-not-allowed disabled:opacity-60"
                                   style={
                                     canEditF("pbInstallment")
                                       ? fieldStyle(isEdited("pbInstallment"))
@@ -2786,7 +2786,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                                   ? undefined
                                   : LOCKED_TITLE
                               }
-                              className="h-[42px] w-full min-w-0 resize-none rounded border px-2.5 py-1.5 text-[15px] outline-none focus:border-[#0B7A75]"
+                              className="h-[30px] w-full min-w-0 resize-none rounded border px-2.5 py-1 text-[12.5px] outline-none focus:border-[#0B7A75]"
                               style={
                                 canEditF("targetPBCriteria")
                                   ? fieldStyle(isEdited("targetPBCriteria"))
@@ -2836,7 +2836,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                                 }
                                 disabled={!titleEditable}
                                 title={titleEditable ? undefined : LOCKED_TITLE}
-                                className="h-[42px] w-full min-w-0 rounded border px-1.5 text-[15px] outline-none focus:border-[#0B7A75]"
+                                className="h-[30px] w-full min-w-0 rounded border px-1.5 text-[12.5px] outline-none focus:border-[#0B7A75]"
                                 style={
                                   titleEditable
                                     ? fieldStyle(isEdited("newTitle"))
@@ -2895,7 +2895,7 @@ export function DetailScreenPage({ onViewBudget } = {}) {
                                   ? undefined
                                   : LOCKED_TITLE
                               }
-                              className="w-full min-w-0 resize-none rounded border px-2.5 py-1.5 text-[15px] outline-none focus:border-[#0B7A75]"
+                              className="w-full min-w-0 resize-none rounded border px-2.5 py-1.5 text-[12.5px] outline-none focus:border-[#0B7A75]"
                               style={
                                 canEditF("compManagerRemarks")
                                   ? fieldStyle(isEdited("compManagerRemarks"))
