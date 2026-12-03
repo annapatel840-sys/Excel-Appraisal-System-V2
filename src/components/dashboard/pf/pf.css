@@ -347,3 +347,8 @@
 .pfx .cks .gltb th.glpp{width:74px}
 .pfx .cks .gltb th.glgd{width:112px}
 .pfx .cks .gltb td button{text-align:left}
+/* wrap long names instead of hiding them when resized */
+.pfx td.rl, .pfx .ag td.rl, .pfx .ag td:first-child { white-space: normal; overflow-wrap: anywhere; min-width: 120px; }
+.pfx .pill, .pfx .btn { white-space: normal; }
+.pfx td .src, .pfx td .flag { display: inline-block; white-space: nowrap; margin: 0 4px 4px 0; }
+.pfx td:has(> .src), .pfx td:has(> .flag) { min-width: 280px; white-space: normal; }

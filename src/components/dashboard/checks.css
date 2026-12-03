@@ -206,3 +206,20 @@
 .ckx .ck-tool .ck-gearw { margin-left: auto; }
 .ckx .ck-scroll th.ck-st, .ckx .ck-scroll td.ck-st { will-change: transform; background-clip: padding-box; }
 .ckx .ck-scroll tbody tr.data:nth-child(even) td.ck-st { background: #f4f7fc; }
+/* ---- fixes: settings list overlap, flag chips, parameter range boxes ---- */
+/* Flag list is only sticky when it sits beside the pane; stacked (narrow) it scrolls with the page so it never covers the rule panel. */
+.ckx .cknav { z-index: 1; }
+.ckx .ckpane { position: relative; z-index: 0; min-width: 0; }
+@media (max-width: 900px) { .ckx .cknav { position: static; max-height: none; overflow-y: visible; } }
+/* Flags column: each chip stays whole; chips wrap onto the next line instead of breaking mid-chip */
+.ckx td.ck-flags, .ckx td:has(> .src.o) { min-width: 300px; white-space: normal; line-height: 1.9; }
+.ckx td .src.o { display: inline-block; white-space: nowrap; margin: 0 4px 2px 0; line-height: 1.4; }
+.ckx td .ck-id { white-space: normal; overflow-wrap: anywhere; }
+/* Parameter range boxes: stable, aligned boxes; remove button always same width, no clipping */
+.ckx .ck-prm-row .bands { flex-direction: column; align-items: flex-start; gap: 8px; }
+.ckx .ckbx { flex: none; max-width: 100%; box-sizing: border-box; }
+.ckx .ckfl { white-space: nowrap; }
+.ckx .cks .ckbx input { text-align: center; flex: none; }
+.ckx .ckbx button { flex: none; display: inline-flex; align-items: center; justify-content: center; padding: 0; line-height: 1; color: #64748b; }
+.ckx .ckbx button:hover { background: #e3e8ef; color: #b42318; }
+.ckx .ck-prm-row .nm { min-width: 0; overflow-wrap: anywhere; }

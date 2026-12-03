@@ -346,3 +346,15 @@
   .ovw .dpx-side { width: 100%; }
   .ovw .dpx-bull { width: auto; flex-wrap: wrap; }
 }
+/* ---- text wraps (never clipped) when the window is resized ---- */
+.ovw td { white-space: normal; overflow-wrap: anywhere; }
+.ovw td.n, .ovw td.num, .ovw th.n { white-space: nowrap; overflow-wrap: normal; }
+.ovw td.rl { min-width: 120px; word-break: break-word; }
+.ovw .tw { max-width: 100%; }
+.ovw .ttl.ttl-tabs .meta, .ovw .dax-txt, .ovw .btn, .ovw .pill { white-space: normal; }
+.ovw .dax-txt { width: auto; flex: 0 1 330px; min-width: 0; }
+.ovw .pill { overflow-wrap: anywhere; }
+
+/* Flags column: every flag chip stays in one piece; chips wrap to the next line, never inside a chip */
+.ovw td .src { display: inline-block; white-space: nowrap; margin: 0 4px 4px 0; line-height: 1.4; }
+.ovw td:has(> .src) { min-width: 280px; white-space: normal; }
