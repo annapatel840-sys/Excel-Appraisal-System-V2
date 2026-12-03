@@ -2025,20 +2025,21 @@ app.post(
     // Read each source table once for the whole Save operation. Previously the
     // browser called this endpoint once per changed cell, repeating three full
     // table scans for every employee and exhausting the shared COMPONENT limit.
-    const [masters, queriedDelegationRows, sheetRows, cycles] = await Promise.all([
-      selectAll(zcql, e.table),
-      selectAll(zcql, d.table, d.cycleColumn + " = '" + q(cycleId) + "'"),
-      selectAll(
-        zcql,
-        SETTINGS.appraisalSheet.table,
-        "cycle_id = '" + q(cycleId) + "'",
-      ),
-      selectAll(
-        zcql,
-        SETTINGS.cycle.table,
-        SETTINGS.cycle.idColumn + " = " + cycleId,
-      ),
-    ]);
+    const [masters, queriedDelegationRows, sheetRows, cycles] =
+      await Promise.all([
+        selectAll(zcql, e.table),
+        selectAll(zcql, d.table, d.cycleColumn + " = '" + q(cycleId) + "'"),
+        selectAll(
+          zcql,
+          SETTINGS.appraisalSheet.table,
+          "cycle_id = '" + q(cycleId) + "'",
+        ),
+        selectAll(
+          zcql,
+          SETTINGS.cycle.table,
+          SETTINGS.cycle.idColumn + " = " + cycleId,
+        ),
+      ]);
     // Delegation.cycle_id is a Catalyst lookup. If ZCQL's lookup comparison
     // returns no rows, read and filter by the resolved lookup ROWID instead
     // of inserting duplicate rows for employees already delegated.
@@ -2199,6 +2200,8 @@ app.post(
 
     const existingByMasterId = new Map();
     const existingByEmployeeId = new Map();
+    const allRowsByMasterId = new Map();
+
     const rowRecency = (row) =>
       String(
         row?.updated_at ||
@@ -2212,7 +2215,8 @@ app.post(
     const preferLatest = (map, key, row) => {
       if (!key) return;
       const previous = map.get(key);
-      if (!previous || rowRecency(row) >= rowRecency(previous)) map.set(key, row);
+      if (!previous || rowRecency(row) >= rowRecency(previous))
+        map.set(key, row);
     };
     delegationRows.forEach((row) => {
       const storedKey = lookupReferenceId(row[d.empId]);
@@ -2226,6 +2230,15 @@ app.post(
         .trim()
         .toLowerCase();
       preferLatest(existingByEmployeeId, employeeId, row);
+      // Keep every row of this employee in this cycle. If duplicates already
+      // exist, Save updates all of them so the Delegation screen (first row),
+      // Generate (last row) and this Save (latest row) can never disagree.
+      const canonicalMasterId = String(
+        master?.ROWID ?? master?.rowid ?? storedKey,
+      ).trim();
+      const sameEmployeeRows = allRowsByMasterId.get(canonicalMasterId) || [];
+      sameEmployeeRows.push(row);
+      allRowsByMasterId.set(canonicalMasterId, sameEmployeeRows);
     });
 
     // "EMP001 - Name" label for an Employee ID, Employee_Master ROWID or
@@ -2295,7 +2308,7 @@ app.post(
           patch.previous_comp_manager = "";
           patch.previous_appraiser_tech_ed = "";
         }
-        entry = { existing: !!existing, patch };
+        entry = { existing: !!existing, patch, masterRowId };
         patchByEmployee.set(key, entry);
       }
       // Delegation assignment columns are text employee IDs, not display
@@ -2308,7 +2321,9 @@ app.post(
       if (!selectedMaster) {
         throw new HttpError(
           422,
-          "Selected assignment for " + change.empId + " could not be matched to Employee Master.",
+          "Selected assignment for " +
+            change.empId +
+            " could not be matched to Employee Master.",
         );
       }
       entry.patch[
@@ -2320,8 +2335,18 @@ app.post(
     const updates = [];
     const inserts = [];
     for (const entry of patchByEmployee.values()) {
-      if (entry.existing) updates.push(entry.patch);
-      else inserts.push(entry.patch);
+      if (entry.existing) {
+        updates.push(entry.patch);
+        // Apply the same assignment to any duplicate Delegation rows of this
+        // employee and cycle instead of leaving an older row to be read.
+        const patchRowId = String(entry.patch.ROWID || "");
+        (allRowsByMasterId.get(entry.masterRowId) || []).forEach((row) => {
+          const duplicateRowId = String(row.ROWID || row.rowid || "").trim();
+          if (duplicateRowId && duplicateRowId !== patchRowId) {
+            updates.push({ ...entry.patch, ROWID: duplicateRowId });
+          }
+        });
+      } else inserts.push(entry.patch);
     }
     const table = ap.admin.datastore().table(DELEGATION_DATA_TABLE_ID);
     for (let i = 0; i < updates.length; i += BATCH) {
@@ -3410,17 +3435,15 @@ app.post(
 
     const nm = splitName(person.name, email.split("@")[0]);
     try {
-      await ap.admin
-        .userManagement()
-        .registerUser(
-          { platform_type: "web" },
-          {
-            first_name: nm.first,
-            last_name: nm.last,
-            email_id: email,
-            role_id: roleId,
-          },
-        );
+      await ap.admin.userManagement().registerUser(
+        { platform_type: "web" },
+        {
+          first_name: nm.first,
+          last_name: nm.last,
+          email_id: email,
+          role_id: roleId,
+        },
+      );
     } catch (err) {
       // Do not leave Employee Master changed when the login could not be created.
       if (emailChanged) {
