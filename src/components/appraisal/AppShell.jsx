@@ -611,12 +611,12 @@ export function AppShell({ children, headerActions, notifications }) {
             label: "Bulk Edit",
             icon: SlidersHorizontal,
           },
-          isTechEd &&
+          (isTechEd || isCompManager) &&
             access.canScreen("budgetDistribution") && {
-            to: "/budget-distribution",
-            label: "Budget Distribution",
-            icon: WalletCards,
-          },
+              to: "/budget-distribution",
+              label: "Budget Distribution",
+              icon: WalletCards,
+            },
           !isTechEd &&
             !isCompManager &&
             (hrMenuItems.length > 0 || hasOtherHrScreens) && {
