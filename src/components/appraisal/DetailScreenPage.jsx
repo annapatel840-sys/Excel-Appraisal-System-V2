@@ -367,7 +367,7 @@ const DS_CSS = `
 .ds-side,.ds-side *{font-family:"Inter","Segoe UI",system-ui,Arial,sans-serif}
 .ds-side{position:relative;min-width:0;min-height:0;overflow:hidden}
 .ds-side>.ds-card{width:100%;height:100%}
-.ds-side .rp{zoom:.88}
+.ds-side .rp{zoom:.96}
 .ds-scroll{min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-color:#C4CED6 transparent}
 .ds-hist{margin:0 12px 14px;min-height:240px}
 .ds-vbtn{writing-mode:vertical-rl;transform:rotate(180deg)}
