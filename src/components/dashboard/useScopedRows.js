@@ -9,7 +9,7 @@ import { useCatalystUser } from "@/lib/catalyst-auth";
    (or "View as") login. Overview and Dashboard both use this, so their numbers
    always agree. */
 export function useScopedRows() {
-  const { rows: allRows, audit } = useAppraisal();
+  const { rows: allRows, audit, loading } = useAppraisal();
   const { effectiveId, actualId } = useViewAs();
   const catalystUser = useCatalystUser();
 
@@ -27,5 +27,5 @@ export function useScopedRows() {
     [allRows, effectiveId, actualId, catalystUser],
   );
 
-  return { rows, allRows, audit, effectiveId };
+  return { rows, allRows, audit, effectiveId, loading };
 }

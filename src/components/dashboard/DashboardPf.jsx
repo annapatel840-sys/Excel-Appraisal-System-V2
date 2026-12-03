@@ -4,7 +4,7 @@ import { useViewAs } from "@/lib/view-as-store";
 import { useCurrentCycleName } from "@/lib/current-cycle";
 import { cycleKeyOf } from "@/lib/dashboard-overview";
 import { toPfPeople } from "@/lib/dashboard-people";
-import { useCompareCycles, usePreviousCycleData } from "@/lib/overview-compare";
+import { useCompareCyclesLoaded, usePreviousCycleData } from "@/lib/overview-compare";
 import { useScopedRows } from "./useScopedRows";
 import { mountPf } from "./pf/mountPf";
 
@@ -17,7 +17,11 @@ import "./pf/pf.css";
    The people are the real Appraisal rows (same scope as the other Dashboard tabs:
    Active + Eligible, selected location, signed-in / "View as" login). Previous
    cycles come from each person's own history; a cycle with no record counts as 0.
-   The sample people are used only when there are no real rows. */
+   The sample people are used only when there are no real rows.
+
+   Opening is instant: the current cycle is already in the Appraisal store, so the screen is built
+   from it straight away. Previous cycles are read in the background (they usually already started
+   while Overview was open) and swapped in without rebuilding the screen, so nothing jumps. */
 
 const SHELL = `
 <div id="tip"></div>
@@ -39,9 +43,9 @@ function DashboardPfInner() {
   const host = useRef(null);
   const api = useRef(null);
   const { effectiveId } = useViewAs();
-  const { rows } = useScopedRows();
+  const { rows, loading: rowsLoading } = useScopedRows();
   const cycleName = useCurrentCycleName();
-  const compareCycles = useCompareCycles();
+  const { cycles: compareCycles, loaded: cyclesLoaded } = useCompareCyclesLoaded();
   const prev = usePreviousCycleData(rows, true);
   const currentKey = cycleKeyOf(cycleName);
   // The last 3 finished cycles of any type (Annual, Exceptional, Mid-year ...), newest first.
@@ -59,22 +63,39 @@ function DashboardPfInner() {
     () => compareCycles.filter((c) => c.exceptional && c.key !== currentKey),
     [compareCycles, currentKey],
   );
-  const loading = prev.loading;
-  // Rebuilt once the history has been read (not on every batch), so the screen does not flicker.
+  // Still reading previous cycles (or the list of cycles itself)?
+  const busy = prev.loading || !cyclesLoaded;
+  // Until everything is read, the people carry the current cycle only (no made-up zeros for earlier cycles).
   const people = useMemo(
-    () => (loading ? null : toPfPeople(rows, { historyOf: prev.historyOf, cycles, excCycles })),
+    () =>
+      toPfPeople(rows, {
+        historyOf: busy ? null : prev.historyOf,
+        cycles: busy ? [] : cycles,
+        excCycles: busy ? [] : excCycles,
+      }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, cycles, excCycles, loading],
+    [rows, cycles, excCycles, busy],
   );
+  const cycleNames = useMemo(() => cycles.map((c) => c.name), [cycles]);
   const role = ROLE_LABEL[effectiveId] || "HR";
-  const roleRef = useRef(role);
-  roleRef.current = role;
+
+  // Latest values for the effects below (which only re-run when the people on screen change).
+  const latest = useRef({});
+  latest.current = { people, cycleNames, busy, role };
+  const shown = useRef({ people: null, busy: null });
+  const waitingForRows = rowsLoading && !rows.length;
 
   useEffect(() => {
     const el = host.current;
-    if (!el || !people) return undefined;
-    api.current = mountPf(el, { people: people.length ? people : undefined, cycleNames: people.length && cycles.length ? cycles.map((c) => c.name) : undefined });
-    api.current.setRole(roleRef.current);
+    if (!el || waitingForRows) return undefined;
+    const now = latest.current;
+    shown.current = { people: now.people, busy: now.busy };
+    api.current = mountPf(el, {
+      people: now.people.length ? now.people : undefined,
+      cycleNames: now.people.length && now.cycleNames.length ? now.cycleNames : undefined,
+      loading: now.busy,
+    });
+    api.current.setRole(now.role);
 
     // The side panel is fixed to the window: keep it just under the tab row.
     const place = () => {
@@ -91,21 +112,41 @@ function DashboardPfInner() {
       api.current?.destroy();
       api.current = null;
     };
-  }, [people]);
+  }, [rows, currentKey, waitingForRows]);
+
+  // Previous cycles arrived: hand them to the screen that is already open.
+  useEffect(() => {
+    if (!api.current) return;
+    if (shown.current.people === people && shown.current.busy === busy) return;
+    shown.current = { people, busy };
+    api.current.update(people, cycleNames, busy);
+  }, [people, busy, cycleNames]);
 
   useEffect(() => {
     api.current?.setRole(role);
   }, [role]);
 
-  if (!people) {
+  if (waitingForRows) {
     return (
       <div className="pfx" style={{ padding: 24 }}>
-        Reading previous cycles… {prev.progress.done} of {prev.progress.total}
+        Loading the current cycle…
       </div>
     );
   }
-  // A new key gives the engine a fresh container each time the people change.
-  return <div className="pfx" key={`${people.length}-${currentKey}-${cycles.map((c) => c.key).join("|")}`} ref={host} dangerouslySetInnerHTML={{ __html: SHELL }} />;
+  const { done, total } = prev.progress;
+  // The container is rebuilt only when the people or the current cycle change; previous cycles do not rebuild it.
+  return (
+    <>
+      {busy ? (
+        <div className="pfhist" role="status">
+          <span>
+            Reading previous cycles in the background{total && prev.loading ? ` (${done} of ${total})` : ""}. The current cycle is ready to use; comparisons with earlier cycles switch on when this finishes.
+          </span>
+        </div>
+      ) : null}
+      <div className="pfx" key={`${rows.length}-${currentKey}`} ref={host} dangerouslySetInnerHTML={{ __html: SHELL }} />
+    </>
+  );
 }
 
 export const DashboardPf = memo(DashboardPfInner);

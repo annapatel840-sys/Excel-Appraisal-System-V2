@@ -327,3 +327,8 @@
 .pfx .ckfoot.ckpin{position:sticky;bottom:0;z-index:30;border-top:1px solid #C9D8EC;padding-top:8px;box-shadow:0 -6px 12px -8px rgba(16,42,67,.28)}
 /* overflow:clip keeps the rounded corners but, unlike hidden, lets the footer stick to the window */
 .pfx .pane{overflow:hidden;overflow:clip}
+/* Dashboard tab: note shown while previous cycles are still being read in the background */
+.pfhist{display:flex;align-items:center;gap:10px;margin:0 0 8px;padding:7px 12px;border:1px solid #CDE4DF;background:#EEF5F4;border-radius:8px;font:600 12px/1.35 Inter,"Segoe UI",Arial,sans-serif;color:#102A43}
+.pfhist::before{content:"";flex:none;width:12px;height:12px;border-radius:50%;border:2px solid #9FB4CE;border-top-color:#27548A;animation:pfhspin .8s linear infinite}
+@keyframes pfhspin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pfhist::before{animation:none}}
