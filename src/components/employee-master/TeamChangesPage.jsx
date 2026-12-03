@@ -245,7 +245,7 @@ export function TeamChangesPage() {
         </div>
 
         <FilterStatus tf={tf} noun="changes" />
-        <div className="w-full min-w-0 max-h-[calc(100vh-480px)] min-h-[220px] overflow-auto overscroll-contain rounded-b border border-[#cbd5e1]">
+        <div className="w-full min-w-0 max-h-[calc(100vh-330px)] overflow-auto overscroll-contain rounded-b border border-[#cbd5e1]">
           <table
             className="border-collapse border border-[#cbd5e1] text-[12.5px]"
             style={{
@@ -284,29 +284,29 @@ export function TeamChangesPage() {
               )}
               {pageRows.map((c, i) => (
                 <tr key={i}>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-2">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5">
                     {formatTeamChangeDate(c.at || c.date)}
                   </td>
-                  <td className="border border-[#d7dce3] px-2.5 py-2 font-bold">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5 font-bold">
                     {c.name}
                   </td>
-                  <td className="border border-[#d7dce3] px-2.5 py-2 text-[#1859a8]">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5 text-[#1859a8]">
                     {c.empId}
                   </td>
-                  <td className="border border-[#d7dce3] px-2.5 py-2">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5">
                     <span
                       className={`rounded-full px-2 py-[1px] text-[11px] font-bold ${PILL_CLASS[c.type]}`}
                     >
                       {TYPE_LABEL[c.type]}
                     </span>
                   </td>
-                  <td className="border border-[#d7dce3] px-2.5 py-2">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5">
                     {c.from}
                   </td>
-                  <td className="border border-[#d7dce3] px-2.5 py-2">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5">
                     {c.to}
                   </td>
-                  <td className="border border-[#d7dce3] px-2.5 py-2 text-slate-600">
+                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5 text-slate-600">
                     {c.source}
                   </td>
                 </tr>
