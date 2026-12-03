@@ -37,7 +37,7 @@ import { useBudget } from "@/lib/budget-store";
 import { useDistributionBudget } from "@/lib/distribution-budget";
 import { useNotices } from "@/lib/notices";
 import { useCatalystUser } from "@/lib/catalyst-auth";
-import { useViewAs, currentUserMatchesManager } from "@/lib/view-as-store";
+import { useViewAs, managerIdentityMatches } from "@/lib/view-as-store";
 
 import {
   applyFilters,
@@ -164,6 +164,8 @@ export function SheetPage() {
   const { effectiveId, actualId } = useViewAs();
 
   const isCompManagerPreview = effectiveId === "compmanager" && actualId === "teched";
+  const distributionBudget = useDistributionBudget();
+  const selectedCompManager = distributionBudget.selectedManagerNode?.name || "";
   const role = String(catalystUser?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
   const isTechEd = role.includes("teched");
   const isHR = role.includes("hr");
@@ -218,7 +220,11 @@ export function SheetPage() {
             String(row.status || "").trim().toLowerCase() === "active" &&
             String(row.eligibility || "").trim().toLowerCase() === "eligible" &&
             (!isCompManagerPreview ||
-              currentUserMatchesManager(row.compManagerDisplay || row.compManager, catalystUser, rows)),
+              (selectedCompManager &&
+                managerIdentityMatches(
+                  row.compManagerDisplay || row.compManager,
+                  selectedCompManager,
+                ))),
         )
         .sort((a, b) =>
           String(a.empId || "").localeCompare(String(b.empId || ""), undefined, {
@@ -226,7 +232,7 @@ export function SheetPage() {
             sensitivity: "base",
           }),
         ),
-    [rows, isCompManagerPreview, catalystUser],
+    [rows, isCompManagerPreview, selectedCompManager],
   );
 
   const editedEmployeeIds = useMemo(
@@ -335,7 +341,6 @@ export function SheetPage() {
 
   // Tech-Ed / Comp Manager: Budget Allocated = Budget Distribution's
   // "Updated Budget". HR keeps the organisation Budget Master figure.
-  const distributionBudget = useDistributionBudget();
   const { allocated: budgetAllocated, isEstimate: budgetIsEstimate } =
     distributionBudget.applies
       ? { allocated: distributionBudget.updatedBudget, isEstimate: false }
