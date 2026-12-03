@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 
 import { useViewAs } from "@/lib/view-as-store";
+import { isAllLocations, useSelectedLocation } from "@/lib/location-store";
 import { useCurrentCycleName } from "@/lib/current-cycle";
 import { useBudget } from "@/lib/budget-store";
 import { allocationFor, cycleKeyOf, num, storedPercentage } from "@/lib/dashboard-overview";
@@ -18,7 +19,7 @@ import "./pf/pf.css";
    The people are the real Appraisal rows (same scope as the other Dashboard tabs:
    Active + Eligible, selected location, signed-in / "View as" login). Previous
    cycles come from each person's own history; a cycle with no record counts as 0.
-   The sample people are used only when there are no real rows.
+   When there are no real rows for the location, the screen says so (no sample people).
 
    Opening is instant: the current cycle is already in the Appraisal store, so the screen is built
    from it straight away. Previous cycles are read in the background (they usually already started
@@ -74,6 +75,7 @@ function DashboardPfInner() {
   const api = useRef(null);
   const { effectiveId } = useViewAs();
   const { rows, loading: rowsLoading } = useScopedRows();
+  const [selectedLocation] = useSelectedLocation();
   const cycleName = useCurrentCycleName();
   const { cycles: compareCycles, loaded: cyclesLoaded } = useCompareCyclesLoaded();
   const prev = usePreviousCycleData(rows, true);
@@ -127,8 +129,9 @@ function DashboardPfInner() {
     const now = latest.current;
     shown.current = { people: now.people, busy: now.busy };
     api.current = mountPf(el, {
-      people: now.people.length ? now.people : undefined,
-      cycleNames: now.people.length && now.cycleNames.length ? now.cycleNames : undefined,
+      // Always the real people (even none): the screen never falls back to its built-in sample people.
+      people: now.people,
+      cycleNames: now.cycleNames.length ? now.cycleNames : undefined,
       loading: now.busy,
       budget: now.budget,
     });
@@ -177,6 +180,16 @@ function DashboardPfInner() {
     return (
       <div className="pfx" style={{ padding: 24 }}>
         Loading the current cycle…
+      </div>
+    );
+  }
+  // No one in this location (or login): say so, never show sample data.
+  if (!rows.length) {
+    const where = selectedLocation && !isAllLocations(selectedLocation) ? ` for ${selectedLocation}` : "";
+    return (
+      <div className="pfx" style={{ padding: 24 }}>
+        <div style={{ fontWeight: 800, fontSize: 16, color: "#102a43", marginBottom: 4 }}>No data{where}</div>
+        <div className="mut">There are no Active, Eligible employees{where} in the current cycle, so there is nothing to review here.</div>
       </div>
     );
   }
