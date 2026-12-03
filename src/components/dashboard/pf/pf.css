@@ -331,3 +331,19 @@
 .pfx .tw .amt{font-weight:800;color:var(--navy,#102a43)}
 .pfx .tw .sub2{font-size:10.5px;font-weight:500;color:var(--muted);line-height:1.25}
 .pfx .ag.ckfz th .sub2{font-weight:500;text-transform:none;letter-spacing:0}
+
+/* Dashboard settings drawer: number boxes stay small so "pts" / "%" sit on the same line (the drawer rule made them 100% wide) */
+.pfx #ckDrawer .cks .ckrule input[type=number],.pfx #ckDrawer .cks .ckb input[type=number]{width:72px!important;flex:none}
+.pfx #ckDrawer .cks .glrow{display:flex;align-items:center;gap:8px}
+.pfx #ckDrawer .cks .glrow input[type=number]{width:72px!important}
+/* Guideline (Budget Master) values: bold, read only */
+.pfx .cks .glv,.pfx .cks .glv b{font-weight:800;color:var(--navy,#102a43)}
+.pfx .cks .glorg{display:flex;align-items:center;gap:12px;margin:0 0 10px;font-size:14px}
+.pfx .cks .glorg>span{font-weight:800}
+/* Guideline table fits the drawer: fixed columns, names wrap */
+.pfx .cks .glt{overflow:visible}
+.pfx .cks .gltb{width:100%;table-layout:fixed}
+.pfx .cks .gltb th,.pfx .cks .gltb td{white-space:normal;word-break:break-word;vertical-align:middle}
+.pfx .cks .gltb th.glpp{width:74px}
+.pfx .cks .gltb th.glgd{width:112px}
+.pfx .cks .gltb td button{text-align:left}
