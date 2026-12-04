@@ -1,6 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useViewAs } from "@/lib/view-as-store";
+import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useSelectedLocation } from "@/lib/location-store";
 import { useCurrentCycleInfo } from "@/lib/current-cycle";
 import { useBudget } from "@/lib/budget-store";
@@ -76,6 +77,9 @@ function DashboardPfInner() {
   const { effectiveId } = useViewAs();
   const { rows, loading: rowsLoading, showingSaved } = useScopedRows();
   const [selectedLocation] = useSelectedLocation();
+  const user = useCatalystUser();
+  // The signed-in login (not the "View as" role): Dashboard settings are saved per location and per login.
+  const login = String(user?.email_id || user?.email || "").trim().toLowerCase();
   const { name: cycleName, info: cycleInfo, loaded: cycleLoaded } = useCurrentCycleInfo();
   const { cycles: compareCycles, loaded: cyclesLoaded } = useCompareCyclesLoaded();
   // Earlier cycles are read only once "Compare with previous cycles" is ticked (saves the per-person calls).
@@ -120,7 +124,7 @@ function DashboardPfInner() {
 
   // Latest values for the effects below (which only re-run when the people on screen change).
   const latest = useRef({});
-  latest.current = { people, cycleNames, cycleDates, busy, role, budget, cycleName, cycleInfo, location: locKey };
+  latest.current = { people, cycleNames, cycleDates, busy, role, budget, cycleName, cycleInfo, location: locKey, login };
   const shown = useRef({ people: null, busy: null });
   // The screen opens as soon as the current cycle's people are there. Previous cycles are read in the
   // background and handed to the open screen by the effect below (the "Compare with previous cycles"
@@ -157,6 +161,7 @@ function DashboardPfInner() {
       loading: now.busy,
       onCompare: (on) => setCompareOn(on), // the screen tells us when Compare is ticked / cleared
       location: now.location, // settings are saved per location
+      login: now.login, // ... and per login
       budget: now.budget,
       cycle: { name: now.cycleName, status: now.cycleInfo?.status, close: now.cycleInfo?.end },
       cycleDates: now.cycleDates,

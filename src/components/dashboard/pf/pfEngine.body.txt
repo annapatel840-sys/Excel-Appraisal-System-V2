@@ -518,9 +518,9 @@ var DM="hk",DG={hr:{},ted:{},cm:{},off:{}},DP={hr:{},ted:{},cm:{},off:{}},DGS=nu
 MCOL.prh[0]="#1D3B5E";MCOL.pnh[0]="#9CA3AF";
 function dMs(){return (OUT.filter(function(o){return o[0]===TABD;})[0]||OUT[0])[2];}
 function dMeas(){var l=dMs(),m=l.filter(function(x){return x[0]===DM;})[0]||l[0];DM=m[0];return m[2];}
-var TOL=2,GKEY="comp_home_guidance_v1:"+String((opts&&opts.location)||"All").toLowerCase();
+var TOL=2,GKEY0="comp_home_guidance_v1:"+String((opts&&opts.location)||"All").toLowerCase(),LOGIN=String((opts&&opts.login)||"").trim().toLowerCase(),GKEY=LOGIN?GKEY0+"|"+LOGIN:GKEY0;/* settings are saved per location AND per login; the old per-location copy is only a starting point */
 function gSave(){try{localStorage.setItem(GKEY,JSON.stringify({DG:DG,DP:DP,CUTS:CUTS,TOL:TOL}));}catch(e){}}
-function gLoad(){try{var j=JSON.parse(localStorage.getItem(GKEY)||"null");if(!j)return;if(isFinite(j.TOL)&&j.TOL!==null)TOL=j.TOL;
+function gLoad(){try{var j=JSON.parse(localStorage.getItem(GKEY)||(LOGIN?localStorage.getItem(GKEY0):null)||"null");if(!j)return;if(isFinite(j.TOL)&&j.TOL!==null)TOL=j.TOL;
  ["hr","ted","cm"].forEach(function(o){var src=j.DG&&j.DG[o]||{},d={};Object.keys(src).forEach(function(r){d[r]=src[r].map(function(v){return v===null?NaN:v;});});DG[o]=d;var sp={},pj=j.DP&&j.DP[o]||{};Object.keys(pj).forEach(function(r){sp[r]=pj[r].map(function(v){return v===null?NaN:v;});});DP[o]=sp;});
  Object.keys(j.CUTS||{}).forEach(function(k){if(CUTS[k]&&j.CUTS[k].length){CUTS[k]=j.CUTS[k];bld(k);}});}catch(e){}}
 gLoad();
@@ -1486,9 +1486,9 @@ function render(){
 var CKUI={panel:1,fo:1,fx:1,page:1,ptab:1,sel:1,show:1,flt:1,cfgOpen:1,chOpen:1,ctab:1,rmsg:1,pmsg:1,xcOpen:1,fc:1,rtp:0,sort:1,cf:1,hx:1,hv:1,cmp:1,cn:0,_S:1};
 function ckSnap(){var o={};Object.keys(CK).forEach(function(k){if(!CKUI[k])o[k]=JSON.parse(JSON.stringify(CK[k]));});o._D=JSON.parse(JSON.stringify(CKD));return o;}
 var CKDEF=ckSnap(),CKROLE={},CKCUR=$("viewAs").value;
-var CKSKEY="comp_home_pf_checks_v1:"+String((opts&&opts.location)||"All").toLowerCase()+":",CKSTMP={_C:1,_all:1,_cols:1,fc2:1,pg:1,cso:1,rsdOpen:1,cs:1,frt:1,hdo:1,hq:1,glFo:1,glPm:1,glSel:1,glO:1,glQ:1,glGv:1,glF:1,pmsg:1,rmsg:1},CKSLAST={};
+var CKSKEY0="comp_home_pf_checks_v1:"+String((opts&&opts.location)||"All").toLowerCase()+":",CKSKEY=LOGIN?"comp_home_pf_checks_v1:"+String((opts&&opts.location)||"All").toLowerCase()+"|"+LOGIN+":":CKSKEY0,CKSTMP={_C:1,_all:1,_cols:1,fc2:1,pg:1,cso:1,rsdOpen:1,cs:1,frt:1,hdo:1,hq:1,glFo:1,glPm:1,glSel:1,glO:1,glQ:1,glGv:1,glF:1,pmsg:1,rmsg:1},CKSLAST={};
 function ckMg(a,b){if(!b||typeof b!=="object"||Array.isArray(b)||!a||typeof a!=="object"||Array.isArray(a))return b===undefined?a:b;var o={};Object.keys(a).forEach(function(k){o[k]=a[k];});Object.keys(b).forEach(function(k){o[k]=ckMg(a[k],b[k]);});return o;}
-function ckStored(r){try{var j=JSON.parse(localStorage.getItem(CKSKEY+r)||"null");if(!j||typeof j!=="object"||!Array.isArray(j._D))return null;var o={};Object.keys(CKDEF).forEach(function(k){o[k]=JSON.parse(JSON.stringify(CKDEF[k]));});Object.keys(j).forEach(function(k){o[k]=k==="_D"?j[k]:ckMg(o[k],j[k]);});return o;}catch(e){return null;}}
+function ckStored(r){try{var j=JSON.parse(localStorage.getItem(CKSKEY+r)||(LOGIN?localStorage.getItem(CKSKEY0+r):null)||"null");if(!j||typeof j!=="object"||!Array.isArray(j._D))return null;var o={};Object.keys(CKDEF).forEach(function(k){o[k]=JSON.parse(JSON.stringify(CKDEF[k]));});Object.keys(j).forEach(function(k){o[k]=k==="_D"?j[k]:ckMg(o[k],j[k]);});return o;}catch(e){return null;}}
 function ckSaveNow(){try{var r=$("viewAs").value,sn=ckSnap();Object.keys(CKSTMP).forEach(function(k){delete sn[k];});var t=JSON.stringify(sn);if(CKSLAST[r]===t)return;CKSLAST[r]=t;localStorage.setItem(CKSKEY+r,t);}catch(e){}}
 function ckInitRestore(){CKSLAST[CKCUR]=JSON.stringify((function(){var sn=ckSnap();Object.keys(CKSTMP).forEach(function(k){delete sn[k];});return sn;})());if(!ckStored(CKCUR))return;ckRoleSwap(CKCUR,true);}
 function ckRoleSwap(nr,force){if(nr===CKCUR&&!force)return;if(!force)CKROLE[CKCUR]=ckSnap();var sn=(force?null:CKROLE[nr])||ckStored(nr)||CKDEF;sn=JSON.parse(JSON.stringify(sn));Object.keys(sn).forEach(function(k){if(k!=="_D")CK[k]=sn[k];});CKD.length=0;sn._D.forEach(function(d){CKD.push(d);});
