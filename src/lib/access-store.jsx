@@ -71,7 +71,18 @@ export const SCREEN_FALLBACK = {
   letters: "employeeMaster",
   feedbackRatingMaster: "payroll",
   bulkEditScreen: "appraisalSheet",
+  // The Dashboard is two tabs (Overview | Dashboard), each with its own level. Until the server lists them
+  // they follow the old single "dashboard" screen, so nobody loses or gains access.
+  dashboardOverview: "dashboard",
+  dashboardMain: "dashboard",
 };
+
+// Home screen tabs -> screen key. The legacy "dashboard" key means "at least one of the tabs".
+export const DASHBOARD_TAB_SCREENS = {
+  overview: "dashboardOverview",
+  dashboard2: "dashboardMain",
+};
+const DASHBOARD_TAB_KEYS = Object.values(DASHBOARD_TAB_SCREENS);
 
 export function resolveScreenLevel(screens, key) {
   let level = screens ? screens[key] : undefined;
@@ -205,7 +216,13 @@ export function AccessProvider({ children }) {
     const screenLevel = (key) => {
       if (!ok) return "edit";
       // Location HR receives Global HR's operational screen permissions; API scope remains location-bound.
-      const level = resolveScreenLevel(screens, key);
+      const level =
+        key === "dashboard"
+          ? DASHBOARD_TAB_KEYS.map((k) => resolveScreenLevel(screens, k)).reduce(
+              (best, lvl) => (LEVEL_RANK[lvl] > LEVEL_RANK[best] ? lvl : best),
+              "none",
+            )
+          : resolveScreenLevel(screens, key);
       if (level !== "edit") return level;
       if (cycleLocked && !CYCLE_CLOSED_KEEP_SCREENS.has(key)) return "view";
       if (techEdLocked && !TECHED_LOCK_KEEP_SCREENS.has(key)) return "view";

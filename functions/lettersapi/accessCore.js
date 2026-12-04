@@ -120,8 +120,17 @@ const SCREEN_FIELD_CATALOG = [].concat(...Object.keys(SCREEN_FIELD_SPEC).map((sc
   return fld(scr + '_' + fslug(label), label, tag === 'u' ? 'upload' : tag === 'm' ? 'master' : 'input', { group: scr });
 })));
 
+/* The Dashboard used to be ONE screen ('dashboard'). It is now two tabs. Rows saved for the old key
+   (RoleScreen, per-location RoleScreen, AccessOverride) keep applying to both tabs until a tab gets
+   its own setting, so nobody gains or loses access by the split. 'dashboard' itself is no longer
+   in the catalogue; a.screens.dashboard is derived (the higher of the two tabs) for older callers. */
+const DASHBOARD_TABS = ['dashboardOverview', 'dashboardMain'];
+const LEGACY_SCREEN_SPLIT = { dashboard: DASHBOARD_TABS };
+
 const START_CATALOG = [
-  scr('dashboard', 'Dashboard', CMP, false, ['view', 'view', 'view']),
+  // Dashboard has two tabs, each with its own access level (Home screen: Overview | Dashboard).
+  scr('dashboardOverview', 'Dashboard · Overview tab', CMP, false, ['view', 'view', 'view']),
+  scr('dashboardMain', 'Dashboard · Dashboard tab', CMP, false, ['view', 'view', 'view']),
   scr('appraisalSheet', 'Appraisal Sheet', CMP, false, ['edit', 'edit', 'edit']),
   scr('detailScreen', 'Detailed Screen', CMP, false, ['edit', 'edit', 'edit']),
   scr('bulkEditScreen', 'Bulk Edit', CMP, false, ['edit', 'edit', 'edit']),
@@ -135,7 +144,7 @@ const START_CATALOG = [
   scr('locationMaster', 'Location Master', HRO, true),
   scr('feedbackRatingMaster', 'Feedback & Rating Master', HRO, true),
   scr('designationMaster', 'Designation Master', HRO, true),
-  scr('Historical Import', HRO, true),
+  scr('historicalImport', 'Historical Import', HRO, true),
   scr('letters', 'Letters', HRO, true),
   scr('payroll', 'Payroll Data · Payroll Upload', HRO, true),
   scr('settings', 'Settings', HRO, true),
@@ -296,10 +305,12 @@ async function loadCatalog(zcql) {
     const knownKeys = new Set(rows.map((r) => String(r.item_type || '') + '|' + String(r.item_key || '')));
     // A built-in field's kind is defined in code (SCREEN_FIELD_SPEC), so rows seeded earlier pick up a kind change.
     const builtKind = Object.fromEntries(START_CATALOG.filter((x) => x.type === 'field' && x.kind).map((x) => [x.key, x.kind]));
-    const activeRows = rows.filter((r) => bool(r.active)).map(catalogRow).map((x) => (x.type === 'field' && builtKind[x.key] ? Object.assign(x, { kind: builtKind[x.key] }) : x));
+    const activeRows = rows.filter((r) => bool(r.active) && !LEGACY_SCREEN_SPLIT[String(r.item_key || '')]).map(catalogRow).map((x) => (x.type === 'field' && builtKind[x.key] ? Object.assign(x, { kind: builtKind[x.key] }) : x));
     // Add newly introduced built-in fields when the catalogue was seeded earlier.
     // Existing inactive entries stay inactive because their keys are still known.
-    const missingDefaults = START_CATALOG.filter((item) => !knownKeys.has(item.type + '|' + item.key));
+    // The two Dashboard tabs replace the old 'dashboard' row; sort them first so they stay at the top of Compensation.
+    const missingDefaults = START_CATALOG.filter((item) => !knownKeys.has(item.type + '|' + item.key))
+      .map((item) => (item.type === 'screen' && DASHBOARD_TABS.indexOf(item.key) > -1 ? Object.assign({}, item, { sort: -1 }) : item));
     src = activeRows.concat(missingDefaults).sort((a, b) => a.sort - b.sort);
   } else {
     src = START_CATALOG;
@@ -342,6 +353,12 @@ async function loadMatrix(zcql, C, roles) {
     C.screens.forEach((x) => { m.screens[r.key][x.key] = defaultLevel(C, x, r.key); });
     C.actions.forEach((x) => { m.actions[r.key][x.key] = defaultAllowed(x, r.key); });
     C.fields.forEach((x) => { let d = defaultLimit(x, r.key); if (d && HR_FIELD_GROUPS.has(x.group) && r.key !== 'hr') d = 'hidden'; if (d) m.fields[r.key][x.key] = d; });
+  });
+  // Rows saved under the old single 'dashboard' screen seed both tabs; a tab's own row (below) wins.
+  s.forEach((x) => {
+    const tabs = LEGACY_SCREEN_SPLIT[x.screen_key];
+    if (!tabs || !m.screens[x.role_key] || LEVELS.indexOf(x.level) < 0) return;
+    tabs.forEach((k) => { if (C.screenBy[k] && !C.screenBy[k].hrOnly) m.screens[x.role_key][k] = x.level; });
   });
   s.forEach((x) => { const it = C.screenBy[x.screen_key]; if (!it || !m.screens[x.role_key]) return; m.rowids.screen[x.role_key + '|' + x.screen_key] = x.ROWID; if (!it.hrOnly && LEVELS.indexOf(x.level) > -1) m.screens[x.role_key][x.screen_key] = x.level; });
   a.forEach((x) => { const it = C.actionBy[x.action_key]; if (!it || !m.actions[x.role_key]) return; m.rowids.action[x.role_key + '|' + x.action_key] = x.ROWID; if (!it.fixed) m.actions[x.role_key][x.action_key] = bool(x.allowed); });
@@ -597,9 +614,12 @@ function accessOf(C, roles, m, person, roleKey, ovs) {
     if (!role) { screens[s.key] = 'none'; return; }
     if (s.key === 'access') { screens[s.key] = role === 'hr' ? 'edit' : 'none'; return; }
     if (s.hrOnly) { screens[s.key] = permissionRole === 'hr' ? 'edit' : 'none'; return; }
-    const o = mine.find((x) => x.type === 'screen' && x.key === s.key);
+    const o = mine.find((x) => x.type === 'screen' && x.key === s.key)
+      || (DASHBOARD_TABS.indexOf(s.key) > -1 ? mine.find((x) => x.type === 'screen' && x.key === 'dashboard') : null);
     screens[s.key] = o && LEVELS.indexOf(o.value) > -1 ? o.value : m.screens[permissionRole][s.key];
   });
+  // 'dashboard' (any tab) for older callers: the higher of the two tabs.
+  screens.dashboard = DASHBOARD_TABS.reduce((best, k) => (RANK[screens[k] || 'none'] > RANK[best] ? screens[k] : best), 'none');
   C.actions.forEach((a) => {
     if (!role) { actions[a.key] = false; return; }
     const o = a.fixed ? null : mine.find((x) => x.type === 'action' && x.key === a.key);

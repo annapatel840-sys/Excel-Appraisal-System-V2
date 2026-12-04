@@ -7,7 +7,8 @@ const A = (key, label, group, d, extra = {}) => ({ type: "action", key, label, g
 const F = (key, label, kind, extra = {}) => ({ type: "field", key, label, kind, deps: [], ...extra });
 
 export const screens = [
-  S("dashboard", "Dashboard", "Compensation", ["view", "view", "view"]),
+  S("dashboardOverview", "Dashboard · Overview tab", "Compensation", ["view", "view", "view"]),
+  S("dashboardMain", "Dashboard · Dashboard tab", "Compensation", ["view", "view", "view"]),
   S("appraisalSheet", "Appraisal Sheet", "Compensation", ["edit", "edit", "edit"]),
   S("detailScreen", "Detailed Screen", "Compensation", ["edit", "edit", "edit"]),
   S("bulkEditScreen", "Bulk Edit", "Compensation", ["edit", "edit", "edit"]),

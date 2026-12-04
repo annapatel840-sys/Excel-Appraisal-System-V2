@@ -192,7 +192,7 @@ const version = () => Number((tbl('AccessVersion')[0] || {}).version || 0);
 
   await test('catalogue matches the spec (keys, order, hrOnly, fixed, kinds, deps, pairOf)', async () => {
     const C = await A.loadCatalog(makeApp().zcql());
-    assert.deepStrictEqual(C.screens.map((s) => s.key), ['dashboard', 'appraisalSheet', 'detailScreen', 'budgetAllocation', 'budgetDistribution', 'teamChanges', 'delegation', 'employeeMaster', 'cycleMaster', 'payroll', 'settings', 'access']);
+    assert.deepStrictEqual(C.screens.map((s) => s.key), ['dashboardOverview', 'dashboardMain', 'appraisalSheet', 'detailScreen', 'budgetAllocation', 'budgetDistribution', 'teamChanges', 'delegation', 'employeeMaster', 'cycleMaster', 'payroll', 'settings', 'access']);
     assert.deepStrictEqual(C.screens.filter((s) => s.hrOnly).map((s) => s.key), ['employeeMaster', 'cycleMaster', 'payroll', 'settings', 'access']);
     assert.deepStrictEqual(C.actions.filter((a) => a.fixed).map((a) => a.key), ['delegateApprove', 'changeBudgetConfig']);
     assert.strictEqual(C.fieldBy.hikePct.pairOf, 'hikeAmount');
@@ -276,7 +276,7 @@ const version = () => Number((tbl('AccessVersion')[0] || {}).version || 0);
       { kind: 'ovAdd', ov: { empId: 'EMP0051', type: 'field', key: 'name', value: 'edit' } }
     ];
     for (const c of cases) {
-      const r = await call('POST', '/apply', U.hr, { reason: 'test', changes: [{ kind: 'screen', role: 'techEd', key: 'dashboard', to: 'none' }, c] });
+      const r = await call('POST', '/apply', U.hr, { reason: 'test', changes: [{ kind: 'screen', role: 'techEd', key: 'dashboardOverview', to: 'none' }, c] });
       assert.strictEqual(r.ok, false, JSON.stringify(c)); assert.ok([409, 422].includes(r.status), JSON.stringify(r));
     }
     assert.deepStrictEqual([count('RoleScreen'), count('RoleAction'), count('FieldAccess'), version()], before);
@@ -304,17 +304,17 @@ const version = () => Number((tbl('AccessVersion')[0] || {}).version || 0);
 
   await test('/apply all-or-nothing: failed write rolls back earlier writes, version unchanged', async () => {
     const v0 = version(), rs = count('RoleScreen'), fa = count('FieldAccess');
-    const lvl = tbl('RoleScreen').find((x) => x.role_key === 'techEd' && x.screen_key === 'dashboard').level;
+    const lvl = tbl('RoleScreen').find((x) => x.role_key === 'techEd' && x.screen_key === 'dashboardOverview').level;
     fail.table = 'RoleAction'; fail.op = 'update'; fail.after = 0;
     const r = await call('POST', '/apply', U.hr, { reason: 'boom', changes: [
-      { kind: 'screen', role: 'techEd', key: 'dashboard', to: 'edit' },
+      { kind: 'screen', role: 'techEd', key: 'dashboardOverview', to: 'edit' },
       { kind: 'field', role: 'techEd', key: 'newRB', to: 'read' },
       { kind: 'action', role: 'techEd', key: 'bulkEdit', to: false }
     ] });
     assert.strictEqual(r.ok, false); assert.strictEqual(r.status, 500);
     assert.strictEqual(fail.table, null, 'failure was injected');
     assert.strictEqual(version(), v0); assert.strictEqual(count('RoleScreen'), rs); assert.strictEqual(count('FieldAccess'), fa);
-    assert.strictEqual(tbl('RoleScreen').find((x) => x.role_key === 'techEd' && x.screen_key === 'dashboard').level, lvl);
+    assert.strictEqual(tbl('RoleScreen').find((x) => x.role_key === 'techEd' && x.screen_key === 'dashboardOverview').level, lvl);
     assert.strictEqual(count('AccessLog', (l) => l.reason === 'boom'), 0);
   });
 
@@ -339,7 +339,7 @@ const version = () => Number((tbl('AccessVersion')[0] || {}).version || 0);
     // expired (yesterday IST) — written directly, must be ignored
     const y = new Date(Date.now() + 330 * 60000 - 86400000).toISOString().slice(0, 10);
     insert('AccessOverride', { emp_id: 'EMP0060', ov_type: 'action', target_key: 'bulkEdit', value: 'false', end_date: y, removed: false });
-    insert('AccessOverride', { emp_id: 'EMP0060', ov_type: 'screen', target_key: 'dashboard', value: 'edit', end_date: A.today(), removed: false });
+    insert('AccessOverride', { emp_id: 'EMP0060', ov_type: 'screen', target_key: 'dashboardOverview', value: 'edit', end_date: A.today(), removed: false });
     A.resetCache();
     const p2 = await call('GET', '/me', U.priya);
     assert.strictEqual(p2.actions.bulkEdit, true, 'expired override ignored');

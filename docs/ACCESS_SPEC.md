@@ -40,7 +40,8 @@ Existing tables read: `Employee_Master` (emp_id, emp_name, email_id, emp_status 
 ### Screens
 | key | label | group | hrOnly | d | where in the app |
 |---|---|---|---|---|---|
-| dashboard | Dashboard | Compensation | | view,view,view | route `/` |
+| dashboardOverview | Dashboard · Overview tab | Compensation | | view,view,view | route `/`, tab "Overview" |
+| dashboardMain | Dashboard · Dashboard tab | Compensation | | view,view,view | route `/?tab=dashboard2`, tab "Dashboard" |
 | appraisalSheet | Appraisal Sheet | Compensation | | edit,edit,edit | route `/sheet` |
 | detailScreen | Detailed Screen | Compensation | | edit,edit,edit | route `/detail-screen` |
 | budgetAllocation | Budget Master | Compensation | | edit,edit,edit | route `/budget-master` and HR Ops tab `budget-master` |
@@ -52,6 +53,8 @@ Existing tables read: `Employee_Master` (emp_id, emp_name, email_id, emp_status 
 | payroll | Payroll Data · Payroll Upload | HR Operations | yes | — | HR Ops tabs `payroll-data`, `payroll-upload` |
 | settings | Settings | HR Operations | yes | — | route `/settings` |
 | access | Access | HR Operations | yes | — | HR Ops tab `access` (new) |
+
+The Dashboard menu item (route `/`) shows when at least one of its two tabs is allowed; each tab appears only if its own screen is allowed. The old single `dashboard` key is no longer in the catalogue: settings saved under it (role levels, per-location levels, personal overrides) keep applying to both tabs until a tab gets its own setting. `a.screens.dashboard` is still returned, derived as the higher of the two tabs, for older callers.
 
 The "HR Operations" menu item shows when the user can see at least one of its tabs.
 

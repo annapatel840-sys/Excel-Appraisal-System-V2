@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { DashboardOverview } from "./DashboardOverview";
 import { DashboardPf } from "./DashboardPf";
+import { DASHBOARD_TAB_SCREENS, useAccess } from "@/lib/access-store";
 import { useSelectedLocation } from "@/lib/location-store";
 import { fetchMyNotes, saveMyNote, useIsTechEdLogin } from "@/lib/my-notes-api";
 
@@ -18,19 +19,26 @@ const TABS = [
 ];
 const NOTES_KEY = "home_notes";
 
-const tabFromUrl = () => {
+// Which tab the URL asks for, limited to the tabs this login may open (Access → Screens →
+// "Dashboard · Overview tab" / "Dashboard · Dashboard tab"). Falls back to the first allowed tab.
+const tabFromUrl = (allowed) => {
+  const first = allowed[0] || "overview";
   try {
     let t = new URLSearchParams(window.location.search).get("tab");
     if (t === "dashboard") t = "dashboard2"; // old links
-    return TABS.some(([k]) => k === t) ? t : "overview";
+    return allowed.includes(t) ? t : first;
   } catch {
-    return "overview";
+    return first;
   }
 };
 
 export function DashboardHome() {
   // Earlier cycles are not read in the background: each tab reads them only when a "Compare" is ticked.
-  const [tab, setTab] = useState(tabFromUrl);
+  const access = useAccess();
+  const allowedKeys = TABS.map(([k]) => k).filter((k) => access.canScreen(DASHBOARD_TAB_SCREENS[k]));
+  const [picked, setTab] = useState(() => tabFromUrl(allowedKeys));
+  // If the picked tab is not allowed (access changed, or a link to a tab this role cannot open), show the first allowed one.
+  const tab = allowedKeys.includes(picked) ? picked : allowedKeys[0] || null;
   const [cmp, setCmp] = useState([]); // compared cycle keys, shared by both tabs
   const [pop, setPop] = useState(null); // "notes" | null
   const readLocalNotes = () => {
@@ -136,7 +144,7 @@ export function DashboardHome() {
     <div className="dhx">
       <div className="dhx-tabrow" ref={bar}>
         <div className="dhx-tabs" role="tablist">
-          {TABS.map(([k, label]) => (
+          {TABS.filter(([k]) => allowedKeys.includes(k)).map(([k, label]) => (
             <button
               key={k}
               type="button"
@@ -179,8 +187,10 @@ export function DashboardHome() {
 
       {tab === "overview" ? (
         <DashboardOverview cmp={cmp} onCmpChange={setCmp} />
-      ) : (
+      ) : tab === "dashboard2" ? (
         <DashboardPf />
+      ) : (
+        <p className="p-6 text-sm text-muted-foreground">You do not have access to any Dashboard tab. Contact HR if you think this is wrong.</p>
       )}
     </div>
   );
