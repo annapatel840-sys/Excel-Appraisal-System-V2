@@ -2,9 +2,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { DashboardOverview } from "./DashboardOverview";
 import { DashboardPf } from "./DashboardPf";
-import { useScopedRows } from "./useScopedRows";
 import { useSelectedLocation } from "@/lib/location-store";
-import { warmPreviousCycleData } from "@/lib/overview-compare";
 import { fetchMyNotes, saveMyNote, useIsTechEdLogin } from "@/lib/my-notes-api";
 
 import "./overview.css";
@@ -31,13 +29,7 @@ const tabFromUrl = () => {
 };
 
 export function DashboardHome() {
-  const { rows } = useScopedRows();
-  // The current cycle is already in the Appraisal store, so the Dashboard tab can open at once. While
-  // the person looks at Overview we quietly read each person's previous cycles, so they are waiting
-  // by the time Dashboard needs them. This lives here (not in a tab) so switching tabs never stops it.
-  useEffect(() => {
-    if (rows.length) warmPreviousCycleData(rows, { replace: true });
-  }, [rows]);
+  // Earlier cycles are not read in the background: each tab reads them only when a "Compare" is ticked.
   const [tab, setTab] = useState(tabFromUrl);
   const [cmp, setCmp] = useState([]); // compared cycle keys, shared by both tabs
   const [pop, setPop] = useState(null); // "notes" | null

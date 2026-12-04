@@ -78,7 +78,9 @@ function DashboardPfInner() {
   const [selectedLocation] = useSelectedLocation();
   const { name: cycleName, info: cycleInfo, loaded: cycleLoaded } = useCurrentCycleInfo();
   const { cycles: compareCycles, loaded: cyclesLoaded } = useCompareCyclesLoaded();
-  const prev = usePreviousCycleData(rows, true);
+  // Earlier cycles are read only once "Compare with previous cycles" is ticked (saves the per-person calls).
+  const [compareOn, setCompareOn] = useState(false);
+  const prev = usePreviousCycleData(rows, compareOn);
   const budgetCtx = useBudget();
   const budget = useMemo(() => budgetPercents(rows, budgetCtx), [rows, budgetCtx]);
   const locKey = String(selectedLocation || "All");
@@ -98,18 +100,19 @@ function DashboardPfInner() {
     () => compareCycles.filter((c) => c.exceptional && c.key !== currentKey),
     [compareCycles, currentKey],
   );
-  // Still reading previous cycles (or the list of cycles itself)?
-  const busy = prev.loading || !cyclesLoaded;
-  // Until everything is read, the people carry the current cycle only (no made-up zeros for earlier cycles).
+  // Reading earlier cycles right now (only after the box is ticked)?
+  const busy = compareOn && (prev.loading || !cyclesLoaded);
+  // The people carry the current cycle only until the box is ticked and everything is read (no made-up zeros).
+  const withHistory = compareOn && !busy;
   const people = useMemo(
     () =>
       toPfPeople(rows, {
-        historyOf: busy ? null : prev.historyOf,
-        cycles: busy ? [] : cycles,
-        excCycles: busy ? [] : excCycles,
+        historyOf: withHistory ? prev.historyOf : null,
+        cycles: withHistory ? cycles : [],
+        excCycles: withHistory ? excCycles : [],
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, cycles, excCycles, busy],
+    [rows, cycles, excCycles, withHistory],
   );
   const cycleNames = useMemo(() => cycles.map((c) => c.name), [cycles]);
   const cycleDates = useMemo(() => cycles.map((c) => c.when || ""), [cycles]);
@@ -125,13 +128,7 @@ function DashboardPfInner() {
   // Open only once this location's fresh roster and its cycle name have both arrived: the saved copy shown
   // while loading has fewer people, and the cycle name is empty until read (the screen would show a made-up year).
   // After that, background refreshes redraw in place and never bring the loading message back.
-  const [gaveUp, setGaveUp] = useState(false); // never wait forever on a slow history read
-  useEffect(() => {
-    setGaveUp(false);
-    const t = setTimeout(() => setGaveUp(true), 30000);
-    return () => clearTimeout(t);
-  }, [locKey]);
-  const fresh = !rowsLoading && !showingSaved && cycleLoaded && (!busy || gaveUp);
+  const fresh = !rowsLoading && !showingSaved && cycleLoaded;
   const freshRef = useRef(false);
   freshRef.current = fresh;
   const [readyKey, setReadyKey] = useState("");
@@ -150,6 +147,7 @@ function DashboardPfInner() {
     const el = host.current;
     if (!el || waitingForRows) return undefined;
     el.innerHTML = SHELL;
+    setCompareOn(false); // a freshly built screen starts with Compare unticked
     const now = latest.current;
     shown.current = { people: now.people, busy: now.busy };
     api.current = mountPf(el, {
@@ -157,6 +155,7 @@ function DashboardPfInner() {
       people: now.people,
       cycleNames: now.cycleNames.length ? now.cycleNames : undefined,
       loading: now.busy,
+      onCompare: (on) => setCompareOn(on), // the screen tells us when Compare is ticked / cleared
       location: now.location, // settings are saved per location
       budget: now.budget,
       cycle: { name: now.cycleName, status: now.cycleInfo?.status, close: now.cycleInfo?.end },
@@ -207,7 +206,6 @@ function DashboardPfInner() {
     return (
       <div className="pfx" style={{ padding: 24 }}>
         Loading the cycle data…
-        {prev.loading && prev.progress.total ? ` (earlier cycles ${prev.progress.done} of ${prev.progress.total})` : ""}
       </div>
     );
   }
