@@ -3400,6 +3400,17 @@ function rosterImportColumnForHeader(header) {
 function rosterIsoDate(value) {
   let date = parseDateValue(value);
 
+  // m/d/yyyy (e.g. "5/17/2021"): dd/mm parsing fails when the second part is above 12.
+  if (!date) {
+    const us = String(value ?? "")
+      .trim()
+      .match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+    if (us) {
+      const built = new Date(Number(us[3]), Number(us[1]) - 1, Number(us[2]));
+      if (built.getMonth() === Number(us[1]) - 1 && built.getDate() === Number(us[2])) date = built;
+    }
+  }
+
   // The exported file shows dates as "12 Mar 2021" / "12-Mar-2021".
   if (!date) {
     const match = String(value ?? "")
