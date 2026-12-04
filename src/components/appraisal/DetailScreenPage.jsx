@@ -532,7 +532,7 @@ const detailHistoryPromises = new Map();
 // and queue normally.
 export function prefetchDetailHistory(
   empId,
-  { background = false, cycleName = "" } = {},
+  { background = false, cycleName = "", fast = false } = {},
 ) {
   const employeeKey = String(empId || "").trim();
   if (!employeeKey) return Promise.resolve([]);
@@ -545,7 +545,7 @@ export function prefetchDetailHistory(
     if (cycleName) params.set("cycle_name", cycleName);
     const response = await catalystFetch(
       `${APPRAISAL_HISTORY_API_URL}?${params.toString()}`,
-      background ? {} : { priority: "high" },
+      background && !fast ? {} : { priority: "high" },
     );
     if (!response.ok) {
       throw new Error(`History request failed (${response.status}).`);

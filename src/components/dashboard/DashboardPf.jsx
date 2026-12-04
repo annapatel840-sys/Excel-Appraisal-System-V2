@@ -125,7 +125,13 @@ function DashboardPfInner() {
   // Open only once this location's fresh roster and its cycle name have both arrived: the saved copy shown
   // while loading has fewer people, and the cycle name is empty until read (the screen would show a made-up year).
   // After that, background refreshes redraw in place and never bring the loading message back.
-  const fresh = !rowsLoading && !showingSaved && cycleLoaded;
+  const [gaveUp, setGaveUp] = useState(false); // never wait forever on a slow history read
+  useEffect(() => {
+    setGaveUp(false);
+    const t = setTimeout(() => setGaveUp(true), 30000);
+    return () => clearTimeout(t);
+  }, [locKey]);
+  const fresh = !rowsLoading && !showingSaved && cycleLoaded && (!busy || gaveUp);
   const freshRef = useRef(false);
   freshRef.current = fresh;
   const [readyKey, setReadyKey] = useState("");
@@ -201,6 +207,7 @@ function DashboardPfInner() {
     return (
       <div className="pfx" style={{ padding: 24 }}>
         Loading the cycle data…
+        {prev.loading && prev.progress.total ? ` (earlier cycles ${prev.progress.done} of ${prev.progress.total})` : ""}
       </div>
     );
   }

@@ -31,13 +31,13 @@ const tabFromUrl = () => {
 };
 
 export function DashboardHome() {
-  const { rows, loading: rowsLoading } = useScopedRows();
+  const { rows } = useScopedRows();
   // The current cycle is already in the Appraisal store, so the Dashboard tab can open at once. While
   // the person looks at Overview we quietly read each person's previous cycles, so they are waiting
   // by the time Dashboard needs them. This lives here (not in a tab) so switching tabs never stops it.
   useEffect(() => {
-    if (!rowsLoading && rows.length) warmPreviousCycleData(rows, { replace: true });
-  }, [rows, rowsLoading]);
+    if (rows.length) warmPreviousCycleData(rows, { replace: true });
+  }, [rows]);
   const [tab, setTab] = useState(tabFromUrl);
   const [cmp, setCmp] = useState([]); // compared cycle keys, shared by both tabs
   const [pop, setPop] = useState(null); // "notes" | null

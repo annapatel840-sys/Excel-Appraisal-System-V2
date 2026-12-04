@@ -131,7 +131,7 @@ function pump() {
   while (ACTIVE < POOL && QUEUE.length) {
     const id = QUEUE.shift();
     ACTIVE += 1;
-    prefetchDetailHistory(id, { background: true })
+    prefetchDetailHistory(id, { background: true, fast: true })
       .then(
         (records) => HISTORY.set(id, records),
         () => HISTORY.set(id, null),
