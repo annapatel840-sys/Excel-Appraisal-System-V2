@@ -1136,9 +1136,11 @@ export function createBulkOps(root, cfg) {
         (r.method === "same" || txt ? " selected" : "") +
         ">Same Value for All</option>" +
         (F.kind === "amt" || F.kind === "pct"
-          ? '<option value="adj"' +
-            (adj ? " selected" : "") +
-            '>Add or Reduce</option><option value="dist"' +
+          ? '<option value="add"' +
+            (adj && r.adjDir !== "sub" ? " selected" : "") +
+            '>Add</option><option value="sub"' +
+            (adj && r.adjDir === "sub" ? " selected" : "") +
+            '>Reduce</option><option value="dist"' +
             (dist ? " selected" : "") +
             ">Distribute a Total</option>"
           : "") +
@@ -1172,12 +1174,6 @@ export function createBulkOps(root, cfg) {
           (r.textMode === "append" ? " selected" : "") +
           ">Add to End</option></select></div>";
       } else if (adj) {
-        h +=
-          '<div class="f"><label>Change</label><select data-k="adjDir"><option value="add"' +
-          (r.adjDir === "add" ? " selected" : "") +
-          '>Add</option><option value="sub"' +
-          (r.adjDir === "sub" ? " selected" : "") +
-          ">Reduce</option></select></div>";
         h +=
           '<div class="f"><label>' +
           (r.field === "hikePct" ? "By %" : "By Amount") +
@@ -3824,7 +3820,10 @@ export function createBulkOps(root, cfg) {
       renderRules();
       focusValue(keep2);
     } else if (k === "method") {
-      r.method = el.value;
+      if (el.value === "add" || el.value === "sub") {
+        r.method = "adj";
+        r.adjDir = el.value;
+      } else r.method = el.value;
       if (r.method === "dist" || r.method === "adj") r.unit = "amt";
       renderRules();
     } else if (k === "distSrc") {
