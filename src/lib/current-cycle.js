@@ -110,7 +110,7 @@ export function useCurrentCycleName() {
     if (typeof window === "undefined") return undefined;
     const refresh = () => {
       fetchedAt.delete(key);
-      cycleNames.set(key, "");
+      cycleNames.delete(key);
       cycleInfos.delete(key);
       listeners.forEach((listener) => listener());
       load(selectedLocation, selectedCycleType);
@@ -132,5 +132,11 @@ export function useCurrentCycleInfo() {
     () => cycleInfos.get(key) || null,
     () => null,
   );
-  return { name, info };
+  // loaded: the first answer for this location has arrived (so "no cycle" can be told from "not read yet").
+  const loaded = useSyncExternalStore(
+    subscribe,
+    () => cycleNames.has(key),
+    () => false,
+  );
+  return { name, info, loaded };
 }

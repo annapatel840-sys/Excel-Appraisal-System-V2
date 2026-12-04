@@ -1,7 +1,7 @@
-import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useViewAs } from "@/lib/view-as-store";
-import { isAllLocations, useSelectedLocation } from "@/lib/location-store";
+import { useSelectedLocation } from "@/lib/location-store";
 import { useCurrentCycleInfo } from "@/lib/current-cycle";
 import { useBudget } from "@/lib/budget-store";
 import { allocationFor, cycleKeyOf, num, storedPercentage } from "@/lib/dashboard-overview";
@@ -74,9 +74,9 @@ function DashboardPfInner() {
   const host = useRef(null);
   const api = useRef(null);
   const { effectiveId } = useViewAs();
-  const { rows, loading: rowsLoading } = useScopedRows();
+  const { rows, loading: rowsLoading, showingSaved } = useScopedRows();
   const [selectedLocation] = useSelectedLocation();
-  const { name: cycleName, info: cycleInfo } = useCurrentCycleInfo();
+  const { name: cycleName, info: cycleInfo, loaded: cycleLoaded } = useCurrentCycleInfo();
   const { cycles: compareCycles, loaded: cyclesLoaded } = useCompareCyclesLoaded();
   const prev = usePreviousCycleData(rows, true);
   const budgetCtx = useBudget();
@@ -116,12 +116,26 @@ function DashboardPfInner() {
 
   // Latest values for the effects below (which only re-run when the people on screen change).
   const latest = useRef({});
-  latest.current = { people, cycleNames, cycleDates, busy, role, budget, cycleName, cycleInfo };
+  latest.current = { people, cycleNames, cycleDates, busy, role, budget, cycleName, cycleInfo, location: locKey };
   const shown = useRef({ people: null, busy: null });
   // The screen opens as soon as the current cycle's people are there. Previous cycles are read in the
   // background and handed to the open screen by the effect below (the "Compare with previous cycles"
   // box stays disabled until they arrive), so this never waits on those reads.
-  const waitingForRows = rowsLoading && !rows.length;
+  // Open only once this location's fresh roster and its cycle name have both arrived: the saved copy shown
+  // while loading has fewer people, and the cycle name is empty until read (the screen would show a made-up year).
+  // After that, background refreshes redraw in place and never bring the loading message back.
+  const locKey = String(selectedLocation || "All");
+  const fresh = !rowsLoading && !showingSaved && cycleLoaded;
+  const freshRef = useRef(false);
+  freshRef.current = fresh;
+  const [readyKey, setReadyKey] = useState("");
+  useEffect(() => {
+    if (!fresh) return undefined;
+    // one tick later, so a load that starts in the same commit (location just changed) is seen first
+    const t = setTimeout(() => { if (freshRef.current) setReadyKey(locKey); }, 0);
+    return () => clearTimeout(t);
+  }, [fresh, locKey]);
+  const waitingForRows = readyKey !== locKey;
 
   // A layout effect, so the screen is drawn before the first paint (no empty frame).
   // The shell is put in here, not through dangerouslySetInnerHTML: React 19 rewrites that HTML on every
@@ -137,6 +151,7 @@ function DashboardPfInner() {
       people: now.people,
       cycleNames: now.cycleNames.length ? now.cycleNames : undefined,
       loading: now.busy,
+      location: now.location, // settings are saved per location
       budget: now.budget,
       cycle: { name: now.cycleName, status: now.cycleInfo?.status, close: now.cycleInfo?.end },
       cycleDates: now.cycleDates,
@@ -189,16 +204,7 @@ function DashboardPfInner() {
       </div>
     );
   }
-  // No one in this location (or login): say so, never show sample data.
-  if (!rows.length) {
-    const where = selectedLocation && !isAllLocations(selectedLocation) ? ` for ${selectedLocation}` : "";
-    return (
-      <div className="pfx" style={{ padding: 24 }}>
-        <div style={{ fontWeight: 800, fontSize: 16, color: "#102a43", marginBottom: 4 }}>No data{where}</div>
-        <div className="mut">There are no Active, Eligible employees{where} in the current cycle, so there is nothing to review here.</div>
-      </div>
-    );
-  }
+  // No one in this location: the screen still opens, with every count at 0 (like the Overview).
   // Previous cycles are read quietly in the background: nothing about it is shown on screen.
   return <div className="pfx" ref={host} />;
 }
