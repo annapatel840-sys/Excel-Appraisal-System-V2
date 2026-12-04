@@ -1145,7 +1145,7 @@ export function createBulkOps(root, cfg) {
             ">Distribute a Total</option>"
           : "") +
         "</select></div>";
-      if (isHike(r.field) && !dist && !adj)
+      if (isHike(r.field) && !dist)
         h +=
           '<div class="f"><label>Value Is</label><select data-k="hikeUnit"><option value="pct"' +
           (r.field === "hikePct" ? " selected" : "") +
@@ -1159,7 +1159,7 @@ export function createBulkOps(root, cfg) {
           '>Amount</option><option value="pct"' +
           (r.unit === "pct" ? " selected" : "") +
           ">% of Base Pay</option></select></div>";
-      else if (!txt && !dist && !adj)
+      else if (!txt && !dist)
         h +=
           '<div class="f"><label>Value Is</label><span class="unit">Amount</span></div>';
       if (r.field === "remarks") {
@@ -3816,6 +3816,9 @@ export function createBulkOps(root, cfg) {
         n2 = newRule(el.value === "pct" ? "hikePct" : "hikeAmt", false);
       n2.uid = keep2;
       n2.value = r.value;
+      n2.method = r.method;
+      n2.adjDir = r.adjDir;
+      n2.adjAmt = r.adjAmt;
       S.rules[S.rules.indexOf(r)] = n2;
       renderRules();
       focusValue(keep2);
