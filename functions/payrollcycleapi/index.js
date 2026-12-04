@@ -2959,6 +2959,23 @@ function sheetNumber(row, column) {
   return Number.isFinite(value) ? value : null;
 }
 
+// Catalyst BIGINT columns must receive whole-number values. Excel often
+// serializes whole-rupee amounts as decimal strings (for example "12331203.00").
+// Accept those, but reject genuine fractional rupees and unsafe integers.
+function bigintMoneyValue(raw, fieldName) {
+  if (raw === undefined || raw === null || String(raw).trim() === "")
+    return null;
+  const cleaned = String(raw).replace(/[₹,\\s]/g, "").trim();
+  const value = Number(cleaned);
+  if (!Number.isFinite(value) || !Number.isSafeInteger(value)) {
+    throw new ApiError(
+      `${fieldName} must be a whole-rupee amount within the supported integer range.`,
+      400,
+    );
+  }
+  return value;
+}
+
 // Appraisal_Sheet columns -> Payroll_Data columns for one employee.
 function payrollValuesFromSheet(row) {
   const base = sheetNumber(row, "current_annual_base_pay");
@@ -5274,7 +5291,7 @@ async function generateAppraisalSheet(
       // This source-owned field must override stale / zero values on an existing
       // sheet row as well as seed a new row. Use the live column casing.
       payload[currentBasePayColumn || "current_annual_base_pay"] =
-        previousNewBasePay;
+        bigintMoneyValue(previousNewBasePay, "current_annual_base_pay");
     }
     // Prior-cycle carry-forward is intentionally limited to
     // current_annual_base_pay; previous-cycle total rewards are not copied.
