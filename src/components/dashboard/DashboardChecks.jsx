@@ -561,7 +561,7 @@ export function DashboardChecks({ exportRef }) {
   // Base columns of the table (ticked when shown); the first one (employee) always stays.
   const baseCols = HK
     ? cols.filter((c) => c.k !== "name").map((c) => ({ k: c.k, l: c.l }))
-    : [{ k: "cm", l: "Comp Manager" }, { k: "mr", l: "Rating" }, { k: "yoe", l: "Experience (yrs)" }, { k: "fl", l: BN ? "Flags" : "What to check" }, ...(!BN || showRT ? [{ k: "rt", l: "Rating and tenure" }] : [])];
+    : [{ k: "cm", l: "Comp Manager" }, { k: "mr", l: "Manager Rating" }, { k: "yoe", l: "Experience (yrs)" }, { k: "fl", l: BN ? "Flags" : "What to check" }, ...(!BN || showRT ? [{ k: "rt", l: "Rating and tenure" }] : [])];
   const dupRe = /employee|emp\s*id|^id$|designation|^name$|comp(ensation)?\s*manager|manager rating|^rating|experience|^flags?$|what to check|rating and tenure/i;
   const baseNames = baseCols.map((c) => c.l.toLowerCase());
   const moreCols = SHEET_COLS.filter((c) => !dupRe.test(c.l) && !baseNames.includes(c.l.toLowerCase()) && !(HK && /^hike/i.test(c.l) && c.l !== "Hike %")).filter((c) => !(HK && c.l.toLowerCase() === "hike %"));
@@ -597,7 +597,7 @@ export function DashboardChecks({ exportRef }) {
             { header: "Name", value: (x) => common(x).name },
             { header: "Designation", value: (x) => common(x).desg },
             { header: "Comp Manager", value: (x) => common(x).cm },
-            { header: "Rating", value: (x) => common(x).mr || "" },
+            { header: "Manager Rating", value: (x) => common(x).mr || "" },
             { header: "Experience (yrs)", value: (x) => Number(common(x).tot.toFixed(1)), numFmt: "0.0" },
             { header: BN ? "Flags" : "What to check", value: (x) => (BN ? (x.tk || []).map((k) => flagName(cfg, "bonus", k, BONUS_FLAGS[k] || "Custom rules")).join(", ") : x.why) },
             ...(BN ? [{ header: "Why", value: (x) => x.why }] : []),
@@ -736,7 +736,7 @@ export function DashboardChecks({ exportRef }) {
                     );
                   }) : (
                     <>
-                      <th className="ck-st">Employee</th>{shown("cm") ? <th>Comp Manager</th> : null}{shown("mr") ? <th className="n">Rating</th> : null}{shown("yoe") ? <th className="n">Experience (yrs)</th> : null}{shown("fl") ? <th>{BN ? "Flags" : "What to check"}</th> : null}{(!BN || showRT) && shown("rt") ? <th>Rating and tenure</th> : null}
+                      <th className="ck-st">Employee</th>{shown("cm") ? <th>Comp Manager</th> : null}{shown("mr") ? <th className="n">Manager Rating</th> : null}{shown("yoe") ? <th className="n">Experience (yrs)</th> : null}{shown("fl") ? <th>{BN ? "Flags" : "What to check"}</th> : null}{(!BN || showRT) && shown("rt") ? <th>Rating and tenure</th> : null}
                     </>
                   )}
                   {xcols.map(xHead)}

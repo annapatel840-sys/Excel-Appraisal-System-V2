@@ -13,7 +13,7 @@ export const MING = 5; // groups smaller than this are not compared
 
 // "Against" parameters offered on the charts and used to pick peers.
 export const CKDIMS = [
-  ["mr", "Rating"],
+  ["mr", "Manager Rating"],
   ["exp", "Overall experience"],
   ["desg", "Designation"],
   ["cm", "Comp Manager"],
@@ -40,7 +40,7 @@ export const CKROLES = [["hr", "HR"], ["teched", "Tech ED"], ["compmanager", "Co
 
 // Fields a custom hike rule can look at.
 export const CKRF = [
-  ["mr", "Rating"],
+  ["mr", "Manager Rating"],
   ["tot", "Overall experience (yrs)"],
   ["wex", "Wissen experience (yrs)"],
   ["rr", "RR %"],
@@ -54,7 +54,7 @@ export const CKCF = [
   ["pb", "PB %", (p) => p.pb],
   ["rb", "RB %", (p) => p.rb],
   ["rw", "Total reward % (hike + PB + RB)", (p) => p.hk + p.pb + p.rb],
-  ["mr", "Rating", (p) => p.mr],
+  ["mr", "Manager Rating", (p) => p.mr],
   ["tot", "Experience (yrs)", (p) => p.tot],
   ["rr", "RR %", (p) => p.rr],
   ["gm", "Gross margin %", (p) => p.gm],
@@ -98,11 +98,13 @@ export const CKJOIN = [["and", "AND"], ["or", "OR"], ["andnot", "AND NOT"], ["or
 const ckCmp = (a, o, v) => (o === ">=" ? a >= v : o === ">" ? a > v : o === "<=" ? a <= v : o === "<" ? a < v : a === v);
 // True when a person meets a rule's "When ..." part: the first condition, then each extra one (r.cj).
 // A value that is missing counts as not met. With no extra conditions this is the old single check.
+// A person with no rating has no value for Manager Rating, so they never meet a rating condition.
+const ckVal = (cfg, p, f) => (f === "mr" && !p.mr ? undefined : fieldVal(cfg, p, f));
 export const ckWhen = (cfg, p, r) => {
-  const a = fieldVal(cfg, p, r.f);
+  const a = ckVal(cfg, p, r.f);
   let res = a !== undefined && a !== null && ckCmp(a, r.o, +r.v);
   (r.cj || []).forEach((q) => {
-    const b = fieldVal(cfg, p, q.f);
+    const b = ckVal(cfg, p, q.f);
     const c = b !== undefined && b !== null && ckCmp(b, q.o, +q.v);
     res = q.j === "or" ? res || c : q.j === "andnot" ? res && !c : q.j === "ornot" ? res || !c : res && c;
   });
