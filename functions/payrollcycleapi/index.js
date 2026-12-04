@@ -2959,21 +2959,29 @@ function sheetNumber(row, column) {
   return Number.isFinite(value) ? value : null;
 }
 
-// Catalyst BIGINT columns must receive whole-number values. Excel often
-// serializes whole-rupee amounts as decimal strings (for example "12331203.00").
-// Accept those, but reject genuine fractional rupees and unsafe integers.
+// Catalyst BIGINT money columns store whole rupees. Excel may provide
+// values as decimal strings (for example "12,331,203.00"), and arithmetic
+// can introduce tiny floating-point fractions. Normalize to the nearest rupee
+// before sending the value to Catalyst.
 function bigintMoneyValue(raw, fieldName) {
   if (raw === undefined || raw === null || String(raw).trim() === "")
     return null;
-  const cleaned = String(raw).replace(/[₹,\\s]/g, "").trim();
+  const cleaned = String(raw).replace(/[₹,\s]/g, "").trim();
   const value = Number(cleaned);
-  if (!Number.isFinite(value) || !Number.isSafeInteger(value)) {
+  if (!Number.isFinite(value)) {
     throw new ApiError(
-      `${fieldName} must be a whole-rupee amount within the supported integer range.`,
+      `${fieldName} must be a valid numeric amount.`,
       400,
     );
   }
-  return value;
+  const wholeRupees = Math.round(value);
+  if (!Number.isSafeInteger(wholeRupees)) {
+    throw new ApiError(
+      `${fieldName} exceeds the supported integer range.`,
+      400,
+    );
+  }
+  return wholeRupees;
 }
 
 // Appraisal_Sheet columns -> Payroll_Data columns for one employee.
