@@ -374,11 +374,9 @@ export function DesignationMasterPage({ readOnly = false }) {
     return n;
   }, [draft, saved, savedDes, savedGrp, grpById]);
 
-  /* hard errors that block Save */
-  const rowErr = (d) =>
-    d.status === "Active" && isUnmapped(d, draft.options)
-      ? "Not mapped. Map the next designation first, then make it Active"
-      : "";
+  /* hard errors that block Save. A designation with no next designation mapped yet does NOT block
+     Save: HR can map a few and leave the rest for later (they stay under "Not Mapped"). */
+  const rowErr = () => "";
   const grpErr = (g) =>
     !g.name.trim()
       ? "Group name is required"
@@ -387,7 +385,6 @@ export function DesignationMasterPage({ readOnly = false }) {
         : "";
   const badCount = useMemo(
     () =>
-      draft.designations.filter(rowErr).length +
       draft.groups.filter(grpErr).length,
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [draft],
