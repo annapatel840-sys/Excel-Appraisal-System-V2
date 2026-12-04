@@ -3,6 +3,7 @@ import { Fragment, useMemo, useState } from "react";
 import {
   CKCF,
   CKGN,
+  CKJOIN,
   CKMSA,
   CKMSR,
   CKOP,
@@ -189,7 +190,7 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
     const change = (i, k, v) => {
       const r = list[i];
       const c = { ...r, ms: msOf(r) };
-      c[k] = k === "n" || k === "ms" || k === "f" || k === "o" || k === "h" || k === "hk" || k === "d" || k === "by" || k === "m" ? v : Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0;
+      c[k] = k === "n" || k === "ms" || k === "f" || k === "o" || k === "h" || k === "hk" || k === "d" || k === "by" || k === "m" || k === "cj" ? v : Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0;
       if (k === "by") c.rg = {};
       const er = ckRuleDup(list, c, i);
       if (er) { setRmsg(er); return; }
@@ -245,8 +246,24 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
             <div style={{ marginBottom: 6 }}><TextIn value={r.n || ""} placeholder="Rule name (e.g. Top rating, low hike)" w="100%" bold onCommit={(v) => change(i, "n", v)} /></div>
             <div className="ck-line2">
               When <Sel value={r.f} options={rfOf(cfg)} onChange={(v) => change(i, "f", v)} />
-              <Sel value={r.o} options={[[">=", "is at least"], ["<=", "is at most"]]} onChange={(v) => change(i, "o", v)} />
+              <Sel value={r.o} options={CKOP} onChange={(v) => change(i, "o", v)} />
               <NumIn value={r.v} w={56} onCommit={(v) => change(i, "v", v)} />
+            </div>
+            {(r.cj || []).map((q, qi) => {
+              const ed = (k, v) => change(i, "cj", (r.cj || []).map((x, xi) => (xi === qi ? { ...x, [k]: k === "v" ? (Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0) : v } : x)));
+              return (
+                <div className="ck-line2 ck-extra" style={{ marginTop: 6 }} key={qi}>
+                  <Sel value={q.j || "and"} options={CKJOIN} onChange={(v) => ed("j", v)} />
+                  <Sel value={q.f} options={rfOf(cfg)} onChange={(v) => ed("f", v)} />
+                  <Sel value={q.o} options={CKOP} onChange={(v) => ed("o", v)} />
+                  <NumIn value={q.v} w={56} onCommit={(v) => ed("v", v)} />
+                  <button className="btn" type="button" style={{ padding: "2px 8px" }} onClick={() => change(i, "cj", (r.cj || []).filter((_, xi) => xi !== qi))}>✕</button>
+                </div>
+              );
+            })}
+            <div style={{ marginTop: 6 }}>
+              <button className="btn" type="button" style={{ padding: "2px 10px" }} onClick={() => change(i, "cj", [...(r.cj || []), { j: "and", f: "mr", o: ">=", v: 3 }])}>+ Add condition</button>
+              {(r.cj || []).length ? <span className="mut" style={{ marginLeft: 8 }}>Read left to right: ((first AND/OR next) AND/OR next) …</span> : null}
             </div>
             <div className="ck-line2" style={{ marginTop: 6 }}>
               flag {metric(r, i)} <Sel value={r.h} options={[["<", "below"], [">", "above"]]} onChange={(v) => change(i, "h", v)} />

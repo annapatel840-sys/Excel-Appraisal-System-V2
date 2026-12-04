@@ -92,10 +92,26 @@ export const fieldVal = (cfg, p, f) => {
   const g = numGet(cfg, f);
   return g ? g(p) : p[f];
 };
+// Joiners for extra conditions on a single-number rule. Read left to right, no precedence:
+// ((A and B) or C) and not D.
+export const CKJOIN = [["and", "AND"], ["or", "OR"], ["andnot", "AND NOT"], ["ornot", "OR NOT"]];
+const ckCmp = (a, o, v) => (o === ">=" ? a >= v : o === ">" ? a > v : o === "<=" ? a <= v : o === "<" ? a < v : a === v);
+// True when a person meets a rule's "When ..." part: the first condition, then each extra one (r.cj).
+// A value that is missing counts as not met. With no extra conditions this is the old single check.
+export const ckWhen = (cfg, p, r) => {
+  const a = fieldVal(cfg, p, r.f);
+  let res = a !== undefined && a !== null && ckCmp(a, r.o, +r.v);
+  (r.cj || []).forEach((q) => {
+    const b = fieldVal(cfg, p, q.f);
+    const c = b !== undefined && b !== null && ckCmp(b, q.o, +q.v);
+    res = q.j === "or" ? res || c : q.j === "andnot" ? res && !c : q.j === "ornot" ? res || !c : res && c;
+  });
+  return res;
+};
 export const ckPu = (cfg, k) => (cfg.pu && cfg.pu[k]) || (k === "exp" || k === "wex" ? "years" : k === "cr" ? "score" : k === "rr" || k === "gm" ? "percentage" : "count");
 export const paramUsed = (cfg, k) => {
   let u = false;
-  const chk = (r) => { if (r && (r.by === k || r.f === k)) u = true; };
+  const chk = (r) => { if (r && (r.by === k || r.f === k || (r.cj || []).some((q) => q.f === k))) u = true; };
   cfg.hk.rules.forEach(chk);
   Object.keys(cfg.cr || {}).forEach((c) => cfg.cr[c].forEach(chk));
   chk(cfg.rw);
@@ -545,9 +561,7 @@ export const ckHike = (cfg, S, roleId, defaults, guide) => {
         }
         return;
       }
-      const a = fieldVal(cfg, p, r.f);
-      if (a === undefined) return;
-      const c = r.o === ">=" ? a >= r.v : a <= r.v;
+      const c = ckWhen(cfg, p, r);
       const d = r.hk === "guide" ? gs.some((g) => g.gap !== null && (r.h === "<" ? g.gap < 0 : g.gap > 0)) : r.h === "<" ? p.hk < r.hv : p.hk > r.hv;
       if (c && d) {
         tg.push(nm);
@@ -687,8 +701,7 @@ export const ckAll = (cfg, S, ctx) => {
             why = `${nm}: ${CKMSR[ms]} ${f1(ckMv(ms, p))}% is ${sideWord(o)} the range ${ckRsFmt(q.r)} (${q.lab})`;
           }
         } else {
-          const a = fieldVal(cfg, p, r.f);
-          if (a !== undefined && (r.o === ">=" ? a >= r.v : a <= r.v)) {
+          if (ckWhen(cfg, p, r)) {
             const mv = ckMv(ms, p);
             if (r.h === "<" ? mv < r.hv : mv > r.hv) why = `${nm}: ${CKMSR[ms]} ${f1(mv)}% is ${r.h === "<" ? "below" : "above"} ${r.hv}%`;
           }
@@ -795,7 +808,7 @@ export const ckRuleDup = (rules, c, ix) => {
   for (let j = 0; j < rules.length; j += 1) {
     if (j === ix) continue;
     const o = rules[j];
-    if (c.t !== "r" && o.t !== "r" && o.f === c.f && o.o === c.o && +o.v === +c.v && o.h === c.h && +o.hv === +c.hv && (o.hk || "num") === (c.hk || "num")) {
+    if (c.t !== "r" && o.t !== "r" && o.f === c.f && o.o === c.o && +o.v === +c.v && o.h === c.h && +o.hv === +c.hv && (o.hk || "num") === (c.hk || "num") && JSON.stringify(o.cj || []) === JSON.stringify(c.cj || [])) {
       return `This rule already exists (rule ${j + 1}). The same combination cannot be set again.`;
     }
     if (c.ms && o.ms === c.ms) return `A metric can have only one rule (${CKMSR[c.ms] || c.ms} already has rule ${j + 1}).`;
