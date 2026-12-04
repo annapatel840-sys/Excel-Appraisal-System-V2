@@ -2997,6 +2997,9 @@ export function AppraisalGrid({
   // ============================================================
 
   const [historyRow, setHistoryRow] = useState(null);
+  // True when the selected person came from the Detailed Screen (shared selection), so the sheet
+  // must open on the page that person is on (see "OPEN ON THE SELECTED EMPLOYEE'S PAGE" below).
+  const selectedFromSharedRef = useRef(false);
 
   // Select the first employee by default so the panel is never empty.
   // If the person was already open in the Detailed Screen, start on them.
@@ -3012,6 +3015,7 @@ export function AppraisalGrid({
           )
         : null;
 
+      selectedFromSharedRef.current = Boolean(match);
       setHistoryRow(match || rows[0]);
     }
   }, [rows, historyRow]);
@@ -3476,6 +3480,42 @@ export function AppraisalGrid({
     onFocusEmployeeHandled?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [focusEmployeeId, focusEmployeeIds, rows, sortedRows, groupedRows]);
+
+  // ============================================================
+  // OPEN ON THE SELECTED EMPLOYEE'S PAGE
+  // Coming back from the Detailed Screen (e.g. after "Save & Next" moved to someone on the next
+  // page), open the page that employee is on and scroll to them instead of showing page 1.
+  // Declared after the pagination effects so its page wins over their reset to page 1.
+  // ============================================================
+
+  const selectionPageRestoredRef = useRef(false);
+
+  useEffect(() => {
+    if (selectionPageRestoredRef.current || !historyRow || !sortedRows.length) {
+      return;
+    }
+
+    if (!selectedFromSharedRef.current) {
+      return; // default first-row selection: stay on page 1
+    }
+
+    selectionPageRestoredRef.current = true;
+
+    const hasFocusTarget =
+      Boolean(String(focusEmployeeId || "").trim()) ||
+      (Array.isArray(focusEmployeeIds) && focusEmployeeIds.length > 0);
+
+    if (hasFocusTarget) {
+      return; // "Last Edited" jump decides the page
+    }
+
+    const index = sortedRows.findIndex((row) => row.id === historyRow.id);
+
+    if (index >= 0) {
+      setCurrentPage(Math.floor(index / PAGE_SIZE) + 1);
+      setScrollTargetId(historyRow.id);
+    }
+  }, [historyRow, sortedRows, focusEmployeeId, focusEmployeeIds]);
 
   useEffect(
     () => () => {
