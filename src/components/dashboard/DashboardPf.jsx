@@ -81,6 +81,7 @@ function DashboardPfInner() {
   const prev = usePreviousCycleData(rows, true);
   const budgetCtx = useBudget();
   const budget = useMemo(() => budgetPercents(rows, budgetCtx), [rows, budgetCtx]);
+  const locKey = String(selectedLocation || "All");
   const currentKey = cycleKeyOf(cycleName);
   // The last 3 finished cycles of any type (Annual, Exceptional, Mid-year ...), newest first.
   // The menu above the table lists these by name; each person's history is read per cycle.
@@ -124,7 +125,6 @@ function DashboardPfInner() {
   // Open only once this location's fresh roster and its cycle name have both arrived: the saved copy shown
   // while loading has fewer people, and the cycle name is empty until read (the screen would show a made-up year).
   // After that, background refreshes redraw in place and never bring the loading message back.
-  const locKey = String(selectedLocation || "All");
   const fresh = !rowsLoading && !showingSaved && cycleLoaded;
   const freshRef = useRef(false);
   freshRef.current = fresh;
