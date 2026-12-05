@@ -2503,6 +2503,45 @@ export default function DelegationScreen({
               ))}
             </div>
             <span style={{ flex: 1 }} />
+            <div className="dg-menu" ref={menuRef}>
+              <button
+                type="button"
+                className="dg-menubtn"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                ☰ Menu
+              </button>
+              {menuOpen && (
+                <div className="dg-menulist" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      exportCsv();
+                    }}
+                  >
+                    Export
+                  </button>
+                  {isHR && canAudit && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setModal({ type: "audit" });
+                      }}
+                    >
+                      Audit trail
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
+          <div className="dg-tb dg-tb2">
             <label className="dg-dflt">
               <span>Default Comp. Manager</span>
               <select
@@ -2576,43 +2615,6 @@ export default function DelegationScreen({
                 {sheetBusy ? "Generating…" : "Generate Appraisal Sheet"}
               </button>
             )}
-            <div className="dg-menu" ref={menuRef}>
-              <button
-                type="button"
-                className="dg-menubtn"
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((v) => !v)}
-              >
-                ☰ Menu
-              </button>
-              {menuOpen && (
-                <div className="dg-menulist" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      exportCsv();
-                    }}
-                  >
-                    Export
-                  </button>
-                  {isHR && canAudit && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setModal({ type: "audit" });
-                      }}
-                    >
-                      Audit trail
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
           </div>
 
           {withoutComp > 0 && (isHR || isTechEdUser) && !rosterLoading && (
