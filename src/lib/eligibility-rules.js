@@ -52,15 +52,20 @@ export function effectiveRow(e, { listGenerated = false, delegationGenerated = f
   let changed = false;
   const inactive = isInactiveStatus(e);
 
-  // Rule 11: became Inactive after generation -> stays Eligible but needs HR action
-  // (shown under Action Needed). HR then sets the employee Not Eligible.
+  // Rule 11: became Inactive after generation -> Not Eligible, set by System
+  if (listGenerated && inactive && decision === "Eligible") {
+    decision = "Not Eligible";
+    reason = "Became not active";
+    setBy = "System";
+    changed = true;
+  }
 
   const eligible = decision === "Eligible";
   const nextStepRaw = String(e.nextStep || e.rawEmployee?.next_step || "").trim();
   const tag = e.changeTag || e.eligibilityTag || "";
 
   // Rule 12: Active -> ML / Garden Leave ... HR decides
-  const decisionNeeded = listGenerated && eligible && !isActiveStatus(e);
+  const decisionNeeded = listGenerated && eligible && !isActiveStatus(e) && !inactive;
 
   // Rule 13/14: Delegation first, then Appraisal Sheet
   let nextStep = "";
