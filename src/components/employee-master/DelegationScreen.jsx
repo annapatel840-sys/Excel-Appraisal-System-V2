@@ -3469,6 +3469,7 @@ function PersonCombobox({
   onOpen,
 }) {
   const inputRef = useRef(null);
+  const listRef = useRef(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [active, setActive] = useState(0);
@@ -3488,10 +3489,20 @@ function PersonCombobox({
   useEffect(() => {
     if (!open) return undefined;
     place();
-    window.addEventListener("scroll", place, true);
+    // The list is position:fixed, so it cannot follow the input when the table
+    // (or page) scrolls underneath it - it would "fly" over the screen. Close it
+    // on any scroll outside the list itself; scrolling inside the list is fine.
+    const onScroll = (e) => {
+      if (listRef.current && listRef.current.contains(e.target)) return;
+      setOpen(false);
+      setQuery("");
+      setActive(0);
+      inputRef.current?.blur();
+    };
+    window.addEventListener("scroll", onScroll, true);
     window.addEventListener("resize", place);
     return () => {
-      window.removeEventListener("scroll", place, true);
+      window.removeEventListener("scroll", onScroll, true);
       window.removeEventListener("resize", place);
     };
   }, [open, place]);
@@ -3559,6 +3570,7 @@ function PersonCombobox({
         typeof document !== "undefined" &&
         createPortal(
           <div
+            ref={listRef}
             // mousedown on the list must not blur the input before the pick
             onMouseDown={(e) => e.preventDefault()}
             style={{
@@ -3570,6 +3582,7 @@ function PersonCombobox({
                 : { top: rect.bottom + 2 }),
               maxHeight: 240,
               overflowY: "auto",
+              overscrollBehavior: "contain",
               background: "#fff",
               border: "1px solid #cbd5e1",
               borderRadius: 8,
