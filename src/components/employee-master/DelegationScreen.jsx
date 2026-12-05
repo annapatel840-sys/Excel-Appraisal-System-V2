@@ -2414,8 +2414,8 @@ export default function DelegationScreen({
       <style>{CSS}</style>
 
       {genSheetAlert && (
-        <div className="dg-toast" role="alert">
-          <div className="dg-toast-text">
+        <div className="dg-genalert" role="alert">
+          <div className="dg-genalert-text">
             <strong>Delegation saved</strong>
             <span>
               Now please click on <b>Generate Appraisal Sheet</b> to apply the saved changes.
@@ -2423,7 +2423,7 @@ export default function DelegationScreen({
           </div>
           <button
             type="button"
-            className="dg-toast-x"
+            className="dg-genalert-x"
             aria-label="Close alert"
             onClick={() => setGenSheetAlert(false)}
           >
@@ -3676,9 +3676,9 @@ const CSS = `
 .dg-menulist{position:absolute;right:0;top:calc(100% + 6px);min-width:150px;background:#fff;border:1px solid #E5E7EB;border-radius:8px;box-shadow:0 6px 20px rgba(15,42,68,.18);padding:4px;z-index:30;text-align:left}
 .dg .dg-menulist button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:8px 10px;font-size:12.5px;font-weight:600;color:#102A43;cursor:pointer}
 .dg .dg-menulist button:hover{background:#eef2f8}
-.dg-toast{position:fixed;top:76px;right:20px;z-index:3000;display:flex;align-items:flex-start;gap:12px;max-width:360px;padding:12px 14px;background:#FFF7ED;border:1px solid #FDBA74;border-left:4px solid #EA580C;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:13px;color:#7C2D12}
-.dg-toast-text{display:flex;flex-direction:column;gap:3px}
-.dg .dg-toast-x{border:0;background:none;cursor:pointer;font-size:20px;line-height:1;color:#9A3412;padding:0 2px}
+.dg-genalert{position:fixed;top:76px;right:20px;z-index:3000;display:flex;align-items:flex-start;gap:12px;max-width:360px;padding:12px 14px;background:#FFF7ED;border:1px solid #FDBA74;border-left:4px solid #EA580C;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:13px;color:#7C2D12}
+.dg-genalert-text{display:flex;flex-direction:column;gap:3px}
+.dg .dg-genalert-x{border:0;background:none;cursor:pointer;font-size:20px;line-height:1;color:#9A3412;padding:0 2px}
 .dg-alert{margin:6px 0 2px;padding:8px 12px;border:1px solid #f0c36d;background:#fff8e6;color:#7a4a00;border-radius:8px;font-size:12.5px;line-height:1.4}
 .dg-alert b{color:#94620a}
 .dg-mets{display:flex;align-items:stretch;flex-wrap:wrap}
