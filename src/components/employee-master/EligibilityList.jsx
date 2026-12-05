@@ -692,7 +692,7 @@ const eligibilityDecisionOf = (employee) => {
 };
 
 // Action Needed: the employee's status is neither Active nor Inactive.
-const needsAction = (e) => isActionNeededStatus(e);
+const needsAction = (e) => isActionNeededStatus(e) || Boolean(e._eff?.decisionNeeded);
 
 const updatedOf = (e) =>
   e.eligibilityUpdatedAt ||
@@ -907,6 +907,9 @@ export function EligibilityList({
   const [addOpen, setAddOpen] = useState(false);
   const [exceptionalAddOpen, setExceptionalAddOpen] = useState(false);
   const [delegationPrompt, setDelegationPrompt] = useState(null);
+  // Persistent alert shown after HR resolves an Action Needed (inactive) employee.
+  const [actionDoneAlert, setActionDoneAlert] = useState(null);
+  const prevInactiveActionIds = useRef(null);
   // Tab-bar slot (right side): Add an Employee on the list, Apply / Edit / Cancel on the criteria.
   const [actionsHost, setActionsHost] = useState(null);
   // Tabs: crit | list (Eligible only) | ne (Not Eligible only) | act (pending step)
@@ -989,6 +992,23 @@ export function EligibilityList({
   const needActionCount = counted.filter(needsAction).length;
   const pendingDelegation = counted.filter((e) => e._eff.nextStep === "Delegation").length;
   const actionTabCount = needActionCount;
+
+  // When an inactive employee leaves Action Needed (HR set them Not Eligible), remind HR
+  // to regenerate the delegation. The alert stays until the user closes it.
+  useEffect(() => {
+    const current = new Set(
+      counted.filter((e) => isInactiveStatus(e) && e._eff.decisionNeeded).map((e) => e.empId),
+    );
+    const previous = prevInactiveActionIds.current;
+    prevInactiveActionIds.current = current;
+    if (!previous || !onGenerateDelegation) return;
+    const resolved = [...previous].filter(
+      (id) =>
+        !current.has(id) &&
+        counted.some((e) => e.empId === id && e._eff.decision === "Not Eligible"),
+    );
+    if (resolved.length) setActionDoneAlert(resolved.length);
+  }, [counted, onGenerateDelegation]);
 
   /* paging */
   const pages = Math.max(1, Math.ceil(view.length / PAGE_SIZE));
@@ -1288,6 +1308,9 @@ export function EligibilityList({
           >
             {label}
             {key === "act" && actionTabCount > 0 ? ` (${actionTabCount})` : ""}
+            {key === "act" && actionTabCount > 0 && (
+              <span className="elx-heartbeat" aria-label="Action needed" />
+            )}
           </button>
         ))}
         <div className="elx-tabs-right" ref={setActionsHost}>
@@ -1369,7 +1392,7 @@ export function EligibilityList({
                 actionHeader={canEdit ? "Action" : null}
                 stickyAction
                 renderAction={(e) =>
-                  rowIsOff(e) ? (
+                  rowIsOff(e) && !(e._eff?.decisionNeeded && tagOf(e) !== "Removed") ? (
                     "—"
                   ) : (
                     <button
@@ -1436,6 +1459,25 @@ export function EligibilityList({
           onAdd={handleAdd}
           onClose={() => setAddOpen(false)}
         />
+      )}
+
+      {actionDoneAlert && (
+        <div className="elx-alert" role="alert">
+          <div className="elx-alert-text">
+            <strong>Action completed</strong>
+            <span>
+              Now please click on <b>Generate Delegation</b> to update the delegation for this change.
+            </span>
+          </div>
+          <button
+            type="button"
+            className="elx-alert-x"
+            aria-label="Close alert"
+            onClick={() => setActionDoneAlert(null)}
+          >
+            ×
+          </button>
+        </div>
       )}
 
       {delegationPrompt && (

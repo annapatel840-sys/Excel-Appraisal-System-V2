@@ -404,6 +404,8 @@ export default function DelegationScreen({
   // True while the last roster this user saw is on screen (read-only) and the
   // fresh roster is still loading.
   const [showingSaved, setShowingSaved] = useState(false);
+  // Stays on screen after a successful HR Save until the user closes it.
+  const [genSheetAlert, setGenSheetAlert] = useState(false);
   const displayCycleName = activeCycleName || cycleName || "No active cycle";
   useEffect(() => {
     if (!rosterLoading) {
@@ -2282,6 +2284,7 @@ export default function DelegationScreen({
       // showing persisted Delegation values, not only the cleared local edits.
       await loadRoster();
       notifyTeamChangesUpdated();
+      if (isHR) setGenSheetAlert(true);
       // HR Save never updates Appraisal_Sheet. Tech-ED's existing Comp Manager
       // save path may update already-existing sheet rows.
       const sheetRows = Number(payload.sheetRowsUpdated || 0);
@@ -2410,6 +2413,25 @@ export default function DelegationScreen({
     <div className="dg">
       <style>{CSS}</style>
 
+      {genSheetAlert && (
+        <div className="dg-toast" role="alert">
+          <div className="dg-toast-text">
+            <strong>Delegation saved</strong>
+            <span>
+              Now please click on <b>Generate Appraisal Sheet</b> to apply the saved changes.
+            </span>
+          </div>
+          <button
+            type="button"
+            className="dg-toast-x"
+            aria-label="Close alert"
+            onClick={() => setGenSheetAlert(false)}
+          >
+            ×
+          </button>
+        </div>
+      )}
+
       {showRoleSwitch && (
         <div className="dg-pv">
           <span>Preview data. Logged in as</span>
@@ -2439,46 +2461,6 @@ export default function DelegationScreen({
       <div className="dg-body">
         {/* ------------------------------ main */}
         <div className="dg-card dg-main">
-          <div className="dg-ch">
-            Delegation Screen
-            <div className="dg-menu" ref={menuRef}>
-              <button
-                type="button"
-                className="dg-menubtn"
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((v) => !v)}
-              >
-                ☰ Menu
-              </button>
-              {menuOpen && (
-                <div className="dg-menulist" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      exportCsv();
-                    }}
-                  >
-                    Export
-                  </button>
-                  {isHR && canAudit && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setModal({ type: "audit" });
-                      }}
-                    >
-                      Audit trail
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
           <div className="dg-tb">
             <div className="dg-mets">
               {[
@@ -2594,6 +2576,43 @@ export default function DelegationScreen({
                 {sheetBusy ? "Generating…" : "Generate Appraisal Sheet"}
               </button>
             )}
+            <div className="dg-menu" ref={menuRef}>
+              <button
+                type="button"
+                className="dg-menubtn"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                ☰ Menu
+              </button>
+              {menuOpen && (
+                <div className="dg-menulist" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      exportCsv();
+                    }}
+                  >
+                    Export
+                  </button>
+                  {isHR && canAudit && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setModal({ type: "audit" });
+                      }}
+                    >
+                      Audit trail
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           {withoutComp > 0 && (isHR || isTechEdUser) && !rosterLoading && (
@@ -3649,12 +3668,15 @@ const CSS = `
 .dg-main{flex:1;min-width:0}
 .dg-ch{position:relative;background:#15365a;color:#fff;text-align:center;font-weight:800;font-size:15.5px;padding:10px}
 .dg .dg-dflt{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#15365a;white-space:nowrap}
-.dg-menu{position:absolute;right:10px;top:50%;transform:translateY(-50%);z-index:40}
-.dg .dg-menubtn{background:#eef2f8;color:#15365a;border:1px solid #fff;border-radius:6px;padding:4px 12px;font-size:12px;font-weight:800;cursor:pointer}
-.dg .dg-menubtn:hover{background:#fff}
+.dg-menu{position:relative;z-index:40}
+.dg .dg-menubtn{background:#15365a;color:#fff;border:1px solid #15365a;border-radius:6px;padding:7px 13px;font-size:12.5px;font-weight:700;cursor:pointer}
+.dg .dg-menubtn:hover{background:#1d4673}
 .dg-menulist{position:absolute;right:0;top:calc(100% + 6px);min-width:150px;background:#fff;border:1px solid #E5E7EB;border-radius:8px;box-shadow:0 6px 20px rgba(15,42,68,.18);padding:4px;z-index:30;text-align:left}
 .dg .dg-menulist button{display:block;width:100%;text-align:left;background:none;border:0;border-radius:6px;padding:8px 10px;font-size:12.5px;font-weight:600;color:#102A43;cursor:pointer}
 .dg .dg-menulist button:hover{background:#eef2f8}
+.dg-toast{position:fixed;top:76px;right:20px;z-index:3000;display:flex;align-items:flex-start;gap:12px;max-width:360px;padding:12px 14px;background:#FFF7ED;border:1px solid #FDBA74;border-left:4px solid #EA580C;border-radius:8px;box-shadow:0 8px 24px rgba(0,0,0,.18);font-size:13px;color:#7C2D12}
+.dg-toast-text{display:flex;flex-direction:column;gap:3px}
+.dg .dg-toast-x{border:0;background:none;cursor:pointer;font-size:20px;line-height:1;color:#9A3412;padding:0 2px}
 .dg-alert{margin:6px 0 2px;padding:8px 12px;border:1px solid #f0c36d;background:#fff8e6;color:#7a4a00;border-radius:8px;font-size:12.5px;line-height:1.4}
 .dg-alert b{color:#94620a}
 .dg-mets{display:flex;align-items:stretch;flex-wrap:wrap}
