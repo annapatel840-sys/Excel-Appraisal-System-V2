@@ -7992,6 +7992,7 @@ async function routeRequest(req, res, identity, resource, a) {
         location: employeeLocationName(master, locations),
         doj: String(master.joining_date || master.date_of_join || master.doj || ""),
         status: String(master.emp_status || master.status || "Active"),
+        workStatus: String(master.work_status || master.employment_status || master.employee_status || ""),
       })),
     });
   }
