@@ -612,7 +612,7 @@ import { useBudget } from "@/lib/budget-store";
 //     .trim()
 //     .toLowerCase()
 //     .replace(/[^a-z0-9]/g, "");
-//   const isTechEd = role.includes("teched");
+//   const isTechEd = role.includes("teched") || access.role === "techEd";
 //   // UI gating only (the backend enforces authorization). Roster/status and
 //   // eligibility writes are for HR and App Administrator; others read only.
 //   const access = useAccess();
@@ -3989,8 +3989,9 @@ function AuditHistoryPanel({ open, title, description, entries, onClose }) {
 export function EmployeeMaster() {
   const { requestData: requestBudgetData } = useBudget({ requestOnMount: false });
   const catalystUser = useCatalystUser();
+  const access = useAccess();
   const { refreshEmployees } = useAppraisalRefresh();
-  const role = String(catalystUser?.role || "")
+  const role = String(access.role || catalystUser?.role || "")
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
@@ -4007,7 +4008,6 @@ export function EmployeeMaster() {
   const isTechEd = role.includes("teched");
   // UI gating only (the backend enforces authorization). Roster/status and
   // eligibility writes are for HR and App Administrator; others read only.
-  const access = useAccess();
   const isRoleHR =
     ["hr", "globalhr", "locationhr", "appadministrator"].includes(role) ||
     access.role === "hr" ||
@@ -4023,7 +4023,7 @@ export function EmployeeMaster() {
   // rules, "view" makes the screen read-only; without them HR edits.
   const canEditScreen = (key) =>
     access.ok ? access.canScreen(key, "edit") : isRoleHR;
-  const canUploadPayroll = ["hr", "globalhr", "locationhr", "compmanager"].includes(role);
+  const canUploadPayroll = ["hr", "globalhr", "locationhr", "compmanager"].includes(role) || ["hr", "locationHr", "compMgr"].includes(access.role);
   // Mirrors payrollcycleapi canAccessPayroll (HR, Comp. Manager, Tech-Ed).
   const canViewPayroll = canUploadPayroll || isTechEd;
   // Which HR Operations tabs to show: access rules when /me answered,
