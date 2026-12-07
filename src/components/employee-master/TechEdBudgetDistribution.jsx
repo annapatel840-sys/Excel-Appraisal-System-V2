@@ -1861,7 +1861,11 @@ export function TechEdBudgetDistribution() {
       : num(sharedBudgetTotals?.base));
   // Match the Appraisal Sheet's visible operational roster exactly:
   // one current-cycle employee, Active in both master/sheet status, and Eligible.
-  const currentTeamCount = assignedTeam.filter(isActiveAndEligible).length;
+  // Fall back to the Comp Manager roll-up (same roster the table below uses)
+  // when the location-filtered team list is empty.
+  const currentTeamCount = assignedTeam.length
+    ? assignedTeam.filter(isActiveAndEligible).length
+    : cmNodes.reduce((sum, node) => sum + num(node.team), 0);
 
   // Original Count is frontend-only: read the same cycle/Tech-Ed snapshot
   // saved by Budget Master. If an earlier bad browser snapshot equals today's
@@ -1923,6 +1927,16 @@ export function TechEdBudgetDistribution() {
     techOwnerKey,
     team0,
   ]);
+  const selfOwnerLabel = (() => {
+    const owner = String(loginTechOwner || "").trim();
+    if (/\s-\s/.test(owner)) return owner;
+    const id = owner || String(liveTech?.appraiser_tech_ed_id || "").trim();
+    const fromCm = cmNodes.find(
+      (node) => String(node.name || "").split(/\s+-\s+/)[1] === myName,
+    );
+    if (fromCm) return fromCm.name;
+    return id ? id + " - " + myName : myName;
+  })();
   const allotted = isCompManagerView
     ? 0
     : cmNodes.reduce((s, n) => s + n.updated, 0);
@@ -2137,7 +2151,7 @@ export function TechEdBudgetDistribution() {
           {
             self: true,
             level: LEVELS[0],
-            owner: String(loginTechOwner).split(/\s+-\s+/)[1] || myName,
+            owner: selfOwnerLabel,
             base: hasLiveAllocation ? parentBudgetBaseForDisplay : "",
             original: hasLiveAllocation ? myOriginal : "",
             updated: hasLiveAllocation ? myUpdated : "",
@@ -2452,10 +2466,7 @@ export function TechEdBudgetDistribution() {
                             <tr className="self">
                               <td className="first">{LEVELS[0]}</td>
                               <td>
-                                <b>
-                                  {String(loginTechOwner).split(/\s+-\s+/)[1] ||
-                                    myName}
-                                </b>{" "}
+                                <b>{selfOwnerLabel}</b>{" "}
                                 <span className="muted-small">(you)</span>
                               </td>
                               <td className="r budget-base-col">

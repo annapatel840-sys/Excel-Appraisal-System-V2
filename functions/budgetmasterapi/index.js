@@ -210,7 +210,11 @@ function mapDistribution(row) {
       ]),
     ),
     tech_ed_id: referenceText(
-      readField(row, ["appraiser_tech_ed", "tech_ed_id", "appraiser_tech_ed_id"]),
+      readField(row, [
+        "appraiser_tech_ed",
+        "tech_ed_id",
+        "appraiser_tech_ed_id",
+      ]),
     ),
     tech_ed: referenceText(readField(row, ["appraiser_tech_ed", "tech_ed"])),
     percentage:
@@ -328,10 +332,7 @@ function getUserValues(user) {
 }
 
 function matchesOwner(owner, a) {
-  const text = referenceText(owner)
-    .trim()
-    .toLowerCase()
-    .replace(/\s+/g, " ");
+  const text = referenceText(owner).trim().toLowerCase().replace(/\s+/g, " ");
   if (!text || !a || !a.user) return false;
 
   // Catalyst session payloads differ by login provider/version: some expose
@@ -348,10 +349,7 @@ function matchesOwner(owner, a) {
     a.user.id,
   ]
     .map((value) =>
-      referenceText(value)
-        .trim()
-        .toLowerCase()
-        .replace(/\s+/g, " "),
+      referenceText(value).trim().toLowerCase().replace(/\s+/g, " "),
     )
     .filter(Boolean);
 
@@ -363,9 +361,7 @@ function matchesOwner(owner, a) {
   const ownerName = parts.length > 1 ? parts.slice(1).join(" - ").trim() : "";
   return userValues.some(
     (value) =>
-      value === text ||
-      value === ownerId ||
-      (ownerName && value === ownerName),
+      value === text || value === ownerId || (ownerName && value === ownerName),
   );
 }
 
@@ -601,7 +597,10 @@ function cloneBudgetBundle(bundle) {
 }
 
 async function readBudgetSourceSnapshot(app) {
-  if (budgetReadCache && Date.now() - budgetReadCache.at < BUDGET_READ_CACHE_MS) {
+  if (
+    budgetReadCache &&
+    Date.now() - budgetReadCache.at < BUDGET_READ_CACHE_MS
+  ) {
     return budgetReadCache.snapshot;
   }
   if (budgetReadLoading) return budgetReadLoading;
@@ -1502,7 +1501,9 @@ function matchesTechEdOwner(owner, a, techEdOwners = []) {
     ]
       .map((value) => ownerKey(referenceText(value)))
       .filter(Boolean);
-    return aliases.includes(key) && matchesOwner(referenceText(item.assignment), a);
+    return (
+      aliases.includes(key) && matchesOwner(referenceText(item.assignment), a)
+    );
   });
 }
 
@@ -1512,6 +1513,7 @@ function filterOwn(
   techEdOwners = [],
   employeeMasterRows = [],
   appraisalSheetRows = [],
+  sessionUser = null,
 ) {
   if (!a || !a.enforced || (a.scope && a.scope.all)) return bundle;
 
@@ -1839,16 +1841,102 @@ function filterOwn(
     "appraiser_tech_ed_name",
     "appraiser_tech_ed_display",
   ];
+  // Budget_Distribution.appraiser_tech_ed is a lookup, so a row can hold the
+  // Employee_Master ROWID rather than "EMP002" or the name. Give the login its
+  // Employee_Master ROWID so those rows are recognised as the login's own.
+  const loginEmpKey = String(a.user?.empId || "")
+    .trim()
+    .toLowerCase();
+  const loginEmail = String(a.user?.email || "")
+    .trim()
+    .toLowerCase();
+  // The access check only knows the login email. When that email is not the
+  // one stored in Employee_Master, fall back to the Catalyst session's own
+  // name/email so the Tech-ED is still recognised as the owner of its row.
+  const sessionNames = [
+    [sessionUser?.first_name, sessionUser?.last_name].filter(Boolean).join(" "),
+    sessionUser?.display_name,
+    sessionUser?.user_name,
+    sessionUser?.name,
+  ]
+    .map((v) =>
+      String(v || "")
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, " "),
+    )
+    .filter(Boolean);
+  const sessionEmail = String(sessionUser?.email_id || sessionUser?.email || "")
+    .trim()
+    .toLowerCase();
+  const masterEmpId = (employee) =>
+    String(firstValue(employee, ["emp_id", "empId", "employee_id"]) || "")
+      .trim()
+      .toLowerCase();
+  const masterEmail = (employee) =>
+    String(firstValue(employee, ["email_id", "email", "work_email"]) || "")
+      .trim()
+      .toLowerCase();
+  const masterName = (employee) =>
+    String(firstValue(employee, ["emp_name", "employee_name", "name"]) || "")
+      .trim()
+      .toLowerCase()
+      .replace(/\s+/g, " ");
+  const masters = employeeMasterRows || [];
+  let loginMaster =
+    masters.find(
+      (employee) =>
+        (loginEmpKey && masterEmpId(employee) === loginEmpKey) ||
+        (loginEmail && masterEmail(employee) === loginEmail) ||
+        (sessionEmail && masterEmail(employee) === sessionEmail),
+    ) || null;
+  if (!loginMaster && sessionNames.length) {
+    const byName = masters.filter((employee) =>
+      sessionNames.includes(masterName(employee)),
+    );
+    // Only trust a name that identifies exactly one employee.
+    if (byName.length === 1) loginMaster = byName[0];
+  }
+  const aTech =
+    loginMaster && idOf(loginMaster)
+      ? {
+          ...a,
+          user: {
+            ...a.user,
+            row_id: a.user?.row_id || idOf(loginMaster),
+            ROWID: a.user?.ROWID || idOf(loginMaster),
+            empId:
+              a.user?.empId ||
+              String(firstValue(loginMaster, ["emp_id", "employee_id"]) || ""),
+            name:
+              a.user?.name && a.user.name !== a.user.email
+                ? a.user.name
+                : String(
+                    firstValue(loginMaster, [
+                      "emp_name",
+                      "employee_name",
+                      "name",
+                    ]) ||
+                      a.user?.name ||
+                      "",
+                  ),
+          },
+        }
+      : a;
   const rowMatchesTechEdLogin = (row) =>
     techEdOwnerFields.some((field) =>
-      matchesTechEdOwner(row?.[field], a, techEdOwners),
+      matchesTechEdOwner(row?.[field], aTech, techEdOwners),
     );
   const techEd = bundle.techEd.filter(rowMatchesTechEdLogin);
-  const allowedDistributionIds = new Set(techEd.map((row) => String(row.id || row.ROWID || "")));
+  const allowedDistributionIds = new Set(
+    techEd.map((row) => String(row.id || row.ROWID || "")),
+  );
   const compManager = bundle.compManager.filter((row) =>
     allowedDistributionIds.has(String(row.budget_distribution_id || "")),
   );
-  const cycleIds = new Set(techEd.map((row) => String(row.appraisal_cycle_id || "")));
+  const cycleIds = new Set(
+    techEd.map((row) => String(row.appraisal_cycle_id || "")),
+  );
   const master = bundle.master.filter((row) =>
     cycleIds.has(String(row.appraisal_cycle_id || "")),
   );
@@ -2123,7 +2211,9 @@ async function calculateBudgetBases(
   );
   const cycleAliasesFor = (cycle) => {
     const name = cycleNameOf(cycle);
-    const location = locationText(firstValue(cycle, ["location", "cycle_location", "cycleLocation"]));
+    const location = locationText(
+      firstValue(cycle, ["location", "cycle_location", "cycleLocation"]),
+    );
     return [
       cycleIdOf(cycle),
       firstValue(cycle, [
@@ -2159,8 +2249,15 @@ async function calculateBudgetBases(
   const locationText = (raw) => {
     if (raw && typeof raw === "object") {
       return String(
-        raw.location_name || raw.location_code || raw.name ||
-        raw.display_value || raw.value || raw.ROWID || raw.rowid || raw.id || "",
+        raw.location_name ||
+          raw.location_code ||
+          raw.name ||
+          raw.display_value ||
+          raw.value ||
+          raw.ROWID ||
+          raw.rowid ||
+          raw.id ||
+          "",
       ).trim();
     }
     return String(raw || "").trim();
@@ -2225,7 +2322,11 @@ async function calculateBudgetBases(
       cycleTypeOfBudgetCycle(cycle) !== requestedCycleType.toLowerCase()
     )
       return false;
-    const cycleLocation = (locationText(firstValue(cycle, ["location", "cycle_location", "cycleLocation"])) || "All").toLowerCase();
+    const cycleLocation = (
+      locationText(
+        firstValue(cycle, ["location", "cycle_location", "cycleLocation"]),
+      ) || "All"
+    ).toLowerCase();
     const normalizedCycleLocation =
       !cycleLocation || ["all", "all locations"].includes(cycleLocation)
         ? "all"
@@ -2271,7 +2372,13 @@ async function calculateBudgetBases(
       )
       .sort((a, b) => cycleRank(b) - cycleRank(a))[0] ||
     null;
-  const activeCycleLocation = locationText(firstValue(activeSheetCycle, ["location", "cycle_location", "cycleLocation"]));
+  const activeCycleLocation = locationText(
+    firstValue(activeSheetCycle, [
+      "location",
+      "cycle_location",
+      "cycleLocation",
+    ]),
+  );
   const activeCycleIsLocationScoped =
     Boolean(activeCycleLocation) &&
     !["all", "all locations"].includes(activeCycleLocation.toLowerCase());
@@ -2398,7 +2505,13 @@ async function calculateBudgetBases(
     (activeCycleIsLocationScoped ||
       (hasLocationSelection && !allLocationsSelected))
   ) {
-    const cycleLocation = locationText(firstValue(activeSheetCycle, ["location", "cycle_location", "cycleLocation"]));
+    const cycleLocation = locationText(
+      firstValue(activeSheetCycle, [
+        "location",
+        "cycle_location",
+        "cycleLocation",
+      ]),
+    );
     const currentName = cycleNameOf(activeSheetCycle);
     const canonicalName = currentName
       .toLowerCase()
@@ -2406,7 +2519,9 @@ async function calculateBudgetBases(
       ? currentName.slice(cycleLocation.length + 3)
       : currentName;
     const sourceCycle = cycleRows.find((candidate) => {
-      const candidateLocation = locationText(firstValue(candidate, ["location", "cycle_location", "cycleLocation"]));
+      const candidateLocation = locationText(
+        firstValue(candidate, ["location", "cycle_location", "cycleLocation"]),
+      );
       const candidateLocationKey = normalizeLocationKey(candidateLocation);
       const candidateIsUnscoped =
         !candidateLocation ||
@@ -2443,7 +2558,9 @@ async function calculateBudgetBases(
             "location_name",
             "location_code",
           ]);
-        return locationAliases.has(normalizeLocationKey(locationText(rawEmployeeLocation)));
+        return locationAliases.has(
+          normalizeLocationKey(locationText(rawEmployeeLocation)),
+        );
       });
     }
   }
@@ -2499,7 +2616,9 @@ async function calculateBudgetBases(
       "system_location_id",
     ]
       .map((field) =>
-        normalizeLocationKey(locationText(firstValue(employeeMasterRow, [field]))),
+        normalizeLocationKey(
+          locationText(firstValue(employeeMasterRow, [field])),
+        ),
       )
       .filter(Boolean);
     const employeeLocationAliases = new Set(masterLocationValues);
@@ -2527,7 +2646,11 @@ async function calculateBudgetBases(
     } else if (fallbackLocation) {
       employeeLocationAliases.add(normalizeLocationKey(fallbackLocation));
     }
-    const candidateLocation = normalizeLocationKey(locationText(firstValue(cycle, ["location", "cycle_location", "cycleLocation"])));
+    const candidateLocation = normalizeLocationKey(
+      locationText(
+        firstValue(cycle, ["location", "cycle_location", "cycleLocation"]),
+      ),
+    );
     return (
       !candidateLocation ||
       ["all", "alllocations"].includes(candidateLocation) ||
@@ -2537,7 +2660,9 @@ async function calculateBudgetBases(
   const previousCycleFor = (cycleId, employeeMasterRow = {}) => {
     const current = currentCycleFor(cycleId);
     if (!current) return null;
-    const currentLocation = locationText(firstValue(current, ["location", "cycle_location", "cycleLocation"]));
+    const currentLocation = locationText(
+      firstValue(current, ["location", "cycle_location", "cycleLocation"]),
+    );
     const currentName = cycleNameOf(current);
     const canonicalName =
       currentLocation &&
@@ -2550,7 +2675,13 @@ async function calculateBudgetBases(
     // source cycle. Reuse that same-year source before considering older cycles.
     if (currentLocation && canonicalName) {
       const sameYearSource = cycleRows.find((candidate) => {
-        const candidateLocation = locationText(firstValue(candidate, ["location", "cycle_location", "cycleLocation"])).toLowerCase();
+        const candidateLocation = locationText(
+          firstValue(candidate, [
+            "location",
+            "cycle_location",
+            "cycleLocation",
+          ]),
+        ).toLowerCase();
         const candidateIsUnscoped =
           !candidateLocation ||
           ["all", "all locations", "alllocations"].includes(candidateLocation);
@@ -2703,29 +2834,41 @@ async function calculateBudgetBases(
   const parityLocationText = (raw) => {
     if (raw && typeof raw === "object") {
       return String(
-        raw.location_name || raw.location_code || raw.name ||
-        raw.display_value || raw.value || raw.ROWID || raw.rowid || raw.id || "",
+        raw.location_name ||
+          raw.location_code ||
+          raw.name ||
+          raw.display_value ||
+          raw.value ||
+          raw.ROWID ||
+          raw.rowid ||
+          raw.id ||
+          "",
       ).trim();
     }
     return String(raw || "").trim();
   };
   const parityLocationOf = (cycle) =>
-    parityLocationText(firstValue(cycle, ["location", "cycle_location", "cycleLocation"])).toLowerCase();
+    parityLocationText(
+      firstValue(cycle, ["location", "cycle_location", "cycleLocation"]),
+    ).toLowerCase();
   const parityLocationAliases = (raw) => {
     const value = parityLocationText(raw);
     if (!value) return new Set();
     const key = (item) => normalizeLocationKey(item);
-    const candidates = new Set([
-      key(value),
-      ...value.split(/[\s,;|\/()\[\]{}-]+/).map(key),
-    ].filter(Boolean));
+    const candidates = new Set(
+      [key(value), ...value.split(/[\s,;|\/()\[\]{}-]+/).map(key)].filter(
+        Boolean,
+      ),
+    );
     const aliases = new Set(candidates);
     locationRows.forEach((location) => {
       const rowAliases = [
         firstValue(location, ["location_name", "name", "location"]),
         firstValue(location, ["location_code", "code", "short_code"]),
         idOf(location),
-      ].map(key).filter(Boolean);
+      ]
+        .map(key)
+        .filter(Boolean);
       if (rowAliases.some((alias) => candidates.has(alias))) {
         rowAliases.forEach((alias) => aliases.add(alias));
       }
@@ -2736,7 +2879,9 @@ async function calculateBudgetBases(
     !location || ["all", "all locations", "alllocations"].includes(location);
   const parityCanonicalName = (cycle) => {
     const name = cycleNameOf(cycle);
-    const location = locationText(firstValue(cycle, ["location", "cycle_location", "cycleLocation"]));
+    const location = locationText(
+      firstValue(cycle, ["location", "cycle_location", "cycleLocation"]),
+    );
     const prefix = location ? location + " - " : "";
     if (prefix && name.toLowerCase().startsWith(prefix.toLowerCase()))
       return name.slice(prefix.length).trim().toLowerCase();
@@ -2786,7 +2931,9 @@ async function calculateBudgetBases(
       "work_location_id",
       "system_location_id",
     ].forEach((field) => {
-      parityLocationAliases(firstValue(masterRow, [field])).forEach((alias) => aliases.add(alias));
+      parityLocationAliases(firstValue(masterRow, [field])).forEach((alias) =>
+        aliases.add(alias),
+      );
     });
     if (aliases.size) return aliases;
     return parityLocationAliases(parityCurrentLocation);
@@ -4829,25 +4976,58 @@ module.exports = async function (req, res) {
       const assigned = String(a.scope?.location || "").trim();
       const requestUrl = new URL(String(req.url || "/"), "http://local");
       const requestParams = req.queryParams || req.query || {};
-      const requested = String(requestParams.location || requestUrl.searchParams.get("location") || "").trim();
-      const locationRows = await getAllRows(catalyst.initialize(req, { scope: "admin" }), "Location_Master");
-      const key = (raw) => String(raw || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+      const requested = String(
+        requestParams.location || requestUrl.searchParams.get("location") || "",
+      ).trim();
+      const locationRows = await getAllRows(
+        catalyst.initialize(req, { scope: "admin" }),
+        "Location_Master",
+      );
+      const key = (raw) =>
+        String(raw || "")
+          .trim()
+          .toLowerCase()
+          .replace(/[^a-z0-9]/g, "");
       const aliases = (raw) => {
         const wanted = key(raw);
-        const row = locationRows.find((item) => [
-          firstValue(item, ["location_name", "name", "location"]),
-          firstValue(item, ["location_code", "code", "short_code"]),
-          idOf(item),
-        ].some((candidate) => key(candidate) === wanted));
-        return new Set([raw, row && firstValue(row, ["location_name", "name", "location"]), row && firstValue(row, ["location_code", "code", "short_code"]), row && idOf(row)].map(key).filter(Boolean));
+        const row = locationRows.find((item) =>
+          [
+            firstValue(item, ["location_name", "name", "location"]),
+            firstValue(item, ["location_code", "code", "short_code"]),
+            idOf(item),
+          ].some((candidate) => key(candidate) === wanted),
+        );
+        return new Set(
+          [
+            raw,
+            row && firstValue(row, ["location_name", "name", "location"]),
+            row && firstValue(row, ["location_code", "code", "short_code"]),
+            row && idOf(row),
+          ]
+            .map(key)
+            .filter(Boolean),
+        );
       };
       const assignedAliases = aliases(assigned);
-      const requestIsAllLocations = ["all", "all locations", "alllocations"].includes(key(requested));
+      const requestIsAllLocations = [
+        "all",
+        "all locations",
+        "alllocations",
+      ].includes(key(requested));
       // Location HR's location is fixed by its assignment. Treat an "All"
       // header selection as that assigned location, never as a global request.
-      const requestedAliases = requested && !requestIsAllLocations ? aliases(requested) : assignedAliases;
-      if (!assigned || ![...assignedAliases].some((alias) => requestedAliases.has(alias)))
-        throw new access.HttpError(403, "You can access budget information only for your assigned location.");
+      const requestedAliases =
+        requested && !requestIsAllLocations
+          ? aliases(requested)
+          : assignedAliases;
+      if (
+        !assigned ||
+        ![...assignedAliases].some((alias) => requestedAliases.has(alias))
+      )
+        throw new access.HttpError(
+          403,
+          "You can access budget information only for your assigned location.",
+        );
     }
     requireBudgetScreen(a, method === "GET" ? "view" : "edit");
 
@@ -4900,7 +5080,11 @@ module.exports = async function (req, res) {
         const requestUrl = new URL(String(req.url || "/"), "http://local");
         const requestParams = req.queryParams || req.query || {};
         const requestedBudgetLocation = String(
-          a?.role === "locationHr" ? (a.scope?.location || "") : (requestParams.location || requestUrl.searchParams.get("location") || ""),
+          a?.role === "locationHr"
+            ? a.scope?.location || ""
+            : requestParams.location ||
+                requestUrl.searchParams.get("location") ||
+                "",
         ).trim();
         const requestedBudgetCycleType = String(
           requestParams.cycleType ||
@@ -5015,33 +5199,75 @@ module.exports = async function (req, res) {
         },
       );
 
+      let sessionUser = null;
+      try {
+        sessionUser = await catalyst
+          .initialize(req)
+          .userManagement()
+          .getCurrentUser();
+      } catch (_) {
+        sessionUser = null;
+      }
       const bundle = filterOwn(
         calculatedBundle,
         a,
         techEdOwners,
         sourceRows.masterEmployeeRows || [],
         sourceRows.appraisalRows || [],
+        sessionUser,
       );
       let responseTechEdOwners = techEdOwners;
       if (a?.role === "locationHr") {
-        const activeRef = cycleReference(calculatedBundle.active_appraisal_cycle_id || "").trim().toLowerCase();
-        const activeCycleForBundle = (sourceRows.cycleRows || []).find((cycle) => cycleIdOf(cycle) === String(calculatedBundle.active_appraisal_cycle_id || ""));
-        const activeName = cycleNameOf(activeCycleForBundle || {}).trim().toLowerCase();
+        const activeRef = cycleReference(
+          calculatedBundle.active_appraisal_cycle_id || "",
+        )
+          .trim()
+          .toLowerCase();
+        const activeCycleForBundle = (sourceRows.cycleRows || []).find(
+          (cycle) =>
+            cycleIdOf(cycle) ===
+            String(calculatedBundle.active_appraisal_cycle_id || ""),
+        );
+        const activeName = cycleNameOf(activeCycleForBundle || {})
+          .trim()
+          .toLowerCase();
         const belongsToAssignedCycle = (row) => {
-          const ref = cycleReference(value(row, "appraisal_cycle_id") || value(row, "cycle_id")).trim().toLowerCase();
-          return Boolean(ref && (ref === activeRef || (activeName && ref === activeName)));
+          const ref = cycleReference(
+            value(row, "appraisal_cycle_id") || value(row, "cycle_id"),
+          )
+            .trim()
+            .toLowerCase();
+          return Boolean(
+            ref && (ref === activeRef || (activeName && ref === activeName)),
+          );
         };
         bundle.master = (bundle.master || []).filter(belongsToAssignedCycle);
         bundle.techEd = (bundle.techEd || []).filter(belongsToAssignedCycle);
-        bundle.compManager = (bundle.compManager || []).filter(belongsToAssignedCycle);
-        bundle.transferCompManager = (bundle.transferCompManager || []).filter(belongsToAssignedCycle);
-        const rosterTechEd = new Set((bundle.employeeRoster || []).flatMap((employee) => [
-          ownerKey(employee.appraiser_tech_ed),
-          ownerKey(employee.appraiser_tech_ed_appraisal_sheet),
-        ]).filter(Boolean));
-        responseTechEdOwners = techEdOwners.filter((owner) => [
-          owner.employee_id, owner.row_id, owner.ROWID, owner.assignment, owner.name, owner.email, owner.email_id,
-        ].some((value) => rosterTechEd.has(ownerKey(value))));
+        bundle.compManager = (bundle.compManager || []).filter(
+          belongsToAssignedCycle,
+        );
+        bundle.transferCompManager = (bundle.transferCompManager || []).filter(
+          belongsToAssignedCycle,
+        );
+        const rosterTechEd = new Set(
+          (bundle.employeeRoster || [])
+            .flatMap((employee) => [
+              ownerKey(employee.appraiser_tech_ed),
+              ownerKey(employee.appraiser_tech_ed_appraisal_sheet),
+            ])
+            .filter(Boolean),
+        );
+        responseTechEdOwners = techEdOwners.filter((owner) =>
+          [
+            owner.employee_id,
+            owner.row_id,
+            owner.ROWID,
+            owner.assignment,
+            owner.name,
+            owner.email,
+            owner.email_id,
+          ].some((value) => rosterTechEd.has(ownerKey(value))),
+        );
       }
       bundle.transferCompManager = (bundle.transferCompManager || []).map(
         (row) => {
@@ -5232,7 +5458,10 @@ module.exports = async function (req, res) {
     // Comp Manager accounts no longer have Budget Distribution write actions.
     // Their read-only allocation data remains available to shared appraisal calculations.
     if (a?.role === "compMgr") {
-      throw new access.HttpError(403, "Budget Distribution is not available for Comp Manager accounts.");
+      throw new access.HttpError(
+        403,
+        "Budget Distribution is not available for Comp Manager accounts.",
+      );
     }
 
     const body = await parseBody(req);
@@ -5256,34 +5485,57 @@ module.exports = async function (req, res) {
     const requestedCycleKey = requestedCycleId.toLowerCase();
     // Location HR may perform the same budget operations as Global HR, but
     // only against a cycle belonging to its assigned location.
-    const assignedLocation = a?.role === "locationHr"
-      ? String(a.scope?.location || "").trim()
-      : "";
+    const assignedLocation =
+      a?.role === "locationHr" ? String(a.scope?.location || "").trim() : "";
     const locationRowsForWrite = assignedLocation
       ? await getAllRows(app, "Location_Master")
       : [];
-    const normalizeLocationKey = (raw) => String(raw || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+    const normalizeLocationKey = (raw) =>
+      String(raw || "")
+        .trim()
+        .toLowerCase()
+        .replace(/[^a-z0-9]/g, "");
     const aliasesForLocation = (raw) => {
       const key = normalizeLocationKey(raw);
-      const row = locationRowsForWrite.find((item) => [
-        firstValue(item, ["location_name", "name", "location"]),
-        firstValue(item, ["location_code", "code", "short_code"]),
-        idOf(item),
-      ].some((candidate) => normalizeLocationKey(candidate) === key));
-      return new Set([
-        raw,
-        row && firstValue(row, ["location_name", "name", "location"]),
-        row && firstValue(row, ["location_code", "code", "short_code"]),
-        row && idOf(row),
-      ].map(normalizeLocationKey).filter(Boolean));
+      const row = locationRowsForWrite.find((item) =>
+        [
+          firstValue(item, ["location_name", "name", "location"]),
+          firstValue(item, ["location_code", "code", "short_code"]),
+          idOf(item),
+        ].some((candidate) => normalizeLocationKey(candidate) === key),
+      );
+      return new Set(
+        [
+          raw,
+          row && firstValue(row, ["location_name", "name", "location"]),
+          row && firstValue(row, ["location_code", "code", "short_code"]),
+          row && idOf(row),
+        ]
+          .map(normalizeLocationKey)
+          .filter(Boolean),
+      );
     };
-    const assignedLocationAliases = assignedLocation ? aliasesForLocation(assignedLocation) : new Set();
+    const assignedLocationAliases = assignedLocation
+      ? aliasesForLocation(assignedLocation)
+      : new Set();
     const cycleIsInAssignedLocation = (cycle) => {
       if (!assignedLocation) return true;
-      const cycleLocation = String(firstValue(cycle || {}, ["location", "cycle_location", "cycleLocation"]) || "").trim();
-      if (!cycleLocation || ["all", "all locations"].includes(cycleLocation.toLowerCase())) return false;
+      const cycleLocation = String(
+        firstValue(cycle || {}, [
+          "location",
+          "cycle_location",
+          "cycleLocation",
+        ]) || "",
+      ).trim();
+      if (
+        !cycleLocation ||
+        ["all", "all locations"].includes(cycleLocation.toLowerCase())
+      )
+        return false;
       const cycleAliases = aliasesForLocation(cycleLocation);
-      return [...assignedLocationAliases].some((alias) => cycleAliases.has(alias));
+      return [...assignedLocationAliases].some((alias) =>
+        cycleAliases.has(alias),
+      );
     };
     const cycleHasBudgetMasterForWrite = (cycle) =>
       [cycleIdOf(cycle), cycleNameOf(cycle)].some((ref) =>
@@ -5340,8 +5592,17 @@ module.exports = async function (req, res) {
             cycleHasBudgetMasterForWrite(cycle) &&
             cycleIsInAssignedLocation(cycle),
         ) || null;
-    if (assignedLocation && selectedCycleForWrite && !cycleIsInAssignedLocation(selectedCycleForWrite)) {
-      throw new access.HttpError(403, "You can manage budgets only for cycles in your assigned location: " + assignedLocation + ".");
+    if (
+      assignedLocation &&
+      selectedCycleForWrite &&
+      !cycleIsInAssignedLocation(selectedCycleForWrite)
+    ) {
+      throw new access.HttpError(
+        403,
+        "You can manage budgets only for cycles in your assigned location: " +
+          assignedLocation +
+          ".",
+      );
     }
     const selectedCycleIdForWrite = selectedCycleForWrite
       ? cycleIdOf(selectedCycleForWrite)
@@ -5448,7 +5709,10 @@ module.exports = async function (req, res) {
         !isHR(a.user) &&
         a.role !== "locationHr"
       ) {
-        throw new access.HttpError(403, "Only HR or Location HR can update Budget Master.");
+        throw new access.HttpError(
+          403,
+          "Only HR or Location HR can update Budget Master.",
+        );
       }
       if (!a.enforced && a.role !== "locationHr") {
         const currentUser = await app.userManagement().getCurrentUser();
