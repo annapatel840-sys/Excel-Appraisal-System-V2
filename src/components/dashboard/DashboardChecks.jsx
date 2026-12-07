@@ -240,16 +240,32 @@ function HikeChart({ S, hikes, cfg, flt, setFlt, hx, setHx, setCfg, title = "Hik
   );
 }
 
+// Does a listed person carry this flag tile? "rule:<name>" is one custom rule.
+const hasHikeFlag = (x, fc) =>
+  fc.startsWith("rule:") ? x.tk.some((k, i) => k === "rule" && x.tags[i] === fc.slice(5)) : x.tk.indexOf(fc) >= 0;
+
+// One tile per flag that is switched on, built from the same list as the card total, so every
+// person counted in the total sits under at least one tile.
 function FlagCards({ hikes, n, cfg, fc, setFc }) {
+  const H = cfg.hk;
+  const on_ = (k) => (cfg.cc.hike.f || {})[k] !== 0;
+  const tiles = [];
+  if (H.gdOn) ["above", "below"].forEach((k) => on_(k) && tiles.push([k, (H.lbl[k] || k).replace("{g}", "guideline").trim()]));
+  if (H.pnOn && on_("promo")) tiles.push(["promo", H.lbl.promo]);
+  if (H.paOn && on_("past")) tiles.push(["past", H.lbl.past]);
+  if (on_("rule")) {
+    const seen = new Set();
+    hikes.forEach((x) => x.tk.forEach((k, i) => { if (k === "rule" && !seen.has(x.tags[i])) { seen.add(x.tags[i]); tiles.push([`rule:${x.tags[i]}`, x.tags[i]]); } }));
+  }
   return (
     <>
       <div className="ck-fcards">
-        {["promo", "past"].map((k) => {
-          const c = hikes.filter((x) => x.tk.indexOf(k) >= 0).length;
+        {tiles.map(([k, label]) => {
+          const c = hikes.filter((x) => hasHikeFlag(x, k)).length;
           const on = fc === k;
           return (
             <div key={k} className={`tile click${on ? " hl sel" : ""}`} onClick={() => setFc(on ? "" : k)}>
-              <small>{cfg.hk.lbl[k]}</small>
+              <small>{label}</small>
               <b>{c}</b>
               <div className="mut ck-sub">{n ? ((c / n) * 100).toFixed(1) : 0}% of {n}</div>
             </div>
@@ -488,7 +504,7 @@ export function DashboardChecks({ exportRef }) {
   const listAll = C[curId] || [];
   const list = useMemo(() => {
     let L = listAll.filter((x) => {
-      if (OUT && fc && x.tk.indexOf(fc) < 0) return false;
+      if (OUT && fc && !(HK ? hasHikeFlag(x, fc) : x.tk.indexOf(fc) >= 0)) return false;
       if (OUT && (hx.te[x.p.te] || hx.cm[x.p.cm])) return false;
       if (!flt) return true;
       if (OUT) { const f = flt.split(":"); return x.p[f[0]] === f.slice(1).join(":"); }
@@ -631,7 +647,7 @@ export function DashboardChecks({ exportRef }) {
   const nScope = S.length;
   const count = (id) =>
     id === "promo" ? C.promo.filter((x) => x.bad).length
-      : id === "hike" ? C.hike.filter((x) => x.tk.some((k) => cfg.cc.hike.f[k])).length
+      : id === "hike" ? C.hike.length
         : (C[id] || []).filter((x) => { const f = (cfg.cc[id] || {}).f; return !x.tk || !f || x.tk.some((t) => f[t] !== 0); }).length;
   const hasFilters = HK && (Object.keys(cf).some((k) => ckCfAct(cf[k])) || sort.k || fc);
 
@@ -664,11 +680,14 @@ export function DashboardChecks({ exportRef }) {
               const n = count(d.id);
               const on = curId === d.id;
               const pm = cfg.cc[d.id]?.m === "p";
+              // Hike flags that look at earlier cycles change as each person's history is read, so
+              // the number is only shown once that is done (it used to climb, e.g. 44 to 70).
+              const wait = d.id === "hike" && needHist && prev.loading;
               return (
                 <div key={d.id} className={`tile click${on ? " hl sel" : ""}`} onClick={() => { setSel(d.id); setShow(25); setFltState(null); setFcState(""); }}>
                   <small>{d.title}</small>
-                  <b>{pm ? `${nScope ? ((n / nScope) * 100).toFixed(1) : 0}%` : n}</b>
-                  <div className="mut ck-sub">{pm ? `${n} of ${nScope} people` : d.id === "promo" ? `${C.promoted} promoted · ${n} fail` : "people to check"}</div>
+                  <b>{wait ? "…" : pm ? `${nScope ? ((n / nScope) * 100).toFixed(1) : 0}%` : n}</b>
+                  <div className="mut ck-sub">{wait ? `counting · earlier cycles ${prev.progress.done} of ${prev.progress.total}` : pm ? `${n} of ${nScope} people` : d.id === "promo" ? `${C.promoted} promoted · ${n} fail` : "people to check"}</div>
                 </div>
               );
             })}
