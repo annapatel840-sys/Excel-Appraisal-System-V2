@@ -31,7 +31,7 @@ import {
 import { clearSignedInUserData } from "@/lib/roster-snapshot";
 import { getViewAsSelected, useViewAs } from "@/lib/view-as-store";
 import { getSelectedLocation } from "@/lib/location-store";
-import { getSelectedCycleType } from "@/lib/cycle-type-store";
+import { getSelectedCycleType, setSelectedCycleType } from "@/lib/cycle-type-store";
 import { useCurrencyConfig } from "@/lib/currency-format";
 import { getSelectedEmpId } from "@/lib/selected-employee";
 import { prefetchEligibilityEmployees } from "@/lib/employee-master-data";
@@ -224,6 +224,12 @@ function AppRoutes() {
   const effectivePath = targetPath === null ? path : targetPath.split("?")[0];
 
   useEffect(() => {
+    if (["/exceptional-requests", "/exceptional-sheet", "/exceptional-detail"].includes(effectivePath)) {
+      setSelectedCycleType("Exceptional");
+    }
+  }, [effectivePath]);
+
+  useEffect(() => {
     const onPopState = () => {
       setPath(window.location.pathname);
     };
@@ -277,8 +283,12 @@ function AppRoutes() {
 
   let page;
 
-  if (effectivePath === "/exceptional-requests" || effectivePath === "/exceptional-sheet" || effectivePath === "/exceptional-detail") {
+  if (effectivePath === "/exceptional-requests") {
     page = <ExceptionalRequestsPage />;
+  } else if (effectivePath === "/exceptional-sheet") {
+    page = <SheetPage />;
+  } else if (effectivePath === "/exceptional-detail") {
+    page = <AppShell><DetailScreenPage /></AppShell>;
   } else if (effectivePath === "/sheet") {
     page = <SheetPage />;
   } else if (effectivePath === "/employee-master") {
