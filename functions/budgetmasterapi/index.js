@@ -4473,6 +4473,17 @@ async function calculateBudgetBases(
           String(item.appraisal_cycle_id) === cycleId &&
           canonicalTechKey(item.appraiser_tech_ed_id) === techKey,
       );
+      // techLabels lists Tech-EDs from every cycle's Appraisal Sheet. Only
+      // create a row for one who has employees in this cycle; otherwise each
+      // load adds an empty row for another location's Tech-ED (e.g. TST002 in
+      // the India cycle), which also makes same-name logins ambiguous.
+      const ownerStats = techBases.get(techKey);
+      const ownerHasTeamInCycle =
+        Boolean(ownerStats) &&
+        (Number(ownerStats.count) > 0 ||
+          Number(ownerStats.current) > 0 ||
+          n(ownerStats.base) > 0);
+      if (!row && !ownerHasTeamInCycle) continue;
       if (!row) {
         const created = await distributionTable.insertRow({
           appraisal_cycle_id: cycleId,
