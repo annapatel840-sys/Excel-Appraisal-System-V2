@@ -521,16 +521,13 @@ export function useDistributionBudget() {
       ),
     );
 
-    // Include every supported legacy/current Tech-Ed owner column here.
-    // Filtering on only four fields silently discarded valid parent rows whose
-    // owner is stored in appraiser_tech_ed1 or a lookup-specific alias.
+    // Use the actual appraiser_tech_ed lookup first, then compatibility aliases.
     const allRows = budgetDistributionRows.filter((row) =>
       [
+        row.appraiser_tech_ed,
         row.appraiser_tech_ed_id,
         row.tech_ed_id,
         row.tech_ed,
-        row.appraiser_tech_ed,
-        row.appraiser_tech_ed1,
         row.appraiser_tech_ed_row_id,
         row.appraiser_tech_ed_appraisal_sheet,
         row.appraiser_tech_ed_name,
@@ -541,11 +538,10 @@ export function useDistributionBudget() {
       }),
     );
     const techOwnerFields = [
+      "appraiser_tech_ed",
       "appraiser_tech_ed_id",
       "tech_ed_id",
       "tech_ed",
-      "appraiser_tech_ed",
-      "appraiser_tech_ed1",
       "appraiser_tech_ed_row_id",
       "appraiser_tech_ed_appraisal_sheet",
       "appraiser_tech_ed_name",
