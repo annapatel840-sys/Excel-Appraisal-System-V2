@@ -128,7 +128,7 @@ function ExceptionalRequestsContent() {
       <div className="max-h-56 overflow-auto rounded-md border border-slate-200 divide-y">
         {candidates.slice(0, 150).map(row => <label key={row.masterRowId || row.empId} className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50">
           <input type="checkbox" checked={selected.includes(row.empId)} onChange={e => setSelected(old => e.target.checked ? [...old, row.empId] : old.filter(x => x !== row.empId))}/>
-          <span className="min-w-0 flex-1"><span className="font-medium text-[#12304f]">{row.name}</span><span className="ml-2 text-slate-500">{row.empId}</span><span className="block text-xs text-slate-500">{row.designation || "—"} · {row.location || "—"}</span></span>
+          <span className="min-w-0 flex-1"><span className="font-medium text-[#12304f]">{row.name}</span><span className="ml-2 text-slate-500">{row.empId}</span><span className="block text-xs text-slate-500">{row.designation || "—"} · {row.location || "—"} · DOJ {row.doj || "—"}</span></span>
         </label>)}
         {!candidates.length && <p className="p-4 text-sm text-slate-500">No matching active employees available to add.</p>}
       </div>
