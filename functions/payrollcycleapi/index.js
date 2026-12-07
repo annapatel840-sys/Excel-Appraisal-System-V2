@@ -7881,7 +7881,8 @@ async function routeRequest(req, res, identity, resource, a) {
     !enforced &&
     !canAccessPayroll(identity.user) &&
     !resource.startsWith("cycles") &&
-    !isMetadataRead
+    !isMetadataRead &&
+    !resource.startsWith("exceptional-")
   ) {
     return sendJson(res, 403, {
       success: false,
