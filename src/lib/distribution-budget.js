@@ -969,13 +969,29 @@ export function useDistributionBudget() {
 
     // Prefer the authoritative Appraisal Sheet Tech-Ed directory. This works
     // even if the employee endpoint only returns the Tech-Ed's reports.
+    // Match the login's employee ID first. Location copies of one person
+    // (EMP002 and TST002) share an email, so email is used only when it
+    // points to exactly one Tech-ED.
+    const loginIds = [user?.empId, user?.emp_id, user?.employeeId, user?.employee_id]
+      .map(normalizeOwner)
+      .filter(Boolean);
+    const ownerById = loginIds.length
+      ? techEdOwners.find((item) =>
+          [item?.employee_id, item?.row_id, item?.ROWID]
+            .map(normalizeOwner)
+            .some((alias) => alias && loginIds.includes(alias)),
+        )
+      : null;
     const loginEmail = normalizeOwner(user?.email || user?.email_id);
-    const directoryOwner =
-      (loginEmail &&
-        techEdOwners.find(
+    const emailOwners = loginEmail
+      ? techEdOwners.filter(
           (item) =>
             normalizeOwner(item?.email || item?.email_id) === loginEmail,
-        )) ||
+        )
+      : [];
+    const directoryOwner =
+      ownerById ||
+      (emailOwners.length === 1 ? emailOwners[0] : null) ||
       techEdOwners.find((item) =>
         [
           item?.employee_id,
