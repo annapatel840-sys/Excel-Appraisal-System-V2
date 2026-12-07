@@ -437,6 +437,7 @@ import {
   SlidersHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
+  ClipboardList,
 } from "lucide-react";
 
 import { HR_TAB_SCREENS, useAccess } from "@/lib/access-store";
@@ -503,7 +504,8 @@ export function AppShell({ children, headerActions, notifications }) {
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "");
-  const isTechEd = role.includes("teched");\n  const isExceptionalRole = isTechEd || role.includes("hr");
+  const isTechEd = role.includes("teched");
+  const isExceptionalRole = isTechEd || role.includes("hr");
   // Comp Manager accounts do not receive HR Operations navigation.
   const isCompManager = role.includes("compmanager");
   const isHR =
