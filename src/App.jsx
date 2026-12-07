@@ -193,7 +193,13 @@ function accessAllowedPath(
       ? access.canScreen("bulkEditScreen")
       : path === "/employee-master"
         ? hrTabs.length > 0
-        : access.canScreen(PATH_SCREENS[path] || "dashboard");
+        : path === "/exceptional-requests"
+          ? access.canScreen("eligibility") || access.canScreen("dashboard")
+          : path === "/exceptional-sheet"
+            ? access.canScreen("appraisalSheet")
+            : path === "/exceptional-detail"
+              ? access.canScreen("detailScreen")
+              : access.canScreen(PATH_SCREENS[path] || "dashboard");
   if (allowed) return path;
   const first = FIRST_SCREEN_PATHS.find(([key]) => access.canScreen(key));
   if (first) return first[1];
