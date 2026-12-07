@@ -115,6 +115,25 @@ const ownerMatches = (owner, identities) => {
   );
 };
 
+// Find the Tech-ED directory entry for a stored owner value such as a ROWID,
+// "EMP002" or "EMP002 - Ashok Kumar". Match the ID exactly first: location
+// copies of one person (EMP002 and TST002) share a name, and the loose
+// ownerMatches compares the name part too, so it can return the wrong copy.
+const findTechEdOwner = (techEdOwners, raw, looseMatch) => {
+  const owners = Array.isArray(techEdOwners) ? techEdOwners : [];
+  const text = normalizeOwner(raw);
+  if (!text) return null;
+  const parts = ownerParts(text);
+  const idPart = parts.length > 1 ? parts[1] : text;
+  const exact = owners.find((owner) =>
+    [owner?.employee_id, owner?.row_id, owner?.ROWID, owner?.assignment]
+      .map(normalizeOwner)
+      .some((alias) => alias && (alias === text || alias === idPart)),
+  );
+  if (exact) return exact;
+  return looseMatch ? owners.find(looseMatch) || null : null;
+};
+
 const firstNonBlank = (object, keys) => {
   for (const key of keys) {
     const value = object?.[key];
@@ -741,7 +760,7 @@ export function useDistributionBudget() {
             : value,
         );
         if (!raw) return "";
-        const linked = techEdOwners.find((owner) =>
+        const linked = findTechEdOwner(techEdOwners, raw, (owner) =>
           [
             owner?.row_id,
             owner?.ROWID,
@@ -1044,7 +1063,7 @@ export function useDistributionBudget() {
           "",
       ).trim();
       if (!raw) continue;
-      const linked = techEdOwners.find((item) =>
+      const linked = findTechEdOwner(techEdOwners, raw, (item) =>
         [
           item?.employee_id,
           item?.row_id,
@@ -1081,7 +1100,7 @@ export function useDistributionBudget() {
       liveTech?.appraiser_tech_ed_id || loginTechOwner || "",
     ).trim();
 
-    const linkedOwner = techEdOwners.find((item) =>
+    const linkedOwner = findTechEdOwner(techEdOwners, raw, (item) =>
       [
         item?.employee_id,
         item?.row_id,
@@ -1214,7 +1233,7 @@ export function useDistributionBudget() {
       ownerMatches(value, signedInManagerAliases);
     const resolveTechAssignment = (raw) => {
       const text = String(ownerReference(raw) || "").trim();
-      const linked = techEdOwners.find((item) =>
+      const linked = findTechEdOwner(techEdOwners, text, (item) =>
         [
           item?.employee_id,
           item?.row_id,
