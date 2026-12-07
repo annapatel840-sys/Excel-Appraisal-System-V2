@@ -115,6 +115,25 @@ const ownerMatches = (owner, identities) => {
   );
 };
 
+// Find the Tech-ED directory entry for a stored owner value such as a ROWID,
+// "EMP002" or "EMP002 - Ashok Kumar". Match the ID exactly first: location
+// copies of one person (EMP002 and TST002) share a name, and the loose
+// ownerMatches compares the name part too, so it can return the wrong copy.
+const findTechEdOwner = (techEdOwners, raw, looseMatch) => {
+  const owners = Array.isArray(techEdOwners) ? techEdOwners : [];
+  const text = normalizeOwner(raw);
+  if (!text) return null;
+  const parts = ownerParts(text);
+  const idPart = parts.length > 1 ? parts[1] : text;
+  const exact = owners.find((owner) =>
+    [owner?.employee_id, owner?.row_id, owner?.ROWID, owner?.assignment]
+      .map(normalizeOwner)
+      .some((alias) => alias && (alias === text || alias === idPart)),
+  );
+  if (exact) return exact;
+  return looseMatch ? owners.find(looseMatch) || null : null;
+};
+
 const firstNonBlank = (object, keys) => {
   for (const key of keys) {
     const value = object?.[key];
@@ -741,7 +760,7 @@ export function useDistributionBudget() {
             : value,
         );
         if (!raw) return "";
-        const linked = techEdOwners.find((owner) =>
+        const linked = findTechEdOwner(techEdOwners, raw, (owner) =>
           [
             owner?.row_id,
             owner?.ROWID,
@@ -969,13 +988,29 @@ export function useDistributionBudget() {
 
     // Prefer the authoritative Appraisal Sheet Tech-Ed directory. This works
     // even if the employee endpoint only returns the Tech-Ed's reports.
+    // Match the login's employee ID first. Location copies of one person
+    // (EMP002 and TST002) share an email, so email is used only when it
+    // points to exactly one Tech-ED.
+    const loginIds = [user?.empId, user?.emp_id, user?.employeeId, user?.employee_id]
+      .map(normalizeOwner)
+      .filter(Boolean);
+    const ownerById = loginIds.length
+      ? techEdOwners.find((item) =>
+          [item?.employee_id, item?.row_id, item?.ROWID]
+            .map(normalizeOwner)
+            .some((alias) => alias && loginIds.includes(alias)),
+        )
+      : null;
     const loginEmail = normalizeOwner(user?.email || user?.email_id);
-    const directoryOwner =
-      (loginEmail &&
-        techEdOwners.find(
+    const emailOwners = loginEmail
+      ? techEdOwners.filter(
           (item) =>
             normalizeOwner(item?.email || item?.email_id) === loginEmail,
-        )) ||
+        )
+      : [];
+    const directoryOwner =
+      ownerById ||
+      (emailOwners.length === 1 ? emailOwners[0] : null) ||
       techEdOwners.find((item) =>
         [
           item?.employee_id,
@@ -1028,7 +1063,7 @@ export function useDistributionBudget() {
           "",
       ).trim();
       if (!raw) continue;
-      const linked = techEdOwners.find((item) =>
+      const linked = findTechEdOwner(techEdOwners, raw, (item) =>
         [
           item?.employee_id,
           item?.row_id,
@@ -1065,7 +1100,7 @@ export function useDistributionBudget() {
       liveTech?.appraiser_tech_ed_id || loginTechOwner || "",
     ).trim();
 
-    const linkedOwner = techEdOwners.find((item) =>
+    const linkedOwner = findTechEdOwner(techEdOwners, raw, (item) =>
       [
         item?.employee_id,
         item?.row_id,
@@ -1198,7 +1233,7 @@ export function useDistributionBudget() {
       ownerMatches(value, signedInManagerAliases);
     const resolveTechAssignment = (raw) => {
       const text = String(ownerReference(raw) || "").trim();
-      const linked = techEdOwners.find((item) =>
+      const linked = findTechEdOwner(techEdOwners, text, (item) =>
         [
           item?.employee_id,
           item?.row_id,
