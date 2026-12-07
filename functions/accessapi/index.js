@@ -1011,7 +1011,7 @@ app.get(
     const shown = listDeleg || deleg;
     const locationAssignmentRows = await selectAll(
       zcql,
-      "Location_HR_Details",
+      "Location_HR_DetailsTable",
     ).catch(() => []);
     const locationByEmployeeRowId = new Map();
     locationAssignmentRows.forEach((row) => {
@@ -3089,7 +3089,7 @@ app.post(
         "Only an active Employee Master user can be assigned as Location HR.",
       );
     const table = ap.admin.datastore().table("74008000000568347");
-    const rows = await selectAll(ap.admin.zcql(), "Location_HR_Details");
+    const rows = await selectAll(ap.admin.zcql(), "Location_HR_DetailsTable");
     const matchingAssignments = rows
       .filter((row) => {
         const value = row.employee_id;
