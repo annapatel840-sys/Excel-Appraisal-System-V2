@@ -613,7 +613,7 @@ export function AppShell({ children, headerActions, notifications }) {
             label: "Detailed Screen",
             icon: BookOpen,
           },
-          isExceptionalRole && isExceptionalCycle && access.canScreen("appraisalSheet") && {
+          isExceptionalRole && isExceptionalCycle && (access.canScreen("eligibility") || access.canScreen("dashboard")) && {
             to: "/exceptional-requests",
             label: "Exceptional Requests",
             icon: ClipboardList,
