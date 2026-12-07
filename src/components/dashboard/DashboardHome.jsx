@@ -148,6 +148,13 @@ export function DashboardHome() {
 
   return (
     <div className="dhx">
+      {showExceptionalAction ? (
+        <div className="mb-3 flex justify-end">
+          <button type="button" onClick={() => { window.history.pushState({}, "", "/exceptional-requests"); window.dispatchEvent(new PopStateEvent("popstate")); }} className="rounded-md bg-[#12304f] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#0b7a75]">
+            Add Employee
+          </button>
+        </div>
+      ) : null}
       <div className="dhx-tabrow" ref={bar}>
         <div className="dhx-tabs" role="tablist">
           {TABS.filter(([k]) => allowedKeys.includes(k)).map(([k, label]) => (
