@@ -70,7 +70,8 @@
 //         .trim()
 //         .toLowerCase()
 //         .replace(/[^a-z0-9]/g, "");
-//   const isTechEd = role.includes("teched");\n  const isExceptionalRole = isTechEd || role.includes("hr");
+//   const isTechEd = role.includes("teched");
+  const isExceptionalRole = isTechEd || role.includes("hr");
 //   // Comp Managers get Budget Distribution in the top menu instead of
 //   // HR Operations.
 //   const isCompManager = role.includes("compmanager");
