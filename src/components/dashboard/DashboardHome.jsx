@@ -158,7 +158,7 @@ export function DashboardHome() {
     <div className="dhx">
       {showExceptionalAction ? (
         <div className="mb-3 flex justify-end">
-          <button type="button" onClick={() => { window.history.pushState({}, "", "/exceptional-requests"); window.dispatchEvent(new PopStateEvent("popstate")); }} className="rounded-md bg-[#17365d] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#3E6FB8]">
+          <button type="button" onClick={() => { window.history.pushState({}, "", "/exceptional-requests?add=1"); window.dispatchEvent(new PopStateEvent("popstate")); }} className="rounded-md bg-[#17365d] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#3E6FB8]">
             Add Employee
           </button>
         </div>
