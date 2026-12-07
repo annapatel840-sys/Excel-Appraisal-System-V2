@@ -420,16 +420,42 @@ export function useDistributionBudget() {
     // Resolve a Tech-Ed login against the complete Tech-Ed directory first.
     // Do not depend on employeeRows containing the Tech-Ed's own employee row:
     // Tech-Ed-scoped employee APIs may return only their reports.
+    // Resolve the authenticated employee by stable account/employee IDs
+    // before email. Multiple location records may legitimately share a name
+    // or historical email; email must never override an exact TST/EMP ID.
+    const loginIdAliases = [
+      user?.empId,
+      user?.emp_id,
+      user?.employeeId,
+      user?.employee_id,
+      user?.row_id,
+      user?.ROWID,
+      user?.id,
+      user?.user_id,
+    ]
+      .map(normalizeOwner)
+      .filter(Boolean);
+    const directoryOwnerById = techEdOwners.find((item) =>
+      [
+        item?.employee_id,
+        item?.row_id,
+        item?.ROWID,
+        item?.assignment,
+      ]
+        .map(normalizeOwner)
+        .filter(Boolean)
+        .some((alias) => loginIdAliases.includes(alias)),
+    );
     const loginEmail = normalizeOwner(user?.email || user?.email_id);
-    // Prefer the Employee_Master email match over a test/login employee ID.
-    // A Tech-Ed may authenticate with a TST account while the allocation is
-    // stored against their actual EMP Employee_Master record.
-    const directoryOwner =
-      (loginEmail &&
-        techEdOwners.find(
+    const emailMatches = loginEmail
+      ? techEdOwners.filter(
           (item) =>
             normalizeOwner(item?.email || item?.email_id) === loginEmail,
-        )) ||
+        )
+      : [];
+    const directoryOwner =
+      directoryOwnerById ||
+      (emailMatches.length === 1 ? emailMatches[0] : null) ||
       techEdOwners.find((item) =>
         [
           item?.employee_id,
@@ -437,8 +463,6 @@ export function useDistributionBudget() {
           item?.ROWID,
           item?.assignment,
           item?.name,
-          item?.email,
-          item?.email_id,
         ]
           .filter(Boolean)
           .some((alias) => ownerMatches(alias, Array.from(identities))),
