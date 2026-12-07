@@ -533,26 +533,28 @@ export const ckHike = (cfg, S, roleId, defaults, guide) => {
     let key = 0;
     gs.forEach((g) => {
       if (g.gap === null) return;
-      if (H.gdOn && Math.abs(g.gap) > H.gdN) {
-        const kk = g.gap > 0 ? "above" : "below";
+      const kk = g.gap > 0 ? "above" : "below";
+      // Every flag below is only added when its Settings switch is on, so this one list
+      // is what the card total, the small flag cards and the table all read.
+      if (H.gdOn && flagOn(cfg, "hike", kk) && Math.abs(g.gap) > H.gdN) {
         tg.push(guideLabel(cfg, kk, g.n));
         tk.push(kk);
       }
       key = Math.max(key, Math.abs(g.gap));
     });
-    if (H.pnOn && H.pnN !== "" && p.promo && p.hk <= +H.pnN) {
+    if (H.pnOn && flagOn(cfg, "hike", "promo") && H.pnN !== "" && p.promo && p.hk <= +H.pnN) {
       tg.push(guideLabel(cfg, "promo", ""));
       tk.push("promo");
     }
     // Own past: the hike of the cycle(s) picked (the average when more than one).
     const pvs = pastKeys(H).map((k) => p.prevMap[k]).filter((v) => v && v.hk !== undefined);
     const pv = pvs.length ? { hk: mean(pvs.map((v) => v.hk)) } : null;
-    if (H.paOn && pv && p.hk - pv.hk > +H.pastN) {
+    if (H.paOn && flagOn(cfg, "hike", "past") && pv && p.hk - pv.hk > +H.pastN) {
       tg.push(guideLabel(cfg, "past", ""));
       tk.push("past");
       key = Math.max(key, p.hk - pv.hk);
     }
-    H.rules.forEach((r, i) => {
+    (flagOn(cfg, "hike", "rule") ? H.rules : []).forEach((r, i) => {
       const nm = r.n && r.n.trim() ? r.n.trim() : `Rule ${i + 1}`;
       if (r.t === "r") {
         const o2 = ckRsOut(cfg, r, p, guide);
