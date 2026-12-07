@@ -8132,6 +8132,20 @@ async function routeRequest(req, res, identity, resource, a) {
         approvalStep = "Location HR";
       }
 
+      // Prevent re-requesting employees already present in this Exceptional cycle's
+      // Eligibility List or Appraisal Sheet, including rows created before this request workflow.
+      const [cycleSheetRows, cycleEligibilityRows] = await Promise.all([
+        getAllRows(tables.employees),
+        getAllRows(tables.eligibility),
+      ]);
+      const alreadyOnCycle = (rows, empId, masterId) => rows.some((row) => {
+        const rowCycleId = referenceId(row.appraisal_cycle_id || row.cycle_id || row.cycleId);
+        if (rowCycleId !== String(cycle.id)) return false;
+        const rowEmpId = String(row.emp_id || row.emp_ID || row.employee_id || "").trim().toLowerCase();
+        const rowMasterIds = lookupReferenceValues(row.employee_master_id || row.emp_master_row_id || row.employee_master_row_id);
+        return rowEmpId === empId.toLowerCase() || rowMasterIds.includes(String(masterId));
+      });
+
       // Validate the whole selection before inserting any requests, so a bad
       // employee cannot leave a partially submitted multi-select batch.
       const validated = [];
@@ -8157,6 +8171,8 @@ async function routeRequest(req, res, identity, resource, a) {
           throw new access.HttpError(403, "You can request only employees assigned to your Tech-Ed team.");
         const masterId = master.ROWID ?? master.rowid ?? "";
         if (!masterId) throw new ApiError("Employee " + empId + " has no valid Employee Master ROWID.", 409);
+        if (alreadyOnCycle(cycleEligibilityRows, empId, masterId) || alreadyOnCycle(cycleSheetRows, empId, masterId))
+          throw new ApiError(empId + " is already present in this Exceptional cycle's Eligibility List or Appraisal Sheet.", 409);
         const duplicate = requests.find((row) =>
           referenceId(row.appraisal_cycle_id) === String(cycle.id) &&
           (lookupReferenceValues(row.employee_master_id).includes(String(masterId)) || String(row.emp_id || "").toLowerCase() === empId.toLowerCase()) &&
@@ -8179,7 +8195,7 @@ async function routeRequest(req, res, identity, resource, a) {
           request_status: "In approval",
           approval_step: approvalStep,
           approval_chain: approvalChain,
-          request_data: jsonText({ employeeName: master.emp_name || master.name || "", designation: master.designation || "", location: cycle.location, techEdEmpId: actorId, techEdEmail: actorEmail, sheetStatus: "Pending Eligibility/Delegation" }),
+          request_data: jsonText({ employeeName: master.emp_name || master.name || "", designation: master.designation || "", location: cycle.location, techEdEmpId: actorId, techEdEmail: actorEmail, sheetStatus: "Pending HR Approval" }),
           history: jsonText([{ action: "Submitted", by: actor, at: now, status: "In approval" }]),
           created_by: actorEmail.slice(0, 255),
           updated_by: actorEmail.slice(0, 255),
