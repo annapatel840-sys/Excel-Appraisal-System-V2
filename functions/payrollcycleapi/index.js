@@ -2388,6 +2388,7 @@ function shapeEligibilityRow(row, master, locations = []) {
     joining_date: master.joining_date || "",
     status: String(master.emp_status || master.status || "Active"),
         workStatus: String(master.work_status || master.employment_status || master.employee_status || ""),
+        workStatus: String(master.work_status || master.employment_status || master.employee_status || ""),
     eligibility_status: eligibilityStatus,
     eligible_status: eligibilityStatus,
     eligibleReason: String(row.eligibility_reason || ""),
@@ -7978,7 +7979,7 @@ async function routeRequest(req, res, identity, resource, a) {
       inCycleLocation(cycle, master, locations) &&
       !alreadyOnThisCycle(master) &&
       !hasOtherOpenExceptionalRequest(master) &&
-      (a?.role === "techEd" && a?.scope ? access.inScope(a, master) : employeeBelongsToCurrentUser(master, identity.user))
+      (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))
     );
     visible.sort((left, right) => String(left.emp_name || left.name || "").localeCompare(String(right.emp_name || right.name || "")));
     return sendJson(res, 200, {
