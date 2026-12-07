@@ -42,7 +42,7 @@ export function DashboardHome() {
   const user = useCatalystUser();
   const { cycleStatus } = useAppraisal();
   const [cycleType] = useSelectedCycleType();
-  const role = String(user?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  const role = String(access.role || user?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
   const showExceptionalAction = cycleType === "Exceptional" && String(cycleStatus || "").toLowerCase() === "active" && (role.includes("teched") || role.includes("hr"));
   // Browser tab: the cycle being shown (it used to be a fixed "FY 2025-26" whatever the cycle).
   const { name: cycleTitle } = useCurrentCycleInfo();
