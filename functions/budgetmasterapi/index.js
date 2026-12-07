@@ -1900,15 +1900,28 @@ function filterOwn(
     a.user?.user_id,
   ].map((value) => String(value || "").trim().toLowerCase()).filter(Boolean);
   const masters = employeeMasterRows || [];
+  // Resolve the account to Employee_Master using the strongest identity
+  // first. A Catalyst login can expose a TST/test empId while its email and
+  // display name identify the real EMP employee. A single OR-based find lets
+  // an earlier TST row win before the email match is examined.
+  const byEmail = (email) =>
+    email
+      ? masters.find((employee) => masterEmail(employee) === email) || null
+      : null;
+  const bySessionRowId = sessionIds.length
+    ? masters.find((employee) =>
+        sessionIds.includes(masterRowId(employee).toLowerCase()),
+      ) || null
+    : null;
+  const byEmployeeId = loginEmpKey
+    ? masters.find((employee) => masterEmpId(employee) === loginEmpKey) || null
+    : null;
   let loginMaster =
-    masters.find(
-      (employee) =>
-        (loginEmpKey && masterEmpId(employee) === loginEmpKey) ||
-        (loginEmail && masterEmail(employee) === loginEmail) ||
-        (sessionEmail && masterEmail(employee) === sessionEmail) ||
-        (sessionIds.length &&
-          sessionIds.includes(masterRowId(employee).toLowerCase())),
-    ) || null;
+    byEmail(sessionEmail) ||
+    byEmail(loginEmail) ||
+    bySessionRowId ||
+    byEmployeeId ||
+    null;
   if (!loginMaster && sessionNames.length) {
     const byName = masters.filter((employee) =>
       sessionNames.includes(masterName(employee)),
