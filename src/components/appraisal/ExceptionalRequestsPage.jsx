@@ -156,6 +156,7 @@ function ExceptionalRequestsContent() {
             </label>)}
             {!candidates.length && <p className="p-5 text-center text-sm text-slate-500">No matching active employees available to add.</p>}
           </div>
+          {error ? <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">{error}</p> : null}
           <div className="grid gap-3 md:grid-cols-2">
             <label className="space-y-1 text-xs font-semibold text-slate-600">Request reason *
               <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Enter request reason" maxLength={200} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm font-normal text-slate-800"/>
