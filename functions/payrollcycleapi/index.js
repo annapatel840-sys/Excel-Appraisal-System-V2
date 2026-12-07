@@ -7958,7 +7958,7 @@ async function routeRequest(req, res, identity, resource, a) {
       String(master.emp_status || master.status || "").trim().toLowerCase() === "active" &&
       inCycleLocation(cycle, master, locations) &&
       !hasOtherOpenExceptionalRequest(master) &&
-      (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))
+      (a?.role === "techEd" && a?.scope ? access.inScope(a, master) : employeeBelongsToCurrentUser(master, identity.user))
     );
     visible.sort((left, right) => String(left.emp_name || left.name || "").localeCompare(String(right.emp_name || right.name || "")));
     return sendJson(res, 200, {
@@ -8150,13 +8150,21 @@ async function routeRequest(req, res, identity, resource, a) {
         getAllRows(tables.employees),
         getAllRows(tables.eligibility),
       ]);
-      const alreadyOnCycle = (rows, empId, masterId) => rows.some((row) => {
-        const rowCycleId = referenceId(row.appraisal_cycle_id || row.cycle_id || row.cycleId);
-        if (rowCycleId !== String(cycle.id)) return false;
-        const rowEmpId = String(row.emp_id || row.emp_ID || row.employee_id || "").trim().toLowerCase();
-        const rowMasterIds = lookupReferenceValues(row.employee_master_id || row.emp_master_row_id || row.employee_master_row_id);
-        return rowEmpId === empId.toLowerCase() || rowMasterIds.includes(String(masterId));
-      });
+      const masterByRowId = new Map(masters.map((row) => [String(row.ROWID || row.rowid || ""), row]));
+      const alreadyOnEligibility = (empId, masterId) => cycleEligibilityRows.some((row) =>
+        referenceId(row.appraisal_cycle_id || row.cycle_id) === String(cycle.id) &&
+        (
+          String(row.emp_id || row.emp_ID || row.employee_id || "").trim().toLowerCase() === empId.toLowerCase() ||
+          lookupReferenceValues(row.employee_master_id).includes(String(masterId))
+        )
+      );
+      const alreadyOnSheet = (empId, masterId) => cycleSheetRows.some((row) =>
+        sheetBelongsToCycle(row, cycle) &&
+        (
+          String(sheetEmployeeMaster(row, masterByEmp, masterByRowId)?.ROWID || sheetEmployeeMaster(row, masterByEmp, masterByRowId)?.rowid || "") === String(masterId) ||
+          sheetFieldValues(row, "emp_id", "emp_ID", "employee_id", "emp_code").some((value) => String(value).trim().toLowerCase() === empId.toLowerCase())
+        )
+      );
 
       // Validate the whole selection before inserting any requests, so a bad
       // employee cannot leave a partially submitted multi-select batch.
@@ -8183,7 +8191,7 @@ async function routeRequest(req, res, identity, resource, a) {
           throw new access.HttpError(403, "You can request only employees assigned to your Tech-Ed team.");
         const masterId = master.ROWID ?? master.rowid ?? "";
         if (!masterId) throw new ApiError("Employee " + empId + " has no valid Employee Master ROWID.", 409);
-        if (alreadyOnCycle(cycleEligibilityRows, empId, masterId) || alreadyOnCycle(cycleSheetRows, empId, masterId))
+        if (alreadyOnEligibility(empId, masterId) || alreadyOnSheet(empId, masterId))
           throw new ApiError(empId + " is already present in this Exceptional cycle's Eligibility List or Appraisal Sheet.", 409);
         const duplicate = requests.find((row) =>
           referenceId(row.appraisal_cycle_id) === String(cycle.id) &&
