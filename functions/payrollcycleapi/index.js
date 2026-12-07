@@ -2385,6 +2385,7 @@ function shapeEligibilityRow(row, master, locations = []) {
     doj: master.joining_date || master.date_of_join || "",
     joining_date: master.joining_date || "",
     status: String(master.emp_status || master.status || "Active"),
+        workStatus: String(master.work_status || master.employment_status || master.employee_status || ""),
     eligibility_status: eligibilityStatus,
     eligible_status: eligibilityStatus,
     eligibleReason: String(row.eligibility_reason || ""),
