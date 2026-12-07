@@ -614,6 +614,11 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
       if (id && !rosterBy.has(id)) rosterBy.set(id, r);
     });
     const seenReq = new Set();
+    const scopeIds = new Set(rosterIds);
+    filterByLocation(elig?.data || [], location, locOf).forEach((e) => {
+      const id = norm(e.empId || e.name);
+      if (id) scopeIds.add(id);
+    });
 
     // Requests: Delegation "Pending" approvals, limited to this location's employees.
     // Newest first, so when the same change was requested twice only the latest one is listed.
@@ -622,7 +627,9 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
       .forEach((q) => {
       if (norm(q.status) !== "pending") return;
       const emp = norm(q.empId || q.rowId);
-      if (!isAllLocations(location) && roster && emp && !rosterIds.has(emp))
+      // Scope to the selected location, but only when we know who is in it: an empty or failed roster
+      // read must never hide every request (people of the Eligibility List count as in scope too).
+      if (!isAllLocations(location) && scopeIds.size && emp && !scopeIds.has(emp))
         return;
       const isScreen =
         norm(q.requestType) === "screen" || norm(q.field) === "screen";
