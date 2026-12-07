@@ -192,7 +192,10 @@ function mapDistribution(row) {
     created_at: String(value(row, "CREATEDTIME") || ""),
     id: idOf(row),
     appraisal_cycle_id: cycleReference(value(row, "appraisal_cycle_id")),
-    appraiser_tech_ed_id: String(value(row, "appraiser_tech_ed_id")),
+    // Preserve Catalyst lookup references as their actual ROWID/display value.
+    // String(object) becomes "[object Object]", which breaks Tech-Ed ownership
+    // filtering and hides the parent's own allocation from the signed-in user.
+    appraiser_tech_ed_id: referenceText(value(row, "appraiser_tech_ed_id")),
     percentage:
       value(row, "percentage") === "" ||
       value(row, "percentage") === null ||
