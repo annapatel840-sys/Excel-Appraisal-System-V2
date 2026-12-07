@@ -195,7 +195,29 @@ function mapDistribution(row) {
     // Preserve Catalyst lookup references as their actual ROWID/display value.
     // String(object) becomes "[object Object]", which breaks Tech-Ed ownership
     // filtering and hides the parent's own allocation from the signed-in user.
-    appraiser_tech_ed_id: referenceText(value(row, "appraiser_tech_ed_id")),
+    // Normalize the Tech-Ed owner from whichever legacy/current column is
+    // populated. Some existing Budget_Distribution rows store the owner under
+    // tech_ed_id / tech_ed / appraiser_tech_ed rather than appraiser_tech_ed_id.
+    appraiser_tech_ed_id: referenceText(
+      readField(row, [
+        "appraiser_tech_ed_id",
+        "tech_ed_id",
+        "tech_ed",
+        "appraiser_tech_ed",
+        "appraiser_tech_ed1",
+        "appraiser_tech_ed_row_id",
+      ]),
+    ),
+    tech_ed_id: referenceText(
+      readField(row, ["tech_ed_id", "appraiser_tech_ed_id"]),
+    ),
+    tech_ed: referenceText(readField(row, ["tech_ed", "appraiser_tech_ed"])),
+    appraiser_tech_ed: referenceText(
+      readField(row, ["appraiser_tech_ed", "appraiser_tech_ed1"]),
+    ),
+    appraiser_tech_ed1: referenceText(
+      readField(row, ["appraiser_tech_ed1", "appraiser_tech_ed"]),
+    ),
     percentage:
       value(row, "percentage") === "" ||
       value(row, "percentage") === null ||
@@ -1091,7 +1113,7 @@ async function readTechEdOwners(app, sourceRows) {
       readField(row, [
         "appraiser_tech_ed",
         "appraiser_tech_ed_row_id",
-        "appraiser_tech_ed",
+        "appraiser_tech_ed1",
         "appraiser_tech_ed_id",
         "appraiser_teched",
         "tech_ed_id",
@@ -1812,6 +1834,7 @@ function filterOwn(
     "tech_ed_id",
     "tech_ed",
     "appraiser_tech_ed",
+    "appraiser_tech_ed1",
     "appraiser_tech_ed_row_id",
     "appraiser_tech_ed_appraisal_sheet",
     "appraiser_tech_ed_name",
