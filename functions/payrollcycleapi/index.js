@@ -8323,6 +8323,8 @@ async function routeRequest(req, res, identity, resource, a) {
       history.push({ action: action === "send_back" ? "Sent back" : action[0].toUpperCase() + action.slice(1), by: actor, at: now, status: nextStatus, remarks: String(body.remarks || "").trim().slice(0, 255) });
       const data = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
       if (action === "approve") data.sheetStatus = "Pending Generate Delegation";
+      else if (action === "send_back") data.sheetStatus = "Tech-Ed action required";
+      else data.sheetStatus = "Rejected";
       const updated = {
         ROWID: requestId,
         request_status: nextStatus,
