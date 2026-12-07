@@ -7942,7 +7942,7 @@ async function routeRequest(req, res, identity, resource, a) {
     const visible = masters.filter((master) =>
       String(master.emp_status || master.status || "Active").trim().toLowerCase() === "active" &&
       inCycleLocation(cycle, master, locations) &&
-      (a?.enforced ? access.inScope(a, master) : employeeBelongsToCurrentUser(master, identity.user))
+      (employeeBelongsToCurrentUser(master, identity.user) || (a?.enforced && access.inScope(a, master)))
     );
     visible.sort((left, right) => String(left.emp_name || left.name || "").localeCompare(String(right.emp_name || right.name || "")));
     return sendJson(res, 200, {
@@ -8048,7 +8048,7 @@ async function routeRequest(req, res, identity, resource, a) {
       const master = resolveMaster(request.emp_id || request.employee_master_id);
       if (!master || String(master.emp_status || master.status || "Active").trim().toLowerCase() !== "active")
         throw new ApiError("The employee is no longer Active in Employee Master.", 409);
-      if (a?.enforced ? !access.inScope(a, master) : !employeeBelongsToCurrentUser(master, identity.user))
+      if (!(employeeBelongsToCurrentUser(master, identity.user) || (a?.enforced && access.inScope(a, master))))
         throw new access.HttpError(403, "You can resubmit only employees assigned to your Tech-Ed team.");
       const requestData = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
       const history = (() => { try { return JSON.parse(request.history || "[]"); } catch (_) { return []; } })();
@@ -8088,7 +8088,7 @@ async function routeRequest(req, res, identity, resource, a) {
       // Location HR assignment uses the same live table/columns as accessCore.
       const assignmentRows = await getAllRows(tables.locationHrDetails);
       const cycleAliases = locationAliases(cycle.location, locations);
-      const assignment = assignmentRows.find((row) => {
+      const assignment = assignmentRows.slice().sort((left, right) => Number(right.ROWID || right.rowid || 0) - Number(left.ROWID || left.rowid || 0)).find((row) => {
         const assigned = lookupReferenceValues(row.assigned_location || row.location);
         return assigned.some((value) => [...locationAliases(value, locations)].some((key) => cycleAliases.has(key)));
       });
