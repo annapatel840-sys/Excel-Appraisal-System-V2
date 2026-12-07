@@ -7837,7 +7837,7 @@ async function routeRequest(req, res, identity, resource, a) {
   const writeDeadline = Date.now() + WRITE_TIME_LIMIT_MS;
   const enforced = Boolean(a && a.enforced);
   // Location Master writes are checked against the caller's assigned row below.
-  if (!resource.startsWith("exceptional-requests")) {
+  if (!resource.startsWith("exceptional-")) {
     access.guard(a, () => requirePayrollAccess(a, resource, req.method));
   }
 
@@ -7921,6 +7921,43 @@ async function routeRequest(req, res, identity, resource, a) {
     query.location = assigned;
   }
   const actor = identity.name || identity.email;
+
+  if (resource === "exceptional-employees" && req.method === "GET") {
+    const cycleId = String(query.cycleId || query.cycle_id || "").trim();
+    if (!cycleId) throw new ApiError("Exceptional cycle ID is required.", 400);
+    const cycles = (await getAllRows(tables.cycles)).map(normalizeCycle);
+    const cycle = cycles.find((item) => item.id === cycleId);
+    if (!cycle || cycle.type.toLowerCase() !== "exceptional" || cycle.status.toLowerCase() !== "active" || cycle.archived || cycle.hidden)
+      throw new ApiError("Select an active, open Exceptional cycle.", 409);
+    const isGlobalHr = a?.role === "hr" || isHR(identity.user);
+    const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
+    const isTechEd = a?.role === "techEd" || techEdUser;
+    if (!isTechEd && !isGlobalHr && !isLocationHr)
+      throw new access.HttpError(403, "Only Tech-Ed, Location HR, or Global HR can access Exceptional employee selection.");
+    if (!isTechEd)
+      return sendJson(res, 200, { success: true, data: [] });
+    const [masters, locations] = await Promise.all([
+      getAllRows(tables.employeeMaster), getAllRows(tables.locations),
+    ]);
+    const visible = masters.filter((master) =>
+      String(master.emp_status || master.status || "Active").trim().toLowerCase() === "active" &&
+      inCycleLocation(cycle, master, locations) &&
+      (a?.enforced ? access.inScope(a, master) : employeeBelongsToCurrentUser(master, identity.user))
+    );
+    visible.sort((left, right) => String(left.emp_name || left.name || "").localeCompare(String(right.emp_name || right.name || "")));
+    return sendJson(res, 200, {
+      success: true,
+      data: visible.map((master) => ({
+        masterRowId: String(master.ROWID || master.rowid || ""),
+        empId: String(master.emp_id || master.employee_id || ""),
+        name: String(master.emp_name || master.name || ""),
+        designation: String(master.designation || ""),
+        location: employeeLocationName(master, locations),
+        doj: String(master.joining_date || master.date_of_join || master.doj || ""),
+        status: String(master.emp_status || master.status || "Active"),
+      })),
+    });
+  }
 
   // Exceptional requests are stored independently from Annual payroll data.
   if (resource === "exceptional-requests" && req.method === "GET") {
@@ -10504,6 +10541,7 @@ module.exports = async function payrollCycleApi(req, res) {
     const myNotesCall =
       resource === "mynotes" && (method === "GET" || method === "POST");
     const exceptionalRequestCall = resource === "exceptional-requests" && (method === "GET" || method === "POST");
+    const exceptionalEmployeeCall = resource === "exceptional-employees" && method === "GET";
     const a =
       cycleMetadataRead || publicSessionRead || myNotesCall
         ? { dryRun: true, enforced: false, scope: { all: false } }
@@ -10522,7 +10560,7 @@ module.exports = async function payrollCycleApi(req, res) {
     // (a bare `return routeRequest(...)` left them as unhandled rejections).
     if (resource === "session")
       return await routeRequest(req, res, identity, resource, a);
-    if (exceptionalRequestCall)
+    if (exceptionalRequestCall || exceptionalEmployeeCall)
       return await routeRequest(req, res, identity, resource, a);
     if (myNotesCall) return await routeRequest(req, res, identity, resource, a);
     if (
