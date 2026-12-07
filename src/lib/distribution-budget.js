@@ -881,8 +881,28 @@ export function useDistributionBudget() {
       );
     });
     if (cycleMatches.length === 1) return cycleMatches[0];
-    if (cycleMatches.length > 1)
-      return isCompManagerLogin ? primaryParent(cycleMatches) : null;
+    if (cycleMatches.length > 1) {
+      if (isCompManagerLogin) return primaryParent(cycleMatches);
+      // Two employees can share a name (e.g. EMP002 and TST002 "Ashok Kumar"),
+      // so name matching can find more than one row. Keep the row owned by the
+      // login's own employee ID instead of showing "HR has not allocated".
+      const loginIds = new Set(
+        [
+          ...loginIdAliases,
+          directoryOwnerById?.employee_id,
+          loginEmployee?.emp_id,
+          loginEmployee?.employee_id,
+        ]
+          .map(normalizeOwner)
+          .filter(Boolean),
+      );
+      const exactMatches = cycleMatches.filter((row) =>
+        rowTechOwnerValues(row).some((raw) =>
+          loginIds.has(normalizeOwner(raw)),
+        ),
+      );
+      return exactMatches.length === 1 ? exactMatches[0] : null;
+    }
 
     // A Tech-ED login is already scoped server-side: budgetmasterapi returns
     // only this login's Budget_Distribution row(s). When the owner-alias

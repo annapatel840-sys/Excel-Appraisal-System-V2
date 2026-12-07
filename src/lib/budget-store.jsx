@@ -1311,7 +1311,27 @@ export function BudgetProvider({ children }) {
       // The API filters Budget_Distribution to this Tech-Ed for scoped logins.
       // If legacy owner aliases still fail to match, a single row for the active
       // cycle is the allocation the distribution screen is showing.
-      const candidates = cycleRows.length
+      // Two employees can share a name (e.g. EMP002 and TST002 "Ashok Kumar").
+      // When name matching finds several rows, keep the login's own employee ID.
+      const loginIds = [
+        currentUser.empId,
+        currentUser.emp_id,
+        currentUser.employeeId,
+        currentUser.employee_id,
+      ]
+        .map(normalizeOwner)
+        .filter(Boolean);
+      const exactCycleRows =
+        cycleRows.length > 1 && loginIds.length
+          ? cycleRows.filter((row) =>
+              loginIds.includes(
+                normalizeOwner(row.appraiser_tech_ed_id || row.tech_ed_id),
+              ),
+            )
+          : [];
+      const candidates = exactCycleRows.length === 1
+        ? exactCycleRows
+        : cycleRows.length
         ? cycleRows
         : activeCycleRows.length === 1
           ? activeCycleRows
