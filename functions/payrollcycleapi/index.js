@@ -27,6 +27,7 @@ const TABLES = {
   // LastEdit_MyNotes: Tech-Ed "My notes" (Dashboard + Detailed Screen) and the
   // Appraisal Sheet "Last Edited" marker (one employee, or a whole bulk edit).
   lastEditNotes: "74008000000495355",
+  // Catalyst Console > Data Store > Exceptional_Appraisal_Requests > Table ID.
   exceptionalRequests: "74008000000663238",
 };
 const PAGE_SIZE = 200;
@@ -1515,6 +1516,7 @@ async function requirePayrollTables(adminApp) {
     designationConfig: datastore.table("Designation_Config"),
     lastEditNotes: datastore.table(TABLES.lastEditNotes),
     exceptionalRequests: datastore.table(TABLES.exceptionalRequests),
+    // Catalyst Console > Data Store > Location_HR_DetailsTable > Table ID.
     locationHrDetails: datastore.table("74008000000568347"),
     // Used only by the fast read-only GET paths (readTableFast); null when the
     // SDK instance has no ZCQL, in which case those reads use the paged reader.
