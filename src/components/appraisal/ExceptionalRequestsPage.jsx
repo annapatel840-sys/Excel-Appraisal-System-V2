@@ -22,6 +22,7 @@ function ExceptionalRequestsContent() {
   const isLocationHr = access.role === "locationHr" || role === "locationhr";
   const effectiveLocation = isLocationHr ? (access.scope?.location || access.assignedLocation || location) : location;
   const [cycle, setCycle] = useState(null);
+  const [annualOpen, setAnnualOpen] = useState(null);
   const [employees, setEmployees] = useState([]);
   const [requests, setRequests] = useState([]);
   const [selected, setSelected] = useState([]);
@@ -37,11 +38,18 @@ function ExceptionalRequestsContent() {
   const load = useCallback(async () => {
     setError("");
     const cycles = await payrollCycleRequest("cycles", { fresh: true });
-    const active = (Array.isArray(cycles) ? cycles : []).find((item) =>
+    const cycleRows = Array.isArray(cycles) ? cycles : [];
+    const active = cycleRows.find((item) =>
       norm(item.type || item.cycle_type || item.name).includes("exceptional") &&
       norm(item.status) === "active" && !item.archived && !item.hidden &&
       matchesCycleLocation(item, effectiveLocation)
     );
+    const annual = cycleRows.find((item) =>
+      norm(item.type || item.cycle_type || item.name).includes("annual") &&
+      norm(item.status) === "active" && !item.archived && !item.hidden &&
+      matchesCycleLocation(item, effectiveLocation)
+    );
+    setAnnualOpen(annual || null);
     setCycle(active || null);
     if (!active) { setRequests([]); setEmployees([]); return; }
     const cycleId = active.id || active.ROWID;
@@ -67,6 +75,7 @@ function ExceptionalRequestsContent() {
   }), [employees, existingEmpIds, search]);
 
   const submit = async () => {
+    if (annualOpen) { setError(`${annualOpen.name || annualOpen.cycle_name || "The Annual cycle"} is open, so employees cannot be added to an Exceptional request yet.`); return; }
     if (!cycle || !selected.length) { setError("Select at least one employee."); return; }
     if (!reason.trim() || !justification.trim()) { setError("Request reason and justification are required."); return; }
     setBusy(true); setError(""); setNotice("");
@@ -129,10 +138,11 @@ function ExceptionalRequestsContent() {
 
     {cycle && isTechEd && <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div><h2 className="font-semibold text-[#12304f]">Add Employee · Submit for approval</h2><p className="mt-1 text-xs text-slate-500">Only active Employee Master employees assigned to your Tech-Ed team and this cycle location are available.</p></div>
+      {annualOpen ? <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{annualOpen.name || annualOpen.cycle_name || "The Annual cycle"} is open, so no employees can be added to an Exceptional request.</div> : null}
       <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search employee name, ID or designation" className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"/>
       <div className="max-h-56 overflow-auto rounded-md border border-slate-200 divide-y">
         {candidates.slice(0, 150).map(row => <label key={row.masterRowId || row.empId} className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50">
-          <input type="checkbox" checked={selected.includes(row.empId)} onChange={e => setSelected(old => e.target.checked ? [...old, row.empId] : old.filter(x => x !== row.empId))}/>
+          <input type="checkbox" disabled={busy || Boolean(annualOpen)} checked={selected.includes(row.empId)} onChange={e => setSelected(old => e.target.checked ? [...old, row.empId] : old.filter(x => x !== row.empId))}/>
           <span className="min-w-0 flex-1"><span className="font-medium text-[#12304f]">{row.name}</span><span className="ml-2 text-slate-500">{row.empId}</span><span className="block text-xs text-slate-500">{row.designation || "—"} · {row.location || "—"} · DOJ {row.doj || "—"}</span></span>
         </label>)}
         {!candidates.length && <p className="p-4 text-sm text-slate-500">No matching active employees available to add.</p>}
@@ -142,7 +152,7 @@ function ExceptionalRequestsContent() {
         <input type="date" value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)} className="h-10 rounded-md border border-slate-300 px-3 text-sm"/>
         <input value={justification} onChange={e => setJustification(e.target.value)} placeholder="Justification (required)" maxLength={255} className="h-10 rounded-md border border-slate-300 px-3 text-sm"/>
       </div>
-      <div className="flex items-center justify-between"><span className="text-xs text-slate-500">{selected.length} employee(s) selected</span><button disabled={busy || !selected.length} onClick={submit} className="rounded-md bg-[#12304f] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#0b7a75] disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
+      <div className="flex items-center justify-between"><span className="text-xs text-slate-500">{selected.length} employee(s) selected</span><button disabled={busy || Boolean(annualOpen) || !selected.length} onClick={submit} className="rounded-md bg-[#12304f] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#0b7a75] disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
     </section>}
 
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
