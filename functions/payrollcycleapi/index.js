@@ -8221,13 +8221,7 @@ async function routeRequest(req, res, identity, resource, a) {
       if (action === "approve") {
         if (!master || String(master.emp_status || master.status || "").trim().toLowerCase() !== "active")
           throw new ApiError("The employee is no longer Active in Employee Master. The request cannot be approved.", 409);
-        const openAnnualCycle = cycles.find((item) =>
-          String(item.type || cycleTypeOf(item.name)).toLowerCase() === "annual" &&
-          item.status.toLowerCase() === "active" && !item.archived && !item.hidden &&
-          inCycleLocation(item, master, locations)
-        );
-        if (openAnnualCycle)
-          throw new ApiError(openAnnualCycle.name + " is open, so this Exceptional request cannot be approved.", 409);
+        // Annual and Exceptional cycles may coexist; approval writes only to this Exceptional cycle.
         await saveEligibilityRow(tables, {
           cycleId: referenceId(request.appraisal_cycle_id),
           empId: request.emp_id,
