@@ -20,7 +20,7 @@ function ExceptionalRequestsContent() {
   const isLocationHr = access.role === "locationHr" || role === "locationhr";
   const effectiveLocation = isLocationHr ? (access.scope?.location || access.assignedLocation || location) : location;
   const [cycle, setCycle] = useState(null);
-  const [annualOpen, setAnnualOpen] = useState(null);
+  const [addOpen, setAddOpen] = useState(false);
   const [employees, setEmployees] = useState([]);
   const [requests, setRequests] = useState([]);
   const [selected, setSelected] = useState([]);
@@ -42,12 +42,6 @@ function ExceptionalRequestsContent() {
       norm(item.status) === "active" && !item.archived && !item.hidden &&
       matchesCycleLocation(item, effectiveLocation)
     );
-    const annual = cycleRows.find((item) =>
-      norm(item.process || item.type || item.cycle_type || item.name).includes("annual") &&
-      norm(item.status) === "active" && !item.archived && !item.hidden &&
-      matchesCycleLocation(item, effectiveLocation)
-    );
-    setAnnualOpen(annual || null);
     setCycle(active || null);
     if (!active) { setRequests([]); setEmployees([]); return; }
     const cycleId = active.id || active.ROWID;
@@ -58,6 +52,15 @@ function ExceptionalRequestsContent() {
     setRequests(Array.isArray(requestRows) ? requestRows : []);
     setEmployees(Array.isArray(employeeRows) ? employeeRows : []);
   }, [effectiveLocation, isTechEd]);
+
+  useEffect(() => {
+    if (new URLSearchParams(window.location.search).get("add") === "1") {
+      setAddOpen(true);
+      const url = new URL(window.location.href);
+      url.searchParams.delete("add");
+      window.history.replaceState({}, "", url.pathname + url.search);
+    }
+  }, []);
 
   useEffect(() => {
     load().catch((e) => setError(e?.message || "Unable to load Exceptional requests."));
@@ -73,7 +76,6 @@ function ExceptionalRequestsContent() {
   }), [employees, existingEmpIds, search]);
 
   const submit = async () => {
-    if (annualOpen) { setError(`${annualOpen.name || annualOpen.cycle_name || "The Annual cycle"} is open, so employees cannot be added to an Exceptional request yet.`); return; }
     if (!cycle || !selected.length) { setError("Select at least one employee."); return; }
     if (!reason.trim() || !justification.trim()) { setError("Request reason and justification are required."); return; }
     setBusy(true); setError(""); setNotice("");
@@ -82,7 +84,7 @@ function ExceptionalRequestsContent() {
         method: "POST",
         body: { action: "create", cycleId: cycle.id || cycle.ROWID, employeeIds: selected, request_reason: reason, justification, effective_date: effectiveDate },
       });
-      setSelected([]); setReason(""); setJustification(""); setEffectiveDate("");
+      setSelected([]); setReason(""); setJustification(""); setEffectiveDate(""); setAddOpen(false);
       setNotice("Request submitted to the assigned HR approver.");
       await load();
     } catch (e) { setError(e?.message || "Could not submit request."); }
@@ -128,30 +130,50 @@ function ExceptionalRequestsContent() {
         <h1 className="text-2xl font-semibold text-[#102A43]">Exceptional Appraisal Requests</h1>
         <p className="mt-1 text-sm text-slate-500">{cycle?.name || cycle?.cycle_name || "No active Exceptional cycle"} · {effectiveLocation}</p>
       </div>
-      <button className="rounded-md border border-slate-300 px-3 py-2 text-sm text-[#102A43] hover:bg-slate-50" onClick={() => load().catch(e => setError(e.message))}>Refresh</button>
+      <div className="flex items-center gap-2">
+        {isTechEd && cycle ? <button className="rounded-md bg-[#102A43] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#3E6FB8]" onClick={() => setAddOpen(true)}>Add Employee</button> : null}
+        <button className="rounded-md border border-slate-300 px-3 py-2 text-sm text-[#102A43] hover:bg-slate-50" onClick={() => load().catch(e => setError(e.message))}>Refresh</button>
+      </div>
     </div>
     {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
     {!cycle && <div className="rounded-lg border bg-white p-6 text-sm text-slate-600">There is no active, open Exceptional cycle for the selected location.</div>}
 
-    {cycle && isTechEd && <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div><h2 className="font-semibold text-[#102A43]">Add Employee · Submit for approval</h2><p className="mt-1 text-xs text-slate-500">Only active Employee Master employees assigned to your Tech-Ed team and this cycle location are available.</p></div>
-      {annualOpen ? <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{annualOpen.name || annualOpen.cycle_name || "The Annual cycle"} is open, so no employees can be added to an Exceptional request.</div> : null}
-      <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search employee name, ID or designation" className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"/>
-      <div className="max-h-56 overflow-auto rounded-md border border-slate-200 divide-y">
-        {candidates.slice(0, 150).map(row => <label key={row.masterRowId || row.empId} className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50">
-          <input type="checkbox" disabled={busy || Boolean(annualOpen)} checked={selected.includes(row.empId)} onChange={e => setSelected(old => e.target.checked ? [...old, row.empId] : old.filter(x => x !== row.empId))}/>
-          <span className="min-w-0 flex-1"><span className="font-medium text-[#102A43]">{row.name}</span><span className="ml-2 text-slate-500">{row.empId}</span><span className="block text-xs text-slate-500">{row.designation || "—"} · {row.location || "—"} · DOJ {row.doj || "—"}</span><span className="self-center rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700">{row.workStatus || row.status || "Active"}</span></span>
-        </label>)}
-        {!candidates.length && <p className="p-4 text-sm text-slate-500">No matching active employees available to add.</p>}
-      </div>
-      <div className="grid gap-3 md:grid-cols-3">
-        <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Request reason (required)" maxLength={200} className="h-10 rounded-md border border-slate-300 px-3 text-sm"/>
-        <input type="date" value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)} className="h-10 rounded-md border border-slate-300 px-3 text-sm"/>
-        <input value={justification} onChange={e => setJustification(e.target.value)} placeholder="Justification (required)" maxLength={255} className="h-10 rounded-md border border-slate-300 px-3 text-sm"/>
-      </div>
-      <div className="flex items-center justify-between"><span className="text-xs text-slate-500">{selected.length} employee(s) selected</span><button disabled={busy || Boolean(annualOpen) || !selected.length} onClick={submit} className="rounded-md bg-[#102A43] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#3E6FB8] disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
-    </section>}
+    {addOpen && cycle && isTechEd ? <div className="fixed inset-0 z-[90] flex items-center justify-center bg-slate-950/55 p-3 sm:p-6" role="presentation">
+      <section role="dialog" aria-modal="true" aria-labelledby="exceptional-add-title" className="flex max-h-[92vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+        <header className="flex items-start justify-between gap-4 bg-[#102A43] px-5 py-4 text-white">
+          <div><p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-blue-200">Exceptional · {cycle.name || cycle.cycle_name}</p><h2 id="exceptional-add-title" className="mt-1 text-lg font-semibold">Add Employee</h2><p className="mt-1 text-xs text-slate-200">Select active Employee Master employees assigned to your Tech-Ed team and this cycle location</p></div>
+          <button type="button" onClick={() => setAddOpen(false)} aria-label="Close" className="rounded-md px-2 py-1 text-xl leading-none text-white/80 hover:bg-white/10 hover:text-white">×</button>
+        </header>
+        <div className="space-y-4 overflow-y-auto p-5">
+          <div className="flex flex-wrap items-center justify-between gap-2"><label className="text-sm font-semibold text-[#102A43]">Select employees</label><span className="rounded-full bg-[#E3E9F1] px-3 py-1 text-xs font-semibold text-[#102A43]">{selected.length} selected</span></div>
+          <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search employee name, ID or designation" className="h-10 w-full rounded-lg border border-slate-300 px-3 text-sm outline-none focus:border-[#3E6FB8] focus:ring-2 focus:ring-blue-100"/>
+          <div className="max-h-64 overflow-auto rounded-lg border border-slate-200 divide-y divide-slate-100">
+            {candidates.slice(0,150).map(row => <label key={row.masterRowId || row.empId} className="flex cursor-pointer items-center gap-3 px-3 py-3 text-sm hover:bg-slate-50">
+              <input type="checkbox" disabled={busy} checked={selected.includes(row.empId)} onChange={e => setSelected(old => e.target.checked ? [...old,row.empId] : old.filter(x => x !== row.empId))} className="size-4 accent-[#173B63]"/>
+              <span className="min-w-0 flex-1"><span className="font-semibold text-[#102A43]">{row.name}</span><span className="ml-2 text-slate-500">{row.empId}</span><span className="mt-0.5 block text-xs text-slate-500">{row.designation || "—"} · {row.location || "—"} · DOJ {row.doj || "—"}</span></span>
+              <span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700">{row.workStatus || row.status || "Active"}</span>
+            </label>)}
+            {!candidates.length && <p className="p-5 text-center text-sm text-slate-500">No matching active employees available to add.</p>}
+          </div>
+          <div className="grid gap-3 md:grid-cols-2">
+            <label className="space-y-1 text-xs font-semibold text-slate-600">Request reason *
+              <input value={reason} onChange={e => setReason(e.target.value)} placeholder="Enter request reason" maxLength={200} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm font-normal text-slate-800"/>
+            </label>
+            <label className="space-y-1 text-xs font-semibold text-slate-600">Effective date
+              <input type="date" value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm font-normal text-slate-800"/>
+            </label>
+            <label className="space-y-1 text-xs font-semibold text-slate-600 md:col-span-2">Justification *
+              <textarea value={justification} onChange={e => setJustification(e.target.value)} placeholder="Explain why this employee should be considered for an Exceptional appraisal" maxLength={255} rows={3} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2 text-sm font-normal text-slate-800"/>
+            </label>
+          </div>
+        </div>
+        <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4">
+          <span className="text-xs text-slate-500">Submitting sends the request to the assigned Location HR or Global HR</span>
+          <div className="flex gap-2"><button type="button" onClick={() => setAddOpen(false)} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-[#102A43]">Cancel</button><button type="button" disabled={busy || !selected.length || !reason.trim() || !justification.trim()} onClick={submit} className="rounded-md bg-[#102A43] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#3E6FB8] disabled:cursor-not-allowed disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
+        </footer>
+      </section>
+    </div> : null}
 
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
