@@ -40,7 +40,7 @@ function ExceptionalRequestsContent() {
     const cycles = await payrollCycleRequest("cycles", { fresh: true });
     const cycleRows = Array.isArray(cycles) ? cycles : [];
     const active = cycleRows.find((item) =>
-      norm(item.type || item.cycle_type || item.process || item.name).includes("exceptional") &&
+      norm(item.process || item.cycle_process || item.type || item.cycle_type || item.name).includes("exceptional") &&
       norm(item.status) === "active" && !item.archived && !item.hidden &&
       matchesCycleLocation(item, effectiveLocation)
     );
@@ -146,7 +146,7 @@ function ExceptionalRequestsContent() {
         <p className="mt-1 text-sm text-slate-500">{cycle?.name || cycle?.cycle_name || "No active Exceptional cycle"} · {effectiveLocation}</p>
       </div>
       <div className="flex items-center gap-2">
-        {isTechEd && cycle ? <button className="rounded-md bg-[#12304F] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#14A3A3]" onClick={() => setAddOpen(true)}>Add Employee</button> : null}
+        {isTechEd && cycle ? <button className="rounded-md bg-[#14A3A3] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-95" onClick={() => setAddOpen(true)}>Add Employee</button> : null}
         <button className="rounded-md border border-slate-300 px-3 py-2 text-sm text-[#12304F] hover:bg-slate-50" onClick={() => load().catch(e => setError(e.message))}>Refresh</button>
       </div>
     </div>
@@ -186,7 +186,7 @@ function ExceptionalRequestsContent() {
         </div>
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 bg-slate-50 px-5 py-4">
           <span className="text-xs text-slate-500">Submitting sends the request to the assigned Location HR or Global HR</span>
-          <div className="flex gap-2"><button type="button" onClick={() => setAddOpen(false)} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-[#12304F]">Cancel</button><button type="button" disabled={busy || !selected.length || !reason.trim() || !justification.trim()} onClick={submit} className="rounded-md bg-[#12304F] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#14A3A3] disabled:cursor-not-allowed disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
+          <div className="flex gap-2"><button type="button" onClick={() => setAddOpen(false)} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-medium text-[#12304F]">Cancel</button><button type="button" disabled={busy || !selected.length || !reason.trim() || !justification.trim()} onClick={submit} className="rounded-md bg-[#14A3A3] px-4 py-2 text-sm font-semibold text-white transition hover:brightness-95 disabled:cursor-not-allowed disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
         </footer>
       </section>
     </div> : null}
