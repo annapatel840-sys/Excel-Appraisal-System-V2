@@ -445,6 +445,7 @@ import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useSettings } from "@/lib/settings-store";
 import { cn } from "@/lib/utils";
 import { useCurrentCycleName } from "@/lib/current-cycle";
+import { useSelectedCycleType } from "@/lib/cycle-type-store";
 import { useViewAs } from "@/lib/view-as-store";
 import { ProfileMenu } from "./ProfileMenu";
 import { ViewAsSwitcher } from "./ViewAsSwitcher";
@@ -497,6 +498,8 @@ export function AppShell({ children, headerActions, notifications }) {
   const { settings, saveSettings } = useSettings();
   const { effectiveId, preview } = useViewAs();
   const cycleName = useCurrentCycleName();
+  const [selectedCycleType] = useSelectedCycleType();
+  const isExceptionalCycle = selectedCycleType === "Exceptional";
 
   const role = preview
     ? effectiveId
@@ -522,7 +525,11 @@ export function AppShell({ children, headerActions, notifications }) {
   const allNav = [
     { to: "/", label: "Dashboard", icon: LayoutDashboard },
     { to: "/sheet", label: "Appraisal Sheet", icon: Table2 },
-    { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },\n    ...(isExceptionalRole ? [{ to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList }] : []),
+    { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },\n    ...(isExceptionalRole && isExceptionalCycle ? [
+      { to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList },
+      { to: "/exceptional-sheet", label: "Exceptional Appraisal Sheet", icon: Table2 },
+      { to: "/exceptional-detail", label: "Exceptional Detailed Screen", icon: BookOpen },
+    ] : []),
     ...(isTechEd
       ? [
           {
@@ -603,10 +610,20 @@ export function AppShell({ children, headerActions, notifications }) {
             label: "Detailed Screen",
             icon: BookOpen,
           },
-          isExceptionalRole && access.canScreen("appraisalSheet") && {
+          isExceptionalRole && isExceptionalCycle && access.canScreen("appraisalSheet") && {
             to: "/exceptional-requests",
             label: "Exceptional Requests",
             icon: ClipboardList,
+          },
+          isExceptionalRole && isExceptionalCycle && access.canScreen("appraisalSheet") && {
+            to: "/exceptional-sheet",
+            label: "Exceptional Appraisal Sheet",
+            icon: Table2,
+          },
+          isExceptionalRole && isExceptionalCycle && access.canScreen("detailScreen") && {
+            to: "/exceptional-detail",
+            label: "Exceptional Detailed Screen",
+            icon: BookOpen,
           },
           isTechEd &&
             access.canScreen("delegation") && {
