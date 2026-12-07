@@ -1113,11 +1113,8 @@ async function readTechEdOwners(app, sourceRows) {
     // lookup) override it and produce a different employee ID in the directory.
     const rawAssignment = referenceText(
       readField(row, [
-        // Appraisal_Sheet's current lookup is appraiser_tech_ed1 (Employee_Master
-        // ROWID). appraiser_tech_ed is the legacy/display assignment; using it
-        // first can label the owner TST002 even when the canonical EMP record is
-        // different. Resolve the FK to Employee_Master before creating aliases.
-        "appraiser_tech_ed1",
+        // appraiser_tech_ed is the configured Tech-Ed owner field.
+        // Resolve its lookup/display value against Employee_Master.
         "appraiser_tech_ed",
         "appraiser_tech_ed_row_id",
         "appraiser_tech_ed_id",
@@ -1300,9 +1297,7 @@ async function readEmployeeRoster(app) {
         // Appraisal_Sheet.appraiser_tech_ed. Catalyst can return that lookup
         // as an object rather than a scalar ROWID; normalize it before lookup.
         readField(row, [
-          // Match the canonical Appraisal Sheet lookup first; the text
-          // appraiser_tech_ed field is a fallback for older rows only.
-          "appraiser_tech_ed1",
+          // Resolve the configured Appraisal_Sheet.appraiser_tech_ed field first.
           "appraiser_tech_ed",
           "appraiser_tech_ed_row_id",
           "appraiser_tech_ed_appraisal_sheet",
@@ -1312,7 +1307,6 @@ async function readEmployeeRoster(app) {
           "tech_ed",
         ]) ||
           readField(master, [
-            "appraiser_tech_ed1",
             "appraiser_tech_ed",
             "appraiser_tech_ed_row_id",
             "appraiser_tech_ed_id",
