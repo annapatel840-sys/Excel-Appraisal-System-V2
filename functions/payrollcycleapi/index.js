@@ -8124,6 +8124,21 @@ async function routeRequest(req, res, identity, resource, a) {
         updated_at: now,
       };
       await tables.exceptionalRequests.updateRow(updated);
+      try {
+        await writeAudit(tables.audit, {
+          actor,
+          source: "Exceptional Request",
+          cycle: requestCycle,
+          action: "Exceptional request resubmitted",
+          details: { requestId, approvalStep: updated.approval_step },
+          empId: request.emp_id,
+          employeeName: master.emp_name || master.name || "",
+          oldValue: "Sent back",
+          newValue: "In approval",
+        });
+      } catch (auditError) {
+        console.warn("[Exceptional] Resubmission audit write failed:", auditError?.message || auditError);
+      }
       return sendJson(res, 200, { success: true, data: { ...request, ...updated, employee_name: master.emp_name || master.name || "" } });
     }
 
@@ -8246,6 +8261,21 @@ async function routeRequest(req, res, identity, resource, a) {
         };
         const saved = await tables.exceptionalRequests.insertRow(payload);
         created.push({ ...payload, ROWID: saved?.ROWID || saved?.rowid || "", employee_name: master.emp_name || master.name || "" });
+        try {
+          await writeAudit(tables.audit, {
+            actor,
+            source: "Exceptional Request",
+            cycle,
+            action: "Exceptional request submitted",
+            details: { requestId: saved?.ROWID || saved?.rowid || "", approvalStep, approvalChain, requestReason: payload.request_reason },
+            empId: payload.emp_id,
+            employeeName: master.emp_name || master.name || "",
+            oldValue: "Not requested",
+            newValue: "In approval",
+          });
+        } catch (auditError) {
+          console.warn("[Exceptional] Submission audit write failed:", auditError?.message || auditError);
+        }
       }
       return sendJson(res, 201, { success: true, data: created });
     }
@@ -8303,6 +8333,21 @@ async function routeRequest(req, res, identity, resource, a) {
         updated_at: now,
       };
       await tables.exceptionalRequests.updateRow(updated);
+      try {
+        await writeAudit(tables.audit, {
+          actor,
+          source: "Exceptional Request",
+          cycle: requestCycle,
+          action: "Exceptional request " + action.replace("_", " "),
+          details: { requestId, approvalStep: updated.approval_step, remarks: String(body.remarks || "").trim() },
+          empId: request.emp_id,
+          employeeName: master?.emp_name || master?.name || "",
+          oldValue: "In approval",
+          newValue: nextStatus,
+        });
+      } catch (auditError) {
+        console.warn("[Exceptional] Approval audit write failed:", auditError?.message || auditError);
+      }
       return sendJson(res, 200, { success: true, data: { ...request, ...updated, employee_name: master?.emp_name || master?.name || "" } });
     }
 
