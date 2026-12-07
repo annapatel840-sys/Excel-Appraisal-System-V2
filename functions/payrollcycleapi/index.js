@@ -8031,7 +8031,7 @@ async function routeRequest(req, res, identity, resource, a) {
     const isActiveExceptional = (item) => item && item.type.toLowerCase() === "exceptional" &&
       item.status.toLowerCase() === "active" && !item.archived && !item.hidden;
     const actorEmail = String(identity.email || "").trim().toLowerCase();
-    const actorId = String(identity.empId || "").trim();
+    const actorId = String(a?.user?.empId || identity.empId || "").trim();
 
     if (action === "resubmit") {
       if (!isTechEd) throw new access.HttpError(403, "Only the submitting Tech-Ed can resubmit a returned request.");
