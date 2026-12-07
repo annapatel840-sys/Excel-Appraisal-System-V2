@@ -7,6 +7,7 @@ import { useSelectedLocation } from "@/lib/location-store";
 import { fetchMyNotes, saveMyNote, useIsTechEdLogin } from "@/lib/my-notes-api";
 import { useSelectedCycleType } from "@/lib/cycle-type-store";
 import { useCatalystUser } from "@/lib/catalyst-auth";
+import { useAppraisal } from "@/lib/appraisal-store";
 
 import "./overview.css";
 
@@ -38,9 +39,10 @@ export function DashboardHome() {
   // Earlier cycles are not read in the background: each tab reads them only when a "Compare" is ticked.
   const access = useAccess();
   const user = useCatalystUser();
+  const { cycleStatus } = useAppraisal();
   const [cycleType] = useSelectedCycleType();
   const role = String(user?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-  const showExceptionalAction = cycleType === "Exceptional" && (role.includes("teched") || role.includes("hr"));
+  const showExceptionalAction = cycleType === "Exceptional" && String(cycleStatus || "").toLowerCase() === "active" && (role.includes("teched") || role.includes("hr"));
   const allowedKeys = TABS.map(([k]) => k).filter((k) => access.canScreen(DASHBOARD_TAB_SCREENS[k]));
   const [picked, setTab] = useState(() => tabFromUrl(allowedKeys));
   // If the picked tab is not allowed (access changed, or a link to a tab this role cannot open), show the first allowed one.
