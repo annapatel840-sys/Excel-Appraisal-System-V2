@@ -2529,7 +2529,7 @@ async function saveEligibilityRow(tables, body, actor) {
   const existing = rows.find(
     (row) =>
       String(row.appraisal_cycle_id || "") === cycleId &&
-      String(row.employee_master_id || "") === masterId,
+      String(row.employee_master_id || "") === String(masterId),
   );
   if (!existing && !inCycleLocation(cycle, master, locations)) {
     throw new ApiError(
@@ -8121,7 +8121,7 @@ async function routeRequest(req, res, identity, resource, a) {
           throw new ApiError(empId + " does not belong to " + cycle.location + ".", 409);
         if (a?.enforced ? !access.inScope(a, master) : !employeeBelongsToCurrentUser(master, identity.user))
           throw new access.HttpError(403, "You can request only employees assigned to your Tech-Ed team.");
-        const masterId = String(master.ROWID || master.rowid || "").trim();
+        const masterId = master.ROWID ?? master.rowid ?? "";\n        if (!masterId) throw new ApiError("Employee " + empId + " has no valid Employee Master ROWID.", 409);
         const duplicate = requests.find((row) =>
           String(row.appraisal_cycle_id || "") === String(cycle.id) &&
           (String(row.employee_master_id || "") === masterId || String(row.emp_id || "").toLowerCase() === empId.toLowerCase()) &&
