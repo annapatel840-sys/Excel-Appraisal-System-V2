@@ -420,19 +420,29 @@ export function useDistributionBudget() {
     // Resolve a Tech-Ed login against the complete Tech-Ed directory first.
     // Do not depend on employeeRows containing the Tech-Ed's own employee row:
     // Tech-Ed-scoped employee APIs may return only their reports.
-    const directoryOwner = techEdOwners.find((item) =>
-      [
-        item?.employee_id,
-        item?.row_id,
-        item?.ROWID,
-        item?.assignment,
-        item?.name,
-        item?.email,
-        item?.email_id,
-      ]
-        .filter(Boolean)
-        .some((alias) => ownerMatches(alias, Array.from(identities))),
-    );
+    const loginEmail = normalizeOwner(user?.email || user?.email_id);
+    // Prefer the Employee_Master email match over a test/login employee ID.
+    // A Tech-Ed may authenticate with a TST account while the allocation is
+    // stored against their actual EMP Employee_Master record.
+    const directoryOwner =
+      (loginEmail &&
+        techEdOwners.find(
+          (item) =>
+            normalizeOwner(item?.email || item?.email_id) === loginEmail,
+        )) ||
+      techEdOwners.find((item) =>
+        [
+          item?.employee_id,
+          item?.row_id,
+          item?.ROWID,
+          item?.assignment,
+          item?.name,
+          item?.email,
+          item?.email_id,
+        ]
+          .filter(Boolean)
+          .some((alias) => ownerMatches(alias, Array.from(identities))),
+      );
     if (directoryOwner) {
       [
         directoryOwner.employee_id,
@@ -915,19 +925,26 @@ export function useDistributionBudget() {
 
     // Prefer the authoritative Appraisal Sheet Tech-Ed directory. This works
     // even if the employee endpoint only returns the Tech-Ed's reports.
-    const directoryOwner = techEdOwners.find((item) =>
-      [
-        item?.employee_id,
-        item?.row_id,
-        item?.ROWID,
-        item?.assignment,
-        item?.name,
-        item?.email,
-        item?.email_id,
-      ]
-        .filter(Boolean)
-        .some((alias) => ownerMatches(alias, identities)),
-    );
+    const loginEmail = normalizeOwner(user?.email || user?.email_id);
+    const directoryOwner =
+      (loginEmail &&
+        techEdOwners.find(
+          (item) =>
+            normalizeOwner(item?.email || item?.email_id) === loginEmail,
+        )) ||
+      techEdOwners.find((item) =>
+        [
+          item?.employee_id,
+          item?.row_id,
+          item?.ROWID,
+          item?.assignment,
+          item?.name,
+          item?.email,
+          item?.email_id,
+        ]
+          .filter(Boolean)
+          .some((alias) => ownerMatches(alias, identities)),
+      );
     if (directoryOwner?.assignment)
       return String(directoryOwner.assignment).trim();
 
