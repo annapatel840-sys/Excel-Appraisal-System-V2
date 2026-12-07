@@ -2529,7 +2529,7 @@ async function saveEligibilityRow(tables, body, actor) {
   const rows = await getAllRows(tables.eligibility);
   const existing = rows.find(
     (row) =>
-      String(row.appraisal_cycle_id || "") === cycleId &&
+      referenceId(row.appraisal_cycle_id) === cycleId &&
       lookupReferenceValues(row.employee_master_id).includes(String(masterId)),
   );
   if (!existing && !inCycleLocation(cycle, master, locations)) {
@@ -8136,13 +8136,8 @@ async function routeRequest(req, res, identity, resource, a) {
           throw new ApiError(empId + " is not Active in Employee Master.", 409);
         if (!inCycleLocation(cycle, master, locations))
           throw new ApiError(empId + " does not belong to " + cycle.location + ".", 409);
-        const openAnnualCycle = cycles.find((item) =>
-          String(item.type || cycleTypeOf(item.name)).toLowerCase() === "annual" &&
-          item.status.toLowerCase() === "active" && !item.archived && !item.hidden &&
-          inCycleLocation(item, master, locations)
-        );
-        if (openAnnualCycle)
-          throw new ApiError(openAnnualCycle.name + " is open, so no employees can be added to an Exceptional request.", 409);
+        // Annual and Exceptional cycles may coexist for the same location.
+        // Exceptional eligibility remains isolated by its own appraisal_cycle_id.
         const otherOpenExceptional = requests.find((row) => {
           if (referenceId(row.appraisal_cycle_id) === String(cycle.id)) return false;
           if (String(row.emp_id || "").trim().toLowerCase() !== empId.toLowerCase()) return false;
