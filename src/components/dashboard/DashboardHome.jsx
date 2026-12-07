@@ -4,6 +4,7 @@ import { DashboardOverview } from "./DashboardOverview";
 import { DashboardPf } from "./DashboardPf";
 import { DASHBOARD_TAB_SCREENS, useAccess } from "@/lib/access-store";
 import { useSelectedLocation } from "@/lib/location-store";
+import { useCurrentCycleInfo } from "@/lib/current-cycle";
 import { fetchMyNotes, saveMyNote, useIsTechEdLogin } from "@/lib/my-notes-api";
 
 import "./overview.css";
@@ -35,6 +36,11 @@ const tabFromUrl = (allowed) => {
 export function DashboardHome() {
   // Earlier cycles are not read in the background: each tab reads them only when a "Compare" is ticked.
   const access = useAccess();
+  // Browser tab: the cycle being shown (it used to be a fixed "FY 2025-26" whatever the cycle).
+  const { name: cycleTitle } = useCurrentCycleInfo();
+  useEffect(() => {
+    if (cycleTitle) document.title = `Compensation Tool Management | ${cycleTitle}`;
+  }, [cycleTitle]);
   const allowedKeys = TABS.map(([k]) => k).filter((k) => access.canScreen(DASHBOARD_TAB_SCREENS[k]));
   const [picked, setTab] = useState(() => tabFromUrl(allowedKeys));
   // If the picked tab is not allowed (access changed, or a link to a tab this role cannot open), show the first allowed one.

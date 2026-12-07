@@ -1776,7 +1776,11 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
       <div className="ttl">
         <h2>Appraisal Cycle: {cycleName || "—"}</h2>
         {cycleName ? (
-          <span className="badge">{cycleInfo?.status || "Active"}</span>
+          dl !== null && dl < 0 && /^active$/i.test(String(cycleInfo?.status || "Active")) ? (
+            <span className="badge" style={{ background: "#FEF3C7", color: "#92400E", border: "1px solid #F59E0B" }} title="The close date has passed but the cycle is still open. Close it in Appraisal Cycle.">Close date passed</span>
+          ) : (
+            <span className="badge">{cycleInfo?.status || "Active"}</span>
+          )
         ) : null}
         <span className="meta">
           {inr(n)} employees in scope
