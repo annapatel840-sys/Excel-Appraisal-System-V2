@@ -31,7 +31,7 @@ import {
 import { clearSignedInUserData } from "@/lib/roster-snapshot";
 import { getViewAsSelected, useViewAs } from "@/lib/view-as-store";
 import { getSelectedLocation } from "@/lib/location-store";
-import { getSelectedCycleType, setSelectedCycleType } from "@/lib/cycle-type-store";
+import { getSelectedCycleType, setSelectedCycleType, useSelectedCycleType } from "@/lib/cycle-type-store";
 import { useCurrencyConfig } from "@/lib/currency-format";
 import { getSelectedEmpId } from "@/lib/selected-employee";
 import { prefetchEligibilityEmployees } from "@/lib/employee-master-data";
@@ -221,13 +221,13 @@ function AppRoutes() {
     : isTechEd && !TECH_ED_PATHS.includes(path)
       ? "/"
       : path;
-  const effectivePath = targetPath === null ? path : targetPath.split("?")[0];
+  const effectivePath = targetPath === null ? path : targetPath.split("?")[0];\n  const [selectedCycleType] = useSelectedCycleType();
 
   useEffect(() => {
     if (["/exceptional-requests", "/exceptional-sheet", "/exceptional-detail"].includes(effectivePath)) {
       setSelectedCycleType("Exceptional");
     }
-  }, [effectivePath]);
+  }, [effectivePath, selectedCycleType]);
 
   useEffect(() => {
     const onPopState = () => {
