@@ -1538,7 +1538,7 @@ async function syncEligibilityRows(tables, cycle, actor = "", readBack = null) {
     getAllRows(tables.locations),
   ]);
   const cycleRows = existingRows.filter(
-    (row) => String(row.appraisal_cycle_id || "") === String(cycle.id),
+    (row) => referenceId(row.appraisal_cycle_id) === String(cycle.id),
   );
   // Older versions seeded all active employees with System rows on first
   // page load. If this cycle has never had criteria applied, remove those
@@ -2529,7 +2529,7 @@ async function saveEligibilityRow(tables, body, actor) {
   const existing = rows.find(
     (row) =>
       String(row.appraisal_cycle_id || "") === cycleId &&
-      String(row.employee_master_id || "") === String(masterId),
+      lookupReferenceValues(row.employee_master_id).includes(String(masterId)),
   );
   if (!existing && !inCycleLocation(cycle, master, locations)) {
     throw new ApiError(
@@ -7962,6 +7962,7 @@ async function routeRequest(req, res, identity, resource, a) {
   // Exceptional requests are stored independently from Annual payroll data.
   if (resource === "exceptional-requests" && req.method === "GET") {
     const cycleId = String(query.cycleId || query.cycle_id || "").trim();
+    const referenceId = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
     const [rows, cycleRows, locationRows] = await Promise.all([
       getAllRows(tables.exceptionalRequests),
       getAllRows(tables.cycles),
@@ -7976,7 +7977,7 @@ async function routeRequest(req, res, identity, resource, a) {
       throw new access.HttpError(403, "Only Tech-Ed, Location HR, or Global HR can access Exceptional requests.");
     let visible = rows.filter((row) => {
       if (cycleId && String(row.appraisal_cycle_id || "") !== cycleId) return false;
-      const cycle = cycleById.get(String(row.appraisal_cycle_id || ""));
+      const cycle = cycleById.get(referenceId(row.appraisal_cycle_id));
       return cycle && String(cycle.type || cycleTypeOf(cycle.name)).toLowerCase() === "exceptional";
     });
     if (isLocationHr && !isGlobalHr) {
@@ -8013,6 +8014,7 @@ async function routeRequest(req, res, identity, resource, a) {
     const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
     const isTechEd = a?.role === "techEd" || techEdUser;
     const now = nowLocal();
+    const referenceId = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
     const jsonText = (value) => JSON.stringify(value || {});
     const parseJson = (value) => { try { return typeof value === "string" ? JSON.parse(value || "[]") : value || []; } catch (_) { return []; } };
     const [cycleRows, masters, requests, locations] = await Promise.all([
@@ -8042,7 +8044,7 @@ async function routeRequest(req, res, identity, resource, a) {
         throw new ApiError("Only Sent back requests can be resubmitted.", 409);
       if (String(request.created_by || "").trim().toLowerCase() !== actorEmail)
         throw new access.HttpError(403, "You can resubmit only your own Exceptional requests.");
-      const requestCycle = cycles.find((item) => String(item.id) === String(request.appraisal_cycle_id || ""));
+      const requestCycle = cycles.find((item) => String(item.id) === referenceId(request.appraisal_cycle_id));
       if (!isActiveExceptional(requestCycle))
         throw new ApiError("The linked Exceptional cycle is not active and open.", 409);
       const master = resolveMaster(request.emp_id || request.employee_master_id);
@@ -8183,7 +8185,7 @@ async function routeRequest(req, res, identity, resource, a) {
         if (!master || String(master.emp_status || master.status || "").trim().toLowerCase() !== "active")
           throw new ApiError("The employee is no longer Active in Employee Master. The request cannot be approved.", 409);
         await saveEligibilityRow(tables, {
-          cycleId: request.appraisal_cycle_id,
+          cycleId: referenceId(request.appraisal_cycle_id),
           empId: request.emp_id,
           eligible_status: "Eligible",
           source: "Manual",
