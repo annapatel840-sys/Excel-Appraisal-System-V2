@@ -7985,8 +7985,13 @@ async function routeRequest(req, res, identity, resource, a) {
       const aliases = locationAliases(assigned, locationRows);
       visible = visible.filter((row) => {
         const cycle = cycleById.get(String(row.appraisal_cycle_id || ""));
-        return [...locationAliases(cycle?.location || "", locationRows)].some((key) => aliases.has(key));
+        const sameLocation = [...locationAliases(cycle?.location || "", locationRows)].some((key) => aliases.has(key));
+        const designated = String(row.approval_chain || "").trim();
+        return sameLocation && designated !== "GLOBAL_HR" &&
+          designated.toLowerCase() === String(identity.empId || "").trim().toLowerCase();
       });
+    } else if (isGlobalHr) {
+      visible = visible.filter((row) => String(row.approval_chain || "").trim() === "GLOBAL_HR");
     } else if (isTechEd && !isGlobalHr && !isLocationHr) {
       const email = String(identity.email || "").trim().toLowerCase();
       visible = visible.filter((row) => String(row.created_by || "").trim().toLowerCase() === email);
@@ -8153,6 +8158,8 @@ async function routeRequest(req, res, identity, resource, a) {
       const requestCycle = cycles.find((item) => String(item.id) === String(request.appraisal_cycle_id || ""));
       if (!isActiveExceptional(requestCycle))
         throw new ApiError("The linked Exceptional cycle is not active and open.", 409);
+      if (isGlobalHr && String(request.approval_chain || "").trim() !== "GLOBAL_HR")
+        throw new access.HttpError(403, "This request is assigned to the Location HR for its location.");
       if (isLocationHr && !isGlobalHr) {
         const assigned = String(a?.assignedLocation || a?.scope?.location || identity.location || "").trim();
         const aliases = locationAliases(assigned, locations);
