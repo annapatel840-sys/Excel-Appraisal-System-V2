@@ -51,6 +51,7 @@ import { exportToExcel } from "@/lib/export-excel";
 import { manualEditedEmpIds } from "@/lib/dashboard-overview";
 import { useAccess } from "@/lib/access-store";
 import { useSettings } from "@/lib/settings-store";
+import { useSelectedCycleType } from "@/lib/cycle-type-store";
 import { NotificationBell, useNoticeItems } from "@/components/appraisal/NotificationBell";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 
@@ -172,8 +173,9 @@ export function SheetPage() {
   // Access rules (permissive when accessapi is unavailable).
   const access = useAccess();
   const { settings } = useSettings();
+  const [selectedCycleType] = useSelectedCycleType();
   const sheetEditable = access.canScreen("appraisalSheet", "edit") && !readOnlyCycle;
-  const canImport = sheetEditable && access.canAction("importAppraisal");
+  const canImport = selectedCycleType !== "Exceptional" && sheetEditable && access.canAction("importAppraisal");
   const canExport = access.canAction("exportGrid");
   const canViewAudit = access.canAction("viewAudit");
   const [search, setSearch] = useState("");
