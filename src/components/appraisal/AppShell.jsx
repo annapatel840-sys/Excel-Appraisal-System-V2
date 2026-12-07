@@ -502,7 +502,7 @@ export function AppShell({ children, headerActions, notifications }) {
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "");
-  const isTechEd = role.includes("teched");
+  const isTechEd = role.includes("teched");\n  const isExceptionalRole = isTechEd || role.includes("hr");
   // Comp Manager accounts do not receive HR Operations navigation.
   const isCompManager = role.includes("compmanager");
   const isHR =
@@ -519,7 +519,7 @@ export function AppShell({ children, headerActions, notifications }) {
   const allNav = [
     { to: "/", label: "Dashboard", icon: LayoutDashboard },
     { to: "/sheet", label: "Appraisal Sheet", icon: Table2 },
-    { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },
+    { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },\n    ...(isExceptionalRole ? [{ to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList }] : []),
     ...(isTechEd
       ? [
           {
