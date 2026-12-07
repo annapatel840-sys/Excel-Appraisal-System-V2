@@ -222,7 +222,7 @@ function ExceptionalRequestsContent() {
         <thead className="bg-[#EEF2F7] text-xs uppercase text-slate-500"><tr>{["Request","Type","Cycle","Details","Reason","Status","Action"].map(x => <th key={x} className="px-3 py-3">{x}</th>)}</tr></thead>
         <tbody className="divide-y divide-slate-100">
           {requests.map(row => <tr key={rowId(row)}>
-            <td className="px-3 py-3"><b className="text-[#12304F]">{rowId(row)}</b><span className="mt-1 block text-xs text-slate-500">{row.created_by || "Tech-Ed"} · {dateText(row.created_at || row.CREATEDTIME)}</span></td>
+            <td className="px-3 py-3"><b className="text-[#12304F]">{rowId(row)}</b><span className="mt-1 block text-xs text-slate-500">{row.submitted_by_name || row.created_by || "Tech-Ed"} · {dateText(row.created_at || row.CREATEDTIME)}</span></td>
             <td className="px-3 py-3">{row.request_type || "Exceptional Appraisal"}</td>
             <td className="px-3 py-3 whitespace-normal">{cycle?.name || cycle?.cycle_name || "Exceptional"}</td>
             <td className="max-w-[300px] whitespace-normal px-3 py-3"><b className="text-[#12304F]">{row.employee_name || row.emp_id}</b><span className="ml-2 text-xs text-slate-500">{row.emp_id}</span><span className="mt-1 block text-xs text-slate-600">{row.justification || "—"}</span>{row.effective_date ? <span className="mt-1 block text-xs text-slate-500">Effective {dateText(row.effective_date)}</span> : null}</td>
