@@ -20,7 +20,6 @@ function ExceptionalRequestsContent() {
   const isLocationHr = access.role === "locationHr" || role === "locationhr";
   const effectiveLocation = isLocationHr ? (access.scope?.location || access.assignedLocation || location) : location;
   const [cycle, setCycle] = useState(null);
-  const [annualOpen, setAnnualOpen] = useState(null);
   const [employees, setEmployees] = useState([]);
   const [requests, setRequests] = useState([]);
   const [selected, setSelected] = useState([]);
@@ -73,7 +72,6 @@ function ExceptionalRequestsContent() {
   }), [employees, existingEmpIds, search]);
 
   const submit = async () => {
-    if (annualOpen) { setError(`${annualOpen.name || annualOpen.cycle_name || "The Annual cycle"} is open, so employees cannot be added to an Exceptional request yet.`); return; }
     if (!cycle || !selected.length) { setError("Select at least one employee."); return; }
     if (!reason.trim() || !justification.trim()) { setError("Request reason and justification are required."); return; }
     setBusy(true); setError(""); setNotice("");
@@ -136,7 +134,6 @@ function ExceptionalRequestsContent() {
 
     {cycle && isTechEd && <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
       <div><h2 className="font-semibold text-[#102A43]">Add Employee · Submit for approval</h2><p className="mt-1 text-xs text-slate-500">Only active Employee Master employees assigned to your Tech-Ed team and this cycle location are available.</p></div>
-      {annualOpen ? <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{annualOpen.name || annualOpen.cycle_name || "The Annual cycle"} is open, so no employees can be added to an Exceptional request.</div> : null}
       <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search employee name, ID or designation" className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"/>
       <div className="max-h-56 overflow-auto rounded-md border border-slate-200 divide-y">
         {candidates.slice(0, 150).map(row => <label key={row.masterRowId || row.empId} className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50">
@@ -150,7 +147,7 @@ function ExceptionalRequestsContent() {
         <input type="date" value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)} className="h-10 rounded-md border border-slate-300 px-3 text-sm"/>
         <input value={justification} onChange={e => setJustification(e.target.value)} placeholder="Justification (required)" maxLength={255} className="h-10 rounded-md border border-slate-300 px-3 text-sm"/>
       </div>
-      <div className="flex items-center justify-between"><span className="text-xs text-slate-500">{selected.length} employee(s) selected</span><button disabled={busy || Boolean(annualOpen) || !selected.length} onClick={submit} className="rounded-md bg-[#102A43] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#3E6FB8] disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
+      <div className="flex items-center justify-between"><span className="text-xs text-slate-500">{selected.length} employee(s) selected</span><button disabled={busy || !selected.length} onClick={submit} className="rounded-md bg-[#102A43] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#3E6FB8] disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
     </section>}
 
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
