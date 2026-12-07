@@ -7940,13 +7940,25 @@ async function routeRequest(req, res, identity, resource, a) {
       throw new access.HttpError(403, "Only Tech-Ed, Location HR, or Global HR can access Exceptional employee selection.");
     if (!isTechEd)
       return sendJson(res, 200, { success: true, data: [] });
-    const [masters, locations] = await Promise.all([
-      getAllRows(tables.employeeMaster), getAllRows(tables.locations),
+    const [masters, locations, exceptionalRequests] = await Promise.all([
+      getAllRows(tables.employeeMaster),
+      getAllRows(tables.locations),
+      getAllRows(tables.exceptionalRequests),
     ]);
+    const referenceId = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
+    const hasOtherOpenExceptionalRequest = (master) => exceptionalRequests.some((request) => {
+      if (String(request.emp_id || "").trim().toLowerCase() !== String(master.emp_id || master.employee_id || "").trim().toLowerCase()) return false;
+      if (referenceId(request.appraisal_cycle_id) === String(cycle.id)) return false;
+      if (["rejected", "withdrawn", "cancelled"].includes(String(request.request_status || "").toLowerCase())) return false;
+      const otherCycle = cycles.find((item) => String(item.id) === referenceId(request.appraisal_cycle_id));
+      return otherCycle && String(cycleProcessOf(otherCycle)).toLowerCase() === "exceptional" &&
+        otherCycle.status.toLowerCase() === "active" && !otherCycle.archived && !otherCycle.hidden;
+    });
     const visible = masters.filter((master) =>
       String(master.emp_status || master.status || "").trim().toLowerCase() === "active" &&
       inCycleLocation(cycle, master, locations) &&
-      (a?.role === "techEd" && a?.scope ? access.inScope(a, master) : employeeBelongsToCurrentUser(master, identity.user))
+      !hasOtherOpenExceptionalRequest(master) &&
+      (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))
     );
     visible.sort((left, right) => String(left.emp_name || left.name || "").localeCompare(String(right.emp_name || right.name || "")));
     return sendJson(res, 200, {
