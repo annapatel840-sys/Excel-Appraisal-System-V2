@@ -8060,7 +8060,7 @@ async function routeRequest(req, res, identity, resource, a) {
         ROWID: requestId,
         request_reason: reason,
         justification,
-        effective_date: String(body.effective_date || request.effective_date || "").trim(),
+        effective_date: String(body.effective_date || request.effective_date || "").trim() || null,
         request_status: "In approval",
         approval_step: String(request.approval_chain || "").trim() === "GLOBAL_HR" ? "Global HR" : "Location HR",
         request_data: jsonText({ ...requestData, sheetStatus: "Pending HR Approval" }),
@@ -8086,7 +8086,12 @@ async function routeRequest(req, res, identity, resource, a) {
         throw new ApiError("Justification is required.", 400);
 
       // Location HR assignment uses the same live table/columns as accessCore.
-      const assignmentRows = await getAllRows(tables.locationHrDetails);
+      let assignmentRows = [];
+      try {
+        assignmentRows = await getAllRows(tables.locationHrDetails);
+      } catch (assignmentError) {
+        console.warn("[Exceptional] Location HR assignments unavailable; routing to Global HR:", assignmentError?.message || assignmentError);
+      }
       const cycleAliases = locationAliases(cycle.location, locations);
       const assignment = assignmentRows.slice().sort((left, right) => Number(right.ROWID || right.rowid || 0) - Number(left.ROWID || left.rowid || 0)).find((row) => {
         const assigned = lookupReferenceValues(row.assigned_location || row.location);
@@ -8129,7 +8134,7 @@ async function routeRequest(req, res, identity, resource, a) {
           emp_id: String(master.emp_id || empId).trim(),
           request_type: String(body.request_type || "Exceptional Appraisal").trim().slice(0, 100),
           request_reason: String(body.request_reason).trim().slice(0, 200),
-          effective_date: String(body.effective_date || "").trim(),
+          effective_date: String(body.effective_date || "").trim() || null,
           justification: String(body.justification).trim().slice(0, 255),
           request_status: "In approval",
           approval_step: approvalStep,
