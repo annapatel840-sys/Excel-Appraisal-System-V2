@@ -44,6 +44,8 @@ const TECH_ED_PATHS = [
   "/",
   "/sheet",
   "/detail-screen",
+  "/exceptional-sheet",
+  "/exceptional-detail",
   "/bulk-edit",
   "/budget-master",
   "/budget-distribution",
@@ -80,7 +82,7 @@ function prefetchRosterForCurrentScreen(session) {
 }
 
 function prefetchForCurrentScreen() {
-  if (window.location.pathname === "/detail-screen") {
+  if (["/detail-screen", "/exceptional-detail"].includes(window.location.pathname)) {
     // Start independent right-panel requests at sign-in, in parallel with
     // the Appraisal Sheet roster request and before access/screen rendering.
     prefetchEmployeeFeedback();
