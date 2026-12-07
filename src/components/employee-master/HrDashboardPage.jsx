@@ -631,16 +631,8 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
       const reqKey = [emp, isScreen ? "screen" : fieldLabel, norm(isScreen ? q.reason : q.newId)].join("|");
       if (seenReq.has(reqKey)) return; // duplicate of a newer request
       seenReq.add(reqKey);
-      if (!isScreen && emp && q.newId) {
-        // The roster already has the requested person: nothing is left to approve.
-        const cur = rosterBy.get(emp);
-        const now = cur
-          ? isApp
-            ? cur.appraiser_tech_ed
-            : cur.delegation_comp_manager || cur.comp_manager
-          : "";
-        if (now && sameOwner(now, q.newId)) return;
-      }
+      // A request stays listed until HR approves or rejects it, exactly like the Delegation screen's
+      // "Pending approvals" (it is no longer hidden because the roster already shows the requested person).
       out.req.push([
         C("Requests"),
         C(labelFor(q.empName, q.empId) || "—"),
