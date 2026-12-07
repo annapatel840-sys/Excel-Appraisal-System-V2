@@ -621,6 +621,7 @@ export function ColumnFilter({
                     setOpen(false);
                   }}
                   onMouseEnter={() => setSubOpen(false)}
+                  className="whitespace-normal break-words leading-[1.3]"
                 >
                   {isGrouped ? "Remove Grouping" : `Group by "${label}"`}
                 </MenuItem>
@@ -633,6 +634,7 @@ export function ColumnFilter({
               disabled={!filterActive}
               onClick={() => apply(undefined)}
               onMouseEnter={() => setSubOpen(false)}
+              className="whitespace-normal break-words leading-[1.3]"
             >
               Clear Filter From "{label}"
             </MenuItem>
