@@ -4113,14 +4113,18 @@ export function EmployeeMaster() {
       "designation-master",
     ].filter(isTabVisible),
   );
-  // HR Operations opens on the HR Dashboard (when the user may see it).
-  const defaultTab = allowedTabs.has("hr-dashboard")
-    ? "hr-dashboard"
-    : allowedTabs.has("access")
-      ? "access"
-      : allowedTabs.has("roster") || !allowedTabs.size
-        ? "roster"
-        : [...allowedTabs][0];
+  // Exceptional HR Operations opens directly on Eligibility; Annual keeps
+  // the existing HR Dashboard-first landing behavior.
+  const defaultTab =
+    selectedCycleType.toLowerCase() === "exceptional" && allowedTabs.has("eligibility")
+      ? "eligibility"
+      : allowedTabs.has("hr-dashboard")
+        ? "hr-dashboard"
+        : allowedTabs.has("access")
+          ? "access"
+          : allowedTabs.has("roster") || !allowedTabs.size
+            ? "roster"
+            : [...allowedTabs][0];
   const [activeTab, setActiveTab] = useState(
     isTechEd && !access.ok && initialTab !== "delegation"
       ? "roster"
