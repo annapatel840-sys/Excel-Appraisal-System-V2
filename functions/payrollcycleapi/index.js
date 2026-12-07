@@ -7927,7 +7927,7 @@ async function routeRequest(req, res, identity, resource, a) {
     if (!cycleId) throw new ApiError("Exceptional cycle ID is required.", 400);
     const cycles = (await getAllRows(tables.cycles)).map(normalizeCycle);
     const cycle = cycles.find((item) => item.id === cycleId);
-    if (!cycle || cycle.type.toLowerCase() !== "exceptional" || cycle.status.toLowerCase() !== "active" || cycle.archived || cycle.hidden)
+    if (!cycle || String(cycle.type || cycleTypeOf(cycle.name)).toLowerCase() !== "exceptional" || cycle.status.toLowerCase() !== "active" || cycle.archived || cycle.hidden)
       throw new ApiError("Select an active, open Exceptional cycle.", 409);
     const isGlobalHr = a?.role === "hr" || isHR(identity.user);
     const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
@@ -7977,7 +7977,7 @@ async function routeRequest(req, res, identity, resource, a) {
     let visible = rows.filter((row) => {
       if (cycleId && String(row.appraisal_cycle_id || "") !== cycleId) return false;
       const cycle = cycleById.get(String(row.appraisal_cycle_id || ""));
-      return cycle && cycle.type.toLowerCase() === "exceptional";
+      return cycle && String(cycle.type || cycleTypeOf(cycle.name)).toLowerCase() === "exceptional";
     });
     if (isLocationHr && !isGlobalHr) {
       const assigned = String(a?.assignedLocation || a?.scope?.location || identity.location || "").trim();
@@ -8028,7 +8028,7 @@ async function routeRequest(req, res, identity, resource, a) {
       );
     };
     const cycle = cycles.find((item) => String(item.id) === String(body.cycleId || body.appraisal_cycle_id || ""));
-    const isActiveExceptional = (item) => item && item.type.toLowerCase() === "exceptional" &&
+    const isActiveExceptional = (item) => item && String(item.type || cycleTypeOf(item.name)).toLowerCase() === "exceptional" &&
       item.status.toLowerCase() === "active" && !item.archived && !item.hidden;
     const actorEmail = String(identity.email || "").trim().toLowerCase();
     const actorId = String(a?.user?.empId || identity.empId || "").trim();
