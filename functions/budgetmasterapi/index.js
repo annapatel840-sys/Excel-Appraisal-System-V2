@@ -333,17 +333,32 @@ function getUserValues(user) {
 }
 
 function matchesOwner(owner, a) {
-  const text = String(owner || "")
+  const text = referenceText(owner)
     .trim()
     .toLowerCase()
     .replace(/\s+/g, " ");
   if (!text || !a || !a.user) return false;
-  const empId = String(a.user.empId || "")
-    .trim()
-    .toLowerCase();
-  const email = String(a.user.email || "")
-    .trim()
-    .toLowerCase();
+
+  // Catalyst session payloads differ by login provider/version: some expose
+  // empId, others emp_id / employee_id / ROWID. Include all stable aliases so
+  // an allocation saved against the Employee_Master ID is visible to its owner.
+  const userValues = [
+    ...getUserValues(a.user),
+    a.user.empId,
+    a.user.emp_id,
+    a.user.employeeId,
+    a.user.employee_id,
+    a.user.row_id,
+    a.user.ROWID,
+    a.user.id,
+  ]
+    .map((value) =>
+      referenceText(value)
+        .trim()
+        .toLowerCase()
+        .replace(/\s+/g, " "),
+    )
+    .filter(Boolean);
 
   // Appraiser values use "Employee ID - Full Name". Employee IDs may
   // themselves contain hyphens (e.g. WIS-1234), so split only on the
@@ -351,21 +366,11 @@ function matchesOwner(owner, a) {
   const parts = text.split(/\s+-\s+/);
   const ownerId = parts.length > 1 ? parts[0].trim() : text;
   const ownerName = parts.length > 1 ? parts.slice(1).join(" - ").trim() : "";
-  const userValues = getUserValues(a.user).map((value) =>
-    String(value || "")
-      .trim()
-      .toLowerCase()
-      .replace(/\s+/g, " "),
-  );
-  return Boolean(
-    (empId && (ownerId === empId || text === empId)) ||
-    (email && (text === email || ownerId === email)) ||
-    userValues.some(
-      (value) =>
-        value === text ||
-        value === ownerId ||
-        (ownerName && value === ownerName),
-    ),
+  return userValues.some(
+    (value) =>
+      value === text ||
+      value === ownerId ||
+      (ownerName && value === ownerName),
   );
 }
 
