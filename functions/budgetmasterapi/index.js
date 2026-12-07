@@ -1458,11 +1458,13 @@ async function readEmployeeRoster(app) {
 }
 
 function matchesTechEdOwner(owner, a, techEdOwners = []) {
-  if (matchesOwner(owner, a)) return true;
-  const key = ownerKey(owner);
+  // Catalyst lookup fields may arrive as ROWIDs, display strings, or lookup
+  // objects. Resolve each representation before comparing it with the login.
+  const raw = referenceText(owner);
+  if (!raw) return false;
+  if (matchesOwner(raw, a)) return true;
+  const key = ownerKey(raw);
   if (!key) return false;
-  // Budget_Distribution may store Employee_Master.ROWID, Employee ID, or
-  // the display assignment. Resolve all three aliases to the same Tech-Ed.
   return techEdOwners.some((item) => {
     const aliases = [
       item.employee_id,
@@ -1473,9 +1475,9 @@ function matchesTechEdOwner(owner, a, techEdOwners = []) {
       item.email,
       item.email_id,
     ]
-      .map((value) => ownerKey(value))
+      .map((value) => ownerKey(referenceText(value)))
       .filter(Boolean);
-    return aliases.includes(key) && matchesOwner(item.assignment, a);
+    return aliases.includes(key) && matchesOwner(referenceText(item.assignment), a);
   });
 }
 
@@ -1799,20 +1801,33 @@ function filterOwn(
     };
   }
 
-  const techEd = bundle.techEd.filter((row) =>
-    matchesTechEdOwner(row.appraiser_tech_ed_id, a, techEdOwners),
-  );
-  const allowedDistributionIds = new Set(techEd.map((row) => row.id));
+  // Different schema versions / Catalyst lookup responses have used
+  // different Tech-Ed owner columns. Check every populated alias rather than
+  // relying on appraiser_tech_ed_id alone (which can be blank or stale).
+  const techEdOwnerFields = [
+    "appraiser_tech_ed_id",
+    "tech_ed_id",
+    "tech_ed",
+    "appraiser_tech_ed",
+    "appraiser_tech_ed_row_id",
+    "appraiser_tech_ed_appraisal_sheet",
+    "appraiser_tech_ed_name",
+    "appraiser_tech_ed_display",
+  ];
+  const rowMatchesTechEdLogin = (row) =>
+    techEdOwnerFields.some((field) =>
+      matchesTechEdOwner(row?.[field], a, techEdOwners),
+    );
+  const techEd = bundle.techEd.filter(rowMatchesTechEdLogin);
+  const allowedDistributionIds = new Set(techEd.map((row) => String(row.id || row.ROWID || "")));
   const compManager = bundle.compManager.filter((row) =>
-    allowedDistributionIds.has(String(row.budget_distribution_id)),
+    allowedDistributionIds.has(String(row.budget_distribution_id || "")),
   );
-  const cycleIds = new Set(techEd.map((row) => row.appraisal_cycle_id));
+  const cycleIds = new Set(techEd.map((row) => String(row.appraisal_cycle_id || "")));
   const master = bundle.master.filter((row) =>
-    cycleIds.has(row.appraisal_cycle_id),
+    cycleIds.has(String(row.appraisal_cycle_id || "")),
   );
-  const ownTechEmployees = employeeRoster.filter((employee) =>
-    matchesTechEdOwner(employee.appraiser_tech_ed, a, techEdOwners),
-  );
+  const ownTechEmployees = employeeRoster.filter(rowMatchesTechEdLogin);
   return {
     master,
     techEd,
