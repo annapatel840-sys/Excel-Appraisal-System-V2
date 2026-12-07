@@ -1515,6 +1515,7 @@ async function requirePayrollTables(adminApp) {
     designationConfig: datastore.table("Designation_Config"),
     lastEditNotes: datastore.table(TABLES.lastEditNotes),
     exceptionalRequests: datastore.table(TABLES.exceptionalRequests),
+    locationHrDetails: datastore.table("Location_HR_Details"),
     // Used only by the fast read-only GET paths (readTableFast); null when the
     // SDK instance has no ZCQL, in which case those reads use the paged reader.
     zcql: typeof adminApp.zcql === "function" ? adminApp.zcql() : null,
@@ -7921,27 +7922,44 @@ async function routeRequest(req, res, identity, resource, a) {
   }
   const actor = identity.name || identity.email;
 
-  // Exceptional requests use their own approval workflow. They are isolated
-  // by cycle and never write Annual-cycle rows.
+  // Exceptional requests are stored independently from Annual payroll data.
   if (resource === "exceptional-requests" && req.method === "GET") {
     const cycleId = String(query.cycleId || query.cycle_id || "").trim();
-    const rows = await getAllRows(tables.exceptionalRequests);
-    const cycles = (await getAllRows(tables.cycles)).map(normalizeCycle);
+    const [rows, cycleRows, locationRows] = await Promise.all([
+      getAllRows(tables.exceptionalRequests),
+      getAllRows(tables.cycles),
+      getAllRows(tables.locations),
+    ]);
+    const cycles = cycleRows.map(normalizeCycle);
     const cycleById = new Map(cycles.map((item) => [String(item.id), item]));
     const isGlobalHr = a?.role === "hr" || isHR(identity.user);
     const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
     const isTechEd = a?.role === "techEd" || techEdUser;
     if (!isGlobalHr && !isLocationHr && !isTechEd)
       throw new access.HttpError(403, "Only Tech-Ed, Location HR, or Global HR can access Exceptional requests.");
-    let visible = rows.filter((row) => !cycleId || String(row.appraisal_cycle_id || "") === cycleId);
-    if (isLocationHr) {
-      const assigned = String(a?.scope?.location || identity.location || "").trim().toLowerCase();
-      visible = visible.filter((row) => String(cycleById.get(String(row.appraisal_cycle_id || ""))?.location || "").trim().toLowerCase() === assigned);
-    } else if (isTechEd && !isGlobalHr) {
-      visible = visible.filter((row) =>
-        String(row.created_by || "").trim().toLowerCase() === String(identity.email || "").trim().toLowerCase()
-      );
+    let visible = rows.filter((row) => {
+      if (cycleId && String(row.appraisal_cycle_id || "") !== cycleId) return false;
+      const cycle = cycleById.get(String(row.appraisal_cycle_id || ""));
+      return cycle && cycle.type.toLowerCase() === "exceptional";
+    });
+    if (isLocationHr && !isGlobalHr) {
+      const assigned = String(a?.assignedLocation || a?.scope?.location || identity.location || "").trim();
+      if (!assigned) throw new access.HttpError(403, "No location is assigned to your Location HR account.");
+      const aliases = locationAliases(assigned, locationRows);
+      visible = visible.filter((row) => {
+        const cycle = cycleById.get(String(row.appraisal_cycle_id || ""));
+        return [...locationAliases(cycle?.location || "", locationRows)].some((key) => aliases.has(key));
+      });
+    } else if (isTechEd && !isGlobalHr && !isLocationHr) {
+      const email = String(identity.email || "").trim().toLowerCase();
+      visible = visible.filter((row) => String(row.created_by || "").trim().toLowerCase() === email);
     }
+    const masters = await getAllRows(tables.employeeMaster);
+    const masterByEmpId = new Map(masters.map((row) => [String(row.emp_id || "").trim().toLowerCase(), row]));
+    visible = visible.map((row) => {
+      const master = masterByEmpId.get(String(row.emp_id || "").trim().toLowerCase());
+      return { ...row, employee_name: master?.emp_name || master?.name || row.emp_id || "" };
+    });
     visible.sort((x, y) => String(y.created_at || y.CREATEDTIME || "").localeCompare(String(x.created_at || x.CREATEDTIME || "")));
     return sendJson(res, 200, { success: true, data: visible });
   }
@@ -7954,61 +7972,66 @@ async function routeRequest(req, res, identity, resource, a) {
     const isTechEd = a?.role === "techEd" || techEdUser;
     const now = nowLocal();
     const jsonText = (value) => JSON.stringify(value || {});
-    const parseJson = (value) => { try { return typeof value === "string" ? JSON.parse(value || "{}") : value || {}; } catch (_) { return {}; } };
-    const cycleRows = (await getAllRows(tables.cycles)).map(normalizeCycle);
-    const masters = await getAllRows(tables.employeeMaster);
-    const requests = await getAllRows(tables.exceptionalRequests);
-    const locations = await getAllRows(tables.locations);
-    const employeeKey = (row) => String(row.emp_id || row.employee_id || "").trim().toLowerCase();
-    const masterByEmp = new Map(masters.map((row) => [employeeKey(row), row]));
+    const parseJson = (value) => { try { return typeof value === "string" ? JSON.parse(value || "[]") : value || []; } catch (_) { return []; } };
+    const [cycleRows, masters, requests, locations] = await Promise.all([
+      getAllRows(tables.cycles), getAllRows(tables.employeeMaster),
+      getAllRows(tables.exceptionalRequests), getAllRows(tables.locations),
+    ]);
+    const cycles = cycleRows.map(normalizeCycle);
+    const masterByEmp = new Map(masters.map((row) => [String(row.emp_id || row.employee_id || "").trim().toLowerCase(), row]));
     const resolveMaster = (value) => {
       const raw = String(value || "").trim();
       return masters.find((row) =>
         [row.emp_id, row.employee_id, row.ROWID, row.rowid].some((v) => String(v || "").trim() === raw)
       );
     };
-    const cycle = cycleRows.find((item) => String(item.id) === String(body.cycleId || body.appraisal_cycle_id || ""));
-    const cycleLocationMatch = (master) => inCycleLocation(cycle, master, locations);
-    const isActiveExceptional = (item) =>
-      item && item.type.toLowerCase() === "exceptional" &&
+    const cycle = cycles.find((item) => String(item.id) === String(body.cycleId || body.appraisal_cycle_id || ""));
+    const isActiveExceptional = (item) => item && item.type.toLowerCase() === "exceptional" &&
       item.status.toLowerCase() === "active" && !item.archived && !item.hidden;
-    const assignedLocation = String(a?.scope?.location || identity.location || "").trim();
+    const actorEmail = String(identity.email || "").trim().toLowerCase();
+    const actorId = String(identity.empId || "").trim();
+
     if (action === "create") {
       if (!isTechEd || isGlobalHr || isLocationHr)
-        throw new access.HttpError(403, "Only the assigned Tech-Ed can submit an Exceptional employee request.");
+        throw new access.HttpError(403, "Only Tech-Ed can submit an Exceptional employee request.");
       if (!isActiveExceptional(cycle))
         throw new ApiError("Select an active, open Exceptional cycle.", 409);
       const ids = Array.isArray(body.employeeIds) ? body.employeeIds : [body.empId || body.emp_id];
       const uniqueIds = [...new Set(ids.map((value) => String(value || "").trim()).filter(Boolean))];
       if (!uniqueIds.length) throw new ApiError("Select at least one Employee Master employee.", 400);
-      const locationHrTable = tables.datastore.table("Location_HR_Details");
-      let locationHrRows = [];
-      try { locationHrRows = await getAllRows(locationHrTable); } catch (error) {
-        console.warn("[Exceptional] Location HR assignment lookup failed:", error?.message || error);
-      }
-      const locationKey = String(cycle.location || "").trim().toLowerCase();
-      const assignedHrRow = locationHrRows.find((row) =>
-        String(row.assigned_location || row.location || "").trim().toLowerCase() === locationKey
-      );
+      if (!String(body.request_reason || "").trim())
+        throw new ApiError("Request reason is required.", 400);
+      if (!String(body.justification || "").trim())
+        throw new ApiError("Justification is required.", 400);
+
+      // Location HR assignment uses the same live table/columns as accessCore.
+      const assignmentRows = await getAllRows(tables.locationHrDetails);
+      const cycleAliases = locationAliases(cycle.location, locations);
+      const assignment = assignmentRows.find((row) => {
+        const assigned = lookupReferenceValues(row.assigned_location || row.location);
+        return assigned.some((value) => [...locationAliases(value, locations)].some((key) => cycleAliases.has(key)));
+      });
       let approvalChain = "GLOBAL_HR";
       let approvalStep = "Global HR";
-      if (assignedHrRow) {
-        const refs = lookupReferenceValues(assignedHrRow.employee_id);
-        const hrMaster = masters.find((row) => refs.some((ref) =>
-          [row.ROWID, row.rowid, row.emp_id].some((v) => String(v || "").trim() === ref)
-        ));
-        if (hrMaster) {
-          approvalChain = String(hrMaster.emp_id || hrMaster.ROWID || hrMaster.rowid || "").trim();
-          approvalStep = "Location HR";
-        }
+      if (assignment) {
+        const refs = lookupReferenceValues(assignment.employee_id);
+        const hrMaster = masters.find((row) =>
+          refs.some((ref) => [row.ROWID, row.rowid, row.emp_id, row.employee_id].some((value) => String(value || "").trim() === ref)) &&
+          String(row.emp_status || row.status || "Active").trim().toLowerCase() === "active"
+        );
+        if (!hrMaster)
+          throw new ApiError("The Location HR assignment exists, but its active Employee Master record could not be resolved. Ask Global HR to correct the assignment.", 409);
+        approvalChain = String(hrMaster.emp_id || hrMaster.ROWID || hrMaster.rowid || "").trim();
+        approvalStep = "Location HR";
       }
+
       const created = [];
       for (const empId of uniqueIds) {
         const master = masterByEmp.get(empId.toLowerCase()) || resolveMaster(empId);
         if (!master) throw new ApiError("Employee " + empId + " was not found in Employee Master.", 404);
         if (String(master.emp_status || master.status || "Active").trim().toLowerCase() !== "active")
           throw new ApiError(empId + " is not Active in Employee Master.", 409);
-        if (!cycleLocationMatch(master))
+        if (!inCycleLocation(cycle, master, locations))
           throw new ApiError(empId + " does not belong to " + cycle.location + ".", 409);
         if (a?.enforced ? !access.inScope(a, master) : !employeeBelongsToCurrentUser(master, identity.user))
           throw new access.HttpError(403, "You can request only employees assigned to your Tech-Ed team.");
@@ -8018,22 +8041,22 @@ async function routeRequest(req, res, identity, resource, a) {
           (String(row.employee_master_id || "") === masterId || String(row.emp_id || "").toLowerCase() === empId.toLowerCase()) &&
           !["rejected", "withdrawn", "cancelled"].includes(String(row.request_status || "").toLowerCase())
         );
-        if (duplicate) throw new ApiError(empId + " already has an Exceptional request for this cycle.", 409);
+        if (duplicate) throw new ApiError(empId + " already has a request in this Exceptional cycle.", 409);
         const payload = {
-          appraisal_cycle_id: cycle.id,
+          appraisal_cycle_id: cycle.sourceRowId || cycle.id,
           employee_master_id: masterId,
           emp_id: String(master.emp_id || empId).trim(),
           request_type: String(body.request_type || "Exceptional Appraisal").trim().slice(0, 100),
-          request_reason: String(body.request_reason || "Exceptional appraisal request").trim().slice(0, 200),
+          request_reason: String(body.request_reason).trim().slice(0, 200),
           effective_date: String(body.effective_date || "").trim(),
-          justification: String(body.justification || "").trim().slice(0, 255),
+          justification: String(body.justification).trim().slice(0, 255),
           request_status: "In approval",
           approval_step: approvalStep,
           approval_chain: approvalChain,
-          request_data: jsonText({ employeeName: master.emp_name || master.name || "", designation: master.designation || "", location: cycle.location, techEdEmpId: identity.empId || "", techEdEmail: identity.email || "", sheetStatus: "Pending Generate Appraisal Sheet" }),
+          request_data: jsonText({ employeeName: master.emp_name || master.name || "", designation: master.designation || "", location: cycle.location, techEdEmpId: actorId, techEdEmail: actorEmail, sheetStatus: "Pending Eligibility/Delegation" }),
           history: jsonText([{ action: "Submitted", by: actor, at: now, status: "In approval" }]),
-          created_by: String(identity.email || actor).slice(0, 255),
-          updated_by: String(identity.email || actor).slice(0, 255),
+          created_by: actorEmail.slice(0, 255),
+          updated_by: actorEmail.slice(0, 255),
           created_at: now,
           updated_at: now,
         };
@@ -8051,21 +8074,25 @@ async function routeRequest(req, res, identity, resource, a) {
       if (!request) throw new ApiError("Exceptional request was not found.", 404);
       if (String(request.request_status || "").toLowerCase() !== "in approval")
         throw new ApiError("Only requests In approval can be reviewed.", 409);
-      const requestCycle = cycleRows.find((item) => String(item.id) === String(request.appraisal_cycle_id || ""));
-      if (!requestCycle || requestCycle.type.toLowerCase() !== "exceptional")
-        throw new ApiError("The request is not linked to an Exceptional cycle.", 409);
-      if (isLocationHr) {
-        const assigned = String(a?.scope?.location || identity.location || "").trim();
+      const requestCycle = cycles.find((item) => String(item.id) === String(request.appraisal_cycle_id || ""));
+      if (!isActiveExceptional(requestCycle))
+        throw new ApiError("The linked Exceptional cycle is not active and open.", 409);
+      if (isLocationHr && !isGlobalHr) {
+        const assigned = String(a?.assignedLocation || a?.scope?.location || identity.location || "").trim();
         const aliases = locationAliases(assigned, locations);
         const targetAliases = locationAliases(requestCycle.location, locations);
         if (![...aliases].some((alias) => targetAliases.has(alias)))
           throw new access.HttpError(403, "You can review only requests for your assigned location.");
         const designated = String(request.approval_chain || "").trim();
-        if (designated && designated !== "GLOBAL_HR" && identity.empId && designated.toLowerCase() !== String(identity.empId).toLowerCase() && !isGlobalHr)
+        if (designated !== "GLOBAL_HR" && (!actorId || designated.toLowerCase() !== actorId.toLowerCase()))
           throw new access.HttpError(403, "This request is assigned to a different Location HR.");
       }
+      if (String(request.approval_chain || "") === "GLOBAL_HR" && !isGlobalHr)
+        throw new access.HttpError(403, "This request is assigned to Global HR.");
       const master = resolveMaster(request.emp_id || request.employee_master_id);
       if (action === "approve") {
+        if (!master || String(master.emp_status || master.status || "Active").trim().toLowerCase() !== "active")
+          throw new ApiError("The employee is no longer Active in Employee Master. The request cannot be approved.", 409);
         await saveEligibilityRow(tables, {
           cycleId: request.appraisal_cycle_id,
           empId: request.emp_id,
@@ -8077,20 +8104,21 @@ async function routeRequest(req, res, identity, resource, a) {
       const nextStatus = action === "approve" ? "Approved" : action === "reject" ? "Rejected" : "Sent back";
       const history = parseJson(request.history);
       history.push({ action: action === "send_back" ? "Sent back" : action[0].toUpperCase() + action.slice(1), by: actor, at: now, status: nextStatus, remarks: String(body.remarks || "").trim().slice(0, 255) });
-      const data = parseJson(request.request_data);
-      if (action === "approve") data.sheetStatus = "Pending Generate Appraisal Sheet";
+      const data = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
+      if (action === "approve") data.sheetStatus = "Pending Generate Delegation";
       const updated = {
         ROWID: requestId,
         request_status: nextStatus,
         approval_step: action === "send_back" ? "Tech-Ed action required" : "Completed",
         request_data: jsonText(data),
         history: jsonText(history),
-        updated_by: String(identity.email || actor).slice(0, 255),
+        updated_by: actorEmail.slice(0, 255),
         updated_at: now,
       };
       await tables.exceptionalRequests.updateRow(updated);
       return sendJson(res, 200, { success: true, data: { ...request, ...updated, employee_name: master?.emp_name || master?.name || "" } });
     }
+
     throw new ApiError("Unknown Exceptional request action.", 400);
   }
 
@@ -10475,6 +10503,7 @@ module.exports = async function payrollCycleApi(req, res) {
     // delegation-based check is run for them (handleMyNotes checks the role).
     const myNotesCall =
       resource === "mynotes" && (method === "GET" || method === "POST");
+    const exceptionalRequestCall = resource === "exceptional-requests" && (method === "GET" || method === "POST");
     const a =
       cycleMetadataRead || publicSessionRead || myNotesCall
         ? { dryRun: true, enforced: false, scope: { all: false } }
@@ -10492,6 +10521,8 @@ module.exports = async function payrollCycleApi(req, res) {
     // `return await` so errors thrown inside routeRequest reach the catch below
     // (a bare `return routeRequest(...)` left them as unhandled rejections).
     if (resource === "session")
+      return await routeRequest(req, res, identity, resource, a);
+    if (exceptionalRequestCall)
       return await routeRequest(req, res, identity, resource, a);
     if (myNotesCall) return await routeRequest(req, res, identity, resource, a);
     if (
