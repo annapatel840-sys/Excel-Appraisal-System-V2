@@ -525,7 +525,7 @@ export function PayrollDataPage({ disableUpload = false } = {}) {
           onChange={(e) => setCycleFilter(e.target.value)}
           aria-label="Appraisal cycle"
         >
-          <option value="all">All cycles</option>
+          <option value="all">All Cycles</option>
           {cycleOptions.map((c) => (
             <option key={c.value} value={c.value}>
               {c.label}
