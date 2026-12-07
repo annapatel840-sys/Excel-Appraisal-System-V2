@@ -1,0 +1,133 @@
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCatalystUser } from "@/lib/catalyst-auth";
+import { useSelectedLocation } from "@/lib/location-store";
+import { useSelectedCycleType } from "@/lib/cycle-type-store";
+import { fetchAllEmployeeMasterEmployees } from "@/lib/employee-master-data";
+import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
+import { AppShell } from "@/components/appraisal/AppShell";
+
+const norm = (value) => String(value ?? "").trim().toLowerCase();
+const idOf = (row) => String(row?.ROWID || row?.rowid || row?.id || "");
+const dateText = (value) => value ? String(value).slice(0, 10) : "—";
+
+function ExceptionalRequestsContent() {
+  const user = useCatalystUser();
+  const [location] = useSelectedLocation();
+  const [cycleType] = useSelectedCycleType();
+  const role = norm(user?.role).replace(/[^a-z0-9]/g, "");
+  const isTechEd = role.includes("teched");
+  const isHr = role.includes("hr") || role === "locationhr";
+  const [cycle, setCycle] = useState(null);
+  const [employees, setEmployees] = useState([]);
+  const [requests, setRequests] = useState([]);
+  const [selected, setSelected] = useState([]);
+  const [search, setSearch] = useState("");
+  const [reason, setReason] = useState("");
+  const [justification, setJustification] = useState("");
+  const [effectiveDate, setEffectiveDate] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+
+  const load = useCallback(async () => {
+    setError("");
+    const cycles = await payrollCycleRequest("cycles", { fresh: true });
+    const active = (Array.isArray(cycles) ? cycles : []).find((item) =>
+      norm(item.type || item.cycle_type || item.name).includes("exceptional") &&
+      norm(item.status) === "active" && !item.archived && !item.hidden &&
+      (norm(item.location) === norm(location) || norm(item.location) === "all" || !item.location)
+    );
+    setCycle(active || null);
+    if (!active) { setRequests([]); return; }
+    const list = await payrollCycleRequest("exceptional-requests", {
+      fresh: true, query: { cycleId: active.id || active.ROWID },
+    });
+    setRequests(Array.isArray(list) ? list : []);
+    if (isTechEd) {
+      const roster = await fetchAllEmployeeMasterEmployees({ status: "active", location });
+      setEmployees((Array.isArray(roster) ? roster : []).filter((row) =>
+        norm(row.status || "active") === "active"
+      ));
+    }
+  }, [location, isTechEd]);
+
+  useEffect(() => { load().catch((e) => setError(e?.message || "Unable to load Exceptional requests.")); }, [load, cycleType]);
+
+  const existingEmpIds = useMemo(() => new Set(requests
+    .filter((row) => !["rejected", "withdrawn", "cancelled"].includes(norm(row.request_status)))
+    .map((row) => norm(row.emp_id))), [requests]);
+  const candidates = useMemo(() => employees.filter((row) => {
+    const term = norm(search);
+    return !existingEmpIds.has(norm(row.empId)) &&
+      (!term || [row.empId, row.name, row.designation].some((v) => norm(v).includes(term)));
+  }), [employees, existingEmpIds, search]);
+
+  const submit = async () => {
+    if (!cycle) return;
+    if (!selected.length) { setError("Select at least one active employee."); return; }
+    if (!reason.trim() || !justification.trim()) { setError("Request reason and justification are required."); return; }
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await payrollCycleRequest("exceptional-requests", {
+        method: "POST",
+        body: { action: "create", cycleId: cycle.id || cycle.ROWID, employeeIds: selected, request_reason: reason, justification, effective_date: effectiveDate },
+      });
+      setSelected([]); setReason(""); setJustification(""); setEffectiveDate("");
+      setNotice("Exceptional request submitted for HR approval.");
+      await load();
+    } catch (e) { setError(e?.message || "Could not submit request."); }
+    finally { setBusy(false); }
+  };
+
+  const review = async (row, action) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await payrollCycleRequest("exceptional-requests", {
+        method: "POST", body: { action, requestId: idOf(row) },
+      });
+      setNotice(action === "approve" ? "Request approved. Generate Delegation and then Generate Appraisal Sheet for this cycle." : action === "reject" ? "Request rejected." : "Request sent back to Tech-Ed.");
+      await load();
+    } catch (e) { setError(e?.message || "Could not update request."); }
+    finally { setBusy(false); }
+  };
+
+  return <div className="mx-auto max-w-6xl space-y-5 p-4">
+    <div className="flex flex-wrap items-start justify-between gap-3">
+      <div><p className="text-xs font-semibold uppercase tracking-wide text-teal-700">Exceptional workflow</p><h1 className="text-2xl font-semibold text-slate-900">Exceptional Appraisal Requests</h1><p className="mt-1 text-sm text-slate-500">{cycle?.name || "No active Exceptional cycle"} · {location}</p></div>
+      <button className="rounded-md border px-3 py-2 text-sm" onClick={() => load().catch(e => setError(e.message))}>Refresh</button>
+    </div>
+    {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
+    {notice && <p role="status" className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
+    {!cycle && <div className="rounded-lg border bg-white p-6 text-sm text-slate-600">There is no active, open Exceptional cycle for the selected location.</div>}
+    {cycle && isTechEd && <section className="rounded-xl border bg-white p-4 shadow-sm space-y-3">
+      <h2 className="font-semibold">Add Employee · Submit for approval</h2>
+      <p className="text-xs text-slate-500">Only active Employee Master employees assigned to your Tech-Ed team and this cycle location are eligible.</p>
+      <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search employee name, ID or designation" className="h-10 w-full rounded-md border px-3 text-sm"/>
+      <div className="max-h-56 overflow-auto rounded-md border divide-y">
+        {candidates.slice(0,100).map(row => <label key={row.empId} className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50">
+          <input type="checkbox" checked={selected.includes(row.empId)} onChange={e => setSelected(old => e.target.checked ? [...old,row.empId] : old.filter(x => x!==row.empId))}/>
+          <span className="min-w-0 flex-1"><span className="font-medium">{row.name}</span><span className="ml-2 text-slate-500">{row.empId}</span><span className="block text-xs text-slate-500">{row.designation} · {row.location}</span></span>
+        </label>)}
+        {!candidates.length && <p className="p-4 text-sm text-slate-500">No matching active employees available to add.</p>}
+      </div>
+      <div className="grid gap-3 md:grid-cols-3">
+        <input value={reason} onChange={e=>setReason(e.target.value)} placeholder="Request reason" maxLength={200} className="h-10 rounded-md border px-3 text-sm"/>
+        <input type="date" value={effectiveDate} onChange={e=>setEffectiveDate(e.target.value)} className="h-10 rounded-md border px-3 text-sm"/>
+        <input value={justification} onChange={e=>setJustification(e.target.value)} placeholder="Justification (required)" maxLength={255} className="h-10 rounded-md border px-3 text-sm"/>
+      </div>
+      <div className="flex items-center justify-between"><span className="text-xs text-slate-500">{selected.length} employee(s) selected</span><button disabled={busy || !selected.length} onClick={submit} className="rounded-md bg-[#173b63] px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
+    </section>}
+    <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
+      <div className="border-b px-4 py-3"><h2 className="font-semibold">{isHr ? "Approval Inbox" : "My Exceptional Requests"}</h2><p className="text-xs text-slate-500">Requests are isolated to the selected Exceptional cycle.</p></div>
+      <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm">
+        <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Employee","ID","Reason","Submitted","Status","Approval","Action"].map(x=><th key={x} className="px-3 py-3">{x}</th>)}</tr></thead>
+        <tbody className="divide-y">{requests.map(row => <tr key={idOf(row)}><td className="px-3 py-3 font-medium">{row.employee_name || row.emp_id}</td><td className="px-3 py-3">{row.emp_id}</td><td className="px-3 py-3">{row.request_reason || "—"}</td><td className="px-3 py-3">{dateText(row.created_at || row.CREATEDTIME)}</td><td className="px-3 py-3">{row.request_status}</td><td className="px-3 py-3">{row.approval_step}</td><td className="px-3 py-3">{isHr && norm(row.request_status)==="in approval" ? <div className="flex gap-2"><button disabled={busy} onClick={()=>review(row,"approve")} className="text-xs font-semibold text-emerald-700">Approve</button><button disabled={busy} onClick={()=>review(row,"send_back")} className="text-xs font-semibold text-amber-700">Send back</button><button disabled={busy} onClick={()=>review(row,"reject")} className="text-xs font-semibold text-red-700">Reject</button></div> : "—"}</td></tr>)}
+        {!requests.length && <tr><td colSpan="7" className="px-4 py-10 text-center text-sm text-slate-500">No Exceptional requests for this cycle yet.</td></tr>}</tbody>
+      </table></div>
+    </section>
+  </div>;
+}
+
+export function ExceptionalRequestsPage() {
+  return <AppShell><ExceptionalRequestsContent /></AppShell>;
+}
