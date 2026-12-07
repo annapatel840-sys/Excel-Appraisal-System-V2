@@ -1417,7 +1417,7 @@ function ckAmtTxt(v){return v===null||v===undefined||isNaN(v)?"–":Math.round(v
 /* Target PB set last year (amount) and the PB allocated now (amount). Real people carry both from the Appraisal Sheet; sample people fall back to the earlier cycle. */
 function ckTl(p){if(p.tl!==undefined)return p.tl>0?p.tl:null;var q=p.prev&&p.prev[0];return q&&q.tp>0?q.base*q.tp/100:null;}
 function ckPa(p){return p.pa!==undefined?p.pa:p.base*p.pb/100;}
-function ckAmtOnly(k){return /^(pb|rb|tr|pp\d|rp\d|tp\d)$/.test(k);}
+function ckAmtOnly(k){return false;} /* every reward column shows its amount with the % of base pay under it, like Hike */
 function ckAmtCell(cls,amt){return '<td class="'+cls+'"><span class="amt">'+ckAmtTxt(amt)+'</span></td>';}
 function ckPcCell(cls,amt,pct,extra){return '<td class="'+cls+'"><span class="amt">'+ckAmtTxt(amt)+'</span><div class="sub2">'+(pct===null||pct===undefined||isNaN(pct)?"–":pct.toFixed(1)+"%")+(extra||"")+'</div></td>';}
 function ckTh(c){var f=CK.cf[c.k],act=ckCfAct(f)||CK.sort.k===c.k;return '<th data-cw="'+c.k+'" class="'+(c.t==="n"?'n':'')+(c.z>=0?' z'+c.z:'')+'"><span style="display:flex;align-items:center;gap:6px;justify-content:'+(c.t==="n"?'flex-end':'space-between')+'">'+c.l+'<button type="button" data-ckfn="'+c.k+'" title="Sort and filter" style="position:relative;width:24px;height:24px;flex:none;background:#fff;border:1px solid #9fb4ce;border-radius:5px;cursor:pointer;display:inline-flex;align-items:center;justify-content:center">'+CKFN+(act?'<i style="position:absolute;top:-3px;right:-3px;width:8px;height:8px;border-radius:50%;background:#E6B800;border:1px solid #fff"></i>':'')+'</button></span>'+'<i class="cres" title="Drag to resize"></i></th>';}
