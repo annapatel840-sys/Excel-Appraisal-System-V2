@@ -198,26 +198,21 @@ function mapDistribution(row) {
     // Normalize the Tech-Ed owner from whichever legacy/current column is
     // populated. Some existing Budget_Distribution rows store the owner under
     // tech_ed_id / tech_ed / appraiser_tech_ed rather than appraiser_tech_ed_id.
+    // Budget_Distribution's actual Tech-Ed lookup column is appraiser_tech_ed.
+    // Keep it canonical; the *_id and tech_ed names are compatibility aliases.
+    appraiser_tech_ed: referenceText(value(row, "appraiser_tech_ed")),
     appraiser_tech_ed_id: referenceText(
       readField(row, [
+        "appraiser_tech_ed",
         "appraiser_tech_ed_id",
         "tech_ed_id",
         "tech_ed",
-        "appraiser_tech_ed",
-        "appraiser_tech_ed1",
-        "appraiser_tech_ed_row_id",
       ]),
     ),
     tech_ed_id: referenceText(
-      readField(row, ["tech_ed_id", "appraiser_tech_ed_id"]),
+      readField(row, ["appraiser_tech_ed", "tech_ed_id", "appraiser_tech_ed_id"]),
     ),
-    tech_ed: referenceText(readField(row, ["tech_ed", "appraiser_tech_ed"])),
-    appraiser_tech_ed: referenceText(
-      readField(row, ["appraiser_tech_ed", "appraiser_tech_ed1"]),
-    ),
-    appraiser_tech_ed1: referenceText(
-      readField(row, ["appraiser_tech_ed1", "appraiser_tech_ed"]),
-    ),
+    tech_ed: referenceText(readField(row, ["appraiser_tech_ed", "tech_ed"])),
     percentage:
       value(row, "percentage") === "" ||
       value(row, "percentage") === null ||
@@ -1835,11 +1830,10 @@ function filterOwn(
   // different Tech-Ed owner columns. Check every populated alias rather than
   // relying on appraiser_tech_ed_id alone (which can be blank or stale).
   const techEdOwnerFields = [
+    "appraiser_tech_ed",
     "appraiser_tech_ed_id",
     "tech_ed_id",
     "tech_ed",
-    "appraiser_tech_ed",
-    "appraiser_tech_ed1",
     "appraiser_tech_ed_row_id",
     "appraiser_tech_ed_appraisal_sheet",
     "appraiser_tech_ed_name",
