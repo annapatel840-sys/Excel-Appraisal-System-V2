@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCatalystUser } from "@/lib/catalyst-auth";
 import { matchesCycleLocation, useSelectedLocation } from "@/lib/location-store";
 import { useSelectedCycleType } from "@/lib/cycle-type-store";
-import { fetchAllEmployeeMasterEmployees } from "@/lib/employee-master-data";
+import { useAccess } from "@/lib/access-store";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { AppShell } from "@/components/appraisal/AppShell";
 
@@ -11,14 +11,14 @@ const idOf = (row) => String(row?.ROWID || row?.rowid || row?.id || "");
 const dateText = (value) => value ? String(value).slice(0, 10) : "—";
 
 function ExceptionalRequestsContent() {
-  const user = useCatalystUser();
+  const user = useCatalystUser();\n  const access = useAccess();
   const [location] = useSelectedLocation();
   const [cycleType] = useSelectedCycleType();
   const role = norm(user?.role).replace(/[^a-z0-9]/g, "");
   const isTechEd = role.includes("teched");
   const isHr = role.includes("hr") || role === "locationhr";
   const [cycle, setCycle] = useState(null);
-  const [employees, setEmployees] = useState([]);
+  const [employees, setEmployees] = useState([]);\n  const [historyOpen, setHistoryOpen] = useState("");
   const [requests, setRequests] = useState([]);
   const [selected, setSelected] = useState([]);
   const [search, setSearch] = useState("");
@@ -118,10 +118,10 @@ function ExceptionalRequestsContent() {
       <div className="flex items-center justify-between"><span className="text-xs text-slate-500">{selected.length} employee(s) selected</span><button disabled={busy || !selected.length} onClick={submit} className="rounded-md bg-[#173b63] px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
     </section>}
     <section className="overflow-hidden rounded-xl border bg-white shadow-sm">
-      <div className="border-b px-4 py-3"><h2 className="font-semibold">{isHr ? "Approval Inbox" : "My Exceptional Requests"}</h2><p className="text-xs text-slate-500">Requests are isolated to the selected Exceptional cycle.</p></div>
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3"><div><h2 className="font-semibold">{isHr ? "Approval Inbox" : "My Exceptional Requests"}</h2><p className="text-xs text-slate-500">Requests are isolated to the selected Exceptional cycle.</p></div><div className="flex gap-2"><button onClick={()=>window.history.pushState({}, "", "/exceptional-sheet") || window.dispatchEvent(new PopStateEvent("popstate"))} className="rounded-md border px-3 py-1.5 text-xs">Appraisal Sheet</button><button onClick={()=>window.history.pushState({}, "", "/employee-master?tab=delegation") || window.dispatchEvent(new PopStateEvent("popstate"))} className="rounded-md border px-3 py-1.5 text-xs">Delegation</button></div></div>
       <div className="overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm">
         <thead className="bg-slate-50 text-xs uppercase text-slate-500"><tr>{["Employee","ID","Reason","Submitted","Status","Approval","Action"].map(x=><th key={x} className="px-3 py-3">{x}</th>)}</tr></thead>
-        <tbody className="divide-y">{requests.map(row => <tr key={idOf(row)}><td className="px-3 py-3 font-medium">{row.employee_name || row.emp_id}</td><td className="px-3 py-3">{row.emp_id}</td><td className="px-3 py-3">{row.request_reason || "—"}</td><td className="px-3 py-3">{dateText(row.created_at || row.CREATEDTIME)}</td><td className="px-3 py-3">{row.request_status}</td><td className="px-3 py-3">{row.approval_step}</td><td className="px-3 py-3">{isHr && norm(row.request_status)==="in approval" ? <div className="flex gap-2"><button disabled={busy} onClick={()=>review(row,"approve")} className="text-xs font-semibold text-emerald-700">Approve</button><button disabled={busy} onClick={()=>review(row,"send_back")} className="text-xs font-semibold text-amber-700">Send back</button><button disabled={busy} onClick={()=>review(row,"reject")} className="text-xs font-semibold text-red-700">Reject</button></div> : "—"}</td></tr>)}
+        <tbody className="divide-y">{requests.map(row => <tr key={idOf(row)}><td className="px-3 py-3 font-medium">{row.employee_name || row.emp_id}</td><td className="px-3 py-3">{row.emp_id}</td><td className="px-3 py-3">{row.request_reason || "—"}</td><td className="px-3 py-3">{dateText(row.created_at || row.CREATEDTIME)}</td><td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-xs font-medium ${norm(row.request_status)==="approved"?"bg-emerald-50 text-emerald-700":norm(row.request_status)==="rejected"?"bg-red-50 text-red-700":norm(row.request_status)==="sent back"?"bg-amber-50 text-amber-700":"bg-sky-50 text-sky-700"}`}>{row.request_status}</span></td><td className="px-3 py-3">{row.approval_step}</td><td className="px-3 py-3">{isHr && norm(row.request_status)==="in approval" ? <div className="flex gap-2"><button disabled={busy} onClick={()=>review(row,"approve")} className="text-xs font-semibold text-emerald-700">Approve</button><button disabled={busy} onClick={()=>review(row,"send_back")} className="text-xs font-semibold text-amber-700">Send back</button><button disabled={busy} onClick={()=>review(row,"reject")} className="text-xs font-semibold text-red-700">Reject</button></div> : <button onClick={()=>setHistoryOpen(historyOpen===idOf(row)?"":idOf(row))} className="text-xs font-medium text-[#0b7a75]">History</button>}</td></tr>)}\n        {requests.map(row => historyOpen===idOf(row) ? <tr key={idOf(row)+"-history"}><td colSpan="7" className="bg-slate-50 px-4 py-3 text-xs text-slate-600"><pre className="whitespace-pre-wrap">{JSON.stringify((()=>{try{return JSON.parse(row.history||"[]")}catch{return []}})(),null,2)}</pre></td></tr> : null)}
         {!requests.length && <tr><td colSpan="7" className="px-4 py-10 text-center text-sm text-slate-500">No Exceptional requests for this cycle yet.</td></tr>}</tbody>
       </table></div>
     </section>
