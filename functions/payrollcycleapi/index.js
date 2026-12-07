@@ -8135,6 +8135,22 @@ async function routeRequest(req, res, identity, resource, a) {
           throw new ApiError(empId + " is not Active in Employee Master.", 409);
         if (!inCycleLocation(cycle, master, locations))
           throw new ApiError(empId + " does not belong to " + cycle.location + ".", 409);
+        const openAnnualCycle = cycles.find((item) =>
+          String(item.type || cycleTypeOf(item.name)).toLowerCase() === "annual" &&
+          item.status.toLowerCase() === "active" && !item.archived && !item.hidden &&
+          inCycleLocation(item, master, locations)
+        );
+        if (openAnnualCycle)
+          throw new ApiError(openAnnualCycle.name + " is open, so no employees can be added to an Exceptional request.", 409);
+        const otherOpenExceptional = requests.find((row) => {
+          if (referenceId(row.appraisal_cycle_id) === String(cycle.id)) return false;
+          if (String(row.emp_id || "").trim().toLowerCase() !== empId.toLowerCase()) return false;
+          if (["rejected", "withdrawn", "cancelled"].includes(String(row.request_status || "").toLowerCase())) return false;
+          const otherCycle = cycles.find((item) => item.id === referenceId(row.appraisal_cycle_id));
+          return isActiveExceptional(otherCycle);
+        });
+        if (otherOpenExceptional)
+          throw new ApiError(empId + " already has an open request in another Exceptional cycle.", 409);
         if (!(employeeBelongsToCurrentUser(master, identity.user) || (a?.enforced && access.inScope(a, master))))
           throw new access.HttpError(403, "You can request only employees assigned to your Tech-Ed team.");
         const masterId = master.ROWID ?? master.rowid ?? "";
