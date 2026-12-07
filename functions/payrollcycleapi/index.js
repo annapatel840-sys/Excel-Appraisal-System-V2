@@ -2443,7 +2443,7 @@ async function getEligibilityRows(tables, cycle, actor = "") {
   // Never repopulate it from audit criteria or Appraisal_Sheet on GET.
   const rowsForDisplay = eligibilityRows;
   const records = rowsForDisplay
-    .filter((row) => String(row.appraisal_cycle_id || "") === String(cycle.id))
+    .filter((row) => referenceId(row.appraisal_cycle_id) === String(cycle.id))
     .map((row) => {
       const master =
         masterById.get(String(row.employee_master_id || "")) ||
@@ -8127,7 +8127,7 @@ async function routeRequest(req, res, identity, resource, a) {
         if (!masterId) throw new ApiError("Employee " + empId + " has no valid Employee Master ROWID.", 409);
         const duplicate = requests.find((row) =>
           String(row.appraisal_cycle_id || "") === String(cycle.id) &&
-          (String(row.employee_master_id || "") === masterId || String(row.emp_id || "").toLowerCase() === empId.toLowerCase()) &&
+          (lookupReferenceValues(row.employee_master_id).includes(String(masterId)) || String(row.emp_id || "").toLowerCase() === empId.toLowerCase()) &&
           !["rejected", "withdrawn", "cancelled"].includes(String(row.request_status || "").toLowerCase())
         );
         if (duplicate) throw new ApiError(empId + " already has a request in this Exceptional cycle.", 409);
