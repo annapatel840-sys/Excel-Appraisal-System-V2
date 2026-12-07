@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCatalystUser } from "@/lib/catalyst-auth";
-import { useSelectedLocation } from "@/lib/location-store";
+import { matchesCycleLocation, useSelectedLocation } from "@/lib/location-store";
 import { useSelectedCycleType } from "@/lib/cycle-type-store";
 import { fetchAllEmployeeMasterEmployees } from "@/lib/employee-master-data";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
@@ -35,7 +35,7 @@ function ExceptionalRequestsContent() {
     const active = (Array.isArray(cycles) ? cycles : []).find((item) =>
       norm(item.type || item.cycle_type || item.name).includes("exceptional") &&
       norm(item.status) === "active" && !item.archived && !item.hidden &&
-      (norm(item.location) === norm(location) || norm(item.location) === "all" || !item.location)
+      matchesCycleLocation(item, location)
     );
     setCycle(active || null);
     if (!active) { setRequests([]); return; }
