@@ -516,47 +516,64 @@ export function useDistributionBudget() {
         row.tech_ed ||
         row.appraiser_tech_ed,
     );
+    const techOwnerFields = [
+      "appraiser_tech_ed_id",
+      "tech_ed_id",
+      "tech_ed",
+      "appraiser_tech_ed",
+      "appraiser_tech_ed_row_id",
+      "appraiser_tech_ed_appraisal_sheet",
+      "appraiser_tech_ed_name",
+      "appraiser_tech_ed_display",
+    ];
+    const rowTechOwnerValues = (row) =>
+      techOwnerFields
+        .map((field) => ownerReference(row?.[field]))
+        .map((value) => String(value || "").trim())
+        .filter(Boolean);
     const ownerForBudgetRow = (row) => {
-      const raw = String(
-        ownerReference(
-          row.appraiser_tech_ed_id ||
-            row.tech_ed_id ||
-            row.tech_ed ||
-            row.appraiser_tech_ed ||
-            row.appraiser_tech_ed ||
-            "",
-        ) || "",
-      ).trim();
-      // Budget_Distribution may store Employee_Master.ROWID as its Tech-Ed FK.
-      // Convert that FK to the display assignment returned from Appraisal_Sheet.
+      // Keep the legacy singular helper for downstream display/debugging, but
+      // resolve all owner columns for matching because old rows may contain a
+      // blank or stale appraiser_tech_ed_id beside the current assignment.
+      const raw = rowTechOwnerValues(row)[0] || "";
       return ownerByForeignKey.get(normalizeOwner(raw)) || raw;
     };
-    const ownerMatchesLogin = (row) =>
-      ownerMatches(ownerForBudgetRow(row), Array.from(identities)) ||
-      Boolean(
-        loginEmployee &&
-        normalizeOwner(
-          row.appraiser_tech_ed_id ||
-            row.tech_ed_id ||
-            row.tech_ed ||
-            row.appraiser_tech_ed ||
-            row.appraiser_tech_ed,
-        ) === normalizeOwner(loginEmployee.row_id || loginEmployee.ROWID),
-      );
+    const ownerMatchesLogin = (row) => {
+      const rawOwners = rowTechOwnerValues(row);
+      return rawOwners.some((raw) => {
+        const resolved = ownerByForeignKey.get(normalizeOwner(raw)) || raw;
+        return (
+          ownerMatches(resolved, Array.from(identities)) ||
+          Boolean(
+            loginEmployee &&
+              normalizeOwner(raw) ===
+                normalizeOwner(loginEmployee.row_id || loginEmployee.ROWID),
+          )
+        );
+      });
+    };
     const directMatches = allRows.filter(ownerMatchesLogin);
     const assignmentMatches = allRows.filter((row) =>
-      assignedOwners.some(
-        (owner) =>
-          ownerKey(owner) ===
-          ownerKey(
-            row.appraiser_tech_ed_id ||
-              row.tech_ed_id ||
-              row.tech_ed ||
-              row.appraiser_tech_ed,
-          ),
+      rowTechOwnerValues(row).some((raw) =>
+        assignedOwners.some((owner) => {
+          const resolved = ownerByForeignKey.get(normalizeOwner(raw)) || raw;
+          return (
+            ownerKey(owner) === ownerKey(resolved) ||
+            ownerMatches(owner, [normalizeOwner(resolved)])
+          );
+        }),
       ),
     );
-    let candidates = directMatches.length ? directMatches : assignmentMatches;
+    // Merge both valid resolution paths. A populated legacy field must not
+    // suppress a matching current Appraisal Sheet assignment in another field.
+    const candidates = Array.from(
+      new Map(
+        [...directMatches, ...assignmentMatches].map((row) => [
+          String(row.id || row.ROWID || JSON.stringify(row)),
+          row,
+        ]),
+      ).values(),
+    );
 
     // For a real Comp Manager login, ALWAYS resolve the parent Tech-Ed from
     // the manager's CURRENT Appraisal Sheet assignments. Do not retain a
