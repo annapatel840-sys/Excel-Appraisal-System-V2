@@ -634,12 +634,20 @@ app.get(
               ? String(matches[0].ROWID || matches[0].rowid || "")
               : "";
           })()
-        : A.activeCycleId(ap.admin.zcql());
+        : A.activeCycleIds(ap.admin.zcql());
     const [activeCycleValue, rows] = await Promise.all([
       activeCyclePromise,
       selectAll(ap.admin.zcql(), T.log),
     ]);
-    const activeCycleId = String(activeCycleValue || "").trim();
+    // Every location can have its own Active cycle. HR, Tech-ED and Comp Manager see the requests of ALL of
+    // them (a request is tagged with one cycle id, so reading only the first Active cycle hid the rest).
+    const activeCycleList = (
+      Array.isArray(activeCycleValue) ? activeCycleValue : [activeCycleValue]
+    )
+      .map((value) => String(value || "").trim())
+      .filter(Boolean);
+    const activeCycleId = activeCycleList[0] || "";
+    const activeCycleSet = new Set(activeCycleList);
     // Delegation requests are working data for one cycle. With no Active cycle,
     // the current request queue is intentionally empty; older cycle requests stay
     // in AccessLog for history and are never shown as current requests.
@@ -688,7 +696,7 @@ app.get(
       .map(decodeDelegationRequest)
       .filter(
         (r) =>
-          r.cycleId === activeCycleId &&
+          activeCycleSet.has(String(r.cycleId || "").trim()) &&
           (a.role === "hr" ||
             (a.role === "locationHr"
               ? A.inScope(a, r.empId)
