@@ -7988,7 +7988,7 @@ async function routeRequest(req, res, identity, resource, a) {
         const sameLocation = [...locationAliases(cycle?.location || "", locationRows)].some((key) => aliases.has(key));
         const designated = String(row.approval_chain || "").trim();
         return sameLocation && designated !== "GLOBAL_HR" &&
-          designated.toLowerCase() === String(identity.empId || "").trim().toLowerCase();
+          designated.toLowerCase() === String(a?.user?.empId || identity.empId || "").trim().toLowerCase();
       });
     } else if (isGlobalHr) {
       visible = visible.filter((row) => String(row.approval_chain || "").trim() === "GLOBAL_HR");
