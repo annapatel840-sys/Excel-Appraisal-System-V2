@@ -7018,10 +7018,9 @@ export function EmployeeMaster() {
                   }
                   onNavigate={(tab, requestedUploadScreen, cycle) => {
                     if (tab === "appraisal-sheet") {
-                      if (String(cycle?.process || "").toLowerCase() === "exceptional") {
-                        setSelectedCycleType("Exceptional");
-                      }
-                      window.location.assign("/sheet");
+                      const exceptional = String(cycle?.process || "").toLowerCase() === "exceptional";
+                      if (exceptional) setSelectedCycleType("Exceptional");
+                      window.location.assign(exceptional ? "/exceptional-sheet" : "/sheet");
                       return;
                     }
                     if (
