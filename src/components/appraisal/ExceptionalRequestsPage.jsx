@@ -145,7 +145,7 @@ function ExceptionalRequestsContent() {
         <div><h2 className="font-semibold text-[#12304f]">{isHr ? "Approval Inbox" : "My Exceptional Requests"}</h2><p className="text-xs text-slate-500">Requests are isolated to the selected Exceptional cycle.</p></div>
         <div className="flex flex-wrap gap-2">
           <button onClick={() => navigate("/exceptional-sheet")} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#12304f]">Appraisal Sheet</button>
-          <button onClick={() => navigate("/employee-master?tab=delegation")} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#12304f]">Delegation</button>
+          <button onClick={() => navigate(isHr ? "/employee-master?tab=eligibility" : "/employee-master?tab=delegation")} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#12304f]">{isHr ? "Eligibility List" : "Delegation"}</button>
         </div>
       </div>
       <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm">
