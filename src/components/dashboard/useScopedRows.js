@@ -22,7 +22,12 @@ export function useScopedRows() {
           // Tech-ED previewing as a Comp Manager: only that Comp Manager's own team,
           // same rule as the Appraisal Sheet.
           (!(effectiveId === "compmanager" && actualId === "teched") ||
-            currentUserMatchesManager(r.compManagerDisplay || r.compManager, catalystUser, allRows)),
+            currentUserMatchesManager(r.compManagerDisplay || r.compManager, catalystUser, allRows)) &&
+          // A Tech-ED on the Tech-ED view: only the people assigned to this Tech-ED
+          // (their Comp Managers' people), not the whole roster. Without this, a
+          // Tech-ED whose access scope is "all" saw everyone, same as HR.
+          (!(effectiveId === "teched" && actualId === "teched") ||
+            currentUserMatchesManager(r.appraiserTechED, catalystUser, allRows)),
       ),
     [allRows, effectiveId, actualId, catalystUser],
   );
