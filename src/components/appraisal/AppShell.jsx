@@ -100,7 +100,7 @@
 //             to: "/employee-master",
 //             label: "HR Operations",
 //             icon: Users,
-//             go: HR_OPERATIONS_HOME,
+//             go: isExceptionalCycle ? "/employee-master?tab=eligibility" : HR_OPERATIONS_HOME,
 //           },
 //         ]
 //       : []),
@@ -189,7 +189,7 @@
 //           to: "/employee-master",
 //           label: "HR Operations",
 //           icon: Users,
-//           go: HR_OPERATIONS_HOME,
+//           go: isExceptionalCycle ? "/employee-master?tab=eligibility" : HR_OPERATIONS_HOME,
 //         },
 //       ].filter(Boolean)
 //     : fallbackNav;
@@ -553,7 +553,7 @@ export function AppShell({ children, headerActions, notifications }) {
             to: "/employee-master",
             label: "HR Operations",
             icon: Users,
-            go: HR_OPERATIONS_HOME,
+            go: isExceptionalCycle ? "/employee-master?tab=eligibility" : HR_OPERATIONS_HOME,
           },
         ]
       : []),
@@ -653,7 +653,7 @@ export function AppShell({ children, headerActions, notifications }) {
               to: "/employee-master",
               label: "HR Operations",
               icon: Users,
-              go: HR_OPERATIONS_HOME,
+              go: isExceptionalCycle ? "/employee-master?tab=eligibility" : HR_OPERATIONS_HOME,
             },
         ].filter(Boolean)
       : fallbackNav;
