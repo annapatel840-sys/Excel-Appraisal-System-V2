@@ -88,7 +88,7 @@
 //   const allNav = [
 //     { to: "/", label: "Dashboard", icon: LayoutDashboard },
 //     { to: "/sheet", label: "Appraisal Sheet", icon: Table2 },
-//     { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },\n    ...(isExceptionalRole ? [{ to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList }] : []),
+//     { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },\n    ...(isExceptionalRole ? [{ to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList }] : []),\n    ...(isExceptionalRole ? [{ to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList }] : []),
 //     ...(isTechEd
 //       ? [{ to: "/employee-master?tab=delegation", label: "Delegation", icon: Users }]
 //       : []),
