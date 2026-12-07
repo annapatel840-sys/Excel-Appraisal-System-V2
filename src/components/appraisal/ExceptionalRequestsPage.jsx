@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCatalystUser } from "@/lib/catalyst-auth";
-import { useSelectedLocation } from "@/lib/location-store";
+import { matchesCycleLocation, useSelectedLocation } from "@/lib/location-store";
 import { useSelectedCycleType } from "@/lib/cycle-type-store";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { AppShell } from "@/components/appraisal/AppShell";
@@ -35,7 +35,7 @@ function ExceptionalRequestsContent() {
     const active = (Array.isArray(cycles) ? cycles : []).find((item) =>
       norm(item.type || item.cycle_type || item.name).includes("exceptional") &&
       norm(item.status) === "active" && !item.archived && !item.hidden &&
-      (norm(item.location) === norm(location) || ["all", "all locations", ""].includes(norm(item.location)))
+      matchesCycleLocation(item, location)
     );
     setCycle(active || null);
     if (!active) { setRequests([]); setEmployees([]); return; }
@@ -91,6 +91,19 @@ function ExceptionalRequestsContent() {
     finally { setBusy(false); }
   };
 
+  const resubmit = async (row) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await payrollCycleRequest("exceptional-requests", {
+        method: "POST",
+        body: { action: "resubmit", requestId: rowId(row), request_reason: row.request_reason, justification: row.justification, effective_date: row.effective_date },
+      });
+      setNotice("Request resubmitted to the assigned HR approver.");
+      await load();
+    } catch (e) { setError(e?.message || "Could not resubmit request."); }
+    finally { setBusy(false); }
+  };
+
   const navigate = (path) => {
     window.history.pushState({}, "", path);
     window.dispatchEvent(new PopStateEvent("popstate"));
@@ -142,7 +155,7 @@ function ExceptionalRequestsContent() {
             <td className="px-3 py-3 font-medium text-[#12304f]">{row.employee_name || row.emp_id}</td><td className="px-3 py-3">{row.emp_id}</td><td className="px-3 py-3">{row.request_reason || "—"}</td><td className="px-3 py-3">{dateText(row.created_at || row.CREATEDTIME)}</td>
             <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-xs font-medium ${norm(row.request_status) === "approved" ? "bg-emerald-50 text-emerald-700" : norm(row.request_status) === "rejected" ? "bg-red-50 text-red-700" : norm(row.request_status) === "sent back" ? "bg-amber-50 text-amber-700" : "bg-sky-50 text-sky-700"}`}>{row.request_status}</span></td>
             <td className="px-3 py-3">{row.approval_step}</td>
-            <td className="px-3 py-3">{isHr && norm(row.request_status) === "in approval" ? <div className="flex gap-2"><button disabled={busy} onClick={() => review(row, "approve")} className="text-xs font-semibold text-emerald-700">Approve</button><button disabled={busy} onClick={() => review(row, "send_back")} className="text-xs font-semibold text-amber-700">Send back</button><button disabled={busy} onClick={() => review(row, "reject")} className="text-xs font-semibold text-red-700">Reject</button></div> : <button onClick={() => setHistoryOpen(historyOpen === rowId(row) ? "" : rowId(row))} className="text-xs font-medium text-[#0b7a75]">History</button>}</td>
+            <td className="px-3 py-3">{isHr && norm(row.request_status) === "in approval" ? <div className="flex gap-2"><button disabled={busy} onClick={() => review(row, "approve")} className="text-xs font-semibold text-emerald-700">Approve</button><button disabled={busy} onClick={() => review(row, "send_back")} className="text-xs font-semibold text-amber-700">Send back</button><button disabled={busy} onClick={() => review(row, "reject")} className="text-xs font-semibold text-red-700">Reject</button></div> : <div className="flex gap-2">{isTechEd && norm(row.request_status) === "sent back" ? <button disabled={busy} onClick={() => resubmit(row)} className="text-xs font-semibold text-[#12304f]">Resubmit</button> : null}<button onClick={() => setHistoryOpen(historyOpen === rowId(row) ? "" : rowId(row))} className="text-xs font-medium text-[#0b7a75]">History</button></div>}</td>
           </tr>)}
           {requests.map(row => historyOpen === rowId(row) ? <tr key={rowId(row) + "-history"}><td colSpan="7" className="bg-slate-50 px-4 py-3 text-xs text-slate-600"><pre className="whitespace-pre-wrap">{JSON.stringify((() => { try { return JSON.parse(row.history || "[]"); } catch { return []; } })(), null, 2)}</pre></td></tr> : null)}
           {!requests.length && <tr><td colSpan="7" className="px-4 py-10 text-center text-sm text-slate-500">No Exceptional requests for this cycle yet.</td></tr>}
