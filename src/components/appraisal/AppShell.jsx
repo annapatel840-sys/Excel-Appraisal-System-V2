@@ -603,6 +603,11 @@ export function AppShell({ children, headerActions, notifications }) {
             label: "Detailed Screen",
             icon: BookOpen,
           },
+          isExceptionalRole && access.canScreen("appraisalSheet") && {
+            to: "/exceptional-requests",
+            label: "Exceptional Requests",
+            icon: ClipboardList,
+          },
           isTechEd &&
             access.canScreen("delegation") && {
               to: "/employee-master?tab=delegation",
