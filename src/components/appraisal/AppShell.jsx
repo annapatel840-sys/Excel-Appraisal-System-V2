@@ -525,7 +525,8 @@ export function AppShell({ children, headerActions, notifications }) {
   const allNav = [
     { to: "/", label: "Dashboard", icon: LayoutDashboard },
     { to: "/sheet", label: "Appraisal Sheet", icon: Table2 },
-    { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },\n    ...(isExceptionalRole && isExceptionalCycle ? [
+    { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },
+    ...(isExceptionalRole && isExceptionalCycle ? [
       { to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList },
       { to: "/exceptional-sheet", label: "Exceptional Appraisal Sheet", icon: Table2 },
       { to: "/exceptional-detail", label: "Exceptional Detailed Screen", icon: BookOpen },
