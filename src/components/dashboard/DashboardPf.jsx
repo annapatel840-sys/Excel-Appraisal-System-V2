@@ -82,9 +82,10 @@ function DashboardPfInner() {
   const login = String(user?.email_id || user?.email || "").trim().toLowerCase();
   const { name: cycleName, info: cycleInfo, loaded: cycleLoaded } = useCurrentCycleInfo();
   const { cycles: compareCycles, loaded: cyclesLoaded } = useCompareCyclesLoaded();
-  // Earlier cycles are read only once "Compare with previous cycles" is ticked (saves the per-person calls).
-  const [compareOn, setCompareOn] = useState(false);
-  const prev = usePreviousCycleData(rows, compareOn);
+  // Earlier cycles are always read in the background: flags such as "Hike below own past", "Total reward
+  // reduced", the promotion gap and last year's target need them, and used to show 0 until Compare was ticked.
+  const [, setCompareOn] = useState(false);
+  const prev = usePreviousCycleData(rows, true);
   const budgetCtx = useBudget();
   const budget = useMemo(() => budgetPercents(rows, budgetCtx), [rows, budgetCtx]);
   const locKey = String(selectedLocation || "All");
@@ -104,10 +105,10 @@ function DashboardPfInner() {
     () => compareCycles.filter((c) => c.exceptional && c.key !== currentKey),
     [compareCycles, currentKey],
   );
-  // Reading earlier cycles right now (only after the box is ticked)?
-  const busy = compareOn && (prev.loading || !cyclesLoaded);
-  // The people carry the current cycle only until the box is ticked and everything is read (no made-up zeros).
-  const withHistory = compareOn && !busy;
+  // Still reading earlier cycles? (The screen shows "…" on the counts that need them until this is done.)
+  const busy = prev.loading || !cyclesLoaded;
+  // The people carry the current cycle only until everything is read (no made-up zeros).
+  const withHistory = !busy;
   const people = useMemo(
     () =>
       toPfPeople(rows, {
