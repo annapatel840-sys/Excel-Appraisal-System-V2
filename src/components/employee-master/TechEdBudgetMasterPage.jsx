@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState, Fragment } from "react";
 import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useAccess } from "@/lib/access-store";
-import { useBudget } from "@/lib/budget-store";
+import { useBudget, techEdOwnerForLogin } from "@/lib/budget-store";
 import { useAppraisal } from "@/lib/appraisal-store";
 import { readTechEdOriginalCount } from "@/lib/distribution-budget";
 
@@ -301,10 +301,10 @@ export function TechEdBudgetMasterPage() {
     user?.empId, user?.employeeId, user?.employee_id,
   ].map(normalizeIdentity).filter(Boolean)), [user]);
 
-  const directoryOwner = useMemo(() => techEdOwners.find((item) =>
+  const directoryOwner = useMemo(() => techEdOwnerForLogin(techEdOwners, user, (item) =>
     [item?.employee_id, item?.row_id, item?.ROWID, item?.assignment, item?.name, item?.email, item?.email_id]
       .filter(Boolean).some((alias) => userIdentities.has(normalizeIdentity(alias))),
-  ) || null, [techEdOwners, userIdentities]);
+  ) || null, [techEdOwners, user, userIdentities]);
 
   const ownerAliases = useMemo(() => new Set([
     directoryOwner?.employee_id, directoryOwner?.row_id, directoryOwner?.ROWID,
