@@ -5,6 +5,7 @@ import { AppraisalProvider } from "@/lib/appraisal-store";
 import { BudgetProvider } from "@/lib/budget-store";
 import { Dashboard } from "@/routes/index";
 import { SheetPage } from "@/routes/sheet";
+import { ExceptionalRequestsPage } from "@/components/appraisal/ExceptionalRequestsPage";
 import { EmployeeMaster } from "@/pages/EmployeeMaster";
 import { SettingsPage } from "@/pages/SettingsPage";
 
@@ -48,6 +49,9 @@ const TECH_ED_PATHS = [
   "/budget-distribution",
   "/settings",
   "/employee-master",
+  "/exceptional-requests",
+  "/exceptional-sheet",
+  "/exceptional-detail",
 ];
 
 // Screens that show Appraisal Sheet data. Opening one of them starts the
@@ -273,7 +277,9 @@ function AppRoutes() {
 
   let page;
 
-  if (effectivePath === "/sheet") {
+  if (effectivePath === "/exceptional-requests" || effectivePath === "/exceptional-sheet" || effectivePath === "/exceptional-detail") {
+    page = <ExceptionalRequestsPage />;
+  } else if (effectivePath === "/sheet") {
     page = <SheetPage />;
   } else if (effectivePath === "/employee-master") {
     page = <EmployeeMaster />;
