@@ -29,10 +29,8 @@ import {
   calcHikePct,
   compManagersUnder,
   cycleKeyOf,
-  daysUntil,
   fmAmt,
   fmMoney,
-  fmtDate,
   groupRows,
   inr,
   isPromoted,
@@ -1137,7 +1135,6 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
 
   /* ---- title row ---- */
   const isHR = access.role === "hr" || access.role === "locationHr" || effectiveId === "hr";
-  const dl = cycleInfo?.end ? daysUntil(cycleInfo.end) : null;
   const canOpenCycle =
     isHR && access.canScreen(HR_TAB_SCREENS["appraisal-cycle"]);
   const canOpenSheet = access.canScreen("appraisalSheet");
@@ -1776,22 +1773,10 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
       <div className="ttl">
         <h2>Appraisal Cycle: {cycleName || "—"}</h2>
         {cycleName ? (
-          dl !== null && dl < 0 && /^active$/i.test(String(cycleInfo?.status || "Active")) ? (
-            <span className="badge" style={{ background: "#FEF3C7", color: "#92400E", border: "1px solid #F59E0B" }} title="The close date has passed but the cycle is still open. Close it in Appraisal Cycle.">Close date passed</span>
-          ) : (
-            <span className="badge">{cycleInfo?.status || "Active"}</span>
-          )
+          <span className="badge">{cycleInfo?.status || "Active"}</span>
         ) : null}
         <span className="meta">
           {inr(n)} employees in scope
-          {cycleInfo?.end && fmtDate(cycleInfo.end) ? (
-            <>
-              {" · "}Closes <b>{fmtDate(cycleInfo.end)}</b>
-              {dl !== null
-                ? ` · ${dl > 0 ? `${dl} day${dl > 1 ? "s" : ""} left` : dl === 0 ? "closes today" : "close date passed"}`
-                : ""}
-            </>
-          ) : null}
           {canOpenCycle ? (
             <>
               {" · "}
