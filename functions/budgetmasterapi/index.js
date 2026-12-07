@@ -4087,7 +4087,9 @@ async function calculateBudgetBases(
     const masterCycle = currentCycleFor(cycleId);
     // Only recalculate the location/cycle selected for this request. Other
     // location cycles may also be Active and must retain their own budget data.
-    if (activeSheetCycle && cycleId !== activeSheetCycleId) continue;
+    // With no cycle resolved for this request the roster is empty, so a
+    // recalculation would save a zero base over every other Active cycle.
+    if (!activeSheetCycle || cycleId !== activeSheetCycleId) continue;
     const masterCycleHidden = [true, 1, "true", "1", "yes"].includes(
       typeof masterCycle?.hidden === "string"
         ? masterCycle.hidden.trim().toLowerCase()
