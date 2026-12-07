@@ -221,7 +221,8 @@ function AppRoutes() {
     : isTechEd && !TECH_ED_PATHS.includes(path)
       ? "/"
       : path;
-  const effectivePath = targetPath === null ? path : targetPath.split("?")[0];\n  const [selectedCycleType] = useSelectedCycleType();
+  const effectivePath = targetPath === null ? path : targetPath.split("?")[0];
+  const [selectedCycleType] = useSelectedCycleType();
 
   useEffect(() => {
     if (["/exceptional-requests", "/exceptional-sheet", "/exceptional-detail"].includes(effectivePath)) {
