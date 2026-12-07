@@ -131,6 +131,32 @@ function normalizeOwner(value) {
     .replace(/\s+/g, " ");
 }
 
+// The login's own Tech-ED directory entry. Location copies of one person
+// (EMP002 and TST002 "Ashok Kumar") share a name and email, so match the
+// employee ID first, then a unique email, and only then the old loose match.
+export function techEdOwnerForLogin(techEdOwners, user, looseMatch) {
+  const owners = Array.isArray(techEdOwners) ? techEdOwners : [];
+  const ids = [user?.empId, user?.emp_id, user?.employeeId, user?.employee_id]
+    .map(normalizeOwner)
+    .filter(Boolean);
+  if (ids.length) {
+    const byId = owners.find((item) =>
+      [item?.employee_id, item?.row_id, item?.ROWID]
+        .map(normalizeOwner)
+        .some((alias) => alias && ids.includes(alias)),
+    );
+    if (byId) return byId;
+  }
+  const email = normalizeOwner(user?.email || user?.email_id);
+  if (email) {
+    const byEmail = owners.filter(
+      (item) => normalizeOwner(item?.email || item?.email_id) === email,
+    );
+    if (byEmail.length === 1) return byEmail[0];
+  }
+  return looseMatch ? owners.find(looseMatch) || null : null;
+}
+
 // Exact ownership match on the Tech-ED value, which is either a plain id/name/email
 // or "EMPxxxx - Name". Empty owners or identities never match.
 function ownerMatches(owner, identities) {
@@ -167,6 +193,13 @@ export function BudgetProvider({ children }) {
         "Unknown user",
       email: (authenticatedUser && authenticatedUser.email) || "",
       role: (authenticatedUser && authenticatedUser.role) || "",
+      // Employee ID tells apart location copies that share a name and email.
+      empId:
+        (authenticatedUser &&
+          (authenticatedUser.empId ||
+            authenticatedUser.emp_id ||
+            authenticatedUser.employee_id)) ||
+        "",
     }),
     [authenticatedUser],
   );
@@ -1002,7 +1035,7 @@ export function BudgetProvider({ children }) {
     const detectedIdentities = [currentUser.name, currentUser.email]
       .map(normalizeOwner)
       .filter(Boolean);
-    const detectedDirectoryOwner = techEdOwners.find((item) =>
+    const detectedDirectoryOwner = techEdOwnerForLogin(techEdOwners, currentUser, (item) =>
       [
         item?.employee_id,
         item?.row_id,
@@ -1257,7 +1290,7 @@ export function BudgetProvider({ children }) {
       const identities = [currentUser.name, currentUser.email]
         .map(normalizeOwner)
         .filter(Boolean);
-      const directoryOwner = techEdOwners.find((item) =>
+      const directoryOwner = techEdOwnerForLogin(techEdOwners, currentUser, (item) =>
         [
           item?.employee_id,
           item?.row_id,
