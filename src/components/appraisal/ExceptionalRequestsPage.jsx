@@ -126,24 +126,24 @@ function ExceptionalRequestsContent() {
   return <div className="mx-auto max-w-6xl space-y-5 p-4">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <p className="text-xs font-semibold uppercase tracking-wide text-[#0b7a75]">Exceptional workflow</p>
-        <h1 className="text-2xl font-semibold text-[#12304f]">Exceptional Appraisal Requests</h1>
+        <p className="text-xs font-semibold uppercase tracking-wide text-[#3E6FB8]">Exceptional workflow</p>
+        <h1 className="text-2xl font-semibold text-[#102A43]">Exceptional Appraisal Requests</h1>
         <p className="mt-1 text-sm text-slate-500">{cycle?.name || cycle?.cycle_name || "No active Exceptional cycle"} · {effectiveLocation}</p>
       </div>
-      <button className="rounded-md border border-slate-300 px-3 py-2 text-sm text-[#12304f] hover:bg-slate-50" onClick={() => load().catch(e => setError(e.message))}>Refresh</button>
+      <button className="rounded-md border border-slate-300 px-3 py-2 text-sm text-[#102A43] hover:bg-slate-50" onClick={() => load().catch(e => setError(e.message))}>Refresh</button>
     </div>
     {error && <p role="alert" className="rounded-md border border-red-200 bg-red-50 p-3 text-sm text-red-700">{error}</p>}
     {notice && <p role="status" className="rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">{notice}</p>}
     {!cycle && <div className="rounded-lg border bg-white p-6 text-sm text-slate-600">There is no active, open Exceptional cycle for the selected location.</div>}
 
     {cycle && isTechEd && <section className="space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
-      <div><h2 className="font-semibold text-[#12304f]">Add Employee · Submit for approval</h2><p className="mt-1 text-xs text-slate-500">Only active Employee Master employees assigned to your Tech-Ed team and this cycle location are available.</p></div>
+      <div><h2 className="font-semibold text-[#102A43]">Add Employee · Submit for approval</h2><p className="mt-1 text-xs text-slate-500">Only active Employee Master employees assigned to your Tech-Ed team and this cycle location are available.</p></div>
       {annualOpen ? <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">{annualOpen.name || annualOpen.cycle_name || "The Annual cycle"} is open, so no employees can be added to an Exceptional request.</div> : null}
       <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search employee name, ID or designation" className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"/>
       <div className="max-h-56 overflow-auto rounded-md border border-slate-200 divide-y">
         {candidates.slice(0, 150).map(row => <label key={row.masterRowId || row.empId} className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50">
           <input type="checkbox" disabled={busy || Boolean(annualOpen)} checked={selected.includes(row.empId)} onChange={e => setSelected(old => e.target.checked ? [...old, row.empId] : old.filter(x => x !== row.empId))}/>
-          <span className="min-w-0 flex-1"><span className="font-medium text-[#12304f]">{row.name}</span><span className="ml-2 text-slate-500">{row.empId}</span><span className="block text-xs text-slate-500">{row.designation || "—"} · {row.location || "—"} · DOJ {row.doj || "—"}</span></span>
+          <span className="min-w-0 flex-1"><span className="font-medium text-[#102A43]">{row.name}</span><span className="ml-2 text-slate-500">{row.empId}</span><span className="block text-xs text-slate-500">{row.designation || "—"} · {row.location || "—"} · DOJ {row.doj || "—"}</span><span className="self-center rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700">{row.workStatus || row.status || "Active"}</span></span>
         </label>)}
         {!candidates.length && <p className="p-4 text-sm text-slate-500">No matching active employees available to add.</p>}
       </div>
@@ -152,27 +152,27 @@ function ExceptionalRequestsContent() {
         <input type="date" value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)} className="h-10 rounded-md border border-slate-300 px-3 text-sm"/>
         <input value={justification} onChange={e => setJustification(e.target.value)} placeholder="Justification (required)" maxLength={255} className="h-10 rounded-md border border-slate-300 px-3 text-sm"/>
       </div>
-      <div className="flex items-center justify-between"><span className="text-xs text-slate-500">{selected.length} employee(s) selected</span><button disabled={busy || Boolean(annualOpen) || !selected.length} onClick={submit} className="rounded-md bg-[#12304f] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#0b7a75] disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
+      <div className="flex items-center justify-between"><span className="text-xs text-slate-500">{selected.length} employee(s) selected</span><button disabled={busy || Boolean(annualOpen) || !selected.length} onClick={submit} className="rounded-md bg-[#102A43] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#3E6FB8] disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
     </section>}
 
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-4 py-3">
-        <div><h2 className="font-semibold text-[#12304f]">{isHr ? "Approval Inbox" : "My Exceptional Requests"}</h2><p className="text-xs text-slate-500">Requests are isolated to the selected Exceptional cycle.</p></div>
+        <div><h2 className="font-semibold text-[#102A43]">{isHr ? "Approval Inbox" : "My Exceptional Requests"}</h2><p className="text-xs text-slate-500">Requests are isolated to the selected Exceptional cycle.</p></div>
         <div className="flex flex-wrap gap-2">
-          <button onClick={() => navigate("/exceptional-sheet")} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#12304f]">Appraisal Sheet</button>
-          <button onClick={() => navigate(isHr ? "/employee-master?tab=eligibility" : "/employee-master?tab=delegation")} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#12304f]">{isHr ? "Eligibility List" : "Delegation"}</button>
+          <button onClick={() => navigate("/exceptional-sheet")} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#102A43]">Appraisal Sheet</button>
+          <button onClick={() => navigate(isHr ? "/employee-master?tab=eligibility" : "/employee-master?tab=delegation")} className="rounded-md border border-slate-300 px-3 py-1.5 text-xs text-[#102A43]">{isHr ? "Eligibility List" : "Delegation"}</button>
         </div>
       </div>
       <div className="overflow-x-auto"><table className="w-full min-w-[850px] text-left text-sm">
-        <thead className="bg-[#f1f5f8] text-xs uppercase text-slate-500"><tr>{["Employee","ID","Reason","Submitted","Status","Approval","Action"].map(x => <th key={x} className="px-3 py-3">{x}</th>)}</tr></thead>
+        <thead className="bg-[#E3E9F1] text-xs uppercase text-slate-500"><tr>{["Employee","ID","Reason","Submitted","Status","Approval","Action"].map(x => <th key={x} className="px-3 py-3">{x}</th>)}</tr></thead>
         <tbody className="divide-y divide-slate-100">
           {requests.map(row => <tr key={rowId(row)}>
-            <td className="px-3 py-3 font-medium text-[#12304f]">{row.employee_name || row.emp_id}</td><td className="px-3 py-3">{row.emp_id}</td><td className="px-3 py-3">{row.request_reason || "—"}</td><td className="px-3 py-3">{dateText(row.created_at || row.CREATEDTIME)}</td>
+            <td className="px-3 py-3 font-medium text-[#102A43]">{row.employee_name || row.emp_id}</td><td className="px-3 py-3">{row.emp_id}</td><td className="px-3 py-3">{row.request_reason || "—"}</td><td className="px-3 py-3">{dateText(row.created_at || row.CREATEDTIME)}</td>
             <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-xs font-medium ${norm(row.request_status) === "approved" ? "bg-emerald-50 text-emerald-700" : norm(row.request_status) === "rejected" ? "bg-red-50 text-red-700" : norm(row.request_status) === "sent back" ? "bg-amber-50 text-amber-700" : "bg-sky-50 text-sky-700"}`}>{row.request_status}</span></td>
             <td className="px-3 py-3">{row.approval_step}</td>
-            <td className="px-3 py-3">{isHr && norm(row.request_status) === "in approval" ? <div className="flex gap-2"><button disabled={busy} onClick={() => review(row, "approve")} className="text-xs font-semibold text-emerald-700">Approve</button><button disabled={busy} onClick={() => review(row, "send_back")} className="text-xs font-semibold text-amber-700">Send back</button><button disabled={busy} onClick={() => review(row, "reject")} className="text-xs font-semibold text-red-700">Reject</button></div> : <div className="flex gap-2">{isTechEd && norm(row.request_status) === "sent back" ? <button disabled={busy} onClick={() => resubmit(row)} className="text-xs font-semibold text-[#12304f]">Resubmit</button> : null}<button onClick={() => setHistoryOpen(historyOpen === rowId(row) ? "" : rowId(row))} className="text-xs font-medium text-[#0b7a75]">History</button></div>}</td>
+            <td className="px-3 py-3">{isHr && norm(row.request_status) === "in approval" ? <div className="flex gap-2"><button disabled={busy} onClick={() => review(row, "approve")} className="text-xs font-semibold text-emerald-700">Approve</button><button disabled={busy} onClick={() => review(row, "send_back")} className="text-xs font-semibold text-amber-700">Send back</button><button disabled={busy} onClick={() => review(row, "reject")} className="text-xs font-semibold text-red-700">Reject</button></div> : <div className="flex gap-2">{isTechEd && norm(row.request_status) === "sent back" ? <button disabled={busy} onClick={() => resubmit(row)} className="text-xs font-semibold text-[#102A43]">Resubmit</button> : null}<button onClick={() => setHistoryOpen(historyOpen === rowId(row) ? "" : rowId(row))} className="text-xs font-medium text-[#3E6FB8]">History</button></div>}</td>
           </tr>)}
-          {requests.map(row => historyOpen === rowId(row) ? <tr key={rowId(row) + "-history"}><td colSpan="7" className="bg-slate-50 px-4 py-3"><div className="space-y-3">{historyItems(row.history).map((entry, index) => <div key={index} className="flex gap-3 text-xs"><span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#0b7a75]"/><div className="min-w-0"><p className="font-semibold text-[#12304f]">{entry.action || entry.status || "Updated"} <span className="font-normal text-slate-500">· {entry.status || ""}</span></p><p className="mt-0.5 text-slate-600">{entry.by || "System"} · {entry.at || "Time unavailable"}</p>{entry.remarks ? <p className="mt-1 text-slate-600">{entry.remarks}</p> : null}</div></div>)}{!historyItems(row.history).length ? <p className="text-xs text-slate-500">No history recorded.</p> : null}</div></td></tr> : null)}
+          {requests.map(row => historyOpen === rowId(row) ? <tr key={rowId(row) + "-history"}><td colSpan="7" className="bg-slate-50 px-4 py-3"><div className="space-y-3">{historyItems(row.history).map((entry, index) => <div key={index} className="flex gap-3 text-xs"><span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#3E6FB8]"/><div className="min-w-0"><p className="font-semibold text-[#102A43]">{entry.action || entry.status || "Updated"} <span className="font-normal text-slate-500">· {entry.status || ""}</span></p><p className="mt-0.5 text-slate-600">{entry.by || "System"} · {entry.at || "Time unavailable"}</p>{entry.remarks ? <p className="mt-1 text-slate-600">{entry.remarks}</p> : null}</div></div>)}{!historyItems(row.history).length ? <p className="text-xs text-slate-500">No history recorded.</p> : null}</div></td></tr> : null)}
           {!requests.length && <tr><td colSpan="7" className="px-4 py-10 text-center text-sm text-slate-500">No Exceptional requests for this cycle yet.</td></tr>}
         </tbody>
       </table></div>
