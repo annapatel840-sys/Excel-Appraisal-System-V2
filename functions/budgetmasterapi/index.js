@@ -1517,6 +1517,7 @@ function filterOwn(
   employeeMasterRows = [],
   appraisalSheetRows = [],
   sessionUser = null,
+  requestedLocation = "",
 ) {
   if (!a || !a.enforced || (a.scope && a.scope.all)) return bundle;
 
@@ -1898,23 +1899,65 @@ function filterOwn(
   // first. A Catalyst login can expose a TST/test empId while its email and
   // display name identify the real EMP employee. A single OR-based find lets
   // an earlier TST row win before the email match is examined.
+  const normalizeLocationKey = (raw) =>
+    String(referenceText(raw) || "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+  const employeeLocation = (employee) =>
+    normalizeLocationKey(
+      firstValue(employee, [
+        "location",
+        "location_name",
+        "work_location",
+        "emp_location",
+        "employee_location",
+        "base_location",
+      ]),
+    );
+  const requestedLocationKey = normalizeLocationKey(requestedLocation);
+  const inRequestedLocation = (employee) =>
+    !requestedLocationKey ||
+    !employeeLocation(employee) ||
+    employeeLocation(employee) === requestedLocationKey;
+  const chooseIdentityMatch = (matches) => {
+    if (!matches.length) return null;
+    const locationMatches = matches.filter(inRequestedLocation);
+    // Duplicate names/emails across locations are distinct employees. Never
+    // pick the first Employee_Master row when the active location identifies
+    // a different record.
+    if (locationMatches.length === 1) return locationMatches[0];
+    if (locationMatches.length > 1) {
+      const exactId = locationMatches.find(
+        (employee) => masterEmpId(employee) === loginEmpKey,
+      );
+      return exactId || null;
+    }
+    return matches.length === 1 ? matches[0] : null;
+  };
   const byEmail = (email) =>
     email
-      ? masters.find((employee) => masterEmail(employee) === email) || null
+      ? chooseIdentityMatch(
+          masters.filter((employee) => masterEmail(employee) === email),
+        )
       : null;
   const bySessionRowId = sessionIds.length
-    ? masters.find((employee) =>
-        sessionIds.includes(masterRowId(employee).toLowerCase()),
-      ) || null
+    ? chooseIdentityMatch(
+        masters.filter((employee) =>
+          sessionIds.includes(masterRowId(employee).toLowerCase()),
+        ),
+      )
     : null;
   const byEmployeeId = loginEmpKey
-    ? masters.find((employee) => masterEmpId(employee) === loginEmpKey) || null
+    ? chooseIdentityMatch(
+        masters.filter((employee) => masterEmpId(employee) === loginEmpKey),
+      )
     : null;
   let loginMaster =
-    byEmail(sessionEmail) ||
-    byEmail(loginEmail) ||
     bySessionRowId ||
     byEmployeeId ||
+    byEmail(sessionEmail) ||
+    byEmail(loginEmail) ||
     null;
   if (!loginMaster && sessionNames.length) {
     const byName = masters.filter((employee) =>
@@ -5245,6 +5288,7 @@ module.exports = async function (req, res) {
         sourceRows.masterEmployeeRows || [],
         sourceRows.appraisalRows || [],
         sessionUser,
+        requestedBudgetLocation,
       );
       let responseTechEdOwners = techEdOwners;
       if (a?.role === "locationHr") {
