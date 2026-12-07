@@ -95,7 +95,7 @@ export const PATH_SCREENS = {
   "/": "dashboard",
   "/sheet": "appraisalSheet",
   "/detail-screen": "detailScreen",
-  "/exceptional-requests": "appraisalSheet",
+  "/exceptional-requests": "dashboard",
   "/exceptional-sheet": "appraisalSheet",
   "/exceptional-detail": "detailScreen",
   "/budget-master": "budgetAllocation",
