@@ -777,31 +777,50 @@ export function useDistributionBudget() {
         activeCycle?.appraisal_year ||
         "",
     );
+    const cycleIdOf = (row) =>
+      String(
+        ownerReference(
+          row?.appraisal_cycle_id ??
+            row?.cycle_id ??
+            row?.appraisal_cycle ??
+            row?.cycle ??
+            "",
+        ) || "",
+      ).trim();
+    const cycleNameOf = (row) =>
+      normalizeOwner(
+        row?.appraisal_cycle_name ||
+          row?.cycle_name ||
+          row?.cycleName ||
+          row?.appraisal_year ||
+          row?.appraisal_cycle?.name ||
+          row?.appraisal_cycle?.cycle_name ||
+          row?.cycle?.name ||
+          row?.cycle?.cycle_name ||
+          "",
+      );
     const activeMasterCycleIds = new Set(
       budgetMasterRows
         .filter((master) => {
-          const masterCycleName = normalizeOwner(
-            master.appraisal_cycle_name ||
-              master.cycle_name ||
-              master.cycleName ||
-              master.appraisal_year ||
-              "",
-          );
+          const masterCycleId = cycleIdOf(master);
+          const masterCycleName = cycleNameOf(master);
           return (
-            (activeCycleId &&
-              String(master.appraisal_cycle_id) === String(activeCycleId)) ||
+            (activeCycleId && masterCycleId === String(activeCycleId)) ||
             (activeCycleName && masterCycleName === activeCycleName)
           );
         })
-        .map((master) => String(master.appraisal_cycle_id || ""))
+        .map(cycleIdOf)
         .filter(Boolean),
     );
-    const cycleMatches = candidates.filter(
-      (row) =>
-        (activeCycleId &&
-          String(row.appraisal_cycle_id) === String(activeCycleId)) ||
-        activeMasterCycleIds.has(String(row.appraisal_cycle_id)),
-    );
+    const cycleMatches = candidates.filter((row) => {
+      const rowCycleId = cycleIdOf(row);
+      const rowCycleName = cycleNameOf(row);
+      return (
+        (activeCycleId && rowCycleId === String(activeCycleId)) ||
+        (rowCycleId && activeMasterCycleIds.has(rowCycleId)) ||
+        (activeCycleName && rowCycleName === activeCycleName)
+      );
+    });
     if (cycleMatches.length === 1) return cycleMatches[0];
     if (cycleMatches.length > 1)
       return isCompManagerLogin ? primaryParent(cycleMatches) : null;
@@ -1012,11 +1031,27 @@ export function useDistributionBudget() {
   const liveMaster = useMemo(
     () =>
       liveTech
-        ? budgetMasterRows.find(
-            (r) =>
-              String(r.appraisal_cycle_id) ===
-              String(liveTech.appraisal_cycle_id),
-          ) || null
+        ? budgetMasterRows.find((row) => {
+            const rowCycleId = String(
+              ownerReference(
+                row?.appraisal_cycle_id ??
+                  row?.cycle_id ??
+                  row?.appraisal_cycle ??
+                  row?.cycle ??
+                  "",
+              ) || "",
+            ).trim();
+            const techCycleId = String(
+              ownerReference(
+                liveTech?.appraisal_cycle_id ??
+                  liveTech?.cycle_id ??
+                  liveTech?.appraisal_cycle ??
+                  liveTech?.cycle ??
+                  "",
+              ) || "",
+            ).trim();
+            return rowCycleId && techCycleId && rowCycleId === techCycleId;
+          }) || null
         : null,
     [budgetMasterRows, liveTech],
   );
