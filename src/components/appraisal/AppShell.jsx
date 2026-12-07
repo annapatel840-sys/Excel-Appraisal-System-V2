@@ -9,7 +9,7 @@
 //   WalletCards,
 //   SlidersHorizontal,
 //   PanelLeftClose,
-//   PanelLeftOpen,
+//   PanelLeftOpen,\n  ClipboardList,
 // } from "lucide-react";
 
 // import { HR_TAB_SCREENS, useAccess } from "@/lib/access-store";
@@ -70,7 +70,7 @@
 //         .trim()
 //         .toLowerCase()
 //         .replace(/[^a-z0-9]/g, "");
-//   const isTechEd = role.includes("teched");
+//   const isTechEd = role.includes("teched");\n  const isExceptionalRole = isTechEd || role.includes("hr");
 //   // Comp Managers get Budget Distribution in the top menu instead of
 //   // HR Operations.
 //   const isCompManager = role.includes("compmanager");
@@ -88,7 +88,7 @@
 //   const allNav = [
 //     { to: "/", label: "Dashboard", icon: LayoutDashboard },
 //     { to: "/sheet", label: "Appraisal Sheet", icon: Table2 },
-//     { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },
+//     { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },\n    ...(isExceptionalRole ? [{ to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList }] : []),
 //     ...(isTechEd
 //       ? [{ to: "/employee-master?tab=delegation", label: "Delegation", icon: Users }]
 //       : []),
