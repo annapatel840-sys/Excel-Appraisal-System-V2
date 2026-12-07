@@ -7946,7 +7946,7 @@ async function routeRequest(req, res, identity, resource, a) {
     const visible = masters.filter((master) =>
       String(master.emp_status || master.status || "").trim().toLowerCase() === "active" &&
       inCycleLocation(cycle, master, locations) &&
-      (a?.enforced ? access.inScope(a, master) : employeeBelongsToCurrentUser(master, identity.user))
+      (a?.role === "techEd" && a?.scope ? access.inScope(a, master) : employeeBelongsToCurrentUser(master, identity.user))
     );
     visible.sort((left, right) => String(left.emp_name || left.name || "").localeCompare(String(right.emp_name || right.name || "")));
     return sendJson(res, 200, {
@@ -8068,14 +8068,8 @@ async function routeRequest(req, res, identity, resource, a) {
         throw new ApiError("The employee is no longer Active in Employee Master.", 409);
       if (!inCycleLocation(requestCycle, master, locations))
         throw new ApiError("The employee no longer belongs to the Exceptional cycle location.", 409);
-      const openAnnualCycle = cycles.find((item) =>
-        String(item.type || cycleTypeOf(item.name)).toLowerCase() === "annual" &&
-        item.status.toLowerCase() === "active" && !item.archived && !item.hidden &&
-        inCycleLocation(item, master, locations)
-      );
-      if (openAnnualCycle)
-        throw new ApiError(openAnnualCycle.name + " is open, so this Exceptional request cannot be resubmitted.", 409);
-      if (!(employeeBelongsToCurrentUser(master, identity.user) || (a?.enforced && access.inScope(a, master))))
+      // Annual and Exceptional cycles may coexist; resubmission stays cycle-scoped.
+      if (!(a?.role === "techEd" && a?.scope ? access.inScope(a, master) : employeeBelongsToCurrentUser(master, identity.user)))
         throw new access.HttpError(403, "You can resubmit only employees assigned to your Tech-Ed team.");
       const requestData = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
       const history = (() => { try { return JSON.parse(request.history || "[]"); } catch (_) { return []; } })();
@@ -8159,7 +8153,7 @@ async function routeRequest(req, res, identity, resource, a) {
         });
         if (otherOpenExceptional)
           throw new ApiError(empId + " already has an open request in another Exceptional cycle.", 409);
-        if (!(a?.enforced ? access.inScope(a, master) : employeeBelongsToCurrentUser(master, identity.user)))
+        if (!(a?.role === "techEd" && a?.scope ? access.inScope(a, master) : employeeBelongsToCurrentUser(master, identity.user)))
           throw new access.HttpError(403, "You can request only employees assigned to your Tech-Ed team.");
         const masterId = master.ROWID ?? master.rowid ?? "";
         if (!masterId) throw new ApiError("Employee " + empId + " has no valid Employee Master ROWID.", 409);
