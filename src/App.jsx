@@ -52,8 +52,6 @@ const TECH_ED_PATHS = [
   "/settings",
   "/employee-master",
   "/exceptional-requests",
-  "/exceptional-sheet",
-  "/exceptional-detail",
 ];
 
 // Screens that show Appraisal Sheet data. Opening one of them starts the
