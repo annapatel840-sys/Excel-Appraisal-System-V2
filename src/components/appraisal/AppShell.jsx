@@ -459,6 +459,9 @@ const TECH_ED_PATHS = [
   "/bulk-edit",
   "/budget-distribution",
   "/employee-master?tab=delegation",
+  "/exceptional-requests",
+  "/exceptional-sheet",
+  "/exceptional-detail",
   "/settings",
 ];
 
@@ -501,9 +504,7 @@ export function AppShell({ children, headerActions, notifications }) {
   const [selectedCycleType] = useSelectedCycleType();
   const isExceptionalCycle = selectedCycleType === "Exceptional";
 
-  const role = preview
-    ? effectiveId
-    : String(user?.role || "")
+  const role = preview\n    ? effectiveId\n    : String(access.role || user?.role || "")
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "");
