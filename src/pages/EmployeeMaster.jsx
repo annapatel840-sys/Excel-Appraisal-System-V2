@@ -6926,7 +6926,10 @@ export function EmployeeMaster() {
                   masterEmployees={eligibilityMasterEmployees}
                   onDownloadTemplate={downloadEligibilityTemplate}
                   onImport={
-                    canEditEmployees && Boolean(eligibilityCycleId) && !eligibilityShowingSnapshot
+                    canEditEmployees &&
+                    Boolean(eligibilityCycleId) &&
+                    !eligibilityShowingSnapshot &&
+                    eligibilityCycleType.toLowerCase() !== "exceptional"
                       ? handleEligibilityFile
                       : undefined
                   }
