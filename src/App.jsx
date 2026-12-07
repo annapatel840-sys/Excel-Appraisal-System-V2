@@ -290,6 +290,17 @@ function AppRoutes() {
     );
   }
 
+  if (
+    ["/exceptional-requests", "/exceptional-sheet", "/exceptional-detail"].includes(effectivePath) &&
+    selectedCycleType !== "Exceptional"
+  ) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
+        Loading Exceptional cycle…
+      </div>
+    );
+  }
+
   let page;
 
   if (effectivePath === "/exceptional-requests") {
