@@ -216,7 +216,7 @@ function AppRoutes() {
   const user = useCatalystUser();
   const access = useAccess();
   const { effectiveId, actualId } = useViewAs();
-  const role = String(user?.role || "")
+  const role = String(access.role || user?.role || "")
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
