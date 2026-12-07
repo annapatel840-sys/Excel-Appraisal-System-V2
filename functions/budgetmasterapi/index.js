@@ -3794,6 +3794,14 @@ async function calculateBudgetBases(
     ["calculated_budget", "claculated_budget"],
     "claculated_budget",
   );
+  // Budget_Distribution's configured owner column is appraiser_tech_ed.
+  // Use the real schema column for newly created parent rows; writing only to
+  // appraiser_tech_ed_id leaves the canonical owner blank in existing schemas.
+  const distOwnerField = pickColumn(
+    distributionColumns,
+    ["appraiser_tech_ed", "appraiser_tech_ed_id", "tech_ed_id", "tech_ed"],
+    "appraiser_tech_ed",
+  );
   const compCalcField = pickColumn(
     compColumns,
     ["calculated_budget", "claculated_budget"],
@@ -4423,10 +4431,9 @@ async function calculateBudgetBases(
       if (!row) {
         const created = await distributionTable.insertRow({
           appraisal_cycle_id: cycleId,
-          // Keep the business ID's original casing in Data Store. ownerKey is
-          // intentionally lower-case for comparisons, but UI/test lookups and
-          // existing allocation rows use the canonical Employee ID casing.
-          appraiser_tech_ed_id: String(
+          // Keep the business ID's original casing in Data Store and write it
+          // to the actual configured Tech-Ed owner column discovered above.
+          [distOwnerField]: String(
             String(ownerName || techKey)
               .split(/\s+-\s+/)[0]
               .trim() || techKey,
