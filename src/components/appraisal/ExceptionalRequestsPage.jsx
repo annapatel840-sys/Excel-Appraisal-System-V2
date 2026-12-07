@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useCatalystUser } from "@/lib/catalyst-auth";
 import { matchesCycleLocation, useSelectedLocation } from "@/lib/location-store";
 import { useSelectedCycleType } from "@/lib/cycle-type-store";
+import { useAccess } from "@/lib/access-store";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { AppShell } from "@/components/appraisal/AppShell";
 
@@ -12,11 +13,14 @@ const historyItems = (value) => { try { const parsed = typeof value === "string"
 
 function ExceptionalRequestsContent() {
   const user = useCatalystUser();
+  const access = useAccess();
   const [location] = useSelectedLocation();
   const [cycleType] = useSelectedCycleType();
   const role = norm(user?.role).replace(/[^a-z0-9]/g, "");
   const isTechEd = role.includes("teched");
   const isHr = role.includes("hr") || role === "locationhr";
+  const isLocationHr = access.role === "locationHr" || role === "locationhr";
+  const effectiveLocation = isLocationHr ? (access.scope?.location || access.assignedLocation || location) : location;
   const [cycle, setCycle] = useState(null);
   const [employees, setEmployees] = useState([]);
   const [requests, setRequests] = useState([]);
@@ -36,7 +40,7 @@ function ExceptionalRequestsContent() {
     const active = (Array.isArray(cycles) ? cycles : []).find((item) =>
       norm(item.type || item.cycle_type || item.name).includes("exceptional") &&
       norm(item.status) === "active" && !item.archived && !item.hidden &&
-      matchesCycleLocation(item, location)
+      matchesCycleLocation(item, effectiveLocation)
     );
     setCycle(active || null);
     if (!active) { setRequests([]); setEmployees([]); return; }
@@ -47,7 +51,7 @@ function ExceptionalRequestsContent() {
     ]);
     setRequests(Array.isArray(requestRows) ? requestRows : []);
     setEmployees(Array.isArray(employeeRows) ? employeeRows : []);
-  }, [location, isTechEd]);
+  }, [effectiveLocation, isTechEd]);
 
   useEffect(() => {
     load().catch((e) => setError(e?.message || "Unable to load Exceptional requests."));
@@ -115,7 +119,7 @@ function ExceptionalRequestsContent() {
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-[#0b7a75]">Exceptional workflow</p>
         <h1 className="text-2xl font-semibold text-[#12304f]">Exceptional Appraisal Requests</h1>
-        <p className="mt-1 text-sm text-slate-500">{cycle?.name || cycle?.cycle_name || "No active Exceptional cycle"} · {location}</p>
+        <p className="mt-1 text-sm text-slate-500">{cycle?.name || cycle?.cycle_name || "No active Exceptional cycle"} · {effectiveLocation}</p>
       </div>
       <button className="rounded-md border border-slate-300 px-3 py-2 text-sm text-[#12304f] hover:bg-slate-50" onClick={() => load().catch(e => setError(e.message))}>Refresh</button>
     </div>
