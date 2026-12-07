@@ -7940,12 +7940,31 @@ async function routeRequest(req, res, identity, resource, a) {
       throw new access.HttpError(403, "Only Tech-Ed, Location HR, or Global HR can access Exceptional employee selection.");
     if (!isTechEd)
       return sendJson(res, 200, { success: true, data: [] });
-    const [masters, locations, exceptionalRequests] = await Promise.all([
+    const [masters, locations, exceptionalRequests, eligibilityRows, sheetRows] = await Promise.all([
       getAllRows(tables.employeeMaster),
       getAllRows(tables.locations),
       getAllRows(tables.exceptionalRequests),
+      getAllRows(tables.eligibility),
+      getAllRows(tables.employees),
     ]);
     const referenceId = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
+    const alreadyOnThisCycle = (master) => {
+      const empId = String(master.emp_id || master.employee_id || "").trim().toLowerCase();
+      const masterId = String(master.ROWID || master.rowid || "").trim();
+      const eligibilityMatch = eligibilityRows.some((row) =>
+        referenceId(row.appraisal_cycle_id || row.cycle_id) === String(cycle.id) &&
+        (
+          String(row.emp_id || row.emp_ID || row.employee_id || "").trim().toLowerCase() === empId ||
+          lookupReferenceValues(row.employee_master_id).includes(masterId)
+        )
+      );
+      const sheetMatch = sheetRows.some((row) =>
+        sheetBelongsToCycle(row, cycle) &&
+        sheetFieldValues(row, "emp_master_row_id", "employee_master_row_id", "employee_master_id", "emp_master_id", "emp_id", "employee_id", "emp_code")
+          .some((value) => [empId, masterId.toLowerCase()].includes(String(value).trim().toLowerCase()))
+      );
+      return eligibilityMatch || sheetMatch;
+    };
     const hasOtherOpenExceptionalRequest = (master) => exceptionalRequests.some((request) => {
       if (String(request.emp_id || "").trim().toLowerCase() !== String(master.emp_id || master.employee_id || "").trim().toLowerCase()) return false;
       if (referenceId(request.appraisal_cycle_id) === String(cycle.id)) return false;
@@ -7957,6 +7976,7 @@ async function routeRequest(req, res, identity, resource, a) {
     const visible = masters.filter((master) =>
       String(master.emp_status || master.status || "").trim().toLowerCase() === "active" &&
       inCycleLocation(cycle, master, locations) &&
+      !alreadyOnThisCycle(master) &&
       !hasOtherOpenExceptionalRequest(master) &&
       (a?.role === "techEd" && a?.scope ? access.inScope(a, master) : employeeBelongsToCurrentUser(master, identity.user))
     );
