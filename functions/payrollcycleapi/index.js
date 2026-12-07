@@ -8062,7 +8062,7 @@ async function routeRequest(req, res, identity, resource, a) {
         justification,
         effective_date: String(body.effective_date || request.effective_date || "").trim(),
         request_status: "In approval",
-        approval_step: request.approval_step === "Tech-Ed action required" ? "Location HR" : request.approval_step,
+        approval_step: String(request.approval_chain || "").trim() === "GLOBAL_HR" ? "Global HR" : "Location HR",
         request_data: jsonText({ ...requestData, sheetStatus: "Pending HR Approval" }),
         history: jsonText(history),
         updated_by: actorEmail.slice(0, 255),
