@@ -1515,7 +1515,7 @@ async function requirePayrollTables(adminApp) {
     designationConfig: datastore.table("Designation_Config"),
     lastEditNotes: datastore.table(TABLES.lastEditNotes),
     exceptionalRequests: datastore.table(TABLES.exceptionalRequests),
-    locationHrDetails: datastore.table("Location_HR_Details"),
+    locationHrDetails: datastore.table("74008000000568347"),
     // Used only by the fast read-only GET paths (readTableFast); null when the
     // SDK instance has no ZCQL, in which case those reads use the paged reader.
     zcql: typeof adminApp.zcql === "function" ? adminApp.zcql() : null,
@@ -8027,6 +8027,45 @@ async function routeRequest(req, res, identity, resource, a) {
       item.status.toLowerCase() === "active" && !item.archived && !item.hidden;
     const actorEmail = String(identity.email || "").trim().toLowerCase();
     const actorId = String(identity.empId || "").trim();
+
+    if (action === "resubmit") {
+      if (!isTechEd) throw new access.HttpError(403, "Only the submitting Tech-Ed can resubmit a returned request.");
+      const requestId = String(body.requestId || body.id || "").trim();
+      const request = requests.find((row) => rowId(row) === requestId);
+      if (!request) throw new ApiError("Exceptional request was not found.", 404);
+      if (String(request.request_status || "").toLowerCase() !== "sent back")
+        throw new ApiError("Only Sent back requests can be resubmitted.", 409);
+      if (String(request.created_by || "").trim().toLowerCase() !== actorEmail)
+        throw new access.HttpError(403, "You can resubmit only your own Exceptional requests.");
+      const requestCycle = cycles.find((item) => String(item.id) === String(request.appraisal_cycle_id || ""));
+      if (!isActiveExceptional(requestCycle))
+        throw new ApiError("The linked Exceptional cycle is not active and open.", 409);
+      const master = resolveMaster(request.emp_id || request.employee_master_id);
+      if (!master || String(master.emp_status || master.status || "Active").trim().toLowerCase() !== "active")
+        throw new ApiError("The employee is no longer Active in Employee Master.", 409);
+      if (a?.enforced ? !access.inScope(a, master) : !employeeBelongsToCurrentUser(master, identity.user))
+        throw new access.HttpError(403, "You can resubmit only employees assigned to your Tech-Ed team.");
+      const requestData = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
+      const history = (() => { try { return JSON.parse(request.history || "[]"); } catch (_) { return []; } })();
+      const reason = String(body.request_reason || request.request_reason || "").trim().slice(0, 200);
+      const justification = String(body.justification || request.justification || "").trim().slice(0, 255);
+      if (!reason || !justification) throw new ApiError("Request reason and justification are required.", 400);
+      history.push({ action: "Resubmitted", by: actor, at: now, status: "In approval" });
+      const updated = {
+        ROWID: requestId,
+        request_reason: reason,
+        justification,
+        effective_date: String(body.effective_date || request.effective_date || "").trim(),
+        request_status: "In approval",
+        approval_step: request.approval_step === "Tech-Ed action required" ? "Location HR" : request.approval_step,
+        request_data: jsonText({ ...requestData, sheetStatus: "Pending HR Approval" }),
+        history: jsonText(history),
+        updated_by: actorEmail.slice(0, 255),
+        updated_at: now,
+      };
+      await tables.exceptionalRequests.updateRow(updated);
+      return sendJson(res, 200, { success: true, data: { ...request, ...updated, employee_name: master.emp_name || master.name || "" } });
+    }
 
     if (action === "create") {
       if (!isTechEd || isGlobalHr || isLocationHr)
