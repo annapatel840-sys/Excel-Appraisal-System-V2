@@ -8063,7 +8063,16 @@ async function routeRequest(req, res, identity, resource, a) {
       const master = resolveMaster(request.emp_id || request.employee_master_id);
       if (!master || String(master.emp_status || master.status || "").trim().toLowerCase() !== "active")
         throw new ApiError("The employee is no longer Active in Employee Master.", 409);
-      if (!(a?.enforced ? access.inScope(a, master) : employeeBelongsToCurrentUser(master, identity.user)))
+      if (!inCycleLocation(requestCycle, master, locations))
+        throw new ApiError("The employee no longer belongs to the Exceptional cycle location.", 409);
+      const openAnnualCycle = cycles.find((item) =>
+        String(item.type || cycleTypeOf(item.name)).toLowerCase() === "annual" &&
+        item.status.toLowerCase() === "active" && !item.archived && !item.hidden &&
+        inCycleLocation(item, master, locations)
+      );
+      if (openAnnualCycle)
+        throw new ApiError(openAnnualCycle.name + " is open, so this Exceptional request cannot be resubmitted.", 409);
+      if (!(employeeBelongsToCurrentUser(master, identity.user) || (a?.enforced && access.inScope(a, master))))
         throw new access.HttpError(403, "You can resubmit only employees assigned to your Tech-Ed team.");
       const requestData = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
       const history = (() => { try { return JSON.parse(request.history || "[]"); } catch (_) { return []; } })();
@@ -8215,6 +8224,13 @@ async function routeRequest(req, res, identity, resource, a) {
       if (action === "approve") {
         if (!master || String(master.emp_status || master.status || "").trim().toLowerCase() !== "active")
           throw new ApiError("The employee is no longer Active in Employee Master. The request cannot be approved.", 409);
+        const openAnnualCycle = cycles.find((item) =>
+          String(item.type || cycleTypeOf(item.name)).toLowerCase() === "annual" &&
+          item.status.toLowerCase() === "active" && !item.archived && !item.hidden &&
+          inCycleLocation(item, master, locations)
+        );
+        if (openAnnualCycle)
+          throw new ApiError(openAnnualCycle.name + " is open, so this Exceptional request cannot be approved.", 409);
         await saveEligibilityRow(tables, {
           cycleId: referenceId(request.appraisal_cycle_id),
           empId: request.emp_id,
