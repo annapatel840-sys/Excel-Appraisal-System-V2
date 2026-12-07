@@ -8053,7 +8053,13 @@ async function routeRequest(req, res, identity, resource, a) {
     const masterByEmpId = new Map(masters.map((row) => [String(row.emp_id || "").trim().toLowerCase(), row]));
     visible = visible.map((row) => {
       const master = masterByEmpId.get(String(row.emp_id || "").trim().toLowerCase());
-      return { ...row, employee_name: master?.emp_name || master?.name || row.emp_id || "" };
+      let requestData = {};
+      try { requestData = JSON.parse(row.request_data || "{}"); } catch (_) {}
+      return {
+        ...row,
+        employee_name: master?.emp_name || master?.name || row.emp_id || "",
+        submitted_by_name: String(requestData.techEdName || "").trim(),
+      };
     });
     visible.sort((x, y) => String(y.created_at || y.CREATEDTIME || "").localeCompare(String(x.created_at || x.CREATEDTIME || "")));
     return sendJson(res, 200, { success: true, data: visible });
@@ -8322,7 +8328,7 @@ async function routeRequest(req, res, identity, resource, a) {
           request_status: "In approval",
           approval_step: approvalStep,
           approval_chain: approvalChain,
-          request_data: jsonText({ employeeName: master.emp_name || master.name || "", designation: master.designation || "", location: cycle.location, techEdEmpId: actorId, techEdEmail: actorEmail, sheetStatus: "Pending HR Approval" }),
+          request_data: jsonText({ employeeName: master.emp_name || master.name || "", designation: master.designation || "", location: cycle.location, techEdEmpId: actorId, techEdEmail: actorEmail, techEdName: actor, sheetStatus: "Pending HR Approval" }),
           history: jsonText([{ action: "Submitted", by: actor, at: now, status: "In approval" }]),
           created_by: actorEmail.slice(0, 255),
           updated_by: actorEmail.slice(0, 255),
