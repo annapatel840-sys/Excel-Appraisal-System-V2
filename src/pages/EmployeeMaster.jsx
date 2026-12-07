@@ -6916,7 +6916,10 @@ export function EmployeeMaster() {
                       : undefined
                   }
                   onAddEmployee={
-                    canEditEmployees && Boolean(eligibilityCycleId) && !eligibilityShowingSnapshot
+                    canEditEmployees &&
+                    Boolean(eligibilityCycleId) &&
+                    !eligibilityShowingSnapshot &&
+                    eligibilityCycleType.toLowerCase() !== "exceptional"
                       ? addEmployeeToEligibility
                       : undefined
                   }
