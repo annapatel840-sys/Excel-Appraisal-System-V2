@@ -5148,17 +5148,17 @@ module.exports = async function (req, res) {
       logBudgetStage("Tech-Ed owners resolved", {
         owners: techEdOwners.length,
       });
+      const requestUrl = new URL(String(req.url || "/"), "http://local");
+      const requestParams = req.queryParams || req.query || {};
+      const requestedBudgetLocation = String(
+        a?.role === "locationHr"
+          ? a.scope?.location || ""
+          : requestParams.location ||
+              requestUrl.searchParams.get("location") ||
+              "",
+      ).trim();
       let calculatedBundle = rawBundle;
       try {
-        const requestUrl = new URL(String(req.url || "/"), "http://local");
-        const requestParams = req.queryParams || req.query || {};
-        const requestedBudgetLocation = String(
-          a?.role === "locationHr"
-            ? a.scope?.location || ""
-            : requestParams.location ||
-                requestUrl.searchParams.get("location") ||
-                "",
-        ).trim();
         const requestedBudgetCycleType = String(
           requestParams.cycleType ||
             requestUrl.searchParams.get("cycleType") ||
