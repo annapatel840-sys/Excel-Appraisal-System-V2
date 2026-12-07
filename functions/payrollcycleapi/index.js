@@ -7995,7 +7995,15 @@ async function routeRequest(req, res, identity, resource, a) {
       visible = visible.filter((row) => String(row.approval_chain || "").trim() === "GLOBAL_HR");
     } else if (isTechEd && !isGlobalHr && !isLocationHr) {
       const email = String(identity.email || "").trim().toLowerCase();
-      visible = visible.filter((row) => String(row.created_by || "").trim().toLowerCase() === email);
+      const actorId = String(a?.user?.empId || identity.empId || "").trim().toLowerCase();
+      visible = visible.filter((row) => {
+        let requestData = {};
+        try { requestData = JSON.parse(row.request_data || "{}"); } catch (_) {}
+        const submittedByEmpId = String(requestData.techEdEmpId || "").trim().toLowerCase();
+        return submittedByEmpId
+          ? submittedByEmpId === actorId
+          : String(row.created_by || "").trim().toLowerCase() === email;
+      });
     }
     const masters = await getAllRows(tables.employeeMaster);
     const masterByEmpId = new Map(masters.map((row) => [String(row.emp_id || "").trim().toLowerCase(), row]));
@@ -8042,7 +8050,11 @@ async function routeRequest(req, res, identity, resource, a) {
       if (!request) throw new ApiError("Exceptional request was not found.", 404);
       if (String(request.request_status || "").toLowerCase() !== "sent back")
         throw new ApiError("Only Sent back requests can be resubmitted.", 409);
-      if (String(request.created_by || "").trim().toLowerCase() !== actorEmail)
+      const requestDataForOwner = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
+      const submittedByEmpId = String(requestDataForOwner.techEdEmpId || "").trim().toLowerCase();
+      if (submittedByEmpId
+        ? submittedByEmpId !== actorId.toLowerCase()
+        : String(request.created_by || "").trim().toLowerCase() !== actorEmail)
         throw new access.HttpError(403, "You can resubmit only your own Exceptional requests.");
       const requestCycle = cycles.find((item) => String(item.id) === referenceId(request.appraisal_cycle_id));
       if (!isActiveExceptional(requestCycle))
