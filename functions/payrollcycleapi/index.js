@@ -28,7 +28,7 @@ const TABLES = {
   // Appraisal Sheet "Last Edited" marker (one employee, or a whole bulk edit).
   lastEditNotes: "74008000000495355",
   // Catalyst Console > Data Store > Exceptional_Appraisal_Requests > Table ID.
-  exceptionalRequests: "74008000000663238",
+  exceptionalRequests: "74008000000663238", // Catalyst Console > Data Store > Exceptional_Appraisal_Requests > Table ID.
 };
 const PAGE_SIZE = 200;
 
