@@ -1108,11 +1108,13 @@ async function readTechEdOwners(app, sourceRows) {
     // Delegation approvals write the current lookup to appraiser_tech_ed.
     // Prefer it over legacy text/lookup aliases that may still hold the old
     // Tech-Ed after reassignment.
+    // Appraisal_Sheet's current Tech-Ed assignment is appraiser_tech_ed.
+    // Do not let the similarly named appraiser_tech_ed1 (legacy/alternate
+    // lookup) override it and produce a different employee ID in the directory.
     const rawAssignment = referenceText(
       readField(row, [
         "appraiser_tech_ed",
         "appraiser_tech_ed_row_id",
-        "appraiser_tech_ed1",
         "appraiser_tech_ed_id",
         "appraiser_teched",
         "tech_ed_id",
@@ -1882,13 +1884,23 @@ function filterOwn(
       .trim()
       .toLowerCase()
       .replace(/\s+/g, " ");
+  const masterRowId = (employee) =>
+    String(employee?.ROWID || employee?.rowid || employee?.id || "").trim();
+  const sessionIds = [
+    a.user?.row_id,
+    a.user?.ROWID,
+    a.user?.id,
+    a.user?.user_id,
+  ].map((value) => String(value || "").trim().toLowerCase()).filter(Boolean);
   const masters = employeeMasterRows || [];
   let loginMaster =
     masters.find(
       (employee) =>
         (loginEmpKey && masterEmpId(employee) === loginEmpKey) ||
         (loginEmail && masterEmail(employee) === loginEmail) ||
-        (sessionEmail && masterEmail(employee) === sessionEmail),
+        (sessionEmail && masterEmail(employee) === sessionEmail) ||
+        (sessionIds.length &&
+          sessionIds.includes(masterRowId(employee).toLowerCase())),
     ) || null;
   if (!loginMaster && sessionNames.length) {
     const byName = masters.filter((employee) =>
@@ -1903,23 +1915,20 @@ function filterOwn(
           ...a,
           user: {
             ...a.user,
-            row_id: a.user?.row_id || idOf(loginMaster),
-            ROWID: a.user?.ROWID || idOf(loginMaster),
-            empId:
-              a.user?.empId ||
-              String(firstValue(loginMaster, ["emp_id", "employee_id"]) || ""),
-            name:
-              a.user?.name && a.user.name !== a.user.email
-                ? a.user.name
-                : String(
-                    firstValue(loginMaster, [
-                      "emp_name",
-                      "employee_name",
-                      "name",
-                    ]) ||
-                      a.user?.name ||
-                      "",
-                  ),
+            // Employee_Master is the canonical identity for the budget lookup.
+            // Do not keep a different Catalyst login alias (for example TST002)
+            // in empId/row_id when this user resolves to the EMP record.
+            row_id: idOf(loginMaster),
+            ROWID: idOf(loginMaster),
+            id: idOf(loginMaster),
+            empId: String(firstValue(loginMaster, ["emp_id", "empId", "employee_id"]) || ""),
+            emp_id: String(firstValue(loginMaster, ["emp_id", "empId", "employee_id"]) || ""),
+            employee_id: String(firstValue(loginMaster, ["emp_id", "empId", "employee_id"]) || ""),
+            name: String(
+              firstValue(loginMaster, ["emp_name", "employee_name", "name"]) ||
+                a.user?.name ||
+                "",
+            ),
           },
         }
       : a;
