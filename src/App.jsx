@@ -63,6 +63,8 @@ const ROSTER_PATHS = [
   "/",
   "/sheet",
   "/detail-screen",
+  "/exceptional-sheet",
+  "/exceptional-detail",
   "/bulk-edit",
   "/budget-distribution",
 ];
