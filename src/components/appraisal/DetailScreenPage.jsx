@@ -475,7 +475,24 @@ const normalizeHistoryRecord = (record) => {
       Number(
         record?.target_performance_bonus ?? record?.target_performance_agreed,
       ) || 0,
-    newCTC: Number(record?.new_ctc ?? record?.total_CTC_with_rewards) || 0,
+    // A cycle's Total CTC is its own parts added up (new base pay + joining + performance + retention
+    // bonus), so the History grid always agrees with the columns beside it. A stored total is shown only
+    // when the row has no bonus columns to add up.
+    newCTC: (() => {
+      const hasParts =
+        basePay > 0 &&
+        String(record?.performance_bonus ?? "").trim() !== "" &&
+        String(record?.retention_bonus ?? "").trim() !== "";
+      if (hasParts) {
+        return (
+          (Number(record?.new_base_pay) || basePay + hike) +
+          (Number(record?.joining_bonus) || 0) +
+          (Number(record?.performance_bonus) || 0) +
+          (Number(record?.retention_bonus) || 0)
+        );
+      }
+      return Number(record?.new_ctc ?? record?.total_CTC_with_rewards) || 0;
+    })(),
     newBasePay: Number(record?.new_base_pay) || basePay + hike,
     criteria: record?.target_pb_criteria
       ? String(record.target_pb_criteria)

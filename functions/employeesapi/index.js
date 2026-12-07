@@ -2870,10 +2870,35 @@ async function enrichPreviousAppraisalValues(
           "newCTC",
         ])
       : "";
+    // The previous cycle's Total CTC must equal its own parts: new base pay (base + hike)
+    // + joining bonus + performance bonus + retention bonus. A stored total that disagrees with
+    // those parts (typed or uploaded by hand) is not used for "Previous Total Rewards"; the parts win.
+    // Only when the row carries both bonus columns, so a row that holds just a total is left alone.
+    const payrollPartsCtc = (() => {
+      if (!selectedPayroll) return null;
+      const pick = (keys) => firstNonEmpty(selectedPayroll, keys);
+      const n = (v) => {
+        const x = Number(String(v ?? 0).replace(/[₹,\s]/g, ""));
+        return Number.isFinite(x) ? x : 0;
+      };
+      const pbRaw = pick(["performance_bonus"]);
+      const rbRaw = pick(["retention_bonus"]);
+      if (pbRaw === "" || pbRaw === undefined || rbRaw === "" || rbRaw === undefined) return null;
+      const base = n(pick(["current_annual_base_pay", "base_pay", "basePay"]));
+      if (!(base > 0)) return null;
+      const newBaseRaw = pick(["new_base_pay", "newBasePay"]);
+      const newBase =
+        newBaseRaw !== "" && newBaseRaw !== undefined && n(newBaseRaw) > 0
+          ? n(newBaseRaw)
+          : base + n(pick(["hike_amount", "hikeAmount"]));
+      return newBase + n(pick(["joining_bonus", "joiningBonus"])) + n(pbRaw) + n(rbRaw);
+    })();
     const payrollCtcParsed =
-      payrollCtcValue !== ""
-        ? Number(String(payrollCtcValue).replace(/[₹,\s]/g, ""))
-        : ctcFromComponents(selectedPayroll || {});
+      payrollPartsCtc !== null
+        ? payrollPartsCtc
+        : payrollCtcValue !== ""
+          ? Number(String(payrollCtcValue).replace(/[₹,\s]/g, ""))
+          : ctcFromComponents(selectedPayroll || {});
     // Prefer a matching shared-cycle value, then a complete New Joiner row;
     // incomplete payroll totals must not override valid Annual history.
     const previousCtc =
