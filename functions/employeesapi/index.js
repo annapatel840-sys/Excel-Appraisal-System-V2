@@ -4819,6 +4819,10 @@ async function getEmployees(req, res) {
     (roleKey === "compmgr" ||
       roleKey === "compmanager" ||
       (viewAsParam === "compmanager" && roleKey === "hr"));
+  // HR previewing "View as Tech-ED": same idea as the Comp Manager preview, the
+  // roster is narrowed to the employees whose Appraiser Tech-ED is the caller.
+  const asTechEdPreview =
+    enforced && viewAsParam === "teched" && roleKey === "hr";
   const myMasterRow =
     (employeeMasterRows || []).find(function (row) {
       return (
@@ -4890,6 +4894,12 @@ async function getEmployees(req, res) {
         // fields, not from stale Delegation rows or a partial access-scope list.
         .filter(function (employee) {
           if (asCompMgr) return belongsToCompManager(employee);
+          if (asTechEdPreview)
+            return employeeBelongsToCurrentUser(
+              employee,
+              a.user,
+              myMasterRowId,
+            );
 
           if (a.scope && a.scope.all) return true;
           if (a.role === "techEd") {

@@ -26,7 +26,7 @@ export function useScopedRows() {
           // A Tech-ED on the Tech-ED view: only the people assigned to this Tech-ED
           // (their Comp Managers' people), not the whole roster. Without this, a
           // Tech-ED whose access scope is "all" saw everyone, same as HR.
-          (!(effectiveId === "teched" && actualId === "teched") ||
+          (!(effectiveId === "teched" && (actualId === "teched" || actualId === "hr")) ||
             currentUserMatchesManager(r.appraiserTechED, catalystUser, allRows)),
       ),
     [allRows, effectiveId, actualId, catalystUser],
