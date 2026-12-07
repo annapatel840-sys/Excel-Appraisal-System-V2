@@ -8001,16 +8001,23 @@ async function routeRequest(req, res, identity, resource, a) {
   if (resource === "exceptional-requests" && req.method === "GET") {
     const cycleId = String(query.cycleId || query.cycle_id || "").trim();
     const referenceId = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
-    const [rows, cycleRows, locationRows] = await Promise.all([
+    const [rows, cycleRows, locationRows, masters] = await Promise.all([
       getAllRows(tables.exceptionalRequests),
       getAllRows(tables.cycles),
       getAllRows(tables.locations),
+      getAllRows(tables.employeeMaster),
     ]);
     const cycles = cycleRows.map(normalizeCycle);
     const cycleById = new Map(cycles.map((item) => [String(item.id), item]));
     const isGlobalHr = a?.role === "hr" || isHR(identity.user);
     const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
     const isTechEd = a?.role === "techEd" || techEdUser;
+    const actorEmpId = String(a?.user?.empId || identity.empId || "").trim().toLowerCase();
+    const actorEmail = String(identity.email || "").trim().toLowerCase();
+    const actorMaster = masters.find((row) => String(row.emp_id || "").trim().toLowerCase() === actorEmpId) ||
+      masters.find((row) => String(row.email_id || row.email || "").trim().toLowerCase() === actorEmail);
+    const actorApprovalKeys = new Set([actorEmpId, actorMaster?.emp_id, actorMaster?.ROWID, actorMaster?.rowid]
+      .map((value) => String(value || "").trim().toLowerCase()).filter(Boolean));
     if (!isGlobalHr && !isLocationHr && !isTechEd)
       throw new access.HttpError(403, "Only Tech-Ed, Location HR, or Global HR can access Exceptional requests.");
     let visible = rows.filter((row) => {
@@ -8026,14 +8033,14 @@ async function routeRequest(req, res, identity, resource, a) {
         const cycle = cycleById.get(referenceId(row.appraisal_cycle_id));
         const sameLocation = [...locationAliases(cycle?.location || "", locationRows)].some((key) => aliases.has(key));
         const designated = String(row.approval_chain || "").trim();
-        return sameLocation && designated !== "GLOBAL_HR" &&
-          designated.toLowerCase() === String(a?.user?.empId || identity.empId || "").trim().toLowerCase();
+        return sameLocation && designated.toUpperCase() !== "GLOBAL_HR" &&
+          actorApprovalKeys.has(designated.toLowerCase());
       });
     } else if (isGlobalHr) {
       visible = visible.filter((row) => String(row.approval_chain || "").trim() === "GLOBAL_HR");
     } else if (isTechEd && !isGlobalHr && !isLocationHr) {
-      const email = String(identity.email || "").trim().toLowerCase();
-      const actorId = String(a?.user?.empId || identity.empId || "").trim().toLowerCase();
+      const email = actorEmail;
+      const actorId = actorEmpId;
       visible = visible.filter((row) => {
         let requestData = {};
         try { requestData = JSON.parse(row.request_data || "{}"); } catch (_) {}
@@ -8043,7 +8050,6 @@ async function routeRequest(req, res, identity, resource, a) {
           : String(row.created_by || "").trim().toLowerCase() === email;
       });
     }
-    const masters = await getAllRows(tables.employeeMaster);
     const masterByEmpId = new Map(masters.map((row) => [String(row.emp_id || "").trim().toLowerCase(), row]));
     visible = visible.map((row) => {
       const master = masterByEmpId.get(String(row.emp_id || "").trim().toLowerCase());
@@ -8080,6 +8086,10 @@ async function routeRequest(req, res, identity, resource, a) {
       item.status.toLowerCase() === "active" && !item.archived && !item.hidden;
     const actorEmail = String(identity.email || "").trim().toLowerCase();
     const actorId = String(a?.user?.empId || identity.empId || "").trim();
+    const actorMaster = masters.find((row) => String(row.emp_id || "").trim().toLowerCase() === actorId.toLowerCase()) ||
+      masters.find((row) => String(row.email_id || row.email || "").trim().toLowerCase() === actorEmail);
+    const actorApprovalKeys = new Set([actorId, actorMaster?.emp_id, actorMaster?.ROWID, actorMaster?.rowid]
+      .map((value) => String(value || "").trim().toLowerCase()).filter(Boolean));
 
     if (action === "withdraw") {
       if (!isTechEd) throw new access.HttpError(403, "Only the submitting Tech-Ed can withdraw an Exceptional request.");
@@ -8360,7 +8370,7 @@ async function routeRequest(req, res, identity, resource, a) {
         if (![...aliases].some((alias) => targetAliases.has(alias)))
           throw new access.HttpError(403, "You can review only requests for your assigned location.");
         const designated = String(request.approval_chain || "").trim();
-        if (designated !== "GLOBAL_HR" && (!actorId || designated.toLowerCase() !== actorId.toLowerCase()))
+        if (designated.toUpperCase() !== "GLOBAL_HR" && !actorApprovalKeys.has(designated.toLowerCase()))
           throw new access.HttpError(403, "This request is assigned to a different Location HR.");
       }
       if (String(request.approval_chain || "") === "GLOBAL_HR" && !isGlobalHr)
