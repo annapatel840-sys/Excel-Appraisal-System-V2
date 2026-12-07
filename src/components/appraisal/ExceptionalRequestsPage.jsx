@@ -37,7 +37,7 @@ function ExceptionalRequestsContent() {
     const cycles = await payrollCycleRequest("cycles", { fresh: true });
     const cycleRows = Array.isArray(cycles) ? cycles : [];
     const active = cycleRows.find((item) =>
-      norm(item.type || item.cycle_type || item.name).includes("exceptional") &&
+      norm(item.process || item.type || item.cycle_type || item.name).includes("exceptional") &&
       norm(item.status) === "active" && !item.archived && !item.hidden &&
       matchesCycleLocation(item, effectiveLocation)
     );
