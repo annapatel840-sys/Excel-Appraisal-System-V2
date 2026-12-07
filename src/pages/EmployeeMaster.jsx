@@ -6834,7 +6834,9 @@ export function EmployeeMaster() {
               }
               onDownloadData={exportRosterEmployees}
               onUndoImport={
-                canEditEmployees && lastRosterImport
+                canEditEmployees &&
+                lastRosterImport &&
+                selectedCycleType.toLowerCase() !== "exceptional"
                   ? () => setUndoImportOpen(true)
                   : undefined
               }
