@@ -525,13 +525,14 @@ export function AppShell({ children, headerActions, notifications }) {
 
   const allNav = [
     { to: "/", label: "Dashboard", icon: LayoutDashboard },
-    { to: "/sheet", label: "Appraisal Sheet", icon: Table2 },
-    { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },
-    ...(isExceptionalRole && isExceptionalCycle ? [
-      { to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList },
+    ...(!isExceptionalCycle ? [
+      { to: "/sheet", label: "Appraisal Sheet", icon: Table2 },
+      { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },
+    ] : [
+      ...(isExceptionalRole ? [{ to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList }] : []),
       { to: "/exceptional-sheet", label: "Exceptional Appraisal Sheet", icon: Table2 },
       { to: "/exceptional-detail", label: "Exceptional Detailed Screen", icon: BookOpen },
-    ] : []),
+    ]),
     ...(isTechEd
       ? [
           {
@@ -602,12 +603,12 @@ export function AppShell({ children, headerActions, notifications }) {
             label: "Dashboard",
             icon: LayoutDashboard,
           },
-          access.canScreen("appraisalSheet") && {
+          !isExceptionalCycle && access.canScreen("appraisalSheet") && {
             to: "/sheet",
             label: "Appraisal Sheet",
             icon: Table2,
           },
-          access.canScreen("detailScreen") && {
+          !isExceptionalCycle && access.canScreen("detailScreen") && {
             to: "/detail-screen",
             label: "Detailed Screen",
             icon: BookOpen,
@@ -617,12 +618,12 @@ export function AppShell({ children, headerActions, notifications }) {
             label: "Exceptional Requests",
             icon: ClipboardList,
           },
-          isExceptionalRole && isExceptionalCycle && access.canScreen("appraisalSheet") && {
+          isExceptionalCycle && access.canScreen("appraisalSheet") && {
             to: "/exceptional-sheet",
             label: "Exceptional Appraisal Sheet",
             icon: Table2,
           },
-          isExceptionalRole && isExceptionalCycle && access.canScreen("detailScreen") && {
+          isExceptionalCycle && access.canScreen("detailScreen") && {
             to: "/exceptional-detail",
             label: "Exceptional Detailed Screen",
             icon: BookOpen,
