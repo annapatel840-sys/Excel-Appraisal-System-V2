@@ -91,7 +91,9 @@ export const compManagerOfRow = (employee) => {
     employee.comp_manager_id,
     employee.compManager,
     employee.comp_manager_name,
-  ].find((value) => value !== null && value !== undefined && String(value).trim());
+  ].find(
+    (value) => value !== null && value !== undefined && String(value).trim(),
+  );
   if (sheetManager) return sheetManager;
   return employee.delegation_comp_manager || "";
 };
@@ -282,10 +284,8 @@ export function useDistributionBudget() {
     roleText === "compmgr" ||
     roleText === "compmanager";
   const isCompManagerView = isCompManagerPreview || isCompManagerLogin;
-  const {
-    selectedCompManager,
-    setSelectedCompManager,
-  } = useSelectedCompManager();
+  const { selectedCompManager, setSelectedCompManager } =
+    useSelectedCompManager();
   const {
     isHR,
     budgetDistributionRows,
@@ -534,7 +534,11 @@ export function useDistributionBudget() {
         row.appraiser_tech_ed_display,
       ].some((value) => {
         const resolved = ownerReference(value);
-        return resolved !== null && resolved !== undefined && String(resolved).trim() !== "";
+        return (
+          resolved !== null &&
+          resolved !== undefined &&
+          String(resolved).trim() !== ""
+        );
       }),
     );
     const techOwnerFields = [
@@ -567,8 +571,8 @@ export function useDistributionBudget() {
           ownerMatches(resolved, Array.from(identities)) ||
           Boolean(
             loginEmployee &&
-              normalizeOwner(raw) ===
-                normalizeOwner(loginEmployee.row_id || loginEmployee.ROWID),
+            normalizeOwner(raw) ===
+              normalizeOwner(loginEmployee.row_id || loginEmployee.ROWID),
           )
         );
       });
@@ -846,6 +850,24 @@ export function useDistributionBudget() {
     if (cycleMatches.length > 1)
       return isCompManagerLogin ? primaryParent(cycleMatches) : null;
 
+    // A Tech-ED login is already scoped server-side: budgetmasterapi returns
+    // only this login's Budget_Distribution row(s). When the owner-alias
+    // matching above misses (the session name/ID spelling differs from the
+    // stored owner value) the single active-cycle row it sent IS this
+    // Tech-ED's allocation. budget-store.jsx applies the same rule for the
+    // shared totals; without it this screen showed "HR has not allocated your
+    // budget" and hid the Tech-ED's own row although Budget Master had it.
+    if (!isCompManagerLogin && roleText === "teched") {
+      const inActiveCycle = budgetDistributionRows.filter(
+        (row) =>
+          !activeCycleId ||
+          cycleIdOf(row) === String(activeCycleId) ||
+          (cycleIdOf(row) && activeMasterCycleIds.has(cycleIdOf(row))) ||
+          (activeCycleName && cycleNameOf(row) === activeCycleName),
+      );
+      if (inActiveCycle.length === 1) return inActiveCycle[0];
+    }
+
     // Never fall back to an unscoped or archived-cycle allocation.
     return null;
   }, [
@@ -1020,8 +1042,7 @@ export function useDistributionBudget() {
     if (isCompManagerLogin) {
       return budgetCompManagerRows.filter((row) => {
         const parent = budgetDistributionRows.find(
-          (item) =>
-            String(item.id) === String(row.budget_distribution_id),
+          (item) => String(item.id) === String(row.budget_distribution_id),
         );
         // The parent Tech-Ed allocation is the authoritative cycle link.
         // Legacy Comp Manager rows may still carry a cycle name or an older
@@ -1581,7 +1602,9 @@ export function useDistributionBudget() {
     ? isCompManagerPreview
       ? cmNodes.find((node) =>
           managerIdentityMatches(node.name, selectedCompManager),
-        ) || cmNodes[0] || null
+        ) ||
+        cmNodes[0] ||
+        null
       : cmNodes[0] || null
     : null;
   // Use the same selected allocation row/value as Dashboard, Appraisal Sheet,

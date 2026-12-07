@@ -1622,10 +1622,8 @@ export function TechEdBudgetDistribution() {
     roleText === "compmanager" ||
     roleText === "compmgr";
   const isCompManagerView = isCompManagerPreview || isCompManagerLogin;
-  const {
-    selectedCompManager,
-    setSelectedCompManager,
-  } = useSelectedCompManager();
+  const { selectedCompManager, setSelectedCompManager } =
+    useSelectedCompManager();
   const {
     budgetDistributionRows,
     budgetCompManagerRows,
@@ -1711,8 +1709,6 @@ export function TechEdBudgetDistribution() {
   const [drafts, setDrafts] = useState({});
   const [applyingPct, setApplyingPct] = useState(false);
 
-
-
   // My Budget must represent the authenticated manager's complete active-cycle
   // allocation, which may span multiple Tech-Ed parents. Transfer selection is
   // deliberately separate and must never blank or replace the normal budget card.
@@ -1740,7 +1736,7 @@ export function TechEdBudgetDistribution() {
       liveTech?.tech_ed,
       liveTech?.tech_ed_id,
     ].filter(Boolean);
-    const matchingRows = locationEmployeeRows.filter((employee) => {
+    const matchesTeam = (employee) => {
       if (employee.in_appraisal_sheet !== true) return false;
       const rawAssignments = [
         employee.appraiser_tech_ed_row_id,
@@ -1799,7 +1795,15 @@ export function TechEdBudgetDistribution() {
         Boolean(selectedCompManagerName) &&
         managerIdentityMatches(manager, selectedCompManagerName)
       );
-    });
+    };
+    // locationEmployeeRows is the location-narrowed copy of the roster. It can
+    // be empty or stale (separate load path / location spelling) while the
+    // budget roster, already scoped by budgetmasterapi to this login and the
+    // selected cycle, is complete. Fall back to it so Team Size and the
+    // Tech-ED's own allocation row never vanish.
+    let matchingRows = locationEmployeeRows.filter(matchesTeam);
+    if (!matchingRows.length && employeeRows.length)
+      matchingRows = employeeRows.filter(matchesTeam);
     // The roster can contain multiple Appraisal_Sheet rows for the same
     // employee (for example, an older duplicate row plus the current row).
     // Team Size and utilisation must count each employee once, matching the
@@ -1829,6 +1833,7 @@ export function TechEdBudgetDistribution() {
     return Array.from(uniqueEmployees.values());
   }, [
     locationEmployeeRows,
+    employeeRows,
     techOwnerKey,
     techEdOwners,
     activeCycleId,
@@ -2127,7 +2132,7 @@ export function TechEdBudgetDistribution() {
 
   // Rows behind the Allocation table's column filters (display only).
   const allocItems = [
-    ...(assignedTeam.length
+    ...(assignedTeam.length || liveTech || loginTechOwner
       ? [
           {
             self: true,
@@ -2268,7 +2273,9 @@ export function TechEdBudgetDistribution() {
                   <div className={"v" + (over ? " over" : "")}>
                     {lakh(used)}
                   </div>
-                  <div className="d mut">Active-cycle appraisal utilisation</div>
+                  <div className="d mut">
+                    Active-cycle appraisal utilisation
+                  </div>
                 </div>
                 <div>
                   <div className="f-label">Utilisation %</div>
@@ -2354,8 +2361,6 @@ export function TechEdBudgetDistribution() {
           </>
         )}
       </div>
-
-
 
       {!isCompManagerView && (
         <div className="card">
