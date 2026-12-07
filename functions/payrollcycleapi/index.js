@@ -7976,7 +7976,7 @@ async function routeRequest(req, res, identity, resource, a) {
     if (!isGlobalHr && !isLocationHr && !isTechEd)
       throw new access.HttpError(403, "Only Tech-Ed, Location HR, or Global HR can access Exceptional requests.");
     let visible = rows.filter((row) => {
-      if (cycleId && String(row.appraisal_cycle_id || "") !== cycleId) return false;
+      if (cycleId && referenceId(row.appraisal_cycle_id) !== cycleId) return false;
       const cycle = cycleById.get(referenceId(row.appraisal_cycle_id));
       return cycle && String(cycle.type || cycleTypeOf(cycle.name)).toLowerCase() === "exceptional";
     });
@@ -7985,7 +7985,7 @@ async function routeRequest(req, res, identity, resource, a) {
       if (!assigned) throw new access.HttpError(403, "No location is assigned to your Location HR account.");
       const aliases = locationAliases(assigned, locationRows);
       visible = visible.filter((row) => {
-        const cycle = cycleById.get(String(row.appraisal_cycle_id || ""));
+        const cycle = cycleById.get(referenceId(row.appraisal_cycle_id));
         const sameLocation = [...locationAliases(cycle?.location || "", locationRows)].some((key) => aliases.has(key));
         const designated = String(row.approval_chain || "").trim();
         return sameLocation && designated !== "GLOBAL_HR" &&
@@ -8121,7 +8121,7 @@ async function routeRequest(req, res, identity, resource, a) {
           throw new ApiError(empId + " is not Active in Employee Master.", 409);
         if (!inCycleLocation(cycle, master, locations))
           throw new ApiError(empId + " does not belong to " + cycle.location + ".", 409);
-        if (a?.enforced ? !access.inScope(a, master) : !employeeBelongsToCurrentUser(master, identity.user))
+        if (!(employeeBelongsToCurrentUser(master, identity.user) || (a?.enforced && access.inScope(a, master))))
           throw new access.HttpError(403, "You can request only employees assigned to your Tech-Ed team.");
         const masterId = master.ROWID ?? master.rowid ?? "";
         if (!masterId) throw new ApiError("Employee " + empId + " has no valid Employee Master ROWID.", 409);
@@ -8163,7 +8163,7 @@ async function routeRequest(req, res, identity, resource, a) {
       if (!request) throw new ApiError("Exceptional request was not found.", 404);
       if (String(request.request_status || "").toLowerCase() !== "in approval")
         throw new ApiError("Only requests In approval can be reviewed.", 409);
-      const requestCycle = cycles.find((item) => String(item.id) === String(request.appraisal_cycle_id || ""));
+      const requestCycle = cycles.find((item) => String(item.id) === referenceId(request.appraisal_cycle_id));
       if (!isActiveExceptional(requestCycle))
         throw new ApiError("The linked Exceptional cycle is not active and open.", 409);
       if (isGlobalHr && String(request.approval_chain || "").trim() !== "GLOBAL_HR")
