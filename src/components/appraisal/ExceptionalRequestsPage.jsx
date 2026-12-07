@@ -8,6 +8,7 @@ import { AppShell } from "@/components/appraisal/AppShell";
 const norm = (value) => String(value ?? "").trim().toLowerCase();
 const rowId = (row) => String(row?.ROWID || row?.rowid || row?.id || "");
 const dateText = (value) => value ? String(value).slice(0, 10) : "—";
+const historyItems = (value) => { try { const parsed = typeof value === "string" ? JSON.parse(value || "[]") : value; return Array.isArray(parsed) ? parsed : []; } catch { return []; } };
 
 function ExceptionalRequestsContent() {
   const user = useCatalystUser();
@@ -157,7 +158,7 @@ function ExceptionalRequestsContent() {
             <td className="px-3 py-3">{row.approval_step}</td>
             <td className="px-3 py-3">{isHr && norm(row.request_status) === "in approval" ? <div className="flex gap-2"><button disabled={busy} onClick={() => review(row, "approve")} className="text-xs font-semibold text-emerald-700">Approve</button><button disabled={busy} onClick={() => review(row, "send_back")} className="text-xs font-semibold text-amber-700">Send back</button><button disabled={busy} onClick={() => review(row, "reject")} className="text-xs font-semibold text-red-700">Reject</button></div> : <div className="flex gap-2">{isTechEd && norm(row.request_status) === "sent back" ? <button disabled={busy} onClick={() => resubmit(row)} className="text-xs font-semibold text-[#12304f]">Resubmit</button> : null}<button onClick={() => setHistoryOpen(historyOpen === rowId(row) ? "" : rowId(row))} className="text-xs font-medium text-[#0b7a75]">History</button></div>}</td>
           </tr>)}
-          {requests.map(row => historyOpen === rowId(row) ? <tr key={rowId(row) + "-history"}><td colSpan="7" className="bg-slate-50 px-4 py-3 text-xs text-slate-600"><pre className="whitespace-pre-wrap">{JSON.stringify((() => { try { return JSON.parse(row.history || "[]"); } catch { return []; } })(), null, 2)}</pre></td></tr> : null)}
+          {requests.map(row => historyOpen === rowId(row) ? <tr key={rowId(row) + "-history"}><td colSpan="7" className="bg-slate-50 px-4 py-3"><div className="space-y-3">{historyItems(row.history).map((entry, index) => <div key={index} className="flex gap-3 text-xs"><span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#0b7a75]"/><div className="min-w-0"><p className="font-semibold text-[#12304f]">{entry.action || entry.status || "Updated"} <span className="font-normal text-slate-500">· {entry.status || ""}</span></p><p className="mt-0.5 text-slate-600">{entry.by || "System"} · {entry.at || "Time unavailable"}</p>{entry.remarks ? <p className="mt-1 text-slate-600">{entry.remarks}</p> : null}</div></div>)}{!historyItems(row.history).length ? <p className="text-xs text-slate-500">No history recorded.</p> : null}</div></td></tr> : null)}
           {!requests.length && <tr><td colSpan="7" className="px-4 py-10 text-center text-sm text-slate-500">No Exceptional requests for this cycle yet.</td></tr>}
         </tbody>
       </table></div>
