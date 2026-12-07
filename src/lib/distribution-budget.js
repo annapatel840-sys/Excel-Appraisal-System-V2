@@ -361,9 +361,11 @@ export function useDistributionBudget() {
         user?.email,
         user?.email_id,
         user?.user_id,
+        user?.id,
         user?.row_id,
         user?.ROWID,
         user?.empId,
+        user?.emp_id,
         user?.employeeId,
         user?.employee_id,
       ]
@@ -480,9 +482,19 @@ export function useDistributionBudget() {
     // Sheet assignment whose Tech-Ed owner contains the logged-in identity.
     const ownerByForeignKey = new Map();
     techEdOwners.forEach((item) => {
-      const fk = normalizeOwner(item?.row_id || item?.ROWID || "");
-      if (fk && item?.assignment)
-        ownerByForeignKey.set(fk, String(item.assignment).trim());
+      const assignment = String(item?.assignment || "").trim();
+      if (!assignment) return;
+      [
+        item?.employee_id,
+        item?.row_id,
+        item?.ROWID,
+        item?.name,
+        item?.email,
+        item?.email_id,
+      ]
+        .map(normalizeOwner)
+        .filter(Boolean)
+        .forEach((alias) => ownerByForeignKey.set(alias, assignment));
     });
     const assignedOwners = Array.from(
       new Set(
@@ -533,6 +545,7 @@ export function useDistributionBudget() {
       "tech_ed_id",
       "tech_ed",
       "appraiser_tech_ed",
+      "appraiser_tech_ed1",
       "appraiser_tech_ed_row_id",
       "appraiser_tech_ed_appraisal_sheet",
       "appraiser_tech_ed_name",
