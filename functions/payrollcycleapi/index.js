@@ -7940,7 +7940,7 @@ async function routeRequest(req, res, identity, resource, a) {
       getAllRows(tables.employeeMaster), getAllRows(tables.locations),
     ]);
     const visible = masters.filter((master) =>
-      String(master.emp_status || master.status || "Active").trim().toLowerCase() === "active" &&
+      String(master.emp_status || master.status || "").trim().toLowerCase() === "active" &&
       inCycleLocation(cycle, master, locations) &&
       (employeeBelongsToCurrentUser(master, identity.user) || (a?.enforced && access.inScope(a, master)))
     );
@@ -8046,7 +8046,7 @@ async function routeRequest(req, res, identity, resource, a) {
       if (!isActiveExceptional(requestCycle))
         throw new ApiError("The linked Exceptional cycle is not active and open.", 409);
       const master = resolveMaster(request.emp_id || request.employee_master_id);
-      if (!master || String(master.emp_status || master.status || "Active").trim().toLowerCase() !== "active")
+      if (!master || String(master.emp_status || master.status || "").trim().toLowerCase() !== "active")
         throw new ApiError("The employee is no longer Active in Employee Master.", 409);
       if (!(employeeBelongsToCurrentUser(master, identity.user) || (a?.enforced && access.inScope(a, master))))
         throw new access.HttpError(403, "You can resubmit only employees assigned to your Tech-Ed team.");
@@ -8098,7 +8098,7 @@ async function routeRequest(req, res, identity, resource, a) {
         const refs = lookupReferenceValues(assignment.employee_id);
         const hrMaster = masters.find((row) =>
           refs.some((ref) => [row.ROWID, row.rowid, row.emp_id, row.employee_id].some((value) => String(value || "").trim() === ref)) &&
-          String(row.emp_status || row.status || "Active").trim().toLowerCase() === "active"
+          String(row.emp_status || row.status || "").trim().toLowerCase() === "active"
         );
         if (!hrMaster)
           throw new ApiError("The Location HR assignment exists, but its active Employee Master record could not be resolved. Ask Global HR to correct the assignment.", 409);
@@ -8110,7 +8110,7 @@ async function routeRequest(req, res, identity, resource, a) {
       for (const empId of uniqueIds) {
         const master = masterByEmp.get(empId.toLowerCase()) || resolveMaster(empId);
         if (!master) throw new ApiError("Employee " + empId + " was not found in Employee Master.", 404);
-        if (String(master.emp_status || master.status || "Active").trim().toLowerCase() !== "active")
+        if (String(master.emp_status || master.status || "").trim().toLowerCase() !== "active")
           throw new ApiError(empId + " is not Active in Employee Master.", 409);
         if (!inCycleLocation(cycle, master, locations))
           throw new ApiError(empId + " does not belong to " + cycle.location + ".", 409);
@@ -8174,7 +8174,7 @@ async function routeRequest(req, res, identity, resource, a) {
         throw new access.HttpError(403, "This request is assigned to Global HR.");
       const master = resolveMaster(request.emp_id || request.employee_master_id);
       if (action === "approve") {
-        if (!master || String(master.emp_status || master.status || "Active").trim().toLowerCase() !== "active")
+        if (!master || String(master.emp_status || master.status || "").trim().toLowerCase() !== "active")
           throw new ApiError("The employee is no longer Active in Employee Master. The request cannot be approved.", 409);
         await saveEligibilityRow(tables, {
           cycleId: request.appraisal_cycle_id,
