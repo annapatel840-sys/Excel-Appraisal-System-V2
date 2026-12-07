@@ -16,7 +16,7 @@ function ExceptionalRequestsContent() {
   const access = useAccess();
   const [location] = useSelectedLocation();
   const [cycleType] = useSelectedCycleType();
-  const role = norm(user?.role).replace(/[^a-z0-9]/g, "");
+  const role = norm(access.role || user?.role).replace(/[^a-z0-9]/g, "");
   const isTechEd = role.includes("teched");
   const isHr = role.includes("hr") || role === "locationhr";
   const isLocationHr = access.role === "locationHr" || role === "locationhr";
@@ -44,12 +44,6 @@ function ExceptionalRequestsContent() {
       norm(item.status) === "active" && !item.archived && !item.hidden &&
       matchesCycleLocation(item, effectiveLocation)
     );
-    const annual = cycleRows.find((item) =>
-      norm(item.type || item.cycle_type || item.name).includes("annual") &&
-      norm(item.status) === "active" && !item.archived && !item.hidden &&
-      matchesCycleLocation(item, effectiveLocation)
-    );
-    setAnnualOpen(annual || null);
     setCycle(active || null);
     if (!active) { setRequests([]); setEmployees([]); return; }
     const cycleId = active.id || active.ROWID;
@@ -63,7 +57,7 @@ function ExceptionalRequestsContent() {
 
   useEffect(() => {
     load().catch((e) => setError(e?.message || "Unable to load Exceptional requests."));
-  }, [load, cycleType]);
+  }, [load]);
 
   const existingEmpIds = useMemo(() => new Set(requests
     .filter((row) => !["rejected", "withdrawn", "cancelled"].includes(norm(row.request_status)))
@@ -142,7 +136,7 @@ function ExceptionalRequestsContent() {
       <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search employee name, ID or designation" className="h-10 w-full rounded-md border border-slate-300 px-3 text-sm"/>
       <div className="max-h-56 overflow-auto rounded-md border border-slate-200 divide-y">
         {candidates.slice(0, 150).map(row => <label key={row.masterRowId || row.empId} className="flex items-center gap-3 px-3 py-2 text-sm hover:bg-slate-50">
-          <input type="checkbox" disabled={busy || Boolean(annualOpen)} checked={selected.includes(row.empId)} onChange={e => setSelected(old => e.target.checked ? [...old, row.empId] : old.filter(x => x !== row.empId))}/>
+          <input type="checkbox" disabled={busy} checked={selected.includes(row.empId)} onChange={e => setSelected(old => e.target.checked ? [...old, row.empId] : old.filter(x => x !== row.empId))}/>
           <span className="min-w-0 flex-1"><span className="font-medium text-[#102A43]">{row.name}</span><span className="ml-2 text-slate-500">{row.empId}</span><span className="block text-xs text-slate-500">{row.designation || "—"} · {row.location || "—"} · DOJ {row.doj || "—"}</span><span className="self-center rounded-full bg-emerald-50 px-2 py-1 text-[11px] font-semibold text-emerald-700">{row.workStatus || row.status || "Active"}</span></span>
         </label>)}
         {!candidates.length && <p className="p-4 text-sm text-slate-500">No matching active employees available to add.</p>}
@@ -152,7 +146,7 @@ function ExceptionalRequestsContent() {
         <input type="date" value={effectiveDate} onChange={e => setEffectiveDate(e.target.value)} className="h-10 rounded-md border border-slate-300 px-3 text-sm"/>
         <input value={justification} onChange={e => setJustification(e.target.value)} placeholder="Justification (required)" maxLength={255} className="h-10 rounded-md border border-slate-300 px-3 text-sm"/>
       </div>
-      <div className="flex items-center justify-between"><span className="text-xs text-slate-500">{selected.length} employee(s) selected</span><button disabled={busy || Boolean(annualOpen) || !selected.length} onClick={submit} className="rounded-md bg-[#102A43] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#3E6FB8] disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
+      <div className="flex items-center justify-between"><span className="text-xs text-slate-500">{selected.length} employee(s) selected</span><button disabled={busy || !selected.length} onClick={submit} className="rounded-md bg-[#102A43] px-4 py-2 text-sm font-medium text-white transition hover:bg-[#3E6FB8] disabled:opacity-50">{busy ? "Submitting…" : "Submit for HR Approval"}</button></div>
     </section>}
 
     <section className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -170,7 +164,7 @@ function ExceptionalRequestsContent() {
             <td className="px-3 py-3 font-medium text-[#102A43]">{row.employee_name || row.emp_id}</td><td className="px-3 py-3">{row.emp_id}</td><td className="px-3 py-3">{row.request_reason || "—"}</td><td className="px-3 py-3">{dateText(row.created_at || row.CREATEDTIME)}</td>
             <td className="px-3 py-3"><span className={`rounded-full px-2 py-1 text-xs font-medium ${norm(row.request_status) === "approved" ? "bg-emerald-50 text-emerald-700" : norm(row.request_status) === "rejected" ? "bg-red-50 text-red-700" : norm(row.request_status) === "sent back" ? "bg-amber-50 text-amber-700" : "bg-sky-50 text-sky-700"}`}>{row.request_status}</span></td>
             <td className="px-3 py-3">{row.approval_step}</td>
-            <td className="px-3 py-3">{isHr && norm(row.request_status) === "in approval" ? <div className="flex gap-2"><button disabled={busy} onClick={() => review(row, "approve")} className="text-xs font-semibold text-emerald-700">Approve</button><button disabled={busy} onClick={() => review(row, "send_back")} className="text-xs font-semibold text-amber-700">Send back</button><button disabled={busy} onClick={() => review(row, "reject")} className="text-xs font-semibold text-red-700">Reject</button></div> : <div className="flex gap-2">{isTechEd && norm(row.request_status) === "sent back" ? <button disabled={busy} onClick={() => resubmit(row)} className="text-xs font-semibold text-[#102A43]">Resubmit</button> : null}<button onClick={() => setHistoryOpen(historyOpen === rowId(row) ? "" : rowId(row))} className="text-xs font-medium text-[#3E6FB8]">History</button></div>}</td>
+            <td className="px-3 py-3"><div className="flex flex-wrap gap-2">{isHr && norm(row.request_status) === "in approval" ? <><button disabled={busy} onClick={() => review(row, "approve")} className="text-xs font-semibold text-emerald-700">Approve</button><button disabled={busy} onClick={() => review(row, "send_back")} className="text-xs font-semibold text-amber-700">Send back</button><button disabled={busy} onClick={() => review(row, "reject")} className="text-xs font-semibold text-red-700">Reject</button></> : null}{isTechEd && norm(row.request_status) === "sent back" ? <button disabled={busy} onClick={() => resubmit(row)} className="text-xs font-semibold text-[#102A43]">Resubmit</button> : null}<button onClick={() => setHistoryOpen(historyOpen === rowId(row) ? "" : rowId(row))} className="text-xs font-medium text-[#3E6FB8]">History</button></div></td>
           </tr>)}
           {requests.map(row => historyOpen === rowId(row) ? <tr key={rowId(row) + "-history"}><td colSpan="7" className="bg-slate-50 px-4 py-3"><div className="space-y-3">{historyItems(row.history).map((entry, index) => <div key={index} className="flex gap-3 text-xs"><span className="mt-1.5 size-2 shrink-0 rounded-full bg-[#3E6FB8]"/><div className="min-w-0"><p className="font-semibold text-[#102A43]">{entry.action || entry.status || "Updated"} <span className="font-normal text-slate-500">· {entry.status || ""}</span></p><p className="mt-0.5 text-slate-600">{entry.by || "System"} · {entry.at || "Time unavailable"}</p>{entry.remarks ? <p className="mt-1 text-slate-600">{entry.remarks}</p> : null}</div></div>)}{!historyItems(row.history).length ? <p className="text-xs text-slate-500">No history recorded.</p> : null}</div></td></tr> : null)}
           {!requests.length && <tr><td colSpan="7" className="px-4 py-10 text-center text-sm text-slate-500">No Exceptional requests for this cycle yet.</td></tr>}
