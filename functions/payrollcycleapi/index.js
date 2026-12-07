@@ -8113,7 +8113,9 @@ async function routeRequest(req, res, identity, resource, a) {
         approvalStep = "Location HR";
       }
 
-      const created = [];
+      // Validate the whole selection before inserting any requests, so a bad
+      // employee cannot leave a partially submitted multi-select batch.
+      const validated = [];
       for (const empId of uniqueIds) {
         const master = masterByEmp.get(empId.toLowerCase()) || resolveMaster(empId);
         if (!master) throw new ApiError("Employee " + empId + " was not found in Employee Master.", 404);
@@ -8126,11 +8128,16 @@ async function routeRequest(req, res, identity, resource, a) {
         const masterId = master.ROWID ?? master.rowid ?? "";
         if (!masterId) throw new ApiError("Employee " + empId + " has no valid Employee Master ROWID.", 409);
         const duplicate = requests.find((row) =>
-          String(row.appraisal_cycle_id || "") === String(cycle.id) &&
+          referenceId(row.appraisal_cycle_id) === String(cycle.id) &&
           (lookupReferenceValues(row.employee_master_id).includes(String(masterId)) || String(row.emp_id || "").toLowerCase() === empId.toLowerCase()) &&
           !["rejected", "withdrawn", "cancelled"].includes(String(row.request_status || "").toLowerCase())
         );
         if (duplicate) throw new ApiError(empId + " already has a request in this Exceptional cycle.", 409);
+        validated.push({ empId, master, masterId });
+      }
+
+      const created = [];
+      for (const { empId, master, masterId } of validated) {
         const payload = {
           appraisal_cycle_id: cycle.sourceRowId || cycle.id,
           employee_master_id: masterId,
