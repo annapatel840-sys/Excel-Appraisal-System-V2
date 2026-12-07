@@ -566,7 +566,7 @@ export function useDistributionBudget() {
     );
     // Merge both valid resolution paths. A populated legacy field must not
     // suppress a matching current Appraisal Sheet assignment in another field.
-    const candidates = Array.from(
+    let candidates = Array.from(
       new Map(
         [...directMatches, ...assignmentMatches].map((row) => [
           String(row.id || row.ROWID || JSON.stringify(row)),
