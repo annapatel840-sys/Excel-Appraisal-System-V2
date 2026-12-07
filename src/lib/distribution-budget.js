@@ -509,12 +509,24 @@ export function useDistributionBudget() {
       ),
     );
 
-    const allRows = budgetDistributionRows.filter(
-      (row) =>
-        row.appraiser_tech_ed_id ||
-        row.tech_ed_id ||
-        row.tech_ed ||
+    // Include every supported legacy/current Tech-Ed owner column here.
+    // Filtering on only four fields silently discarded valid parent rows whose
+    // owner is stored in appraiser_tech_ed1 or a lookup-specific alias.
+    const allRows = budgetDistributionRows.filter((row) =>
+      [
+        row.appraiser_tech_ed_id,
+        row.tech_ed_id,
+        row.tech_ed,
         row.appraiser_tech_ed,
+        row.appraiser_tech_ed1,
+        row.appraiser_tech_ed_row_id,
+        row.appraiser_tech_ed_appraisal_sheet,
+        row.appraiser_tech_ed_name,
+        row.appraiser_tech_ed_display,
+      ].some((value) => {
+        const resolved = ownerReference(value);
+        return resolved !== null && resolved !== undefined && String(resolved).trim() !== "";
+      }),
     );
     const techOwnerFields = [
       "appraiser_tech_ed_id",
