@@ -4900,7 +4900,7 @@ export function AppraisalProvider({ children }) {
       locationRows,
       rows,
       effectiveLocation,
-      cycleId: APPRAISAL_CYCLE_ID,
+      APPRAISAL_CYCLE_ID,
       cycleStatus,
       readOnlyCycle,
       audit,
