@@ -8235,7 +8235,7 @@ async function routeRequest(req, res, identity, resource, a) {
         await table.updateRow(payload);
         saved.push({ ...existing, ...payload });
       } else {
-        if (availableColumns.has("created_by")) payload.created_by = actor;
+        if (availableColumns.has("created_by")) payload.created_by = String(actor).slice(0, 50);
         const result = await table.insertRow(payload);
         saved.push({ ...payload, ROWID: result?.ROWID || result?.rowid || "" });
       }
