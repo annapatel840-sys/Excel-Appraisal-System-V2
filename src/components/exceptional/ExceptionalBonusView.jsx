@@ -118,7 +118,7 @@ function buildExceptionalAggregateRecord(row, kind, newAmount) {
 }
 
 function EditableNumber({ value, readOnly, onSave, className = "h-8 w-28" }) {
-  return <input type="number" min="0" step="0.01" disabled={readOnly} defaultValue={numberValue(value)}
+  return <input key={numberValue(value)} type="number" min="0" step="0.01" disabled={readOnly} defaultValue={numberValue(value)}
     onBlur={(event) => { if (event.target.value !== numberValue(value)) onSave?.(event.target.value); }}
     className={className + " rounded border border-slate-300 bg-white px-2 text-right text-xs tabular-nums disabled:bg-slate-50"} />;
 }
@@ -416,7 +416,7 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
               return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">
                 {type === "number" ? <EditableNumber value={value} readOnly={readOnly}
                   onSave={(next) => saveAppraisal(row, field, next)} /> :
-                  <input type={type === "date" ? "date" : "text"} disabled={readOnly} defaultValue={value || ""}
+                  <input key={String(value ?? "")} type={type === "date" ? "date" : "text"} disabled={readOnly} defaultValue={value || ""}
                     onBlur={(event) => { if (event.target.value !== (value || "")) saveAppraisal(row, field, event.target.value); }}
                     className="h-8 min-w-28 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50" />}
               </td>;
