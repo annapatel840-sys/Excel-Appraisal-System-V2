@@ -1425,7 +1425,7 @@ const histGrid = (widths) => widths.map((w) => `${w}%`).join(" ");
    ------------------------------------------------------------------ */
 // renderBeforeHistory(employee): optional block shown above the employee
 // history, used by cycle-specific screens (components/exceptional).
-export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptionalMode = false, exceptionalData = {}, onExceptionalSave, onExceptionalSendForApproval, exceptionalRequests = [], exceptionalRequestStatus = "", exceptionalSaving = false, exceptionalSending = false } = {}) {
+export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptionalMode = false, exceptionalData = {}, onExceptionalSave, onExceptionalSendForApproval, onExceptionalWithdraw, exceptionalRequests = [], exceptionalRequestStatus = "", exceptionalSaving = false, exceptionalSending = false, exceptionalWithdrawing = false } = {}) {
   const {
     rows: liveRows,
     audit,
@@ -3214,10 +3214,23 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                           {exceptionalSending ? "Sending…" : currentExceptionalRequestStatus.toLowerCase() === "sent back" ? "Resend for approval" : "Send for approval"}
                         </button>
                       )}
+                    {exceptionalMode && onExceptionalWithdraw &&
+                      ["in approval", "sent back"].includes(currentExceptionalRequestStatus.toLowerCase()) && (
+                        <button
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => onExceptionalWithdraw(employee)}
+                          disabled={exceptionalSaving || exceptionalSending || exceptionalWithdrawing || readOnlyCycle || !detailEditable}
+                          className="rounded border px-3 py-[5px] text-[12px] font-semibold disabled:opacity-50"
+                          style={{ borderColor: "#B42318", color: "#B42318", background: "#fff" }}
+                        >
+                          {exceptionalWithdrawing ? "Withdrawing…" : "Withdraw"}
+                        </button>
+                      )}
                     <button
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => goTo(safeIndex - 1)}
+                      onClick={() => goTo(safeIndex - 1)
                       disabled={safeIndex <= 0}
                       className="rounded border px-3 py-[5px] text-[12.5px] font-semibold"
                       style={{
