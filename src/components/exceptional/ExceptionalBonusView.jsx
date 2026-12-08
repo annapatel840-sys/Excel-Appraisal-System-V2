@@ -203,8 +203,10 @@ function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
   </div>;
 }
 
-export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOnly = false, onEmployeeInfo, onSendForApproval }) {
+export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOnly = false, onEmployeeInfo, onSendForApproval, cycleName = "" }) {
   const [showExtraColumns, setShowExtraColumns] = useState(false);
+  const cycleYear = String(cycleName || "").match(/\b20\d{2}(?:[-/–]\d{2,4})?\b/)?.[0] || "";
+  const annualLabel = cycleYear ? "Annual " + cycleYear : "Annual";
   const appraisal = Array.isArray(data.appraisal) ? data.appraisal : [];
   const bonuses = Array.isArray(data.bonuses) ? data.bonuses : [];
   const requests = Array.isArray(data.requests) ? data.requests : [];
@@ -491,7 +493,7 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
         <tr>
           <th rowSpan={2} className="sticky left-0 z-10 bg-[#12304F] px-3 py-3 text-left text-xs">Employee</th>
           <th colSpan={2} className="px-3 py-2 text-center text-xs">Committed this FY · new joiners / offer</th>
-          <th colSpan={3} className="border-l border-white/20 px-3 py-2 text-center text-xs">Annual 2026-27</th>
+          <th colSpan={3} className="border-l border-white/20 px-3 py-2 text-center text-xs">{annualLabel}</th>
           <th colSpan={4} className="border-l border-white/20 px-3 py-2 text-center text-xs">This request</th>
           <th rowSpan={2} className="border-l border-white/20 px-3 py-3 text-right text-xs">Delta over budgeted</th>
           {kind === "RB" && <th rowSpan={2} className="px-3 py-3 text-left text-xs">Repay if leaves</th>}
