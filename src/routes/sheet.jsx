@@ -773,6 +773,7 @@ export function SheetPage() {
             onFocusEmployeeHandled={() => setLastEditedTargets([])}
             isTechEd={isTechEd}
             isHR={isHR}
+            exceptionalMode={isExceptionalCycle}
             onRequest={async (request) => {
               const isScreenRequest = request.type === "screen";
               try {
