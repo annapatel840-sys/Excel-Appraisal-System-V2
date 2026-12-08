@@ -474,7 +474,7 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
               return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">
                 {type === "number" ? <EditableNumber value={value} readOnly={readOnly}
                   onSave={(next) => saveAppraisal(row, field, next)} /> :
-                  <input key={String(value ?? "")} type={type === "date" ? "date" : "text"} disabled={readOnly} defaultValue={value || ""}
+                  <input key={String(value ?? "")} type={type === "date" ? "date" : "text"} disabled={readOnly} defaultValue={type === "date" && value ? String(value).slice(0, 10) : value || ""}
                     onBlur={(event) => { if (event.target.value !== (value || "")) saveAppraisal(row, field, event.target.value); }}
                     className="h-8 min-w-28 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50" />}
               </td>;
