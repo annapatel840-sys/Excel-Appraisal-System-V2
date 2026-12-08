@@ -24,7 +24,8 @@ import { fieldByKey, isEmptyFilter } from "@/lib/appraisal-filters";
    - Text Filters / Number Filters ▸ (Equals, Begins with, Between, Top 10,
      Above / Below average, Custom filter with two conditions And / Or)
    - Search + checkbox list (Select All) with OK / Cancel
-   - bulk edit this column  ->  ONLY for editable columns
+   - textFilters: show Text Filters on a list (enum) column too, so editable
+     list columns on the Appraisal Sheet filter like the Employee column
    ============================================================ */
 
 const INTER = '"Inter", "Segoe UI", system-ui, sans-serif';
@@ -204,10 +205,10 @@ export function ColumnFilter({
   isGrouped = false,
   onToggleGroup,
 
-  // bulk edit
-  bulkEditable = false,
-  bulkRowCount = 0,
-  onBulkApply,
+  // Show the Text Filters / Number Filters submenu even on enum (fixed list)
+  // columns. The Appraisal Sheet turns this on for its editable columns so
+  // they get the same filter menu as the Employee column.
+  textFilters = false,
 
   // optional: for screens whose columns are not in the appraisal column list
   label: labelProp,
@@ -234,9 +235,6 @@ export function ColumnFilter({
   // Ticks as they were before a search started (restored when search is cleared).
   const pickedBeforeSearch = useRef(null);
 
-  // bulk edit draft
-  const [bulkValue, setBulkValue] = useState("");
-
   // Custom AutoFilter / Top 10 dialog
   const [dialog, setDialog] = useState(null);
 
@@ -244,15 +242,16 @@ export function ColumnFilter({
   const isEnumColumn = meta?.kind === "enum";
   // Number Filters for number columns and for number-only enums (Manager Rating).
   const useNumberFilters = isNumberColumn || !!meta?.numericEnum;
-  // Other enum columns have a fixed list of choices: pick from the list only.
-  const showFilterSubmenu = !isEnumColumn || !!meta?.numericEnum;
+  // Other enum columns have a fixed list of choices: pick from the list only,
+  // unless the screen asks for Text Filters on them (textFilters).
+  const showFilterSubmenu =
+    !isEnumColumn || !!meta?.numericEnum || textFilters;
 
   // Start every opening from the applied filter.
   useEffect(() => {
     if (!open) return;
     setSearch("");
     pickedBeforeSearch.current = null;
-    setBulkValue("");
     setSubOpen(false);
     setPicked(
       filter?.kind === "enum" ? [...(filter.values || [])] : options.map(String),
@@ -475,21 +474,6 @@ export function ColumnFilter({
     setSubLeft(rect ? rect.right + 210 < window.innerWidth : true);
     setSubOpen(true);
   };
-
-  const applyBulkEdit = () => {
-    if (!onBulkApply) return;
-    if (String(bulkValue).trim() === "") return;
-
-    onBulkApply(bulkValue);
-    setBulkValue("");
-    setOpen(false);
-  };
-
-  const inputClass =
-    "h-8 w-full rounded border border-[#cbd5e1] bg-white px-2 text-[12px] text-[#1e293b] outline-none focus:border-[#17365d] focus:ring-1 focus:ring-[#17365d]";
-
-  const darkButtonClass =
-    "h-8 w-full rounded bg-[#17365d] px-3 text-[12px] font-semibold text-white hover:bg-[#122b4a] disabled:opacity-50";
 
   // Appraisal columns always have metadata. Other screens (Delegation) pass
   // their own `label` and use plain text/list filters.
@@ -773,58 +757,6 @@ export function ColumnFilter({
               </button>
             </div>
 
-            {/* BULK EDIT — editable columns only */}
-
-            {bulkEditable && (
-              <div className="border-t border-[#e2e8f0] bg-[#f8fafc] px-3 py-3">
-                <p className="text-[10px] font-semibold tracking-wide text-slate-400">
-                  BULK EDIT THIS COLUMN
-                </p>
-
-                <p className="mt-1 text-[11px] leading-snug text-slate-500">
-                  Applies to <b className="text-slate-700">{bulkRowCount}</b>{" "}
-                  rows matching the current grid filters
-                </p>
-
-                <div className="mt-2 flex gap-2">
-                  {isEnumColumn && meta.options ? (
-                    // Enum columns: only the allowed options, no free text.
-                    <select
-                      className={cn(inputClass, "cursor-pointer")}
-                      value={bulkValue}
-                      onChange={(event) => setBulkValue(event.target.value)}
-                    >
-                      <option value="">Select value...</option>
-                      {meta.options.map((option) => (
-                        <option key={option} value={option}>
-                          {option}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      className={inputClass}
-                      type={isNumberColumn ? "number" : "text"}
-                      placeholder="New value"
-                      value={bulkValue}
-                      onChange={(event) => setBulkValue(event.target.value)}
-                      onKeyDown={(event) => {
-                        if (event.key === "Enter") applyBulkEdit();
-                      }}
-                    />
-                  )}
-
-                  <button
-                    type="button"
-                    onClick={applyBulkEdit}
-                    disabled={String(bulkValue).trim() === ""}
-                    className={cn(darkButtonClass, "w-[72px] shrink-0")}
-                  >
-                    Apply
-                  </button>
-                </div>
-              </div>
-            )}
           </div>
         </PopoverContent>
       </Popover>

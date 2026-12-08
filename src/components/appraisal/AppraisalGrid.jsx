@@ -2339,7 +2339,6 @@ export function AppraisalGrid({
   const access = useAccess();
   const sheetEditable =
     access.canScreen("appraisalSheet", "edit") && !readOnlyCycle;
-  const canColumnBulkEdit = sheetEditable && access.canAction("bulkEdit");
   const canDelegate = access.canAction("delegateRequest") && !readOnlyCycle;
   const historyMetricColumns = HISTORY_METRIC_COLUMNS.filter(
     (col) => !access.isHidden(HISTORY_METRIC_FIELD[col.key]),
@@ -3827,100 +3826,6 @@ export function AppraisalGrid({
       }
     },
     [],
-  );
-
-  // ============================================================
-  // BULK EDIT ONE COLUMN (from the column filter popover)
-  // ============================================================
-
-  const applyColumnBulkEdit = useCallback(
-    (col, rawValue) => {
-      if (!rows.length) {
-        return;
-      }
-
-      if (col.key === "hikePct" || col.key === "hikeAmount") {
-        rows.forEach((row) => {
-          if (col.key === "hikePct") {
-            updateHikePct(row, String(rawValue));
-          } else {
-            updateHikeAmount(row, String(rawValue));
-          }
-        });
-
-        return;
-      }
-
-      // Enum columns only accept one of their defined options.
-      if (
-        col.type === "enum" &&
-        Array.isArray(col.options) &&
-        !col.options.includes(rawValue)
-      ) {
-        return;
-      }
-
-      const value = isNumericType(col.type) ? numericValue(rawValue) : rawValue;
-
-      // New Title only on rows eligible for promotion.
-      if (col.key === "newTitle") {
-        const eligibleIds = rows
-          .filter((row) => {
-            if (row.eligibleForPromotion !== "Yes") return false;
-            const rule = getNewTitleRule(row);
-            return rule.ok && rule.options.includes(value);
-          })
-          .map((row) => row.id);
-        const skipped = rows.length - eligibleIds.length;
-
-        if (eligibleIds.length) {
-          bulkUpdate(eligibleIds, col.key, "set", value);
-        }
-
-        if (skipped) {
-          setDesignationPopupMessage(
-            `New Title was applied to ${eligibleIds.length} employee(s). ${skipped} skipped because they are not eligible for promotion or the title is not allowed for their designation in Designation Master.`,
-          );
-        }
-
-        return;
-      }
-
-      // Instalment only applies to rows whose PB for This Year is above 0.
-      if (col.key === "pbInstallment") {
-        const pbIds = rows
-          .filter((row) => (Number(row.allocatedPBAmount) || 0) > 0)
-          .map((row) => row.id);
-
-        if (pbIds.length) {
-          bulkUpdate(pbIds, col.key, "set", value);
-        }
-
-        return;
-      }
-
-      const ids = rows.map((row) => row.id);
-
-      bulkUpdate(ids, col.key, "set", value);
-
-      // PB set to 0 / cleared: reset Instalment to empty.
-      if (col.key === "allocatedPBAmount" && !((Number(value) || 0) > 0)) {
-        bulkUpdate(ids, "pbInstallment", "set", "");
-      }
-
-      if (col.key === "eligibleForPromotion" && value === "No") {
-        bulkUpdate(ids, "newTitle", "set", null);
-      }
-    },
-    [
-      rows,
-      bulkUpdate,
-      updateHikePct,
-      updateHikeAmount,
-      designationRules,
-      designationRulesLoading,
-      designationRulesError,
-    ],
   );
 
   // ============================================================
@@ -5497,16 +5402,7 @@ export function AppraisalGrid({
                               onToggleGroup={() =>
                                 toggleGroupColumn(col.key, col.label)
                               }
-                              bulkEditable={
-                                !!col.editable &&
-                                !col.computed &&
-                                canColumnBulkEdit &&
-                                access.canEditField(col.key)
-                              }
-                              bulkRowCount={rows.length}
-                              onBulkApply={(value) =>
-                                applyColumnBulkEdit(col, value)
-                              }
+                              textFilters={!!col.editable}
                             />
                           </div>
                         )}
