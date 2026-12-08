@@ -2049,7 +2049,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     const rbPaid = Number(exceptionalRBSummary?.paid) || 0;
     const pbDelta = Math.max(0, pbPaid + pbNew - (pbCommitted + pbAnnual));
     const rbDelta = Math.max(0, rbPaid + rbNew - (rbCommitted + rbAnnual));
-    const hike = Number(exceptionalAppraisalRecord.hike_amount) || 0;
+    const hike = Number(overrides.hike_amount ?? exceptionalAppraisalRecord.hike_amount) || 0;
     return {
       emp_id: employee.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
       pb_new_amount: pbNew, rb_new_amount: rbNew, pb_delta: pbDelta, rb_delta: rbDelta,
@@ -2153,7 +2153,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
         Promise.resolve(onExceptionalSave?.("APPRAISAL", { emp_id: employee.empId, ...appraisalFields }))
           .catch((error) => console.error("[Exceptional detail] Appraisal save failed:", error));
       }
-      if (Object.keys(bonusFields).length) saveExceptionalAggregate(bonusFields);
+      if (Object.keys(bonusFields).length || appraisalFields.hike_amount !== undefined) saveExceptionalAggregate({ ...bonusFields, ...(appraisalFields.hike_amount !== undefined ? { hike_amount: appraisalFields.hike_amount } : {}) });
       return;
     }
     updateLinkedCells(employee.id, fields, "Detail screen edit");
