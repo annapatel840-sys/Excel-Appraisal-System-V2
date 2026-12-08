@@ -500,19 +500,6 @@ export function PayrollDataPage({ disableUpload = false } = {}) {
         <div className="pd-footer-note">Loading payroll records…</div>
       )}
 
-      <div className="pd-topbar">
-        <div>
-          <h1>Payroll Master</h1>
-          <p className="pd-sub">Entry and calculated pay values only.</p>
-        </div>
-        <div className="pd-stat">
-          <div className="pd-label">Records</div>
-          <div className="pd-value">
-            {rows.length} / {stored.length}
-          </div>
-        </div>
-      </div>
-
       <div className="pd-toolbar" onClick={(e) => e.stopPropagation()}>
         <input
           type="text"
@@ -790,12 +777,6 @@ export function PayrollDataPage({ disableUpload = false } = {}) {
           </button>
         </div>
       )}
-
-      <div className="pd-footer-note">
-        Read-only by design: the Upload screen is the only way data enters here.
-        Every column header has a filter — sort, filter by condition, or pick
-        specific values, same as Excel.
-      </div>
 
       {importOpen && !disableUpload && (
         <UploadPage
