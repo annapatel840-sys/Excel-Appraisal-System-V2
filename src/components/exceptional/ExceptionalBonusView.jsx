@@ -52,19 +52,27 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
   const consolidated = (row) => row.bonusRecords.find((record) => String(record.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
   const saveConsolidated = (row, field, value) => {
     const current = consolidated(row);
+    const pbAnnual = field === "pb_annual_amount" ? Number(value) || 0 : Number(current.pb_annual_amount) || 0;
+    const pbPaid = field === "pb_paid_amount" ? Number(value) || 0 : Number(current.pb_paid_amount) || 0;
+    const rbAnnual = field === "rb_annual_amount" ? Number(value) || 0 : Number(current.rb_annual_amount) || 0;
+    const rbPaid = field === "rb_paid_amount" ? Number(value) || 0 : Number(current.rb_paid_amount) || 0;
+    const pbDue = Math.max(0, pbAnnual - pbPaid);
+    const rbDue = Math.max(0, rbAnnual - rbPaid);
     const pbNew = field === "pb_new_amount" ? Number(value) || 0 : Number(current.pb_new_amount) || 0;
     const rbNew = field === "rb_new_amount" ? Number(value) || 0 : Number(current.rb_new_amount) || 0;
-    const pbDelta = pbNew - (Number(current.pb_due_amount) || 0);
-    const rbDelta = rbNew - (Number(current.rb_due_amount) || 0);
+    const pbDelta = pbNew - pbDue;
+    const rbDelta = rbNew - rbDue;
     return onSave?.("BONUS", {
       emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
       [field]: value,
-      ...(field === "pb_new_amount" || field === "rb_new_amount" ? {
-        pb_delta: pbDelta,
-        rb_delta: rbDelta,
-        total_new_bonus: pbNew + rbNew,
-        total_bonus_delta: pbDelta + rbDelta,
-      } : {}),
+      pb_due_amount: pbDue,
+      rb_due_amount: rbDue,
+      pb_delta: pbDelta,
+      rb_delta: rbDelta,
+      total_to_be_paid_this_fy: pbDue + rbDue,
+      total_paid_amount: pbPaid + rbPaid,
+      total_new_bonus: pbNew + rbNew,
+      total_bonus_delta: pbDelta + rbDelta,
     });
   };
 
@@ -143,8 +151,9 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
                   (Number(record.rb_delta) || ((Number(record.rb_new_amount) || 0) - (Number(record.rb_due_amount) || 0))),
               };
               const value = record[field] === undefined || record[field] === null || record[field] === "" ? (field === "hike_amount" ? row.appraisalRecord.hike_amount ?? "" : derived[field] ?? "") : record[field];
+              const calculated = ["pb_due_amount", "rb_due_amount", "pb_delta", "rb_delta", "total_to_be_paid_this_fy", "total_paid_amount", "total_new_bonus", "total_bonus_delta", "hike_amount"].includes(field);
               return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs">
-                <EditableNumber value={value} readOnly={readOnly} onSave={(next) => saveConsolidated(row, field, next)} />
+                <EditableNumber value={value} readOnly={readOnly || calculated} onSave={(next) => saveConsolidated(row, field, next)} />
               </td>;
             })}
           </tr>;
