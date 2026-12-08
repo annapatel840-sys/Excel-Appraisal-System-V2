@@ -11372,7 +11372,7 @@ module.exports = async function payrollCycleApi(req, res) {
     const dashSettingsCall =
       resource === "dashsettings" && (method === "GET" || method === "POST");
     const a =
-      cycleMetadataRead || publicSessionRead || myNotesCall || dashSettingsCall || exceptionalDataCall
+      cycleMetadataRead || publicSessionRead || myNotesCall || dashSettingsCall
         ? { dryRun: true, enforced: false, scope: { all: false } }
         : await checkAccess(req);
 
