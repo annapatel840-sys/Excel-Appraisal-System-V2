@@ -162,23 +162,17 @@ function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
   const saveMonth = (record, month) => {
     const next = records.map((item) => item.installment_no === record.installment_no ? { ...item, payment_month: month } : item);
     const total = next.reduce((sum, item) => sum + (Number(item.installment_amount) || 0), 0);
-    const delta = Math.max(0, summary.paid + total - (summary.committed + summary.annual));
     onSave?.("BONUS", { records: [
       ...next.map((item) => schedulePayload(row, kind, item, { payment_month: item.payment_month || "" })),
-      { emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
-        [kind === "PB" ? "pb_new_amount" : "rb_new_amount"]: total,
-        [kind === "PB" ? "pb_delta" : "rb_delta"]: delta },
+      buildExceptionalAggregateRecord(row, kind, total),
     ] });
   };
   const saveAmount = (record, value) => {
     const next = records.map((item) => item.installment_no === record.installment_no ? { ...item, installment_amount: Number(value) || 0, new_request_amount: Number(value) || 0 } : item);
     const total = next.reduce((sum, item) => sum + (Number(item.installment_amount) || 0), 0);
-    const delta = Math.max(0, summary.paid + total - (summary.committed + summary.annual));
     onSave?.("BONUS", { records: [
       ...next.map((item) => schedulePayload(row, kind, item, { installment_amount: Number(item.installment_amount) || 0, new_request_amount: Number(item.installment_amount) || 0 })),
-      { emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
-        [kind === "PB" ? "pb_new_amount" : "rb_new_amount"]: total,
-        [kind === "PB" ? "pb_delta" : "rb_delta"]: delta },
+      buildExceptionalAggregateRecord(row, kind, total),
     ] });
   };
   return <div className="min-w-44 space-y-1">
@@ -223,44 +217,35 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
     const summary = getExceptionalBonusSummary(row, kind);
     const amount = Number(value) || 0;
     const field = kind === "PB" ? "pb_new_amount" : "rb_new_amount";
+    const shares = splitAmount(amount, Math.max(1, summary.requestRecords.length));
     const records = summary.requestRecords.length
-      ? summary.requestRecords.map((record) => schedulePayload(row, kind, record, {
-          installment_amount: amount / summary.requestRecords.length,
-          new_request_amount: amount / summary.requestRecords.length,
+      ? summary.requestRecords.map((record, index) => schedulePayload(row, kind, record, {
+          installment_amount: shares[index],
+          new_request_amount: shares[index],
         }))
       : [];
-    const delta = Math.max(0, summary.paid + amount - (summary.committed + summary.annual));
-    records.push({
-      emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB",
-      source: "Exceptional request", [field]: amount,
-      [kind === "PB" ? "pb_delta" : "rb_delta"]: delta,
-    });
+    records.push(buildExceptionalAggregateRecord(row, kind, amount));
     onSave?.("BONUS", { records });
   };
   const saveInstallmentCount = (row, kind, count) => {
     const summary = getExceptionalBonusSummary(row, kind);
     const existing = summary.requestRecords;
     const amount = summary.newAmount;
-    const share = Number((amount / Math.max(1, count)).toFixed(2));
+    const shares = splitAmount(amount, count);
     const records = [];
     for (let index = 1; index <= count; index += 1) {
       const previous = existing.find((record) => Number(record.installment_no || 1) === index) || {
         source: "Exceptional request", installment_no: index, payment_month: "", payment_status: "Pending",
       };
       records.push(schedulePayload(row, kind, previous, {
-        installment_no: index, installment_amount: share, new_request_amount: share,
+        installment_no: index, installment_amount: shares[index - 1], new_request_amount: shares[index - 1],
         payment_status: previous.payment_status || "Pending",
       }));
     }
     existing.filter((record) => Number(record.installment_no || 1) > count).forEach((record) => {
       records.push(schedulePayload(row, kind, record, { payment_status: "Cancelled" }));
     });
-    const delta = Math.max(0, summary.paid + amount - (summary.committed + summary.annual));
-    records.push({
-      emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB",
-      source: "Exceptional request", [kind === "PB" ? "pb_new_amount" : "rb_new_amount"]: amount,
-      [kind === "PB" ? "pb_delta" : "rb_delta"]: delta,
-    });
+    records.push(buildExceptionalAggregateRecord(row, kind, amount));
     onSave?.("BONUS", { records });
   };
   const saveRepay = (row, value) => {
