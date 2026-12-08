@@ -142,7 +142,7 @@ export function ExceptionalSheetPage() {
         scheduleRows.push({
           emp_id: empId, record_type: "RB", bonus_type: "RB", source: "Exceptional request",
           installment_no: 1,
-          payment_month: rb.annualRecords.find((record) => !["Paid", "Completed"].includes(String(record.payment_status || "")) && record.payment_month)?.payment_month || "",
+          payment_month: rb.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) && record.payment_month)?.payment_month || "",
           installment_amount: rb.newAmount, new_request_amount: rb.newAmount, payment_status: "Pending",
           retention_period_months: rb.retention || 0, repay_if_leaves: rb.repay,
         });
