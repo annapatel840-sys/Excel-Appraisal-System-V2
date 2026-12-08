@@ -8227,7 +8227,6 @@ async function routeRequest(req, res, identity, resource, a) {
           String(row.record_type || "").trim().toUpperCase() === type &&
           String(row.bonus_type || "").trim().toUpperCase() === bonusType &&
           String(row.source || "").trim().toLowerCase() === sourceKey &&
-          String(row.payment_month || "").trim().toLowerCase() === month &&
           String(row.installment_no ?? "") === installment
         );
       }
