@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/appraisal/AppShell";
 import { DetailScreenPage } from "@/components/appraisal/DetailScreenPage";
+import { getExceptionalBonusSummary } from "./ExceptionalBonusView";
 import { useAppraisal } from "@/lib/appraisal-store";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { showNotice } from "@/lib/show-notice";
@@ -34,17 +35,29 @@ export function ExceptionalDetailPage() {
       body: { cycleId, recordType, records: Array.isArray(record.records) ? record.records : [record] },
     });
     if (recordType === "APPRAISAL" && record.hike_amount !== undefined) {
+      const employeeBonuses = data.bonuses.filter((item) => String(item.emp_id || "").trim().toLowerCase() === String(record.emp_id || "").trim().toLowerCase());
+      const employeeAppraisal = data.appraisal.find((item) => String(item.emp_id || "").trim().toLowerCase() === String(record.emp_id || "").trim().toLowerCase()) || {};
+      const summaryRow = { empId: record.emp_id, appraisalRecord: { ...employeeAppraisal, ...record }, bonusRecords: employeeBonuses };
+      const pb = getExceptionalBonusSummary(summaryRow, "PB");
+      const rb = getExceptionalBonusSummary(summaryRow, "RB");
+      const hike = Number(record.hike_amount) || 0;
       await payrollCycleRequest("exceptional-data", {
         method: "POST",
         body: { cycleId, recordType: "BONUS", records: [{
           emp_id: record.emp_id, record_type: "CONSOLIDATED", bonus_type: "PB/RB",
-          source: "Exceptional request", hike_amount: Number(record.hike_amount) || 0,
+          source: "Exceptional request", hike_amount: hike,
+          pb_delta: pb.delta, rb_delta: rb.delta,
+          total_to_be_paid_this_fy: pb.committed + rb.committed,
+          total_paid_amount: pb.paid + rb.paid,
+          total_new_bonus: pb.newAmount + rb.newAmount,
+          total_bonus_delta: pb.delta + rb.delta,
+          budget_delta: hike + pb.delta + rb.delta,
         }] },
       });
     }
     await load();
     showNotice("Exceptional " + (recordType === "APPRAISAL" ? "appraisal" : "bonus") + " details saved.");
-  }, [cycleId, readOnlyCycle, load]);
+  }, [cycleId, readOnlyCycle, load, data]);
 
   return (
     <AppShell>
