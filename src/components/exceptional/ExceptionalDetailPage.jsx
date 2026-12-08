@@ -2,25 +2,52 @@ import { useCallback, useEffect, useState } from "react";
 import { AppShell } from "@/components/appraisal/AppShell";
 import { DetailScreenPage } from "@/components/appraisal/DetailScreenPage";
 import { useAppraisal } from "@/lib/appraisal-store";
+import { useAccess } from "@/lib/access-store";
+import { useCatalystUser } from "@/lib/catalyst-auth";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { showNotice } from "@/lib/show-notice";
+import {
+  buildExceptionalAggregateRecord,
+  getExceptionalBonusSummary,
+  schedulePayload,
+} from "@/components/exceptional/ExceptionalBonusView";
 
-// Exceptional keeps the existing Detailed Screen layout. Only its PB/RB values
-// are sourced from Exceptional_Bonus_Details and saved to the Exceptional tables.
+const employeeKey = (value) =>
+  String(value?.emp_id || value?.empId || value?.employee_master_id || "").trim().toLowerCase();
+
+// Exceptional keeps the existing Detailed Screen layout. PB/RB values are
+// sourced from Exceptional_Bonus_Details / prior payroll and saved to the
+// Exceptional tables. Approval reuses Exceptional_Appraisal_Requests.
 export function ExceptionalDetailPage() {
-  const { cycleId, readOnlyCycle } = useAppraisal();
+  const { cycleId, readOnlyCycle, rows = [], activeIndex = 0 } = useAppraisal();
+  const access = useAccess();
+  const catalystUser = useCatalystUser();
+  const role = String(access.role || catalystUser?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  const isTechEd = role.includes("teched");
+
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
+  const [requests, setRequests] = useState([]);
+  const [sending, setSending] = useState(false);
 
   const load = useCallback(async () => {
     if (!cycleId) {
       setData({ appraisal: [], bonuses: [] });
+      setRequests([]);
       return;
     }
-    const result = await payrollCycleRequest("exceptional-data", { fresh: true, query: { cycleId } });
+    const [result, requestRows] = await Promise.all([
+      payrollCycleRequest("exceptional-data", { fresh: true, query: { cycleId } }),
+      payrollCycleRequest("exceptional-requests", { fresh: true, query: { cycleId } }).catch(() => []),
+    ]);
     setData({
       appraisal: Array.isArray(result?.appraisal) ? result.appraisal : [],
       bonuses: Array.isArray(result?.bonuses) ? result.bonuses : [],
     });
+    setRequests(
+      (Array.isArray(requestRows) ? requestRows : []).sort(
+        (a, b) => Date.parse(b.created_at || b.CREATEDTIME || 0) - Date.parse(a.created_at || a.CREATEDTIME || 0),
+      ),
+    );
   }, [cycleId]);
 
   useEffect(() => {
@@ -29,11 +56,12 @@ export function ExceptionalDetailPage() {
 
   const save = useCallback(async (recordType, record) => {
     if (readOnlyCycle) throw new Error("This appraisal cycle is read-only.");
+    if (!cycleId) throw new Error("No Exceptional appraisal cycle is selected.");
     try {
       await payrollCycleRequest("exceptional-data", {
-      method: "POST",
-      body: { cycleId, recordType, records: Array.isArray(record.records) ? record.records : [record] },
-    });
+        method: "POST",
+        body: { cycleId, recordType, records: Array.isArray(record.records) ? record.records : [record] },
+      });
       await load();
       showNotice("Exceptional " + (recordType === "APPRAISAL" ? "appraisal" : "bonus") + " details saved.");
     } catch (error) {
@@ -42,9 +70,92 @@ export function ExceptionalDetailPage() {
     }
   }, [cycleId, readOnlyCycle, load]);
 
+  const activeEmployee = rows[Math.max(0, Number(activeIndex) || 0)] || null;
+  const activeKey = employeeKey(activeEmployee);
+  const activeRequest = requests.find((request) => employeeKey(request) === activeKey) || {};
+  const requestStatus = String(activeRequest.request_status || "");
+  const sendForApproval = useCallback(async () => {
+    if (!activeEmployee || !cycleId) return;
+    if (readOnlyCycle) {
+      showNotice("This appraisal cycle is read-only.");
+      return;
+    }
+    if (!["approved", "sent back"].includes(requestStatus.toLowerCase())) {
+      showNotice("The Exceptional request must be approved or sent back before submitting the appraisal.");
+      return;
+    }
+
+    const empId = activeEmployee.empId || activeEmployee.emp_id;
+    const key = employeeKey(activeEmployee);
+    const appraisalRecord = data.appraisal.find((item) => employeeKey(item) === key) || {};
+    const bonusRecords = data.bonuses.filter((item) => employeeKey(item) === key);
+    const summaryRow = {
+      ...activeEmployee,
+      empId,
+      appraisalRecord,
+      bonusRecords,
+    };
+    const pb = getExceptionalBonusSummary(summaryRow, "PB");
+    const rb = getExceptionalBonusSummary(summaryRow, "RB");
+    const nextUnpaidMonth = (summary, fallback) =>
+      summary.annualRecords.find((record) =>
+        !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) && record.payment_month,
+      )?.payment_month || fallback || "";
+
+    const scheduleRows = [];
+    if (!pb.requestRecords.length && pb.newAmount > 0) {
+      scheduleRows.push(schedulePayload(summaryRow, "PB", null, {
+        source: "Exceptional request",
+        installment_no: 1,
+        payment_month: nextUnpaidMonth(pb, activeEmployee.monthPB),
+        installment_amount: pb.newAmount,
+        new_request_amount: pb.newAmount,
+        payment_status: "Pending",
+      }));
+    }
+    if (!rb.requestRecords.length && rb.newAmount > 0) {
+      scheduleRows.push(schedulePayload(summaryRow, "RB", null, {
+        source: "Exceptional request",
+        installment_no: 1,
+        payment_month: nextUnpaidMonth(rb, activeEmployee.monthRB),
+        installment_amount: rb.newAmount,
+        new_request_amount: rb.newAmount,
+        payment_status: "Pending",
+        retention_period_months: rb.retention || 0,
+        repay_if_leaves: Boolean(rb.repay),
+      }));
+    }
+
+    setSending(true);
+    try {
+      const aggregate = buildExceptionalAggregateRecord(summaryRow, "PB", pb.newAmount);
+      await payrollCycleRequest("exceptional-data", {
+        method: "POST",
+        body: { cycleId, recordType: "BONUS", records: [...scheduleRows, aggregate] },
+      });
+      await payrollCycleRequest("exceptional-requests", {
+        method: "POST",
+        body: { action: "submit_appraisal", cycleId, empId },
+      });
+      showNotice("Exceptional appraisal sent to the assigned HR approver.");
+      await load();
+    } catch (error) {
+      showNotice(error?.message || "Unable to send this appraisal for approval.");
+    } finally {
+      setSending(false);
+    }
+  }, [activeEmployee, cycleId, readOnlyCycle, requestStatus, data, load]);
+
   return (
     <AppShell>
-      <DetailScreenPage exceptionalMode exceptionalData={data} onExceptionalSave={save} />
+      <DetailScreenPage
+        exceptionalMode
+        exceptionalData={data}
+        onExceptionalSave={save}
+        onExceptionalSendForApproval={isTechEd && !readOnlyCycle ? sendForApproval : undefined}
+        exceptionalRequestStatus={requestStatus}
+        exceptionalSending={sending}
+      />
     </AppShell>
   );
 }
