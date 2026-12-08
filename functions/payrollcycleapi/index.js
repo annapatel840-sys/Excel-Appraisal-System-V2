@@ -8639,6 +8639,19 @@ async function routeRequest(req, res, identity, resource, a) {
       const history = parseJson(request.history);
       history.push({ action: "Withdrawn", by: actor, at: now, status: "Withdrawn", remarks: String(body.remarks || "").trim().slice(0, 255) });
       requestData.sheetStatus = "Withdrawn";
+      if (String(requestData.approvalType || "").toUpperCase() === "APPRAISAL") {
+        const appraisalRows = await getAllRows(tables.exceptionalAppraisalSheet);
+        const employeeMasterId = referenceId(request.employee_master_id);
+        const appraisal = appraisalRows.find((row) =>
+          referenceId(row.appraisal_cycle_id) === String(requestCycle.sourceRowId || requestCycle.id) &&
+          referenceId(row.employee_id) === employeeMasterId
+        );
+        if (appraisal) await tables.exceptionalAppraisalSheet.updateRow({
+          ROWID: appraisal.ROWID || appraisal.rowid,
+          appraisal_status: "Withdrawn",
+          updated_by: actor,
+        });
+      }
       const updated = {
         ROWID: requestId,
         request_status: "Withdrawn",
@@ -8703,12 +8716,30 @@ async function routeRequest(req, res, identity, resource, a) {
         effective_date: String(body.effective_date || request.effective_date || "").trim() || null,
         request_status: "In approval",
         approval_step: String(request.approval_chain || "").trim() === "GLOBAL_HR" ? "Global HR" : "Location HR",
-        request_data: jsonText({ ...requestData, sheetStatus: "Pending HR Approval" }),
+        request_data: jsonText({
+          ...requestData,
+          sheetStatus: String(requestData.approvalType || "").toUpperCase() === "APPRAISAL"
+            ? "Pending Appraisal Approval"
+            : "Pending HR Approval",
+        }),
         history: jsonText(history),
         updated_by: actorEmail.slice(0, 255),
         updated_at: now,
       };
       await tables.exceptionalRequests.updateRow(updated);
+      if (String(requestData.approvalType || "").toUpperCase() === "APPRAISAL") {
+        const appraisalRows = await getAllRows(tables.exceptionalAppraisalSheet);
+        const employeeMasterId = String(master.ROWID || master.rowid || referenceId(request.employee_master_id));
+        const appraisal = appraisalRows.find((row) =>
+          referenceId(row.appraisal_cycle_id) === String(requestCycle.sourceRowId || requestCycle.id) &&
+          referenceId(row.employee_id) === employeeMasterId
+        );
+        if (appraisal) await tables.exceptionalAppraisalSheet.updateRow({
+          ROWID: appraisal.ROWID || appraisal.rowid,
+          appraisal_status: "Pending Approval",
+          updated_by: actor,
+        });
+      }
       try {
         await writeAudit(tables.audit, {
           actor,
