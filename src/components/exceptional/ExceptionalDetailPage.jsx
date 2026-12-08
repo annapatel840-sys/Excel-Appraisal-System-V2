@@ -9,7 +9,7 @@ import { showNotice } from "@/lib/show-notice";
 // Exceptional keeps the existing Detailed Screen layout. Only its PB/RB values
 // are sourced from Exceptional_Bonus_Details and saved to the Exceptional tables.
 export function ExceptionalDetailPage() {
-  const { cycleId, readOnlyCycle } = useAppraisal();
+  const { cycleId, readOnlyCycle, rows = [] } = useAppraisal();
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
 
   const load = useCallback(async () => {
@@ -36,9 +36,11 @@ export function ExceptionalDetailPage() {
       body: { cycleId, recordType, records: Array.isArray(record.records) ? record.records : [record] },
     });
     if (recordType === "APPRAISAL" && record.hike_amount !== undefined) {
-      const employeeBonuses = data.bonuses.filter((item) => String(item.emp_id || "").trim().toLowerCase() === String(record.emp_id || "").trim().toLowerCase());
-      const employeeAppraisal = data.appraisal.find((item) => String(item.emp_id || "").trim().toLowerCase() === String(record.emp_id || "").trim().toLowerCase()) || {};
-      const summaryRow = { empId: record.emp_id, appraisalRecord: { ...employeeAppraisal, ...record }, bonusRecords: employeeBonuses };
+      const employeeKey = String(record.emp_id || "").trim().toLowerCase();
+      const employeeBonuses = data.bonuses.filter((item) => String(item.emp_id || "").trim().toLowerCase() === employeeKey);
+      const employeeAppraisal = data.appraisal.find((item) => String(item.emp_id || "").trim().toLowerCase() === employeeKey) || {};
+      const baseEmployee = rows.find((item) => String(item.emp_id || item.empId || "").trim().toLowerCase() === employeeKey) || {};
+      const summaryRow = { ...baseEmployee, empId: record.emp_id, appraisalRecord: { ...employeeAppraisal, ...record }, bonusRecords: employeeBonuses };
       const pb = getExceptionalBonusSummary(summaryRow, "PB");
       const rb = getExceptionalBonusSummary(summaryRow, "RB");
       const hike = Number(record.hike_amount) || 0;
@@ -63,7 +65,7 @@ export function ExceptionalDetailPage() {
       showNotice(error?.message || "Unable to save Exceptional details.");
       throw error;
     }
-  }, [cycleId, readOnlyCycle, load, data]);
+  }, [cycleId, readOnlyCycle, load, data, rows]);
 
   return (
     <AppShell>
