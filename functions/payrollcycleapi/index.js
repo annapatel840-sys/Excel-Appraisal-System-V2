@@ -8463,8 +8463,8 @@ async function routeRequest(req, res, identity, resource, a) {
           target_pb_next_year: 0,
           new_title: "",
           appraisal_status: "Draft",
-          created_by: actor,
-          updated_by: actor,
+          created_by: String(actor).slice(0, 50),
+          updated_by: String(actor).slice(0, 50),
         };
         const payload = Object.fromEntries(Object.entries(values)
           .filter(([key, value]) => exceptionalColumnNames.has(key) && value !== undefined && value !== null));
@@ -8695,7 +8695,7 @@ async function routeRequest(req, res, identity, resource, a) {
         if (appraisal) await tables.exceptionalAppraisalSheet.updateRow({
           ROWID: appraisal.ROWID || appraisal.rowid,
           appraisal_status: "Withdrawn",
-          updated_by: actor,
+          updated_by: String(actor).slice(0, 50),
         });
       }
       const updated = {
@@ -9677,8 +9677,8 @@ async function routeRequest(req, res, identity, resource, a) {
           target_pb_next_year: Number(sheetRow.target_pb_next_year || sheetRow.targetPBNextYear || 0),
           new_title: String(sheetRow.new_title || sheetRow.newTitle || ""),
           appraisal_status: "Draft",
-          created_by: actor,
-          updated_by: actor,
+          created_by: String(actor).slice(0, 50),
+          updated_by: String(actor).slice(0, 50),
         };
         const payload = Object.fromEntries(Object.entries(values)
           .filter(([key, value]) => exceptionalColumnNames.has(key) && value !== undefined && value !== null));
