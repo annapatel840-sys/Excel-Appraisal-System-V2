@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { AppShell } from "@/components/appraisal/AppShell";
 import { DetailScreenPage } from "@/components/appraisal/DetailScreenPage";
 import { useAppraisal } from "@/lib/appraisal-store";
@@ -28,6 +28,8 @@ export function ExceptionalDetailPage() {
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [requests, setRequests] = useState([]);
   const [sending, setSending] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const pendingSavesRef = useRef(0);
 
   const load = useCallback(async () => {
     if (!cycleId) {
@@ -57,6 +59,8 @@ export function ExceptionalDetailPage() {
   const save = useCallback(async (recordType, record) => {
     if (readOnlyCycle) throw new Error("This appraisal cycle is read-only.");
     if (!cycleId) throw new Error("No Exceptional appraisal cycle is selected.");
+    pendingSavesRef.current += 1;
+    setSaving(true);
     try {
       await payrollCycleRequest("exceptional-data", {
         method: "POST",
@@ -67,6 +71,9 @@ export function ExceptionalDetailPage() {
     } catch (error) {
       showNotice(error?.message || "Unable to save Exceptional details.");
       throw error;
+    } finally {
+      pendingSavesRef.current = Math.max(0, pendingSavesRef.current - 1);
+      setSaving(pendingSavesRef.current > 0);
     }
   }, [cycleId, readOnlyCycle, load]);
 
@@ -147,6 +154,7 @@ export function ExceptionalDetailPage() {
         onExceptionalSave={save}
         onExceptionalSendForApproval={isTechEd && !readOnlyCycle ? sendForApproval : undefined}
         exceptionalRequests={requests}
+        exceptionalSaving={saving}
         exceptionalSending={sending}
       />
     </AppShell>
