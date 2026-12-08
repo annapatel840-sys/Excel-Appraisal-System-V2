@@ -1649,10 +1649,12 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     const key = String(baseEmployee.empId || "").trim().toLowerCase();
     return (exceptionalData.bonuses || []).filter((record) => String(record.emp_id || "").trim().toLowerCase() === key);
   }, [exceptionalMode, exceptionalData.bonuses, baseEmployee?.empId]);
-  const exceptionalConsolidated = exceptionalBonusRecords.find((record) => String(record.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
-  const exceptionalSummaryRow = { empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalBonusRecords };
-  const exceptionalPBSummary = exceptionalMode ? getExceptionalBonusSummary(exceptionalSummaryRow, "PB") : null;
-  const exceptionalRBSummary = exceptionalMode ? getExceptionalBonusSummary(exceptionalSummaryRow, "RB") : null;
+  const exceptionalPBSummary = useMemo(() => exceptionalMode
+    ? getExceptionalBonusSummary({ empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalBonusRecords }, "PB")
+    : null, [exceptionalMode, baseEmployee?.empId, exceptionalAppraisalRecord, exceptionalBonusRecords]);
+  const exceptionalRBSummary = useMemo(() => exceptionalMode
+    ? getExceptionalBonusSummary({ empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalBonusRecords }, "RB")
+    : null, [exceptionalMode, baseEmployee?.empId, exceptionalAppraisalRecord, exceptionalBonusRecords]);
   const exceptionalPBMonth = exceptionalPBSummary?.requestRecords[0]?.payment_month ||
     exceptionalPBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || "";
   const exceptionalRBMonth = exceptionalRBSummary?.requestRecords[0]?.payment_month ||
@@ -1670,7 +1672,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       monthPB: exceptionalPBMonth,
       monthRB: exceptionalRBMonth,
     };
-  }, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalConsolidated, exceptionalPBMonth, exceptionalRBMonth]);
+  }, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPBSummary, exceptionalRBSummary, exceptionalPBMonth, exceptionalRBMonth]);
 
   useEffect(() => {
     if (selectionSynced && employee?.empId) {
