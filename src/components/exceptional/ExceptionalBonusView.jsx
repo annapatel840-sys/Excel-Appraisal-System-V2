@@ -37,7 +37,7 @@ export function getExceptionalBonusSummary(row, kind) {
     !isCancelled(record)
   );
   const requestRecords = details.filter(isRequestRecord).sort((a, b) => Number(a.installment_no || 0) - Number(b.installment_no || 0));
-  const committedRecords = details.filter((record) => !isRequestRecord(record) && isCommittedRecord(record));
+  const storedCommittedRecords = details.filter((record) => !isRequestRecord(record) && isCommittedRecord(record));
   const storedAnnualRecords = details.filter((record) => !isRequestRecord(record) && !isCommittedRecord(record) && isAnnualRecord(record));
   const hasValue = (value) => value !== undefined && value !== null && value !== "";
   const fallbackDue = Number(row?.[prefix + "ToBePaid"] ?? row?.[prefix + "_to_be_paid"]) || 0;
@@ -52,11 +52,27 @@ export function getExceptionalBonusSummary(row, kind) {
   const aggregateDue = hasValue(aggregate[prefix + "_due_amount"])
     ? Number(aggregate[prefix + "_due_amount"]) || 0
     : 0;
+  const sourceCycleName = String(row?.bonusSourceCycleName || row?.bonus_source_cycle_name || "");
+  const isNewJoinerSource = /new[ _-]?joiner/i.test(sourceCycleName);
+  const committedRecords = storedCommittedRecords.length
+    ? storedCommittedRecords
+    : isNewJoinerSource && (fallbackAnnual > 0 || fallbackDue > 0)
+      ? [{
+          source: sourceCycleName || "New Joiner",
+          committed_amount: fallbackAnnual || fallbackDue,
+          eligible_amount: fallbackAnnual || fallbackDue,
+          due_amount: fallbackDue || fallbackAnnual,
+          installment_amount: fallbackDue || fallbackAnnual,
+          paid_amount: 0,
+          payment_month: row?.[type === "PB" ? "monthPB" : "monthRB"] || "",
+          payment_status: "Due",
+        }]
+      : [];
   // When no detailed annual ledger exists yet, show the prior Payroll_Data
   // due amount as a read-only source row. It is never treated as a new request.
   const annualRecords = storedAnnualRecords.length
     ? storedAnnualRecords
-    : (aggregateDue > 0 || fallbackDue > 0)
+    : (!isNewJoinerSource && (aggregateDue > 0 || fallbackDue > 0))
       ? [{
           source: "Prior payroll",
           annual_amount: aggregateAnnual || fallbackAnnual,
@@ -76,7 +92,7 @@ export function getExceptionalBonusSummary(row, kind) {
   const committed = committedRecords.length ? committedFromDetails :
     hasValue(aggregate[prefix + "_committed_this_fy"]) ? Number(aggregate[prefix + "_committed_this_fy"]) || 0 : committedFromDetails;
   const annual = storedAnnualRecords.length ? annualFromDetails :
-    hasValue(aggregate[prefix + "_annual_amount"]) ? Number(aggregate[prefix + "_annual_amount"]) || 0 : fallbackAnnual;
+    hasValue(aggregate[prefix + "_annual_amount"]) ? Number(aggregate[prefix + "_annual_amount"]) || 0 : (isNewJoinerSource ? 0 : fallbackAnnual);
   const paid = hasValue(aggregate[prefix + "_paid_amount"])
     ? Number(aggregate[prefix + "_paid_amount"]) || 0
     : paidFromDetails;
@@ -86,7 +102,7 @@ export function getExceptionalBonusSummary(row, kind) {
     return sum + Math.max(0, due - alreadyPaid);
   }, 0);
   const due = storedAnnualRecords.length ? dueFromDetails :
-    hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : fallbackDue;
+    hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : (isNewJoinerSource ? 0 : fallbackDue);
   const newAmount = newFromDetails > 0
     ? newFromDetails
     : hasValue(aggregate[prefix + "_new_amount"])
