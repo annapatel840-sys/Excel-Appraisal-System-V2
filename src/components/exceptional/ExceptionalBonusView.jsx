@@ -241,12 +241,26 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
     const summary = getExceptionalBonusSummary(row, kind);
     const amount = Number(value) || 0;
     const shares = splitAmount(amount, Math.max(1, summary.requestRecords.length));
+    const defaultMonth = summary.annualRecords.find((record) =>
+      !isPaid(record) && record.payment_month
+    )?.payment_month || row[kind === "PB" ? "monthPB" : "monthRB"] || "";
     const records = summary.requestRecords.length
       ? summary.requestRecords.map((record, index) => schedulePayload(row, kind, record, {
           installment_amount: shares[index],
           new_request_amount: shares[index],
         }))
-      : [];
+      : amount > 0
+        ? [schedulePayload(row, kind, {
+            source: "Exceptional request",
+            installment_no: 1,
+            payment_month: defaultMonth,
+            installment_amount: amount,
+            new_request_amount: amount,
+            payment_status: "Pending",
+            retention_period_months: kind === "RB" ? summary.retention : 0,
+            repay_if_leaves: kind === "RB" ? summary.repay : false,
+          })]
+        : [];
     records.push(buildExceptionalAggregateRecord(row, kind, amount));
     onSave?.("BONUS", { records });
   };
