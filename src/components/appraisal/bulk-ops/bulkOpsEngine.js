@@ -2575,6 +2575,22 @@ export function createBulkOps(root, cfg) {
   onDoc("keydown", function (ev) {
     if (ev.key === "Escape") closeFilterPop();
   });
+  /* The filter popup is position:fixed, placed under its column's filter
+     button when it opens. Scrolling the grid or the page (left/right or
+     up/down) moves the column away from it, so any scroll closes the popup.
+     Scrolling inside the popup itself (its value list) keeps it open.
+     Scroll events don't bubble, so listen in the capture phase. */
+  onDoc(
+    "scroll",
+    function (ev) {
+      var pp = root.querySelector("#filterPop");
+      if (!pp) return;
+      var t = ev.target;
+      if (t && t.nodeType === 1 && pp.contains(t)) return;
+      closeFilterPop();
+    },
+    true,
+  );
   var WRAPC_KEY = "bulkWrapCols_v2";
   S.wrapC = { name: 1 };
   try {
