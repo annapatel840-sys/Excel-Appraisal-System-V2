@@ -5,9 +5,6 @@ import { DashboardPf } from "./DashboardPf";
 import { DASHBOARD_TAB_SCREENS, useAccess } from "@/lib/access-store";
 import { useSelectedLocation } from "@/lib/location-store";
 import { useCurrentCycleInfo } from "@/lib/current-cycle";
-import { useSelectedCycleType } from "@/lib/cycle-type-store";
-import { useCatalystUser } from "@/lib/catalyst-auth";
-import { useAppraisal } from "@/lib/appraisal-store";
 import { fetchMyNotes, saveMyNote, useIsTechEdLogin } from "@/lib/my-notes-api";
 
 import "./overview.css";
@@ -39,11 +36,6 @@ const tabFromUrl = (allowed) => {
 export function DashboardHome() {
   // Earlier cycles are not read in the background: each tab reads them only when a "Compare" is ticked.
   const access = useAccess();
-  const user = useCatalystUser();
-  const { cycleStatus } = useAppraisal();
-  const [cycleType] = useSelectedCycleType();
-  const role = String(access.role || user?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
-  const showExceptionalAction = cycleType === "Exceptional" && String(cycleStatus || "").toLowerCase() === "active" && (role.includes("teched") || role.includes("hr"));
   // Browser tab: the cycle being shown (it used to be a fixed "FY 2025-26" whatever the cycle).
   const { name: cycleTitle } = useCurrentCycleInfo();
   useEffect(() => {
@@ -156,13 +148,6 @@ export function DashboardHome() {
 
   return (
     <div className="dhx">
-      {showExceptionalAction ? (
-        <div className="mb-3 flex justify-end">
-          <button type="button" onClick={() => { window.history.pushState({}, "", "/exceptional-requests?add=1"); window.dispatchEvent(new PopStateEvent("popstate")); }} className="rounded-md bg-[#17365d] px-4 py-2 text-sm font-semibold text-white shadow-sm transition hover:bg-[#3E6FB8]">
-            Add Employee
-          </button>
-        </div>
-      ) : null}
       <div className="dhx-tabrow" ref={bar}>
         <div className="dhx-tabs" role="tablist">
           {TABS.filter(([k]) => allowedKeys.includes(k)).map(([k, label]) => (
