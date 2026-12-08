@@ -58,7 +58,9 @@ export function getExceptionalBonusSummary(row, kind) {
     hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : Math.max(0, annual - annualPaid);
   const newAmount = requestRecords.length
     ? newFromDetails
-    : hasValue(aggregate[prefix + "_new_amount"]) ? Number(aggregate[prefix + "_new_amount"]) || 0 : newFromDetails;
+    : hasValue(aggregate[prefix + "_new_amount"])
+      ? Number(aggregate[prefix + "_new_amount"]) || 0
+      : Math.max(0, annual - annualPaid);
   const delta = Math.max(0, paid + newAmount - (committed + annual));
   const annualPaidForThisYear = annualRecords.length ? annualPaid : Math.max(0, paid - committedPaid);
   const committedMonth = committedRecords.find((record) => record.payment_month)?.payment_month || "";
