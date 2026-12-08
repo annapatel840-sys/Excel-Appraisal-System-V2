@@ -3266,7 +3266,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                     <button
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => goTo(safeIndex - 1)
+                      onClick={() => goTo(safeIndex - 1)}
                       disabled={safeIndex <= 0}
                       className="rounded border px-3 py-[5px] text-[12.5px] font-semibold"
                       style={{
