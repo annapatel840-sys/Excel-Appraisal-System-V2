@@ -8224,9 +8224,10 @@ async function routeRequest(req, res, identity, resource, a) {
         existing = existingRows.find((row) =>
           sameEmployee(row) &&
           String(row.record_type || "").trim().toUpperCase() === type &&
-          String(row.bonus_type || "").trim().toUpperCase() === bonusType &&
-          String(row.source || "").trim().toLowerCase() === sourceKey &&
-          String(row.installment_no ?? "") === installment
+          (type === "CONSOLIDATED" ||
+            (String(row.bonus_type || "").trim().toUpperCase() === bonusType &&
+             String(row.source || "").trim().toLowerCase() === sourceKey &&
+             String(row.installment_no ?? "") === installment))
         );
       }
       const payload = { ...values };
