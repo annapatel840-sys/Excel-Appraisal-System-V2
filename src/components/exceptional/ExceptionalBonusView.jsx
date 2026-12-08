@@ -42,8 +42,8 @@ export function getExceptionalBonusSummary(row, kind) {
   const annualPaid = annualRecords.reduce((sum, record) => sum + paidAmountOf(record), 0);
   const committedPaid = committedRecords.reduce((sum, record) => sum + paidAmountOf(record), 0);
   const paidFromDetails = annualPaid + committedPaid;
-  const annualFromDetails = sumDistinctSource(annualRecords, "annual_amount", "due_amount");
-  const committedFromDetails = sumDistinctSource(committedRecords, "committed_amount", "eligible_amount");
+  const annualFromDetails = sumDistinctSource(annualRecords, "annual_amount", "due_amount") || annualRecords.reduce((sum, record) => sum + (Number(record.installment_amount) || 0), 0);
+  const committedFromDetails = sumDistinctSource(committedRecords, "committed_amount", "eligible_amount") || committedRecords.reduce((sum, record) => sum + (Number(record.installment_amount) || 0), 0);
   const newFromDetails = requestRecords.reduce((sum, record) => sum + (Number(record.installment_amount) || Number(record.new_request_amount) || 0), 0);
   const hasValue = (value) => value !== undefined && value !== null && value !== "";
   const fallbackDue = Number(row?.[prefix + "ToBePaid"]) || 0;
@@ -237,7 +237,6 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
   }), [rows, appraisalByEmployee, bonusByEmployee, requestByEmployee]);
 
   const saveAppraisal = (row, field, value) => onSave?.("APPRAISAL", { emp_id: row.empId, [field]: value });
-  const consolidated = (row) => row.bonusRecords.find((record) => String(record.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
   const saveNewAmount = (row, kind, value) => {
     const summary = getExceptionalBonusSummary(row, kind);
     const amount = Number(value) || 0;
