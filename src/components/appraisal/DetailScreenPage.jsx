@@ -40,7 +40,7 @@ import {
   totalCTCWithRewards,
 } from "@/lib/appraisal-data";
 import { createPortal } from "react-dom";
-import { Bell } from "lucide-react";
+import { Bell, X } from "lucide-react";
 import { useBudget } from "@/lib/budget-store";
 import { useDistributionBudget } from "@/lib/distribution-budget";
 import {
@@ -121,7 +121,7 @@ const formatNoteTime = () => {
   );
 };
 
-function NotesPopover({ contextLabel, floating = false }) {
+function NotesPopover({ contextLabel, floating = false, onClose }) {
   // A Tech-Ed login keeps these notes in the account (LastEdit_MyNotes table),
   // per location. Every other login keeps them in this browser, as before.
   const techEd = useIsTechEdLogin();
@@ -216,14 +216,27 @@ function NotesPopover({ contextLabel, floating = false }) {
         style={{ color: NAVY }}
       >
         My notes
-        <span className="text-[11px] font-semibold" style={{ color: MUTED }}>
-          {remote
-            ? remote.status === "loading"
-              ? "Loading your notes…"
-              : remote.status === "failed"
-                ? "Could not reach your account"
-                : "Saved to your account · only you see them"
-            : "Saved in this browser only · not shared"}
+        <span className="ml-auto flex items-center gap-2">
+          {remote && (
+            <span className="text-[11px] font-semibold" style={{ color: MUTED }}>
+              {remote.status === "loading"
+                ? "Loading your notes…"
+                : remote.status === "failed"
+                  ? "Could not reach your account"
+                  : "Saved to your account · only you see them"}
+            </span>
+          )}
+          {onClose && (
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close My notes"
+              title="Close"
+              className="inline-flex size-6 items-center justify-center rounded-md text-[#64748b] transition-colors hover:bg-[#eef2f7] hover:text-[#102a43] focus-visible:outline focus-visible:outline-2 focus-visible:outline-[#2f6fed]"
+            >
+              <X className="size-4" strokeWidth={2.25} />
+            </button>
+          )}
         </span>
       </h4>
 
@@ -994,6 +1007,7 @@ function NotesButton({ employee }) {
           >
             <NotesPopover
               floating
+              onClose={() => setNotesOpen(false)}
               contextLabel={
                 employee
                   ? `${employee.name} (${employee.empId}) · ${CURRENT_CYCLE}`
