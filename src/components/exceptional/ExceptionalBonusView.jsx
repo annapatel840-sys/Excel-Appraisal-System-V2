@@ -404,17 +404,14 @@ function EmployeeCell({ row, onEmployeeInfo }) {
   return (
     <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-left align-top">
       <div className="flex items-center gap-2">
-        <span className="min-w-0 text-xs font-semibold text-[#12304F]">
-          {row.empId || row.emp_id} - {row.name || row.employee_name}
-        </span>
         <button
           type="button"
-          title="Employee information"
-          aria-label={"Employee information for " + (row.empId || row.emp_id)}
+          title="Open employee details"
+          aria-label={"Open details for " + (row.empId || row.emp_id)}
           onClick={() => onEmployeeInfo?.(row)}
-          className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-[#b8c6d8] text-[11px] font-bold text-[#1559a6] hover:bg-[#edf4fb]"
+          className="min-w-0 text-left text-xs font-semibold text-[#1559a6] hover:text-[#0f4380] hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1559a6]"
         >
-          i
+          {row.empId || row.emp_id} - {row.name || row.employee_name}
         </button>
       </div>
       <div className="text-[10px] text-slate-500">{row.designation || "—"}</div>
