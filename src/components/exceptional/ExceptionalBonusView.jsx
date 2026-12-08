@@ -63,7 +63,7 @@ export function getExceptionalBonusSummary(row, kind) {
           eligible_amount: fallbackAnnual || fallbackDue,
           due_amount: fallbackDue || fallbackAnnual,
           installment_amount: fallbackDue || fallbackAnnual,
-          paid_amount: Math.max(0, fallbackAnnual - fallbackDue),
+          paid_amount: 0,
           payment_month: row?.[type === "PB" ? "monthPB" : "monthRB"] || "",
           payment_status: "Due",
         }]
@@ -78,7 +78,7 @@ export function getExceptionalBonusSummary(row, kind) {
           annual_amount: aggregateAnnual || fallbackAnnual,
           due_amount: aggregateDue || fallbackDue,
           installment_amount: aggregateDue || fallbackDue,
-          paid_amount: 0,
+          paid_amount: Math.max(0, (aggregateAnnual || fallbackAnnual) - (aggregateDue || fallbackDue)),
           payment_month: row?.[type === "PB" ? "monthPB" : "monthRB"] || "",
           payment_status: "Due",
         }]
