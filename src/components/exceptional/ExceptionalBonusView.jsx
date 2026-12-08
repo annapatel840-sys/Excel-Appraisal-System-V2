@@ -182,8 +182,10 @@ function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
   return <div className="min-w-44 space-y-1">
     {records.map((record, index) => <div key={record.ROWID || record.installment_no || index} className="flex items-center gap-1">
       <select disabled={readOnly} value={record.payment_month || ""} onChange={(event) => saveMonth(record, event.target.value)}
-        className="h-7 w-[68px] rounded border border-slate-300 bg-white px-1 text-[10px] disabled:bg-slate-50">
-        <option value="">Month</option>{MONTHS.map((month) => <option key={month} value={month}>{month}</option>)}
+        className="h-7 w-[78px] rounded border border-slate-300 bg-white px-1 text-[10px] disabled:bg-slate-50">
+        <option value="">Month</option>
+        {record.payment_month && !MONTHS.includes(record.payment_month) && <option value={record.payment_month}>{record.payment_month}</option>}
+        {MONTHS.map((month) => <option key={month} value={month}>{month}</option>)}
       </select>
       <EditableNumber value={record.installment_amount ?? summary.newAmount} readOnly={readOnly}
         className="h-7 w-20" onSave={(value) => saveAmount(record, value)} />
