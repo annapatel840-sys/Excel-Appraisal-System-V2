@@ -8543,10 +8543,18 @@ async function routeRequest(req, res, identity, resource, a) {
       const master = masterByEmpId.get(String(row.emp_id || "").trim().toLowerCase());
       let requestData = {};
       try { requestData = JSON.parse(row.request_data || "{}"); } catch (_) {}
+      const approvalKey = String(row.approval_chain || "").trim().toLowerCase();
+      const approver = approvalKey && approvalKey !== "global_hr"
+        ? masters.find((candidate) => [candidate.emp_id, candidate.employee_id, candidate.ROWID, candidate.rowid]
+            .some((value) => String(value || "").trim().toLowerCase() === approvalKey))
+        : null;
       return {
         ...row,
         employee_name: master?.emp_name || master?.name || row.emp_id || "",
         submitted_by_name: String(requestData.techEdName || "").trim(),
+        approval_assignee_name: approvalKey === "global_hr"
+          ? "Global HR"
+          : String(approver?.emp_name || approver?.name || "").trim(),
       };
     });
     visible.sort((x, y) => String(y.created_at || y.CREATEDTIME || "").localeCompare(String(x.created_at || x.CREATEDTIME || "")));
