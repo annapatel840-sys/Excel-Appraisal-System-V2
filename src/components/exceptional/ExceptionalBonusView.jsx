@@ -4,6 +4,11 @@ const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "
 const money = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
 const numberValue = (value) => value === undefined || value === null || value === "" ? "" : String(value);
 const keyOf = (row) => String(row?.emp_id || row?.empId || "").trim().toLowerCase();
+const rowValue = (row, field) => {
+  const snake = field.replace(/[A-Z]/g, (letter) => "_" + letter.toLowerCase());
+  const match = Object.entries(row || {}).find(([key]) => key.toLowerCase() === field.toLowerCase());
+  return row?.[field] ?? row?.[snake] ?? match?.[1];
+};
 const isPaid = (row) => ["paid", "completed", "settled"].includes(String(row?.payment_status || "").trim().toLowerCase()) || Boolean(row?.paid_date);
 const isCancelled = (row) => ["cancelled", "canceled", "withdrawn"].includes(String(row?.payment_status || "").trim().toLowerCase());
 const sourceOf = (row) => String(row?.source || "").trim().toLowerCase();
@@ -348,9 +353,9 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
               if (type === "request") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row.requestRecord.request_status || "Not submitted"}</td>;
               if (type === "approver") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row.requestRecord.approval_assignee_name || "—"}</td>;
               if (type === "justification") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row.requestRecord.justification || record.reason || "—"}</td>;
-              if (type === "rowText") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row[field] ?? row[field.replace(/[A-Z]/g, (letter) => "_" + letter.toLowerCase())] ?? "—"}</td>;
+              if (type === "rowText") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{rowValue(row, field) ?? "—"}</td>;
               if (type === "rowMoney") {
-                const raw = row[field] ?? row[field.replace(/[A-Z]/g, (letter) => "_" + letter.toLowerCase())];
+                const raw = rowValue(row, field);
                 return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs tabular-nums">{raw === undefined || raw === null || raw === "" ? "—" : money(raw)}</td>;
               }
               if (type === "annualSchedule") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2"><ScheduleList records={field === "pb_instalments" ? pb.annualRecords : rb.annualRecords} /></td>;
