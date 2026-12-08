@@ -4,7 +4,7 @@
 // import { ClientPager, DataGrid, useGridState, useGridView } from "./DataGrid";
 // import { PanelTab, SidePanel } from "./SidePanel";
 // import { AddEmployeeModal } from "./AddEmployeeModal";
-import { ExceptionalAddEmployeeModal } from "./ExceptionalAddEmployeeModal";
+import { ExceptionalAddEmployeeModal } from "@/components/exceptional/ExceptionalAddEmployeeModal";
 // import { usePanel } from "./panelStore";
 // import { fmtDoj } from "@/lib/employee-master-utils";
 // import { LocationMasterControl } from "./LocationMasterControl";

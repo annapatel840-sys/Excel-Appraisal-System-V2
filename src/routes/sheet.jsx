@@ -3,7 +3,6 @@ import {
   ChevronDown,
   Download,
   History,
-  Info,
   Search,
   Upload,
   X,
@@ -52,12 +51,8 @@ import { exportToExcel } from "@/lib/export-excel";
 import { manualEditedEmpIds } from "@/lib/dashboard-overview";
 import { useAccess } from "@/lib/access-store";
 import { useSettings } from "@/lib/settings-store";
-import { useSelectedCycleType } from "@/lib/cycle-type-store";
 import { NotificationBell, useNoticeItems } from "@/components/appraisal/NotificationBell";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
-import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
-import { useCurrentCycleName } from "@/lib/current-cycle";
-import { setSelectedEmpId } from "@/lib/selected-employee";
 
 
 // ============================================================
@@ -134,43 +129,20 @@ function SheetSearchInput({ value, onCommit }) {
 }
 
 
-function ExceptionalBonusView({ rows, tab, onEmployeeOpen, onUpdate, readOnly }) {
-  const money = (value) => value === undefined || value === null || value === "" ? "—" : new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
-  const get = (row, keys) => { for (const key of keys) if (row && row[key] !== undefined && row[key] !== null && row[key] !== "") return row[key]; return ""; };
-  const isPB = tab === "PB";
-  const kind = isPB ? "PB" : "RB";
-  const pb = (row) => get(row, ["allocatedPBAmount","newPBToBeOffered","performanceBonus"]);
-  const rb = (row) => get(row, ["newRB","retentionBonus"]);
-  const bonusRows = rows.map((row) => ({
-    row,
-    amount: isPB ? pb(row) : rb(row),
-    month: get(row, isPB ? ["monthPB","pbMonth"] : ["monthRB","rbMonth"]),
-    instalments: get(row, isPB ? ["newPBInstallment","pbInstallment"] : ["rbInstallment"]),
-    status: get(row, isPB ? ["pbPaymentStatus","paymentStatusPB"] : ["rbPaymentStatus","paymentStatusRB"]),
-  })).filter((item) => item.amount !== "" || item.month !== "");
-  if (tab === "Consolidated") {
-    const headings = ["PB to be Paid","PB for This Year","New PB","PB Delta","RB to be Paid","RB for This Year","New RB","RB Delta","Total Bonus Delta"];
-    return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white"><table className="min-w-[1150px] w-full border-collapse">
-      <thead className="sticky top-0 bg-[#12304F] text-white"><tr><th className="px-3 py-3 text-left text-xs">Employee</th>{headings.map((h)=><th key={h} className="px-3 py-3 text-right text-xs">{h}</th>)}</tr></thead>
-      <tbody>{rows.map((row)=>{const p=Number(pb(row))||0,r=Number(rb(row))||0,pt=Number(get(row,["pbToBePaid"]))||0,rt=Number(get(row,["rbToBePaid"]))||0,pd=p-pt,rd=r-rt;const vals=[get(row,["pbToBePaid"]),pb(row),get(row,["newPBToBeOffered"]),pd,get(row,["rbToBePaid"]),rb(row),rb(row),rd,pd+rd];return <tr key={row.id} className="hover:bg-[#f5f8fc]"><td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-left"><button className="text-xs font-semibold text-[#1559a6] hover:underline" onClick={()=>onEmployeeOpen(row)}>{row.empId} - {row.name}</button><div className="text-[10px] text-slate-500">{row.designation||"—"}</div></td>{vals.map((v,i)=><td key={i} className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(v)}</td>)}</tr>;})}</tbody>
-    </table></div>;
-  }
-  return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white"><table className="min-w-[1050px] w-full border-collapse">
-    <thead className="sticky top-0 bg-[#12304F] text-white"><tr>{["Employee","Designation","Month","Annual Amount","Instalments","Payment Status","Appraisal Status"].map((h)=><th key={h} className="px-3 py-3 text-left text-xs">{h}</th>)}</tr></thead>
-    <tbody>{bonusRows.map((item)=><tr key={item.row.id} className="hover:bg-[#f5f8fc]">
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2"><button className="text-xs font-semibold text-[#1559a6] hover:underline" onClick={()=>onEmployeeOpen(item.row)}>{item.row.empId} - {item.row.name}</button></td>
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs">{item.row.designation||"—"}</td>
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs"><select disabled={readOnly} value={item.month} onChange={(event)=>onUpdate(item.row.id, isPB ? "monthPB" : "monthRB", event.target.value, "Exceptional "+kind+" month")} className="h-8 rounded border border-slate-300 bg-white px-2 text-xs"><option value="">Not set</option>{["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"].map((m)=><option key={m} value={m}>{m}</option>)}</select></td>
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs"><input type="number" min="0" disabled={readOnly} value={item.amount} onChange={(event)=>onUpdate(item.row.id, isPB ? "allocatedPBAmount" : "newRB", event.target.value, "Exceptional "+kind+" amount")} className="h-8 w-28 rounded border border-slate-300 bg-white px-2 text-right text-xs disabled:bg-slate-50" /></td>
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs">{isPB ? <input type="number" min="1" max="12" disabled={readOnly} value={item.instalments || 1} onChange={(event)=>onUpdate(item.row.id, "pbInstallment", event.target.value, "Exceptional PB instalment count")} className="h-8 w-16 rounded border border-slate-300 bg-white px-2 text-right text-xs disabled:bg-slate-50" /> : "—"}</td>
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs">{item.status||"Not recorded in current sheet data"}</td>
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs">{item.row.status||item.row.eligibleStatus||"—"}</td>
-    </tr>)}
-    {!bonusRows.length && <tr><td colSpan={7} className="p-8 text-center text-xs text-slate-500">No PB or RB amount or payment month is saved for the selected employees.</td></tr>}
-    </tbody></table></div>;
-}
-
-export function SheetPage() {
+// Shared Appraisal Sheet. Cycle-specific screens (see
+// components/exceptional/ExceptionalSheetPage) reuse it through these props:
+//   toolbarActions - extra buttons shown before History in the toolbar
+//   renderBody(grid, { rows }) - replaces the grid area (gets the grid and the filtered rows)
+//   gridProps - extra props for AppraisalGrid
+//   overlays - dialogs rendered after the page
+//   disableImport - hides Import
+export function SheetPage({
+  toolbarActions = null,
+  renderBody,
+  gridProps,
+  overlays = null,
+  disableImport = false,
+} = {}) {
   const {
     rows,
     audit,
@@ -180,8 +152,6 @@ export function SheetPage() {
     showingSaved,
     readOnlyCycle,
     selectedLocation,
-    refreshEmployees,
-    updateCell,
   } = useAppraisal();
   const {
     totals: budgetMasterTotals,
@@ -216,22 +186,8 @@ export function SheetPage() {
   const isTechEd = role.includes("teched");
   const isHR = role.includes("hr");
   const { settings } = useSettings();
-  const [selectedCycleType] = useSelectedCycleType();
-  const currentCycleName = useCurrentCycleName();
-  const isExceptionalCycle = selectedCycleType === "Exceptional";
-  const canAddExceptionalEmployee = isExceptionalCycle && isTechEd && !readOnlyCycle;
-  const [exceptionalTab, setExceptionalTab] = useState("Appraisal Sheet");
-  const [statusMatrixOpen, setStatusMatrixOpen] = useState(false);
-  const [addEmployeeOpen, setAddEmployeeOpen] = useState(false);
-  const [exceptionalCandidates, setExceptionalCandidates] = useState([]);
-  const [exceptionalSelected, setExceptionalSelected] = useState([]);
-  const [exceptionalSearch, setExceptionalSearch] = useState("");
-  const [exceptionalLoading, setExceptionalLoading] = useState(false);
-  const [exceptionalSaving, setExceptionalSaving] = useState(false);
-  const [exceptionalError, setExceptionalError] = useState("");
-  const [exceptionalCycleId, setExceptionalCycleId] = useState("");
   const sheetEditable = access.canScreen("appraisalSheet", "edit") && !readOnlyCycle;
-  const canImport = selectedCycleType !== "Exceptional" && sheetEditable && access.canAction("importAppraisal");
+  const canImport = !disableImport && sheetEditable && access.canAction("importAppraisal");
   const canExport = access.canAction("exportGrid");
   const canViewAudit = access.canAction("viewAudit");
   const [search, setSearch] = useState("");
@@ -292,70 +248,6 @@ export function SheetPage() {
         ),
     [rows, isCompManagerPreview, selectedCompManager],
   );
-
-  const openExceptionalAdd = async () => {
-    setAddEmployeeOpen(true);
-    setExceptionalLoading(true);
-    setExceptionalError("");
-    setExceptionalSelected([]);
-    try {
-      const cycleRows = await payrollCycleRequest("cycles", { fresh: true });
-      const normalizedLocation = String(selectedLocation || "").trim().toLowerCase();
-      const cycle = (Array.isArray(cycleRows) ? cycleRows : []).find((item) => {
-        const process = String(item.process || item.cycle_process || item.cycle_type || item.type || item.name || "").toLowerCase();
-        const status = String(item.status || item.cycle_status || "").toLowerCase();
-        const location = String(item.location || "").trim().toLowerCase();
-        const name = String(item.name || item.cycle_name || item.appraisal_cycle_name || "").trim();
-        return process.includes("exceptional") &&
-          status === "active" &&
-          !item.archived && !item.hidden &&
-          (!normalizedLocation || ["all", "all locations"].includes(normalizedLocation) || location === normalizedLocation) &&
-          (!currentCycleName || !name || name.toLowerCase() === currentCycleName.toLowerCase());
-      });
-      const cycleId = String(cycle?.id || cycle?.ROWID || cycle?.rowid || "");
-      if (!cycleId) throw new Error("No active Exceptional cycle was found for the selected location.");
-      setExceptionalCycleId(cycleId);
-      const candidates = await payrollCycleRequest("exceptional-employees", {
-        fresh: true,
-        query: { cycleId },
-      });
-      setExceptionalCandidates(Array.isArray(candidates) ? candidates : []);
-    } catch (error) {
-      setExceptionalError(error?.message || "Unable to load employees for this Exceptional cycle.");
-    } finally {
-      setExceptionalLoading(false);
-    }
-  };
-
-  const addExceptionalEmployees = async () => {
-    if (!exceptionalCycleId || !exceptionalSelected.length) return;
-    setExceptionalSaving(true);
-    setExceptionalError("");
-    setExceptionalNotice("");
-    try {
-      const result = await payrollCycleRequest("exceptional-employees", {
-        method: "POST",
-        body: { cycleId: exceptionalCycleId, employeeIds: exceptionalSelected },
-      });
-      await refreshEmployees();
-      showNotice(result?.message || "Employees added to the Exceptional Appraisal Sheet.");
-      setAddEmployeeOpen(false);
-      setExceptionalSelected([]);
-      setExceptionalSearch("");
-    } catch (error) {
-      setExceptionalError(error?.message || "Unable to add employees to the Exceptional Appraisal Sheet.");
-    } finally {
-      setExceptionalSaving(false);
-    }
-  };
-
-  const visibleExceptionalCandidates = useMemo(() => {
-    const term = exceptionalSearch.trim().toLowerCase();
-    return exceptionalCandidates.filter((employee) =>
-      !term || [employee.empId, employee.name, employee.designation, employee.location]
-        .some((value) => String(value || "").toLowerCase().includes(term)),
-    );
-  }, [exceptionalCandidates, exceptionalSearch]);
 
   const editedEmployeeIds = useMemo(
     () =>
@@ -560,21 +452,7 @@ export function SheetPage() {
             />
 
             <div className="flex shrink-0 items-center gap-2">
-              {isExceptionalCycle && (
-                <button type="button" onClick={() => setStatusMatrixOpen(true)} title="Status and approval matrix reference"
-                  className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#12304F] hover:bg-[#f1f5f9]">
-                  <Info className="size-4" /> Status & Matrix
-                </button>
-              )}
-              {canAddExceptionalEmployee && (
-                <button
-                  type="button"
-                  onClick={openExceptionalAdd}
-                  className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-[#14A3A3] px-3 text-[12px] font-semibold text-white hover:bg-[#108b8b]"
-                >
-                  + Add Employee
-                </button>
-              )}
+              {toolbarActions}
               <button
                 type="button"
                 onClick={() => setShowHistory((previous) => !previous)}
@@ -767,15 +645,8 @@ export function SheetPage() {
             </div>
           )}
 
-          {isExceptionalCycle && (
-            <div className="flex flex-wrap items-center gap-1 rounded-md border border-[#d9dee7] bg-white p-1">
-              {["Appraisal Sheet", "Consolidated", "PB", "RB"].map((tab) => (
-                <button key={tab} type="button" onClick={() => setExceptionalTab(tab)} aria-pressed={exceptionalTab === tab}
-                  className={cn("rounded px-4 py-2 text-xs font-semibold", exceptionalTab === tab ? "bg-[#12304F] text-white" : "text-[#43536b] hover:bg-[#eef2f7]")}>{tab}</button>
-              ))}
-            </div>
-          )}
-          {(!isExceptionalCycle || exceptionalTab === "Appraisal Sheet") ? (
+          {(() => {
+          const grid = (
           <AppraisalGrid
             verticalLayout={budgetVertical}
             rows={filtered}
@@ -828,12 +699,7 @@ export function SheetPage() {
             onFocusEmployeeHandled={() => setLastEditedTargets([])}
             isTechEd={isTechEd}
             isHR={isHR}
-            exceptionalMode={isExceptionalCycle}
-            onEmployeeOpen={(row) => {
-              setSelectedEmpId(row.empId);
-              window.history.pushState({}, "", "/exceptional-detail");
-              window.dispatchEvent(new PopStateEvent("popstate"));
-            }}
+            {...gridProps}
             onRequest={async (request) => {
               const isScreenRequest = request.type === "screen";
               try {
@@ -862,13 +728,9 @@ export function SheetPage() {
               }
             }}
           />
-          ) : (
-            <ExceptionalBonusView rows={filtered} tab={exceptionalTab} onUpdate={updateCell} readOnly={readOnlyCycle || !access.canScreen("appraisalSheet", "edit")} onEmployeeOpen={(row) => {
-              setSelectedEmpId(row.empId);
-              window.history.pushState({}, "", "/exceptional-detail");
-              window.dispatchEvent(new PopStateEvent("popstate"));
-            }} />
-          )}
+          );
+          return renderBody ? renderBody(grid, { rows: filtered }) : grid;
+          })()}
         </div>
       </AppShell>
 
@@ -893,95 +755,7 @@ export function SheetPage() {
         </DialogContent>
       </Dialog>
 
-      <Dialog open={statusMatrixOpen} onOpenChange={setStatusMatrixOpen}>
-        <DialogContent className="fixed right-0 top-0 left-auto h-[100dvh] max-h-[100dvh] w-[min(94vw,520px)] max-w-[520px] translate-x-0 translate-y-0 rounded-none border-l border-[#d9dee7] p-0 sm:rounded-none">
-          <DialogHeader className="border-b border-[#e2e8f0] bg-[#12304F] px-5 py-4 text-left text-white">
-            <DialogTitle className="text-base font-semibold text-white">Exceptional Status & Approval Matrix</DialogTitle>
-            <p className="text-xs text-blue-100">Reference for the selected Exceptional cycle</p>
-          </DialogHeader>
-          <div className="h-[calc(100dvh-88px)] space-y-5 overflow-y-auto p-5">
-            <section className="space-y-2">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-[#12304F]">Appraisal status definitions</h3>
-              {[
-                ["Draft","Saved on the sheet; not sent for approval."],
-                ["In approval","Waiting at the current configured approval level."],
-                ["Sent back","Returned to the Tech-ED for correction and resubmission."],
-                ["Approved","All configured approval levels have approved."],
-                ["Rejected","Stopped by an approver."],
-                ["Withdrawn","Withdrawn by the Tech-ED or system."],
-                ["Cancelled","Cancelled after approval."],
-              ].map(([name,desc])=><div key={name} className="rounded-md border border-[#e2e8f0] p-3"><b className="text-xs text-[#12304F]">{name}</b><p className="mt-1 text-xs text-slate-600">{desc}</p></div>)}
-            </section>
-            <section className="space-y-2">
-              <h3 className="text-xs font-bold uppercase tracking-wide text-[#12304F]">Approval matrix reference</h3>
-              <p className="text-xs leading-relaxed text-slate-600">Approval levels, approver identities, thresholds and permitted actions must come from the HR-configured Exceptional approval matrix. This panel explains the status lifecycle; it does not change or create approval rules.</p>
-              <div className="rounded-md border border-[#e2e8f0] bg-[#f8fafc] p-3 text-xs text-slate-600">To view or change the actual approval matrix, use the Exceptional configuration available to authorised HR users. No approval rule is inferred from this reference panel.</div>
-            </section>
-          </div>
-        </DialogContent>
-      </Dialog>
-
-      <Dialog open={addEmployeeOpen} onOpenChange={(open) => {
-        if (!open && !exceptionalSaving) {
-          setAddEmployeeOpen(false);
-          setExceptionalError("");
-        }
-      }}>
-        <DialogContent className="flex max-h-[88vh] w-[94vw] max-w-2xl flex-col gap-0 overflow-hidden p-0">
-          <DialogHeader className="border-b border-[#e2e8f0] bg-[#12304F] px-5 py-4 text-left text-white">
-            <DialogTitle className="text-base font-semibold text-white">Add Employee to Exceptional Appraisal Sheet</DialogTitle>
-            <p className="text-xs text-blue-100">{currentCycleName || "Active Exceptional cycle"} · {selectedLocation}</p>
-          </DialogHeader>
-          <div className="space-y-3 overflow-y-auto p-5">
-            <Input
-              value={exceptionalSearch}
-              onChange={(event) => setExceptionalSearch(event.target.value)}
-              placeholder="Search employee name, ID or designation"
-              className="h-10"
-            />
-            <div className="flex items-center justify-between text-xs text-slate-500">
-              <span>Select active employees assigned to your Tech-ED team</span>
-              <b className="text-[#12304F]">{exceptionalSelected.length} selected</b>
-            </div>
-            <div className="max-h-[48vh] overflow-auto rounded-md border border-[#d9dee7]">
-              {exceptionalLoading ? (
-                <p className="p-8 text-center text-sm text-slate-500">Loading active employees…</p>
-              ) : visibleExceptionalCandidates.length ? (
-                visibleExceptionalCandidates.map((employee) => (
-                  <label key={employee.masterRowId || employee.empId} className="flex cursor-pointer items-center gap-3 border-b border-slate-100 px-3 py-3 text-sm last:border-0 hover:bg-slate-50">
-                    <input
-                      type="checkbox"
-                      checked={exceptionalSelected.includes(employee.empId)}
-                      disabled={exceptionalSaving}
-                      onChange={(event) => setExceptionalSelected((previous) =>
-                        event.target.checked
-                          ? [...previous, employee.empId]
-                          : previous.filter((id) => id !== employee.empId)
-                      )}
-                      className="size-4 accent-[#12304F]"
-                    />
-                    <span className="min-w-0 flex-1">
-                      <b className="text-[#12304F]">{employee.empId} - {employee.name}</b>
-                      <span className="mt-0.5 block text-xs text-slate-500">{employee.designation || "—"} · {employee.location || "—"} · DOJ {employee.doj || "—"}</span>
-                    </span>
-                    <span className="rounded-full bg-emerald-50 px-2 py-1 text-[10px] font-semibold text-emerald-700">{employee.workStatus || employee.status || "Active"}</span>
-                  </label>
-                ))
-              ) : (
-                <p className="p-8 text-center text-sm text-slate-500">No active employees are available to add for this cycle.</p>
-              )}
-            </div>
-            {exceptionalError ? <p role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{exceptionalError}</p> : null}
-          </div>
-          <div className="flex items-center justify-between gap-3 border-t border-[#e2e8f0] bg-slate-50 px-5 py-4">
-            <span className="text-xs text-slate-500">Employees are added directly to this cycle's Appraisal Sheet. Eligibility List is not modified.</span>
-            <div className="flex gap-2">
-              <button type="button" disabled={exceptionalSaving} onClick={() => setAddEmployeeOpen(false)} className="rounded-md border border-slate-300 bg-white px-3 py-2 text-xs font-semibold text-[#12304F]">Cancel</button>
-              <button type="button" disabled={exceptionalLoading || exceptionalSaving || !exceptionalSelected.length} onClick={addExceptionalEmployees} className="rounded-md bg-[#14A3A3] px-4 py-2 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-50">{exceptionalSaving ? "Adding…" : "Add to Appraisal Sheet"}</button>
-            </div>
-          </div>
-        </DialogContent>
-      </Dialog>
+      {overlays}
 
       {importUi}
     </>

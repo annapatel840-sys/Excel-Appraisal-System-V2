@@ -7,6 +7,13 @@ import { Dashboard } from "@/routes/index";
 import { SheetPage } from "@/routes/sheet";
 import { EmployeeMaster } from "@/pages/EmployeeMaster";
 import { SettingsPage } from "@/pages/SettingsPage";
+import { ExceptionalSheetPage } from "@/components/exceptional/ExceptionalSheetPage";
+import { ExceptionalDetailPage } from "@/components/exceptional/ExceptionalDetailPage";
+import {
+  isExceptionalPath,
+  screenForCycle,
+  useExceptionalCycleRouting,
+} from "@/components/exceptional/exceptional-routes";
 
 //this might be remove later (detailscreen)
 import { DetailScreenPage, prefetchDetailHistory } from "@/components/appraisal/DetailScreenPage";
@@ -30,7 +37,7 @@ import {
 import { clearSignedInUserData } from "@/lib/roster-snapshot";
 import { getViewAsSelected, useViewAs } from "@/lib/view-as-store";
 import { getSelectedLocation } from "@/lib/location-store";
-import { getSelectedCycleType, setSelectedCycleType, useSelectedCycleType } from "@/lib/cycle-type-store";
+import { getSelectedCycleType, useSelectedCycleType } from "@/lib/cycle-type-store";
 import { useCurrencyConfig } from "@/lib/currency-format";
 import { getSelectedEmpId } from "@/lib/selected-employee";
 import { prefetchEligibilityEmployees } from "@/lib/employee-master-data";
@@ -228,11 +235,9 @@ function AppRoutes() {
   const effectivePath = targetPath === null ? path : targetPath.split("?")[0];
   const [selectedCycleType] = useSelectedCycleType();
 
-  useEffect(() => {
-    if (["/exceptional-sheet", "/exceptional-detail"].includes(effectivePath)) {
-      setSelectedCycleType("Exceptional");
-    }
-  }, [effectivePath, selectedCycleType]);
+  // Exceptional cycle selected -> Exceptional Appraisal Sheet / Detailed Screen
+  // (components/exceptional); any other cycle type -> the Annual screens.
+  useExceptionalCycleRouting(effectivePath, selectedCycleType);
 
   useEffect(() => {
     const onPopState = () => {
@@ -286,9 +291,11 @@ function AppRoutes() {
     );
   }
 
+  // Hold the screen while the route and the Cycle Type catch up with each other.
+  const exceptionalSelected = selectedCycleType === "Exceptional";
   if (
-    ["/exceptional-sheet", "/exceptional-detail"].includes(effectivePath) &&
-    selectedCycleType !== "Exceptional"
+    (isExceptionalPath(effectivePath) && !exceptionalSelected) ||
+    (exceptionalSelected && !isExceptionalPath(effectivePath) && screenForCycle(effectivePath, true))
   ) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-sm text-muted-foreground">
@@ -300,9 +307,9 @@ function AppRoutes() {
   let page;
 
   if (effectivePath === "/exceptional-sheet") {
-    page = <SheetPage />;
+    page = <ExceptionalSheetPage />;
   } else if (effectivePath === "/exceptional-detail") {
-    page = <AppShell><DetailScreenPage /></AppShell>;
+    page = <ExceptionalDetailPage />;
   } else if (effectivePath === "/sheet") {
     page = <SheetPage />;
   } else if (effectivePath === "/employee-master") {
