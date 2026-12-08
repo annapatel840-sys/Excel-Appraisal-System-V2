@@ -42,17 +42,19 @@ export function getExceptionalBonusSummary(row, kind) {
   const committedFromDetails = sumDistinctSource(committedRecords, "committed_amount", "eligible_amount");
   const newFromDetails = requestRecords.reduce((sum, record) => sum + (Number(record.installment_amount) || Number(record.new_request_amount) || 0), 0);
   const hasValue = (value) => value !== undefined && value !== null && value !== "";
-  const committed = hasValue(aggregate[prefix + "_committed_this_fy"]) ? Number(aggregate[prefix + "_committed_this_fy"]) || 0 : committedFromDetails;
-  const annual = hasValue(aggregate[prefix + "_annual_amount"]) ? Number(aggregate[prefix + "_annual_amount"]) || 0 : annualFromDetails;
-  const paid = hasValue(aggregate[prefix + "_paid_amount"]) ? Number(aggregate[prefix + "_paid_amount"]) || 0 : paidFromDetails;
+  const committed = committedRecords.length ? committedFromDetails :
+    hasValue(aggregate[prefix + "_committed_this_fy"]) ? Number(aggregate[prefix + "_committed_this_fy"]) || 0 : committedFromDetails;
+  const annual = annualRecords.length ? annualFromDetails :
+    hasValue(aggregate[prefix + "_annual_amount"]) ? Number(aggregate[prefix + "_annual_amount"]) || 0 : annualFromDetails;
+  const paid = annualRecords.length || committedRecords.length ? paidFromDetails :
+    hasValue(aggregate[prefix + "_paid_amount"]) ? Number(aggregate[prefix + "_paid_amount"]) || 0 : paidFromDetails;
   const dueFromDetails = annualRecords.reduce((sum, record) => {
     const due = Number(record.due_amount ?? record.installment_amount ?? record.annual_amount ?? 0) || 0;
     const alreadyPaid = Number(record.paid_amount) || 0;
     return sum + Math.max(0, due - alreadyPaid);
   }, 0);
-  const due = hasValue(aggregate[prefix + "_due_amount"])
-    ? Number(aggregate[prefix + "_due_amount"]) || 0
-    : annualRecords.length ? dueFromDetails : Math.max(0, annual - annualPaid);
+  const due = annualRecords.length ? dueFromDetails :
+    hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : Math.max(0, annual - annualPaid);
   const newAmount = requestRecords.length
     ? newFromDetails
     : hasValue(aggregate[prefix + "_new_amount"]) ? Number(aggregate[prefix + "_new_amount"]) || 0 : newFromDetails;
@@ -94,7 +96,7 @@ function ScheduleList({ records, empty = "No instalments" }) {
   return <div className="min-w-36 space-y-1">
     {records.map((record, index) => {
       const status = isPaid(record) ? "Paid" : Number(record.paid_amount) > 0 ? "Short" : "Due";
-      const amount = Number(record.installment_amount ?? record.due_amount ?? record.annual_amount ?? 0) || 0;
+      const amount = Number(record.paid_amount) || Number(record.due_amount) || Number(record.installment_amount) || Number(record.annual_amount) || 0;
       return <div key={record.ROWID || record.rowid || record.installment_no || index}
         className="flex items-center justify-between gap-2 rounded bg-slate-50 px-2 py-1 text-[10px]">
         <span className="font-medium text-slate-600">{record.payment_month || "Month not set"}</span>
@@ -401,16 +403,6 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
       </thead>
       <tbody>{employees.map((row) => {
         const summary = getExceptionalBonusSummary(row, kind);
-        const saveCommitted = (field, value) => onSave?.("BONUS", {
-          emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request", [field]: value,
-        });
-        const saveMonth = (record, month) => onSave?.("BONUS", {
-          emp_id: row.empId, record_type: kind, bonus_type: kind,
-          source: record.source || "Annual 2026-27", installment_no: Number(record.installment_no || 1),
-          payment_month: month, installment_amount: Number(record.installment_amount) || 0,
-          paid_amount: Number(record.paid_amount) || 0, due_amount: Number(record.due_amount) || 0,
-          payment_status: record.payment_status || "Pending", paid_date: record.paid_date || "",
-        });
         const committedRecord = summary.committedRecords[0];
         const retentionValue = summary.repay ? String(summary.retention || 12) : "No repayment";
         return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
