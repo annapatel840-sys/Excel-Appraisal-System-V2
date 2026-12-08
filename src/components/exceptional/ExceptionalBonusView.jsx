@@ -396,12 +396,8 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
                     className="h-8 min-w-28 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50" />}
               </td>;
             })}
-            <td className="border-b border-r border-[#e1e7ef] px-2 py-2">
-              <select disabled={readOnly} value={record.appraisal_status || "Draft"}
-                onChange={(event) => saveAppraisal(row, "appraisal_status", event.target.value)}
-                className="h-8 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50">
-                {["Draft", "Pending Approval", "In approval", "Approved", "Sent back", "Rejected", "Withdrawn"].map((status) => <option key={status}>{status}</option>)}
-              </select>
+            <td className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">
+              <span className="inline-flex rounded-full bg-slate-100 px-2 py-1 font-semibold text-slate-700">{record.appraisal_status || "Draft"}</span>
             </td>
           </tr>;
         })}</tbody>
