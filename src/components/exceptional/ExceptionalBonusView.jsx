@@ -422,7 +422,13 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
               </td>;
             })}
             <td className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">
-              <span className="inline-flex rounded-full bg-slate-100 px-2 py-1 font-semibold text-slate-700">{record.appraisal_status || "Draft"}</span>
+              <span className={"inline-flex rounded-full px-2 py-1 font-semibold " +
+                (record.appraisal_status === "Approved" ? "bg-emerald-50 text-emerald-700" :
+                 ["Pending Approval", "In approval"].includes(record.appraisal_status) ? "bg-amber-50 text-amber-700" :
+                 ["Rejected", "Withdrawn", "Cancelled"].includes(record.appraisal_status) ? "bg-rose-50 text-rose-700" :
+                 record.appraisal_status === "Sent back" ? "bg-orange-50 text-orange-700" : "bg-slate-100 text-slate-700")}>
+                {record.appraisal_status || "Draft"}
+              </span>
             </td>
           </tr>;
         })}</tbody>
