@@ -11,7 +11,6 @@ import { showNotice } from "@/lib/show-notice";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 import { ExceptionalBonusView, getExceptionalBonusSummary } from "./ExceptionalBonusView";
-import { ExceptionalAddEmployeeDialog } from "./ExceptionalAddEmployeeDialog";
 
 const TABS = ["Appraisal Sheet", "Consolidated", "PB", "RB"];
 const PANEL_TABS = ["Info", "Insights", "Feedback", "Config"];
@@ -25,11 +24,9 @@ export function ExceptionalSheetPage() {
   const currentCycleName = useCurrentCycleName();
   const role = String(access.role || catalystUser?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
   const isTechEd = role.includes("teched");
-  const canAddEmployee = isTechEd && !readOnlyCycle;
   const readOnly = readOnlyCycle || !access.canScreen("appraisalSheet", "edit");
 
   const [tab, setTab] = useState(TABS[0]);
-  const [addOpen, setAddOpen] = useState(false);
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [requests, setRequests] = useState([]);
   const [loadingData, setLoadingData] = useState(false);
@@ -218,7 +215,6 @@ export function ExceptionalSheetPage() {
       )}
       overlays={
         <>
-          <ExceptionalAddEmployeeDialog open={addOpen} onOpenChange={setAddOpen} />
           <Dialog open={Boolean(selectedEmployee)} onOpenChange={(open) => { if (!open) setSelectedEmployee(null); }}>
             <DialogContent className="fixed right-0 top-0 left-auto flex h-[100dvh] max-h-[100dvh] w-[min(94vw,520px)] max-w-[520px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-l border-[#d9dee7] p-0 sm:rounded-none">
               <DialogHeader className="shrink-0 border-b border-[#d9dee7] bg-[#12304F] px-5 py-4 text-left text-white">
