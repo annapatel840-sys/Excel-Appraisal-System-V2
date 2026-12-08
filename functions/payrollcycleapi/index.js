@@ -8200,7 +8200,7 @@ async function routeRequest(req, res, identity, resource, a) {
       values.employee_id = employeeId;
       values.emp_id = String(master.emp_id || empId).trim();
       if (recordType === "APPRAISAL") {
-        values.employee_name = values.employee_name || String(master.emp_name || master.name || "");
+        values.employee_name = values.employee_name || String(master.emp_name || master.employee_name || master.name || "");
         values.designation = values.designation || String(master.designation || "");
         values.updated_by = actor;
       } else {
@@ -8454,7 +8454,7 @@ async function routeRequest(req, res, identity, resource, a) {
           appraisal_cycle_id: cycle.sourceRowId || cycle.id,
           employee_id: masterId,
           emp_id: String(master.emp_id || inserted.emp_id),
-          employee_name: String(master.emp_name || master.name || inserted.name || ""),
+          employee_name: String(master.emp_name || master.employee_name || master.name || inserted.name || ""),
           designation: String(inserted.designation || master.designation || ""),
           reason: "",
           offer_ctc: null,
@@ -9668,7 +9668,7 @@ async function routeRequest(req, res, identity, resource, a) {
           appraisal_cycle_id: cycle.sourceRowId || cycle.id,
           employee_id: masterId,
           emp_id: String(master.emp_id || empId),
-          employee_name: String(master.emp_name || master.name || sheetRow.name || ""),
+          employee_name: String(master.emp_name || master.employee_name || master.name || sheetRow.name || ""),
           designation: String(sheetRow.designation || master.designation || ""),
           reason: String(sheetRow.reason || ""),
           offer_ctc: sheetRow.offer_ctc === "" || sheetRow.offer_ctc == null ? null : Number(sheetRow.offer_ctc),
