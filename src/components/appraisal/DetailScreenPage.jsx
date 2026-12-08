@@ -2030,17 +2030,41 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     Promise.resolve(onExceptionalSave("BONUS", { emp_id: employee.empId, ...record }))
       .catch((error) => console.error("[Exceptional detail] Bonus save failed:", error));
   };
+  const exceptionalAggregateRecord = (overrides = {}) => {
+    const pbNew = Number(overrides.pb_new_amount ?? exceptionalConsolidated.pb_new_amount) || 0;
+    const rbNew = Number(overrides.rb_new_amount ?? exceptionalConsolidated.rb_new_amount) || 0;
+    const pbCommitted = Number(exceptionalConsolidated.pb_committed_this_fy) || 0;
+    const rbCommitted = Number(exceptionalConsolidated.rb_committed_this_fy) || 0;
+    const pbAnnual = Number(exceptionalConsolidated.pb_annual_amount) || 0;
+    const rbAnnual = Number(exceptionalConsolidated.rb_annual_amount) || 0;
+    const pbPaid = Number(exceptionalConsolidated.pb_paid_amount) || 0;
+    const rbPaid = Number(exceptionalConsolidated.rb_paid_amount) || 0;
+    const pbDelta = Math.max(0, pbPaid + pbNew - (pbCommitted + pbAnnual));
+    const rbDelta = Math.max(0, rbPaid + rbNew - (rbCommitted + rbAnnual));
+    const hike = Number(exceptionalAppraisalRecord.hike_amount) || 0;
+    return {
+      emp_id: employee.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
+      pb_new_amount: pbNew, rb_new_amount: rbNew, pb_delta: pbDelta, rb_delta: rbDelta,
+      total_to_be_paid_this_fy: pbCommitted + rbCommitted,
+      total_paid_amount: pbPaid + rbPaid,
+      total_new_bonus: pbNew + rbNew,
+      total_bonus_delta: pbDelta + rbDelta,
+      hike_amount: hike,
+      budget_delta: hike + pbDelta + rbDelta,
+    };
+  };
+  const saveExceptionalAggregate = (overrides = {}) => {
+    saveExceptionalBonus(exceptionalAggregateRecord(overrides));
+  };
   const saveExceptionalMonth = (kind, month, amount) => {
-    saveExceptionalBonus({
-      record_type: kind,
-      bonus_type: kind,
-      source: "Exceptional request",
-      payment_month: month,
-      installment_no: 1,
-      installment_amount: Number(amount) || 0,
-      new_request_amount: Number(amount) || 0,
-      payment_status: "Pending",
-    });
+    const value = Number(amount) || 0;
+    const detail = {
+      emp_id: employee.empId, record_type: kind, bonus_type: kind, source: "Exceptional request",
+      payment_month: month, installment_no: 1, installment_amount: value,
+      new_request_amount: value, payment_status: "Pending",
+    };
+    const override = kind === "PB" ? { pb_new_amount: value } : { rb_new_amount: value };
+    saveExceptionalBonus({ records: [detail, exceptionalAggregateRecord(override)] });
   };
   const commit = (field, value) => {
     const current = isBlank(employee[field]) ? "" : String(employee[field]);
@@ -2050,11 +2074,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     if (exceptionalMode) {
       if (field === "allocatedPBAmount" || field === "newRB") {
         const bonusField = field === "allocatedPBAmount" ? "pb_new_amount" : "rb_new_amount";
-        const bonusType = field === "allocatedPBAmount" ? "PB" : "RB";
-        Promise.resolve(onExceptionalSave?.("BONUS", {
-          emp_id: employee.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB",
-          source: "Exceptional request", [bonusField]: Number(value) || 0,
-        })).catch((error) => console.error("[Exceptional detail] Bonus save failed:", error));
+        saveExceptionalAggregate({ [bonusField]: Number(value) || 0 });
         return;
       }
       const fieldMap = {
@@ -2091,12 +2111,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
         Promise.resolve(onExceptionalSave?.("APPRAISAL", { emp_id: employee.empId, ...appraisalFields }))
           .catch((error) => console.error("[Exceptional detail] Appraisal save failed:", error));
       }
-      if (Object.keys(bonusFields).length) {
-        Promise.resolve(onExceptionalSave?.("BONUS", {
-          emp_id: employee.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB",
-          source: "Exceptional request", ...bonusFields,
-        })).catch((error) => console.error("[Exceptional detail] Bonus save failed:", error));
-      }
+      if (Object.keys(bonusFields).length) saveExceptionalAggregate(bonusFields);
       return;
     }
     updateLinkedCells(employee.id, fields, "Detail screen edit");
