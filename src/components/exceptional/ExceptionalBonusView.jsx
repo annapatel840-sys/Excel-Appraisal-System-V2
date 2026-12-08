@@ -1,38 +1,169 @@
-// Exceptional cycle only: the Consolidated, PB and RB tabs of the Exceptional
-// Appraisal Sheet. Edits go through the normal appraisal save (updateCell).
+import { useMemo } from "react";
 
-export function ExceptionalBonusView({ rows, tab, onEmployeeOpen, onUpdate, readOnly }) {
-  const money = (value) => value === undefined || value === null || value === "" ? "—" : new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
-  const get = (row, keys) => { for (const key of keys) if (row && row[key] !== undefined && row[key] !== null && row[key] !== "") return row[key]; return ""; };
-  const isPB = tab === "PB";
-  const kind = isPB ? "PB" : "RB";
-  const pb = (row) => get(row, ["allocatedPBAmount","newPBToBeOffered","performanceBonus"]);
-  const rb = (row) => get(row, ["newRB","retentionBonus"]);
-  const bonusRows = rows.map((row) => ({
-    row,
-    amount: isPB ? pb(row) : rb(row),
-    month: get(row, isPB ? ["monthPB","pbMonth"] : ["monthRB","rbMonth"]),
-    instalments: get(row, isPB ? ["newPBInstallment","pbInstallment"] : ["rbInstallment"]),
-    status: get(row, isPB ? ["pbPaymentStatus","paymentStatusPB"] : ["rbPaymentStatus","paymentStatusRB"]),
-  })).filter((item) => item.amount !== "" || item.month !== "");
-  if (tab === "Consolidated") {
-    const headings = ["PB to be Paid","PB for This Year","New PB","PB Delta","RB to be Paid","RB for This Year","New RB","RB Delta","Total Bonus Delta"];
-    return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white"><table className="min-w-[1150px] w-full border-collapse">
-      <thead className="sticky top-0 bg-[#12304F] text-white"><tr><th className="px-3 py-3 text-left text-xs">Employee</th>{headings.map((h)=><th key={h} className="px-3 py-3 text-right text-xs">{h}</th>)}</tr></thead>
-      <tbody>{rows.map((row)=>{const p=Number(pb(row))||0,r=Number(rb(row))||0,pt=Number(get(row,["pbToBePaid"]))||0,rt=Number(get(row,["rbToBePaid"]))||0,pd=p-pt,rd=r-rt;const vals=[get(row,["pbToBePaid"]),pb(row),get(row,["newPBToBeOffered"]),pd,get(row,["rbToBePaid"]),rb(row),rb(row),rd,pd+rd];return <tr key={row.id} className="hover:bg-[#f5f8fc]"><td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-left"><button className="text-xs font-semibold text-[#1559a6] hover:underline" onClick={()=>onEmployeeOpen(row)}>{row.empId} - {row.name}</button><div className="text-[10px] text-slate-500">{row.designation||"—"}</div></td>{vals.map((v,i)=><td key={i} className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(v)}</td>)}</tr>;})}</tbody>
-    </table></div>;
+const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
+const money = (value) => value === undefined || value === null || value === "" ? "—" : new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
+const numberValue = (value) => value === undefined || value === null || value === "" ? "" : String(value);
+const keyOf = (row) => String(row?.emp_id || row?.empId || "").trim().toLowerCase();
+const paidRecord = (row) => ["paid", "completed", "settled"].includes(String(row?.payment_status || "").trim().toLowerCase()) || Boolean(row?.paid_date);
+const amountOf = (row) => Number(row?.installment_amount ?? row?.new_request_amount ?? row?.annual_amount ?? row?.eligible_amount ?? 0) || 0;
+
+function EditableNumber({ value, readOnly, onSave, className = "h-8 w-28" }) {
+  return <input type="number" min="0" step="0.01" disabled={readOnly} defaultValue={numberValue(value)}
+    onBlur={(event) => { if (event.target.value !== numberValue(value)) onSave(event.target.value); }}
+    className={className + " rounded border border-slate-300 bg-white px-2 text-right text-xs tabular-nums disabled:bg-slate-50"} />;
+}
+
+function EmployeeCell({ row, onEmployeeInfo }) {
+  return <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-left">
+    <div className="flex items-center gap-2">
+      <span className="min-w-0 text-xs font-semibold text-[#12304F]">{row.empId || row.emp_id} - {row.name || row.employee_name}</span>
+      <button type="button" title="Employee information" aria-label={"Employee information for " + (row.empId || row.emp_id)}
+        onClick={() => onEmployeeInfo?.(row)} className="inline-flex size-6 shrink-0 items-center justify-center rounded-full border border-[#b8c6d8] text-[11px] font-bold text-[#1559a6] hover:bg-[#edf4fb]">i</button>
+    </div>
+    <div className="text-[10px] text-slate-500">{row.designation || "—"}</div>
+  </td>;
+}
+
+export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOnly = false, onEmployeeInfo }) {
+  const appraisal = Array.isArray(data.appraisal) ? data.appraisal : [];
+  const bonuses = Array.isArray(data.bonuses) ? data.bonuses : [];
+  const appraisalByEmployee = useMemo(() => new Map(appraisal.map((record) => [keyOf(record), record])), [appraisal]);
+  const bonusByEmployee = useMemo(() => {
+    const grouped = new Map();
+    bonuses.forEach((record) => {
+      const key = keyOf(record);
+      if (!grouped.has(key)) grouped.set(key, []);
+      grouped.get(key).push(record);
+    });
+    return grouped;
+  }, [bonuses]);
+  const employees = useMemo(() => rows.map((row) => {
+    const key = keyOf(row);
+    return {
+      ...row,
+      empId: row.empId || row.emp_id,
+      name: row.name || row.employee_name,
+      appraisalRecord: appraisalByEmployee.get(key) || {},
+      bonusRecords: bonusByEmployee.get(key) || [],
+    };
+  }), [rows, appraisalByEmployee, bonusByEmployee]);
+
+  const saveAppraisal = (row, field, value) => onSave?.("APPRAISAL", { emp_id: row.empId, [field]: value });
+  const consolidated = (row) => row.bonusRecords.find((record) => String(record.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
+  const saveConsolidated = (row, field, value) => onSave?.("BONUS", {
+    emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request", [field]: value,
+  });
+
+  if (tab === "Appraisal Sheet") {
+    const columns = [
+      ["Reason", "reason", "text"], ["Offer CTC", "offer_ctc", "number"],
+      ["Hike Amount", "hike_amount", "number"], ["Hike %", "hike_percentage", "number"],
+      ["Effective Date", "effective_date", "date"], ["New Base Salary", "new_base_salary", "number"],
+      ["New PB", "pb_new_amount", "bonus"], ["New RB", "rb_new_amount", "bonus"],
+      ["Target PB Next Year", "target_pb_next_year", "number"], ["New Title", "new_title", "text"],
+    ];
+    return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
+      <table className="min-w-[1700px] w-full border-collapse">
+        <thead className="sticky top-0 bg-[#12304F] text-white"><tr>
+          <th className="sticky left-0 z-10 bg-[#12304F] px-3 py-3 text-left text-xs">Employee</th>
+          {columns.map(([label]) => <th key={label} className="px-3 py-3 text-left text-xs">{label}</th>)}
+          <th className="px-3 py-3 text-left text-xs">Status</th>
+        </tr></thead>
+        <tbody>{employees.map((row) => {
+          const record = row.appraisalRecord;
+          const bonus = consolidated(row);
+          return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
+            <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
+            {columns.map(([label, field, type]) => {
+              const value = type === "bonus" ? bonus[field] : record[field];
+              return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">
+                {type === "number" || type === "bonus" ? <EditableNumber value={value} readOnly={readOnly}
+                  onSave={(next) => type === "bonus" ? saveConsolidated(row, field, next) : saveAppraisal(row, field, next)} /> :
+                  <input type={type === "date" ? "date" : "text"} disabled={readOnly} defaultValue={value || ""}
+                    onBlur={(event) => { if (event.target.value !== (value || "")) saveAppraisal(row, field, event.target.value); }}
+                    className="h-8 min-w-28 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50" />}
+              </td>;
+            })}
+            <td className="border-b border-r border-[#e1e7ef] px-2 py-2">
+              <select disabled={readOnly} value={record.appraisal_status || "Draft"}
+                onChange={(event) => saveAppraisal(row, "appraisal_status", event.target.value)}
+                className="h-8 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50">
+                {["Draft", "Pending Approval", "In approval", "Approved", "Sent back", "Rejected", "Withdrawn"].map((status) => <option key={status}>{status}</option>)}
+              </select>
+            </td>
+          </tr>;
+        })}</tbody>
+      </table>
+      {!employees.length && <p className="p-8 text-center text-xs text-slate-500">No active eligible employees are available in this Exceptional cycle.</p>}
+    </div>;
   }
-  return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white"><table className="min-w-[1050px] w-full border-collapse">
-    <thead className="sticky top-0 bg-[#12304F] text-white"><tr>{["Employee","Designation","Month","Annual Amount","Instalments","Payment Status","Appraisal Status"].map((h)=><th key={h} className="px-3 py-3 text-left text-xs">{h}</th>)}</tr></thead>
-    <tbody>{bonusRows.map((item)=><tr key={item.row.id} className="hover:bg-[#f5f8fc]">
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2"><button className="text-xs font-semibold text-[#1559a6] hover:underline" onClick={()=>onEmployeeOpen(item.row)}>{item.row.empId} - {item.row.name}</button></td>
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs">{item.row.designation||"—"}</td>
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs"><select disabled={readOnly} value={item.month} onChange={(event)=>onUpdate(item.row.id, isPB ? "monthPB" : "monthRB", event.target.value, "Exceptional "+kind+" month")} className="h-8 rounded border border-slate-300 bg-white px-2 text-xs"><option value="">Not set</option>{["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"].map((m)=><option key={m} value={m}>{m}</option>)}</select></td>
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs"><input type="number" min="0" disabled={readOnly} value={item.amount} onChange={(event)=>onUpdate(item.row.id, isPB ? "allocatedPBAmount" : "newRB", event.target.value, "Exceptional "+kind+" amount")} className="h-8 w-28 rounded border border-slate-300 bg-white px-2 text-right text-xs disabled:bg-slate-50" /></td>
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs">{isPB ? <input type="number" min="1" max="12" disabled={readOnly} value={item.instalments || 1} onChange={(event)=>onUpdate(item.row.id, "pbInstallment", event.target.value, "Exceptional PB instalment count")} className="h-8 w-16 rounded border border-slate-300 bg-white px-2 text-right text-xs disabled:bg-slate-50" /> : "—"}</td>
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs">{item.status||"Not recorded in current sheet data"}</td>
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs">{item.row.status||item.row.eligibleStatus||"—"}</td>
-    </tr>)}
-    {!bonusRows.length && <tr><td colSpan={7} className="p-8 text-center text-xs text-slate-500">No PB or RB amount or payment month is saved for the selected employees.</td></tr>}
-    </tbody></table></div>;
+
+  if (tab === "Consolidated") {
+    const fields = [
+      ["PB Committed this FY", "pb_committed_this_fy"], ["PB Annual", "pb_annual_amount"],
+      ["PB Paid", "pb_paid_amount"], ["PB Due", "pb_due_amount"], ["PB New", "pb_new_amount"], ["PB Delta", "pb_delta"],
+      ["RB Committed this FY", "rb_committed_this_fy"], ["RB Annual", "rb_annual_amount"],
+      ["RB Paid", "rb_paid_amount"], ["RB Due", "rb_due_amount"], ["RB New", "rb_new_amount"], ["RB Delta", "rb_delta"],
+      ["To be Paid this FY", "total_to_be_paid_this_fy"], ["Total Paid", "total_paid_amount"],
+      ["Total New Bonus", "total_new_bonus"], ["Total Bonus Delta", "total_bonus_delta"],
+      ["Hike Amount", "hike_amount"], ["Budget Delta", "budget_delta"],
+    ];
+    return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
+      <table className="min-w-[1900px] w-full border-collapse">
+        <thead className="sticky top-0 bg-[#12304F] text-white"><tr>
+          <th className="px-3 py-3 text-left text-xs">Employee</th>
+          {fields.map(([label]) => <th key={label} className="px-3 py-3 text-right text-xs">{label}</th>)}
+        </tr></thead>
+        <tbody>{employees.map((row) => {
+          const record = consolidated(row);
+          return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
+            <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
+            {fields.map(([label, field]) => <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs">
+              <EditableNumber value={record[field]} readOnly={readOnly} onSave={(next) => saveConsolidated(row, field, next)} />
+            </td>)}
+          </tr>;
+        })}</tbody>
+      </table>
+      {!employees.length && <p className="p-8 text-center text-xs text-slate-500">No employees are available for this cycle.</p>}
+    </div>;
+  }
+
+  const kind = tab === "PB" ? "PB" : "RB";
+  const monthRows = (row) => row.bonusRecords.filter((record) =>
+    String(record.record_type || "").toUpperCase() === kind &&
+    String(record.bonus_type || kind).toUpperCase() === kind
+  );
+  return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
+    <table className="min-w-[1550px] w-full border-collapse">
+      <thead className="sticky top-0 bg-[#12304F] text-white"><tr>
+        <th className="sticky left-0 z-10 bg-[#12304F] px-3 py-3 text-left text-xs">Employee</th>
+        {MONTHS.map((month) => <th key={month} className="px-3 py-3 text-right text-xs">{month}</th>)}
+        <th className="px-3 py-3 text-right text-xs">Paid</th><th className="px-3 py-3 text-right text-xs">Yet to be Paid</th>
+      </tr></thead>
+      <tbody>{employees.map((row) => {
+        const records = monthRows(row);
+        const monthTotal = (month) => records.filter((record) => String(record.payment_month || "").slice(0, 3).toLowerCase() === month.toLowerCase()).reduce((sum, record) => sum + amountOf(record), 0);
+        const paid = records.filter(paidRecord).reduce((sum, record) => sum + amountOf(record), 0);
+        const pending = records.filter((record) => !paidRecord(record)).reduce((sum, record) => sum + amountOf(record), 0);
+        return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
+          <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
+          {MONTHS.map((month) => {
+            const amount = monthTotal(month);
+            return <td key={month} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right">
+              <EditableNumber value={amount || ""} readOnly={readOnly} className="h-8 w-24"
+                onSave={(value) => onSave?.("BONUS", {
+                  emp_id: row.empId, record_type: kind, bonus_type: kind, source: "Exceptional request",
+                  payment_month: month, installment_no: 1, installment_amount: value,
+                  new_request_amount: value, payment_status: "Pending",
+                })} />
+            </td>;
+          })}
+          <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(paid)}</td>
+          <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(pending)}</td>
+        </tr>;
+      })}</tbody>
+    </table>
+    <p className="border-t border-[#e1e7ef] px-3 py-2 text-[11px] text-slate-500">Month-wise values are saved as installment records. Paid and pending totals use the saved payment status/date; blank payment data is not assumed to be paid.</p>
+    {!employees.length && <p className="p-8 text-center text-xs text-slate-500">No employees are available for this cycle.</p>}
+  </div>;
 }
