@@ -261,7 +261,7 @@ export function ExceptionalSheetPage() {
               </div>
               <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#d9dee7] bg-white px-4 py-3">
                 <span className="text-[11px] text-slate-500">{selectedRequest.request_status || "Request not submitted"}</span>
-                {isTechEd && !readOnly && <button type="button" disabled={sending || !selectedAppraisal.emp_id}
+                {isTechEd && !readOnly && <button type="button" disabled={sending || !selectedAppraisal.emp_id || !["approved", "sent back"].includes(String(selectedRequest.request_status || "").toLowerCase())}
                   onClick={() => setApprovalConfirmOpen(true)} className="rounded-md bg-[#14A3A3] px-4 py-2 text-xs font-semibold text-white hover:bg-[#108b8b] disabled:opacity-50">
                   {sending ? "Sending…" : "Send for Approval"}
                 </button>}
