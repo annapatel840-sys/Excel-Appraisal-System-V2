@@ -603,7 +603,7 @@
 // }
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Check, ChevronDown, ChevronRight, Plus, Settings2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, Info, Plus, Settings2, X } from "lucide-react";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { registerLocations } from "@/lib/location-store";
 import { useScreenFields } from "@/lib/access-store";
@@ -864,28 +864,48 @@ export function LocationMasterControl({
       {managerOnly && (
         <section className="em-location-master-page">
           <div className="em-location-master-page-head">
-            <div>
+            <div className="em-location-master-titlerow">
               <h2>Location Master</h2>
-              <p>
-                Manage locations shared across Employee Master, Eligibility
-                List, and Appraisal Cycle Master.
-              </p>
+              <span className="em-location-master-counts">
+                {loading
+                  ? "Loading locations..."
+                  : `${locations.length} total locations · ${active.length} active · ${locations.length - active.length} inactive`}
+              </span>
+              <span
+                className="em-info-tip"
+                tabIndex={0}
+                role="img"
+                aria-label="Manage locations shared across Employee Master, Eligibility List, and Appraisal Cycle Master."
+                data-tip="Manage locations shared across Employee Master, Eligibility List, and Appraisal Cycle Master."
+              >
+                <Info size={16} />
+              </span>
             </div>
-            {!readOnly && (
+            <div className="em-location-master-page-actions">
               <button
                 type="button"
-                className="em-btn em-btn-primary"
-                onClick={() => {
-                  setCreating((v) => !v);
-                  setForm(blank);
-                  setError("");
-                  setEditing("");
-                  setDraft(null);
-                }}
+                className="em-btn"
+                onClick={() => load(true)}
+                disabled={loading}
               >
-                {creating ? "Cancel Add" : "Add Location"} <Plus size={14} />
+                Refresh
               </button>
-            )}
+              {!readOnly && (
+                <button
+                  type="button"
+                  className="em-btn em-btn-primary"
+                  onClick={() => {
+                    setCreating((v) => !v);
+                    setForm(blank);
+                    setError("");
+                    setEditing("");
+                    setDraft(null);
+                  }}
+                >
+                  {creating ? "Cancel Add" : "Add Location"} <Plus size={14} />
+                </button>
+              )}
+            </div>
           </div>
 
           {error && (
@@ -980,26 +1000,6 @@ export function LocationMasterControl({
               </div>
             </form>
           )}
-
-          <div className="em-location-master-summary">
-            <span>
-              {loading
-                ? "Loading locations..."
-                : `${locations.length} total locations`}
-            </span>
-            <span>
-              {active.length} active · {locations.length - active.length}{" "}
-              inactive
-            </span>
-            <button
-              type="button"
-              className="em-btn"
-              onClick={() => load(true)}
-              disabled={loading}
-            >
-              Refresh
-            </button>
-          </div>
 
           <style>{filterTableCss(".em-location-master-page", ".em-location-table")}</style>
           <FilterStatus tf={tf} noun="locations" />
