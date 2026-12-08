@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
 const money = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
@@ -192,6 +192,7 @@ function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
 }
 
 export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOnly = false, onEmployeeInfo, onSendForApproval }) {
+  const [showExtraColumns, setShowExtraColumns] = useState(false);
   const appraisal = Array.isArray(data.appraisal) ? data.appraisal : [];
   const bonuses = Array.isArray(data.bonuses) ? data.bonuses : [];
   const requests = Array.isArray(data.requests) ? data.requests : [];
@@ -286,8 +287,27 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
       ["Repay if Leaves (RB)", "rb_repay", "repay"],
       ["Target PB Next Year", "target_pb_next_year", "number"], ["New Title", "new_title", "text"],
       ["Delta from Exceptional Budget", "budget_delta", "summary"], ["Justification", "justification", "justification"],
+      ...(showExtraColumns ? [
+        ["Appraiser Tech-ED", "appraiserTechED", "rowText"], ["Comp. Manager", "compManager", "rowText"],
+        ["Wissen Experience", "wissenExperience", "rowText"], ["Total Experience", "totalExperience", "rowText"],
+        ["Manager Rating", "managerRating", "rowText"], ["Client Rating", "clientRating", "rowText"],
+        ["Interview Count", "interviewCount", "rowText"], ["RR%", "rrPercent", "rowText"],
+        ["Gross Margin", "grossMargin", "rowText"], ["Previous Total Rewards", "previousAppraisalTotalCtcWithRewards", "rowMoney"],
+        ["Current Annual Base Pay", "currentAnnualBasePay", "rowMoney"], ["Annual Hike Amount", "annualHikeAmount", "rowMoney"],
+        ["PB to be paid this FY", "pbToBePaid", "rowMoney"], ["Month (PB)", "monthPB", "rowText"],
+        ["Target PB Set Last Year", "targetPBAllocatedForMay", "rowMoney"], ["Target Criteria Set", "targetPBCriteria", "rowText"],
+        ["RB to be paid this FY", "rbToBePaid", "rowMoney"], ["Month (RB)", "monthRB", "rowText"],
+        ["Joining Bonus", "joiningBonus", "rowMoney"], ["Employment Status", "status", "rowText"],
+      ] : []),
     ];
-    return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
+    return <div className="space-y-2">
+      <div className="flex justify-end">
+        <button type="button" onClick={() => setShowExtraColumns((value) => !value)}
+          className="rounded-md border border-[#cbd5e1] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#12304F] hover:bg-[#f1f5f9]">
+          {showExtraColumns ? "Hide extra columns" : "More employee columns"}
+        </button>
+      </div>
+      <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
       <table className="min-w-[2550px] w-full border-collapse">
         <thead className="sticky top-0 bg-[#12304F] text-white"><tr>
           <th className="sticky left-0 z-10 bg-[#12304F] px-3 py-3 text-left text-xs">Employee</th>
@@ -317,6 +337,11 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
               if (type === "request") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row.requestRecord.request_status || "Not submitted"}</td>;
               if (type === "approver") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row.requestRecord.approval_assignee_name || "—"}</td>;
               if (type === "justification") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row.requestRecord.justification || record.reason || "—"}</td>;
+              if (type === "rowText") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row[field] ?? row[field.replace(/[A-Z]/g, (letter) => "_" + letter.toLowerCase())] ?? "—"}</td>;
+              if (type === "rowMoney") {
+                const raw = row[field] ?? row[field.replace(/[A-Z]/g, (letter) => "_" + letter.toLowerCase())];
+                return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs tabular-nums">{raw === undefined || raw === null || raw === "" ? "—" : money(raw)}</td>;
+              }
               if (type === "annualSchedule") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2"><ScheduleList records={field === "pb_instalments" ? pb.annualRecords : rb.annualRecords} /></td>;
               if (type === "newBonus") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2">
                 <EditableNumber value={field === "pb_new" ? pb.newAmount : rb.newAmount} readOnly={readOnly}
@@ -364,6 +389,7 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
         })}</tbody>
       </table>
       {!employees.length && <p className="p-8 text-center text-xs text-slate-500">No active eligible employees are available in this Exceptional cycle.</p>}
+      </div>
     </div>;
   }
 
