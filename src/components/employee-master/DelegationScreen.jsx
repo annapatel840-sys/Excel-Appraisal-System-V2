@@ -2465,12 +2465,6 @@ export default function DelegationScreen({
             <div className="dg-mets">
               {[
                 ["Total Employees", scoped.length, "#1f2a37", null],
-                [
-                  "Employee without Comp. Manager",
-                  withoutComp,
-                  "#94620a",
-                  null,
-                ],
                 ...(isHR
                   ? [
                       [
@@ -2502,46 +2496,7 @@ export default function DelegationScreen({
                 </div>
               ))}
             </div>
-            <span style={{ flex: 1 }} />
-            <div className="dg-menu" ref={menuRef}>
-              <button
-                type="button"
-                className="dg-menubtn"
-                aria-haspopup="menu"
-                aria-expanded={menuOpen}
-                onClick={() => setMenuOpen((v) => !v)}
-              >
-                ☰ Menu
-              </button>
-              {menuOpen && (
-                <div className="dg-menulist" role="menu">
-                  <button
-                    type="button"
-                    role="menuitem"
-                    onClick={() => {
-                      setMenuOpen(false);
-                      exportCsv();
-                    }}
-                  >
-                    Export
-                  </button>
-                  {isHR && canAudit && (
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={() => {
-                        setMenuOpen(false);
-                        setModal({ type: "audit" });
-                      }}
-                    >
-                      Audit trail
-                    </button>
-                  )}
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="dg-tb dg-tb2">
+          <div className="dg-tb-actions">
             <label className="dg-dflt">
               <span>Default Comp. Manager</span>
               <select
@@ -2616,7 +2571,45 @@ export default function DelegationScreen({
               </button>
             )}
           </div>
-
+            <span style={{ flex: 1 }} />
+            <div className="dg-menu" ref={menuRef}>
+              <button
+                type="button"
+                className="dg-menubtn"
+                aria-haspopup="menu"
+                aria-expanded={menuOpen}
+                onClick={() => setMenuOpen((v) => !v)}
+              >
+                ☰ Menu
+              </button>
+              {menuOpen && (
+                <div className="dg-menulist" role="menu">
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={() => {
+                      setMenuOpen(false);
+                      exportCsv();
+                    }}
+                  >
+                    Export
+                  </button>
+                  {isHR && canAudit && (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      onClick={() => {
+                        setMenuOpen(false);
+                        setModal({ type: "audit" });
+                      }}
+                    >
+                      Audit trail
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          </div>
           {withoutComp > 0 && (isHR || isTechEdUser) && !rosterLoading && (
             <div className="dg-alert" role="alert">
               <b>Comp. Manager not assigned</b> for {withoutComp} employee
@@ -3704,6 +3697,7 @@ const CSS = `
 .dg-st{padding:10px 14px;border-right:1px solid #e6eaef}.dg-st:last-child{border-right:none}
 .dg-st .l{font-size:11.5px;color:#6b7685}.dg-st .v{font-size:17px;font-weight:800}
 .dg-st.click{cursor:pointer}.dg-st.click:hover{background:#f6f8fa}.dg-st.click:focus-visible{outline:2px solid #17365d;outline-offset:-2px}
+.dg-tb-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:12px;padding-left:14px;border-left:1px solid #e6eaef}
 .dg-tb{display:flex;gap:8px;padding:10px 12px;align-items:center;border-bottom:1px solid #e6eaef;flex-wrap:wrap}
 .dg .srch{border:1px solid #cfd8e1;border-radius:6px;padding:7px 11px;width:230px}
 .dg .f{border:1px solid #cfd8e1;border-radius:6px;padding:6px 8px;color:#374151;background:#fff;max-width:190px}
