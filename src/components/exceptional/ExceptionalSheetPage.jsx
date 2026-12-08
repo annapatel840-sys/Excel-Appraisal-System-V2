@@ -34,6 +34,7 @@ export function ExceptionalSheetPage() {
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [panelTab, setPanelTab] = useState("Info");
   const [sending, setSending] = useState(false);
+  const [withdrawingEmployeeKey, setWithdrawingEmployeeKey] = useState("");
   const [approvalConfirmOpen, setApprovalConfirmOpen] = useState(false);
 
   const loadExceptionalData = useCallback(async () => {
@@ -118,6 +119,35 @@ export function ExceptionalSheetPage() {
       .forEach((request) => { const key = empKey(request); if (key && !map.has(key)) map.set(key, request); });
     return map;
   }, [requests]);
+
+  const withdrawForEmployee = useCallback(async (row) => {
+    if (!cycleId || readOnly) return;
+    const key = empKey(row);
+    const request = requestsByEmployee.get(key) || {};
+    const status = String(request.request_status || "").trim().toLowerCase();
+    if (!["in approval", "sent back"].includes(status)) {
+      showNotice("Only an Exceptional appraisal that is In approval or Sent back can be withdrawn.");
+      return;
+    }
+    const requestId = String(request.ROWID || request.rowid || request.id || "").trim();
+    if (!requestId) {
+      showNotice("The Exceptional approval request ID is missing.");
+      return;
+    }
+    setWithdrawingEmployeeKey(key);
+    try {
+      await payrollCycleRequest("exceptional-requests", {
+        method: "POST",
+        body: { action: "withdraw", cycleId, requestId },
+      });
+      showNotice("Exceptional appraisal withdrawn.");
+      await loadExceptionalData();
+    } catch (error) {
+      showNotice(error?.message || "Unable to withdraw this Exceptional appraisal.");
+    } finally {
+      setWithdrawingEmployeeKey("");
+    }
+  }, [cycleId, readOnly, requestsByEmployee, loadExceptionalData]);
   const selectedKey = empKey(selectedEmployee);
   const selectedAppraisal = data.appraisal.find((row) => empKey(row) === selectedKey) || {};
   const selectedRequest = requestsByEmployee.get(selectedKey) || {};
@@ -232,7 +262,9 @@ export function ExceptionalSheetPage() {
           </div>
           <ExceptionalBonusView rows={rows} tab={tab} data={{ ...data, requests }} cycleName={currentCycleName} onSave={saveExceptionalRecord}
             readOnly={readOnly} onEmployeeInfo={(row) => { setSelectedEmployee(row); setPanelTab("Info"); }}
-            onSendForApproval={isTechEd && !readOnly ? openApprovalForEmployee : undefined} />
+            onSendForApproval={isTechEd && !readOnly ? openApprovalForEmployee : undefined}
+            onWithdraw={isTechEd && !readOnly ? withdrawForEmployee : undefined}
+            withdrawingKey={withdrawingEmployeeKey} />
         </>
       )}
       overlays={
