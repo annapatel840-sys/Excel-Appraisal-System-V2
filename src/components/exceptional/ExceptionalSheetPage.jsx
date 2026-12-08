@@ -96,10 +96,10 @@ export function ExceptionalSheetPage() {
   const selectedBonuses = data.bonuses.filter((row) => empKey(row) === selectedKey);
   const selectedRequest = requestsByEmployee.get(selectedKey) || {};
   const selectedConsolidated = selectedBonuses.find((row) => String(row.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
-  const totalNewBonus = Number(selectedConsolidated.total_new_bonus || 0) ||
-    Number(selectedConsolidated.pb_new_amount || 0) + Number(selectedConsolidated.rb_new_amount || 0);
-  const totalPaidBonus = Number(selectedConsolidated.total_paid_amount || 0) ||
-    Number(selectedConsolidated.pb_paid_amount || 0) + Number(selectedConsolidated.rb_paid_amount || 0);
+  const totalNewBonus =
+    (Number(selectedConsolidated.pb_new_amount) || 0) + (Number(selectedConsolidated.rb_new_amount) || 0);
+  const totalPaidBonus =
+    (Number(selectedConsolidated.pb_paid_amount) || 0) + (Number(selectedConsolidated.rb_paid_amount) || 0);
 
   const sendForApproval = async () => {
     if (!selectedEmployee || !cycleId) return;
