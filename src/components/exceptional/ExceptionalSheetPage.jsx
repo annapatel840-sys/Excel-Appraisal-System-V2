@@ -100,7 +100,7 @@ export function ExceptionalSheetPage() {
     } catch (error) {
       showNotice(error?.message || "Unable to save Exceptional data.");
     }
-  }, [cycleId, readOnly, loadExceptionalData]);
+  }, [cycleId, readOnly, loadExceptionalData, data]);
 
   const requestsByEmployee = useMemo(() => new Map(requests.map((request) => [empKey(request), request])), [requests]);
   const selectedKey = empKey(selectedEmployee);
