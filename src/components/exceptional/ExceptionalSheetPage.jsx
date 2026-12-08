@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { useAccess } from "@/lib/access-store";
 import { useAppraisal } from "@/lib/appraisal-store";
 import { useCatalystUser } from "@/lib/catalyst-auth";
+import { useCurrentCycleName } from "@/lib/current-cycle";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { showNotice } from "@/lib/show-notice";
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -21,6 +22,7 @@ export function ExceptionalSheetPage() {
   const { readOnlyCycle, cycleId } = useAppraisal();
   const access = useAccess();
   const catalystUser = useCatalystUser();
+  const currentCycleName = useCurrentCycleName();
   const role = String(access.role || catalystUser?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
   const isTechEd = role.includes("teched");
   const canAddEmployee = isTechEd && !readOnlyCycle;
@@ -207,7 +209,7 @@ export function ExceptionalSheetPage() {
                 className={cn("rounded px-4 py-2 text-xs font-semibold", tab === name ? "bg-[#12304F] text-white" : "text-[#43536b] hover:bg-[#eef2f7]")}>{name}</button>
             ))}
           </div>
-          <ExceptionalBonusView rows={rows} tab={tab} data={{ ...data, requests }} onSave={saveExceptionalRecord}
+          <ExceptionalBonusView rows={rows} tab={tab} data={{ ...data, requests }} cycleName={currentCycleName} onSave={saveExceptionalRecord}
             readOnly={readOnly} onEmployeeInfo={(row) => { setSelectedEmployee(row); setPanelTab("Info"); }}
             onSendForApproval={isTechEd && !readOnly ? openApprovalForEmployee : undefined} />
         </>
