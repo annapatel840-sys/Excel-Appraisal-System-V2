@@ -77,9 +77,11 @@ export function ExceptionalSheetPage() {
         body: { cycleId, recordType, records: Array.isArray(record.records) ? record.records : [record] },
       });
       if (recordType === "APPRAISAL" && record.hike_amount !== undefined) {
-        const employeeBonuses = data.bonuses.filter((item) => empKey(item) === String(record.emp_id || "").trim().toLowerCase());
-        const employeeAppraisal = data.appraisal.find((item) => empKey(item) === String(record.emp_id || "").trim().toLowerCase()) || {};
-        const summaryRow = { empId: record.emp_id, appraisalRecord: { ...employeeAppraisal, ...record }, bonusRecords: employeeBonuses };
+        const employeeKey = String(record.emp_id || "").trim().toLowerCase();
+        const employeeBonuses = data.bonuses.filter((item) => empKey(item) === employeeKey);
+        const employeeAppraisal = data.appraisal.find((item) => empKey(item) === employeeKey) || {};
+        const baseEmployee = rows.find((item) => empKey(item) === employeeKey) || {};
+        const summaryRow = { ...baseEmployee, empId: record.emp_id, appraisalRecord: { ...employeeAppraisal, ...record }, bonusRecords: employeeBonuses };
         const pb = getExceptionalBonusSummary(summaryRow, "PB");
         const rb = getExceptionalBonusSummary(summaryRow, "RB");
         const hike = Number(record.hike_amount) || 0;
@@ -102,7 +104,7 @@ export function ExceptionalSheetPage() {
     } catch (error) {
       showNotice(error?.message || "Unable to save Exceptional data.");
     }
-  }, [cycleId, readOnly, loadExceptionalData, data]);
+  }, [cycleId, readOnly, loadExceptionalData, data, rows]);
 
   const requestsByEmployee = useMemo(() => {
     const map = new Map();
