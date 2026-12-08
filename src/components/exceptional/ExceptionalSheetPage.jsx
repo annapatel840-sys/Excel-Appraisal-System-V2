@@ -74,6 +74,15 @@ export function ExceptionalSheetPage() {
         method: "POST",
         body: { cycleId, recordType, records: [record] },
       });
+      if (recordType === "APPRAISAL" && record.hike_amount !== undefined) {
+        await payrollCycleRequest("exceptional-data", {
+          method: "POST",
+          body: { cycleId, recordType: "BONUS", records: [{
+            emp_id: record.emp_id, record_type: "CONSOLIDATED", bonus_type: "PB/RB",
+            source: "Exceptional request", hike_amount: Number(record.hike_amount) || 0,
+          }] },
+        });
+      }
       await loadExceptionalData();
       showNotice("Exceptional " + (recordType === "APPRAISAL" ? "appraisal" : "bonus") + " details saved.");
     } catch (error) {
