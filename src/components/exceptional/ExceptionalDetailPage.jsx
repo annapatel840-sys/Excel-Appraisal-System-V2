@@ -19,7 +19,7 @@ const employeeKey = (value) =>
 // sourced from Exceptional_Bonus_Details / prior payroll and saved to the
 // Exceptional tables. Approval reuses Exceptional_Appraisal_Requests.
 export function ExceptionalDetailPage() {
-  const { cycleId, readOnlyCycle, rows = [], activeIndex = 0 } = useAppraisal();
+  const { cycleId, readOnlyCycle } = useAppraisal();
   const access = useAccess();
   const catalystUser = useCatalystUser();
   const role = String(access.role || catalystUser?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -70,31 +70,24 @@ export function ExceptionalDetailPage() {
     }
   }, [cycleId, readOnlyCycle, load]);
 
-  const activeEmployee = rows[Math.max(0, Number(activeIndex) || 0)] || null;
-  const activeKey = employeeKey(activeEmployee);
-  const activeRequest = requests.find((request) => employeeKey(request) === activeKey) || {};
-  const requestStatus = String(activeRequest.request_status || "");
-  const sendForApproval = useCallback(async () => {
+  const sendForApproval = useCallback(async (activeEmployee) => {
     if (!activeEmployee || !cycleId) return;
     if (readOnlyCycle) {
       showNotice("This appraisal cycle is read-only.");
       return;
     }
-    if (!["approved", "sent back"].includes(requestStatus.toLowerCase())) {
+    const empId = activeEmployee.empId || activeEmployee.emp_id;
+    const key = employeeKey(activeEmployee);
+    const request = requests.find((item) => employeeKey(item) === key) || {};
+    const requestStatus = String(request.request_status || "").toLowerCase();
+    if (!["approved", "sent back"].includes(requestStatus)) {
       showNotice("The Exceptional request must be approved or sent back before submitting the appraisal.");
       return;
     }
 
-    const empId = activeEmployee.empId || activeEmployee.emp_id;
-    const key = employeeKey(activeEmployee);
     const appraisalRecord = data.appraisal.find((item) => employeeKey(item) === key) || {};
     const bonusRecords = data.bonuses.filter((item) => employeeKey(item) === key);
-    const summaryRow = {
-      ...activeEmployee,
-      empId,
-      appraisalRecord,
-      bonusRecords,
-    };
+    const summaryRow = { ...activeEmployee, empId, appraisalRecord, bonusRecords };
     const pb = getExceptionalBonusSummary(summaryRow, "PB");
     const rb = getExceptionalBonusSummary(summaryRow, "RB");
     const nextUnpaidMonth = (summary, fallback) =>
@@ -121,8 +114,8 @@ export function ExceptionalDetailPage() {
         installment_amount: rb.newAmount,
         new_request_amount: rb.newAmount,
         payment_status: "Pending",
-        retention_period_months: rb.retention || 0,
-        repay_if_leaves: Boolean(rb.repay),
+        retention_period_months: rb.retention || activeEmployee.retentionPeriodMonths || 0,
+        repay_if_leaves: Boolean(rb.repay || activeEmployee.repayIfLeaves),
       }));
     }
 
@@ -144,7 +137,7 @@ export function ExceptionalDetailPage() {
     } finally {
       setSending(false);
     }
-  }, [activeEmployee, cycleId, readOnlyCycle, requestStatus, data, load]);
+  }, [cycleId, readOnlyCycle, requests, data, load]);
 
   return (
     <AppShell>
@@ -153,7 +146,7 @@ export function ExceptionalDetailPage() {
         exceptionalData={data}
         onExceptionalSave={save}
         onExceptionalSendForApproval={isTechEd && !readOnlyCycle ? sendForApproval : undefined}
-        exceptionalRequestStatus={requestStatus}
+        exceptionalRequests={requests}
         exceptionalSending={sending}
       />
     </AppShell>
