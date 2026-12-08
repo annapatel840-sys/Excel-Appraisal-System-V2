@@ -132,6 +132,41 @@ function SheetSearchInput({ value, onCommit }) {
   );
 }
 
+
+function ExceptionalBonusView({ rows, tab, onEmployeeOpen }) {
+  const money = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
+  const monthNames = ["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"];
+  const get = (row, keys) => { for (const key of keys) if (row && row[key] !== undefined && row[key] !== null && row[key] !== "") return row[key]; return ""; };
+  const pb = (row) => Number(get(row, ["allocatedPBAmount","newPBToBeOffered","performanceBonus"])) || 0;
+  const rb = (row) => Number(get(row, ["newRB","retentionBonus"])) || 0;
+  const monthRows = rows.flatMap((row) => {
+    const total = tab === "PB" ? pb(row) : rb(row);
+    const month = String(get(row, tab === "PB" ? ["monthPB","pbMonth"] : ["monthRB","rbMonth"]) || "");
+    const count = Math.max(1, Number(get(row, tab === "PB" ? ["newPBInstallment","pbInstallment"] : ["rbInstallment"])) || 1);
+    if (!total && !month) return [];
+    const start = Math.max(0, monthNames.indexOf(month.slice(0,3)));
+    const each = Math.floor(total / count);
+    return Array.from({length: Math.min(count,12)}, (_, i) => ({row,month:monthNames[(start+i)%12],amount:i===count-1?total-each*(count-1):each,total}));
+  });
+  if (tab === "Consolidated") {
+    const headings = ["Committed PB","PB Annual","PB Paid","PB Due","New PB","PB Delta","Committed RB","RB Annual","RB Paid","RB Due","New RB","RB Delta","Total Bonus Delta"];
+    return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white"><table className="min-w-[1500px] w-full border-collapse">
+      <thead className="sticky top-0 bg-[#12304F] text-white"><tr><th className="px-3 py-3 text-left text-xs">Employee</th>{headings.map((h)=><th key={h} className="px-3 py-3 text-right text-xs">{h}</th>)}</tr></thead>
+      <tbody>{rows.map((row)=>{const p=pb(row),r=rb(row),pp=Number(row.pbPaidSoFar)||0,rp=Number(row.rbPaidSoFar)||0,pd=Math.max(0,p-pp),rd=Math.max(0,r-rp),pdelta=p-(Number(row.pbToBePaid)||0),rdelta=r-(Number(row.rbToBePaid)||0);const vals=[row.pbToBePaid,p,pp,pd,row.newPBToBeOffered,pdelta,row.rbToBePaid,r,rp,rd,r,rdelta,pdelta+rdelta];return <tr key={row.id} className="hover:bg-[#f5f8fc]"><td className="border-b border-r px-3 py-2 text-left"><button className="text-xs font-semibold text-[#1559a6] hover:underline" onClick={()=>onEmployeeOpen(row)}>{row.empId} - {row.name}</button><div className="text-[10px] text-slate-500">{row.designation||"—"}</div></td>{vals.map((v,i)=><td key={i} className="border-b border-r px-3 py-2 text-right text-xs tabular-nums">{money(v)}</td>)}</tr>;})}</tbody>
+    </table></div>;
+  }
+  return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white"><table className="min-w-[1050px] w-full border-collapse">
+    <thead className="sticky top-0 bg-[#12304F] text-white"><tr>{["Employee","Designation","Month","Annual Amount","Instalment Amount","Payment Status","Appraisal Status"].map((h)=><th key={h} className="px-3 py-3 text-left text-xs">{h}</th>)}</tr></thead>
+    <tbody>{monthRows.map((item,i)=><tr key={item.row.id+"-"+item.month+"-"+i} className="hover:bg-[#f5f8fc]">
+      <td className="border-b border-r px-3 py-2"><button className="text-xs font-semibold text-[#1559a6] hover:underline" onClick={()=>onEmployeeOpen(item.row)}>{item.row.empId} - {item.row.name}</button></td>
+      <td className="border-b border-r px-3 py-2 text-xs">{item.row.designation||"—"}</td><td className="border-b border-r px-3 py-2 text-xs">{item.month}</td>
+      <td className="border-b border-r px-3 py-2 text-right text-xs">{money(item.total)}</td><td className="border-b border-r px-3 py-2 text-right text-xs">{money(item.amount)}</td>
+      <td className="border-b border-r px-3 py-2 text-xs"><span className="rounded-full bg-amber-50 px-2 py-1 text-amber-800">Status not configured</span></td>
+      <td className="border-b border-r px-3 py-2 text-xs">{item.row.status||item.row.eligibleStatus||"—"}</td></tr>)}
+      {!monthRows.length && <tr><td colSpan={7} className="p-8 text-center text-xs text-slate-500">No monthly entries are configured for this tab.</td></tr>}
+    </tbody></table></div>;
+}
+
 export function SheetPage() {
   const {
     rows,
@@ -143,6 +178,7 @@ export function SheetPage() {
     readOnlyCycle,
     selectedLocation,
     refreshEmployees,
+    updateCell,
   } = useAppraisal();
   const {
     totals: budgetMasterTotals,
@@ -181,6 +217,7 @@ export function SheetPage() {
   const currentCycleName = useCurrentCycleName();
   const isExceptionalCycle = selectedCycleType === "Exceptional";
   const canAddExceptionalEmployee = isExceptionalCycle && isTechEd && !readOnlyCycle;
+  const [exceptionalTab, setExceptionalTab] = useState("Appraisal Sheet");
   const [addEmployeeOpen, setAddEmployeeOpen] = useState(false);
   const [exceptionalCandidates, setExceptionalCandidates] = useState([]);
   const [exceptionalSelected, setExceptionalSelected] = useState([]);
@@ -720,6 +757,15 @@ export function SheetPage() {
             </div>
           )}
 
+          {isExceptionalCycle && (
+            <div className="flex flex-wrap items-center gap-1 rounded-md border border-[#d9dee7] bg-white p-1">
+              {["Appraisal Sheet", "Consolidated", "PB", "RB"].map((tab) => (
+                <button key={tab} type="button" onClick={() => setExceptionalTab(tab)} aria-pressed={exceptionalTab === tab}
+                  className={cn("rounded px-4 py-2 text-xs font-semibold", exceptionalTab === tab ? "bg-[#12304F] text-white" : "text-[#43536b] hover:bg-[#eef2f7]")}>{tab}</button>
+              ))}
+            </div>
+          )}
+          {(!isExceptionalCycle || exceptionalTab === "Appraisal Sheet") ? (
           <AppraisalGrid
             verticalLayout={budgetVertical}
             rows={filtered}
@@ -806,6 +852,13 @@ export function SheetPage() {
               }
             }}
           />
+          ) : (
+            <ExceptionalBonusView rows={filtered} tab={exceptionalTab} onEmployeeOpen={(row) => {
+              setSelectedEmpId(row.empId);
+              window.history.pushState({}, "", "/exceptional-detail");
+              window.dispatchEvent(new PopStateEvent("popstate"));
+            }} />
+          )}
         </div>
       </AppShell>
 
