@@ -529,6 +529,13 @@ export function ColumnFilter({
           ref={contentRef}
           align={alwaysBelow && alignEnd ? "end" : "start"}
           {...(alwaysBelow ? { side: "bottom", avoidCollisions: false } : {})}
+          // Keep the open menu on screen while the grid scrolls sideways.
+          // Radix's default sticky="partial" keeps the menu glued to the
+          // filter icon, so when the column scrolled out of view the menu was
+          // carried off the screen with it. "always" stops it at the screen
+          // edge instead, so it stays visible and usable.
+          sticky="always"
+          collisionPadding={8}
           hideWhenDetached={false}
           // Dragging / clicking the grid's horizontal or vertical scrollbar
           // counts as a click "outside" and used to close the menu. Keep it
