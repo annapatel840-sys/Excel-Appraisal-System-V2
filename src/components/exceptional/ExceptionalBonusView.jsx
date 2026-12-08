@@ -216,7 +216,6 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
   const saveNewAmount = (row, kind, value) => {
     const summary = getExceptionalBonusSummary(row, kind);
     const amount = Number(value) || 0;
-    const field = kind === "PB" ? "pb_new_amount" : "rb_new_amount";
     const shares = splitAmount(amount, Math.max(1, summary.requestRecords.length));
     const records = summary.requestRecords.length
       ? summary.requestRecords.map((record, index) => schedulePayload(row, kind, record, {
