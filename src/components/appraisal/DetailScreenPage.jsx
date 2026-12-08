@@ -1425,7 +1425,7 @@ const histGrid = (widths) => widths.map((w) => `${w}%`).join(" ");
    ------------------------------------------------------------------ */
 // renderBeforeHistory(employee): optional block shown above the employee
 // history, used by cycle-specific screens (components/exceptional).
-export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptionalMode = false, exceptionalData = {}, onExceptionalSave, onExceptionalSendForApproval, exceptionalRequests = [], exceptionalRequestStatus = "", exceptionalSending = false } = {}) {
+export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptionalMode = false, exceptionalData = {}, onExceptionalSave, onExceptionalSendForApproval, exceptionalRequests = [], exceptionalRequestStatus = "", exceptionalSaving = false, exceptionalSending = false } = {}) {
   const {
     rows: liveRows,
     audit,
@@ -3199,7 +3199,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                           type="button"
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => onExceptionalSendForApproval(employee)}
-                          disabled={exceptionalSending || readOnlyCycle || !detailEditable}
+                          disabled={exceptionalSaving || exceptionalSending || readOnlyCycle || !detailEditable}
                           className="rounded px-3 py-[5px] text-[12px] font-bold disabled:opacity-50"
                           style={{ background: "#0B7A75", color: "#fff" }}
                         >
