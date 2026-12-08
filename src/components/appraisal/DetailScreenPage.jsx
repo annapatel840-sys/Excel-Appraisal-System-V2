@@ -2058,7 +2058,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       }
       const fieldMap = {
         hikeAmount: "hike_amount", hikePct: "hike_percentage",
-        targetPBNextYear: "target_pb_next_year", newTitle: "new_title",
+        newBaseSalary: "new_base_salary", targetPBNextYear: "target_pb_next_year", newTitle: "new_title",
       };
       if (fieldMap[field]) {
         Promise.resolve(onExceptionalSave?.("APPRAISAL", { emp_id: employee.empId, [fieldMap[field]]: value }))
