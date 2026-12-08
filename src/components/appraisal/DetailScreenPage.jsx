@@ -2169,7 +2169,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     }
     updateCell(employee.id, field, value, "Detail screen edit");
   };
-  const commitLinked = (fields) => {
+  const commitLinked = async (fields) => {
     if (refuseLocked(Object.keys(fields))) return;
     if (blockedMsg) setBlockedMsg("");
     if (exceptionalMode) {
@@ -2187,11 +2187,19 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       if (fields.hikeAmount !== undefined && fields.hikeAmount !== null) {
         appraisalFields.new_base_salary = (Number(baseNow) || 0) + (Number(fields.hikeAmount) || 0);
       }
-      if (Object.keys(appraisalFields).length) {
-        Promise.resolve(onExceptionalSave?.("APPRAISAL", { emp_id: employee.empId, ...appraisalFields }))
-          .catch((error) => console.error("[Exceptional detail] Appraisal save failed:", error));
+      try {
+        if (Object.keys(appraisalFields).length) {
+          await onExceptionalSave?.("APPRAISAL", { emp_id: employee.empId, ...appraisalFields });
+        }
+        if (Object.keys(bonusFields).length || appraisalFields.hike_amount !== undefined) {
+          await saveExceptionalAggregate({
+            ...bonusFields,
+            ...(appraisalFields.hike_amount !== undefined ? { hike_amount: appraisalFields.hike_amount } : {}),
+          });
+        }
+      } catch (error) {
+        console.error("[Exceptional detail] Save failed:", error);
       }
-      if (Object.keys(bonusFields).length || appraisalFields.hike_amount !== undefined) saveExceptionalAggregate({ ...bonusFields, ...(appraisalFields.hike_amount !== undefined ? { hike_amount: appraisalFields.hike_amount } : {}) });
       return;
     }
     updateLinkedCells(employee.id, fields, "Detail screen edit");
