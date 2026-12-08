@@ -113,6 +113,12 @@ export function ExceptionalSheetPage() {
   const totalPaidBonus =
     (Number(selectedConsolidated.pb_paid_amount) || 0) + (Number(selectedConsolidated.rb_paid_amount) || 0);
 
+  const openApprovalForEmployee = (row) => {
+    setSelectedEmployee(row);
+    setPanelTab("Info");
+    setApprovalConfirmOpen(true);
+  };
+
   const sendForApproval = async () => {
     if (!selectedEmployee || !cycleId) return;
     setSending(true);
@@ -159,8 +165,9 @@ export function ExceptionalSheetPage() {
                 className={cn("rounded px-4 py-2 text-xs font-semibold", tab === name ? "bg-[#12304F] text-white" : "text-[#43536b] hover:bg-[#eef2f7]")}>{name}</button>
             ))}
           </div>
-          <ExceptionalBonusView rows={rows} tab={tab} data={data} onSave={saveExceptionalRecord}
-            readOnly={readOnly} onEmployeeInfo={(row) => { setSelectedEmployee(row); setPanelTab("Info"); }} />
+          <ExceptionalBonusView rows={rows} tab={tab} data={{ ...data, requests }} onSave={saveExceptionalRecord}
+            readOnly={readOnly} onEmployeeInfo={(row) => { setSelectedEmployee(row); setPanelTab("Info"); }}
+            onSendForApproval={isTechEd && !readOnly ? openApprovalForEmployee : undefined} />
         </>
       )}
       overlays={
