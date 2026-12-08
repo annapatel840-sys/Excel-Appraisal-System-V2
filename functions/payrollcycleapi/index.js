@@ -8931,7 +8931,7 @@ async function routeRequest(req, res, identity, resource, a) {
       if (isAppraisalApproval) {
         data.sheetStatus = action === "approve" ? "Approved" : action === "send_back" ? "Tech-Ed action required" : "Rejected";
         const appraisalRows = await getAllRows(tables.exceptionalAppraisalSheet);
-        const employeeMasterId = String(master?.ROWID || master?.rowid || "");
+        const employeeMasterId = String(master?.ROWID || master?.rowid || referenceId(request.employee_master_id) || "");
         const appraisal = appraisalRows.find((row) =>
           referenceId(row.appraisal_cycle_id) === String(requestCycle.sourceRowId || requestCycle.id) &&
           referenceId(row.employee_id) === employeeMasterId
