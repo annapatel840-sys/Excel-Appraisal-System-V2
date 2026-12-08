@@ -2089,7 +2089,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       } else if (amount > 0) {
         const defaultMonth = summary?.annualRecords?.find((record) =>
           !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) && record.payment_month
-        )?.payment_month || "";
+        )?.payment_month || baseEmployee?.[kind === "PB" ? "monthPB" : "monthRB"] || "";
         records.push({
           emp_id: employee.empId, record_type: kind, bonus_type: kind, source: "Exceptional request",
           installment_no: 1, payment_month: monthOverrides[kind] ?? defaultMonth,
