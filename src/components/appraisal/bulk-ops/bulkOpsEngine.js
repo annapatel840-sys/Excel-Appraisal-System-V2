@@ -3920,7 +3920,9 @@ export function createBulkOps(root, cfg) {
     if (ev.key === "Enter") saveScn();
     if (ev.key === "Escape") $("scnForm").classList.add("hide");
   });
-  /* Restore last apply: the newest batch not yet restored. Same two-step confirm and same doRestore as the History tab. */
+  /* Restore last apply: the newest batch not yet restored. Same two-step confirm and same doRestore as the History tab.
+     The "Restore Last Apply" button has been removed from the top bar, so everything below skips the button when it is
+     not on the page. Restoring a batch is still available from the History tab. */
   function lastBatch() {
     for (var i = S.batches.length - 1; i >= 0; i--)
       if (!S.batches[i].restored) return S.batches[i];
@@ -3929,7 +3931,10 @@ export function createBulkOps(root, cfg) {
   function renderRestoreLast() {
     var b = lastBatch(),
       el = $("bRestoreLast");
-    if (!el) return;
+    if (!el) {
+      syncHistoryAccess(); // still keep History access in step when the button is not shown
+      return;
+    }
     var armed = b && restoreAt.id === b.id && Date.now() - restoreAt.t < 6000;
     el.disabled = !b || S.busy || S.locked || !cfg.canApply || !restoreOn();
     el.style.display = historyAllowed() ? "" : "none";
@@ -3942,7 +3947,7 @@ export function createBulkOps(root, cfg) {
         " row" +
         (b.rows.length === 1 ? "" : "s");
   }
-  $("bRestoreLast").addEventListener("click", function (ev) {
+  if ($("bRestoreLast")) $("bRestoreLast").addEventListener("click", function (ev) {
     var b = lastBatch();
     if (!b || !restoreOn()) return;
     if (restoreAt.id === b.id && Date.now() - restoreAt.t < 6000) {

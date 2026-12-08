@@ -934,7 +934,3 @@
 .bo #imp .sm>.wi:nth-child(even){background:#F3F5F9!important}
 .bo #imp .sm>.wi:nth-child(even)::before{background:#102A43!important}
 .bo #imp .sm>.wi .fith{margin-bottom:8px}
-/* Restore Last Apply sits next to Reset in the blue bar */
-.bo .tb-more>#bRestoreLast{display:inline-flex;align-items:center;justify-content:center;height:32px;padding:0 14px;border:1px solid rgba(255,255,255,.4)!important;border-radius:8px;background:transparent!important;color:#fff!important;font-weight:700;font-size:13px;cursor:pointer;white-space:nowrap}
-.bo .tb-more>#bRestoreLast:hover:not(:disabled){background:rgba(255,255,255,.14)!important}
-.bo .tb-more>#bRestoreLast:disabled{opacity:.45;cursor:not-allowed}

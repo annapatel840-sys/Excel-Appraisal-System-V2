@@ -706,15 +706,6 @@ const BulkOperations = forwardRef(function BulkOperations(
         <div className="more tb-more">
           <button
             className="btn"
-            id="bRestoreLast"
-            type="button"
-            title="Put back the values changed by the last Apply"
-            disabled
-          >
-            Restore Last Apply
-          </button>
-          <button
-            className="btn"
             id="bReset"
             type="button"
             title="Reset the rule, the filters and the preview"
