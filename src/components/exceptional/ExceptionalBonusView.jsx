@@ -422,7 +422,7 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
             <td className="border-b border-r border-[#e1e7ef] px-2 py-2 text-center">
               <div className="flex flex-wrap items-center justify-center gap-1">
                 {onSendForApproval && ["approved", "sent back"].includes(String(row.requestRecord?.request_status || "").trim().toLowerCase()) && (
-                  <button type="button" disabled={readOnly || !row.appraisalRecord?.emp_id}
+                  <button type="button" disabled={readOnly || withdrawingKey === empKey(row) || !row.appraisalRecord?.emp_id}
                     title="Send the approved Exceptional request for appraisal approval"
                     onClick={() => onSendForApproval(row)}
                     className="rounded-md bg-[#14A3A3] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#108b8b] disabled:cursor-not-allowed disabled:bg-slate-300">
