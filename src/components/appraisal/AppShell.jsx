@@ -9,8 +9,7 @@
 //   WalletCards,
 //   SlidersHorizontal,
 //   PanelLeftClose,
-//   PanelLeftOpen,\n  ClipboardList,
-// } from "lucide-react";
+//   PanelLeftOpen,\n// } from "lucide-react";
 
 // import { HR_TAB_SCREENS, useAccess } from "@/lib/access-store";
 // import { useCatalystUser } from "@/lib/catalyst-auth";
