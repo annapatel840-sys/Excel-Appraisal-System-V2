@@ -110,7 +110,6 @@ export function ExceptionalSheetPage() {
   }, [requests]);
   const selectedKey = empKey(selectedEmployee);
   const selectedAppraisal = data.appraisal.find((row) => empKey(row) === selectedKey) || {};
-  const selectedBonuses = data.bonuses.filter((row) => empKey(row) === selectedKey);
   const selectedRequest = requestsByEmployee.get(selectedKey) || {};
   const selectedPB = getExceptionalBonusSummary(selectedEmployee, "PB");
   const selectedRB = getExceptionalBonusSummary(selectedEmployee, "RB");
