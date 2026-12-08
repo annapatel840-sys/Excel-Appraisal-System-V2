@@ -1671,7 +1671,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       newRB: Number(exceptionalRBSummary?.newAmount) || 0,
       monthPB: exceptionalPBMonth,
       monthRB: exceptionalRBMonth,
-      retentionPeriodMonths: Number(exceptionalRBSummary?.retention) || 0,
+      retentionPeriodMonths: exceptionalRBSummary?.repay ? Number(exceptionalRBSummary?.retention) || 0 : 0,
       repayIfLeaves: Boolean(exceptionalRBSummary?.repay),
     };
   }, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPBSummary, exceptionalRBSummary, exceptionalPBMonth, exceptionalRBMonth]);
@@ -2884,7 +2884,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             }
                           >
                             {exceptionalMode ? (
-                              <div className="flex items-center gap-1.5">
+                              <div className="flex flex-wrap items-center gap-1.5">
                                 <EditInput
                                   key={`${employee.id}-newRB-${payReset.rb}`}
                                   defaultValue={fmt(proposedRB ?? 0)}
