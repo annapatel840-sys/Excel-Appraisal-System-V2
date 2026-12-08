@@ -71,8 +71,7 @@
 //         .toLowerCase()
 //         .replace(/[^a-z0-9]/g, "");
 //   const isTechEd = role.includes("teched");
-//   const isExceptionalRole = isTechEd || role.includes("hr");
-//   // Comp Managers get Budget Distribution in the top menu instead of
+// //   // Comp Managers get Budget Distribution in the top menu instead of
 //   // HR Operations.
 //   const isCompManager = role.includes("compmanager");
 //   const isHR =
@@ -531,9 +530,8 @@ export function AppShell({ children, headerActions, notifications }) {
       { to: "/sheet", label: "Appraisal Sheet", icon: Table2 },
       { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },
     ] : [
-      ...(isExceptionalRole ? [{ to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList }] : []),
-      { to: "/exceptional-sheet", label: "Exceptional Appraisal Sheet", icon: Table2 },
-      { to: "/exceptional-detail", label: "Exceptional Detailed Screen", icon: BookOpen },
+      { to: "/exceptional-sheet", label: "Appraisal Sheet", icon: Table2 },
+      { to: "/exceptional-detail", label: "Detailed Screen", icon: BookOpen },
     ]),
     ...(isTechEd
       ? [
@@ -615,19 +613,14 @@ export function AppShell({ children, headerActions, notifications }) {
             label: "Detailed Screen",
             icon: BookOpen,
           },
-          isExceptionalRole && isExceptionalCycle && (access.canScreen("eligibility") || access.canScreen("dashboard")) && {
-            to: "/exceptional-requests",
-            label: "Exceptional Requests",
-            icon: ClipboardList,
-          },
           isExceptionalCycle && access.canScreen("appraisalSheet") && {
             to: "/exceptional-sheet",
-            label: "Exceptional Appraisal Sheet",
+            label: "Appraisal Sheet",
             icon: Table2,
           },
           isExceptionalCycle && access.canScreen("detailScreen") && {
             to: "/exceptional-detail",
-            label: "Exceptional Detailed Screen",
+            label: "Detailed Screen",
             icon: BookOpen,
           },
           isTechEd &&
