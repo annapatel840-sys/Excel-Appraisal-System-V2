@@ -43,7 +43,7 @@ import { createPortal } from "react-dom";
 import { Bell, X } from "lucide-react";
 import { useBudget } from "@/lib/budget-store";
 import { useDistributionBudget } from "@/lib/distribution-budget";
-import { getExceptionalBonusSummary } from "@/components/exceptional/ExceptionalBonusView";
+import { getExceptionalBonusSummary, ScheduleList } from "@/components/exceptional/ExceptionalBonusView";
 import {
   BudgetStatsBar,
   resolveBudgetAllocated,
@@ -2860,6 +2860,24 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                                 </select>
                               )}
                             </div>
+                            {exceptionalMode && (
+                              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <div className="rounded border border-slate-200 bg-slate-50 px-2 py-1.5">
+                                  <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">PB Paid So Far</div>
+                                  <div className="text-xs font-semibold tabular-nums text-slate-800">{fmt(exceptionalPBSummary?.paid || 0)}</div>
+                                </div>
+                                <div className="rounded border border-slate-200 bg-white px-2 py-1.5">
+                                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">PB Instalments</div>
+                                  <ScheduleList records={[...(exceptionalPBSummary?.committedRecords || []), ...(exceptionalPBSummary?.annualRecords || [])]} empty="No prior PB instalments" />
+                                </div>
+                                {!!exceptionalPBSummary?.requestRecords?.length && (
+                                  <div className="rounded border border-slate-200 bg-white px-2 py-1.5 sm:col-span-2">
+                                    <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">New PB Schedule</div>
+                                    <ScheduleList records={exceptionalPBSummary.requestRecords} empty="No new PB instalments" />
+                                  </div>
+                                )}
+                              </div>
+                            )}
                             <span
                               role={payErr.pb || pbLow ? "alert" : undefined}
                               style={{
@@ -2959,6 +2977,24 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                                   clearDraft(["rbStr"]);
                                 }}
                               />
+                            )}
+                            {exceptionalMode && (
+                              <div className="mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2">
+                                <div className="rounded border border-slate-200 bg-slate-50 px-2 py-1.5">
+                                  <div className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">RB Paid So Far</div>
+                                  <div className="text-xs font-semibold tabular-nums text-slate-800">{fmt(exceptionalRBSummary?.paid || 0)}</div>
+                                </div>
+                                <div className="rounded border border-slate-200 bg-white px-2 py-1.5">
+                                  <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">RB Instalments</div>
+                                  <ScheduleList records={[...(exceptionalRBSummary?.committedRecords || []), ...(exceptionalRBSummary?.annualRecords || [])]} empty="No prior RB instalments" />
+                                </div>
+                                {!!exceptionalRBSummary?.requestRecords?.length && (
+                                  <div className="rounded border border-slate-200 bg-white px-2 py-1.5 sm:col-span-2">
+                                    <div className="mb-1 text-[10px] font-semibold uppercase tracking-wide text-slate-500">New RB Schedule</div>
+                                    <ScheduleList records={exceptionalRBSummary.requestRecords} empty="No new RB instalments" />
+                                  </div>
+                                )}
+                              </div>
                             )}
                             <span
                               role={payErr.rb || rbLow ? "alert" : undefined}
