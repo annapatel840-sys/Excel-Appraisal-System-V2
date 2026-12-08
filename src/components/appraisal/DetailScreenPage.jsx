@@ -2794,29 +2794,26 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                               />
                             }
                           >
-                            <div className="flex items-center gap-1.5">
-                              <EditInput
-                                key={`${employee.id}-newRB-${payReset.rb}`}
-                                defaultValue={fmt(proposedRB ?? 0)}
-                                edited={isEdited("newRB")}
-                                locked={!canEditF("newRB")}
-                                invalid={rbLow}
-                                className={exceptionalMode ? "min-w-0 flex-1" : "w-[75%]"}
-                                onLive={(v) => {
-                                  setDraft({ rbStr: v });
-                                  if (payErr.rb)
+                            {exceptionalMode ? (
+                              <div className="flex items-center gap-1.5">
+                                <EditInput
+                                  key={`${employee.id}-newRB-${payReset.rb}`}
+                                  defaultValue={fmt(proposedRB ?? 0)}
+                                  edited={isEdited("newRB")}
+                                  locked={!canEditF("newRB")}
+                                  invalid={rbLow}
+                                  className="min-w-0 flex-1"
+                                  onLive={(v) => {
+                                    setDraft({ rbStr: v });
+                                    if (payErr.rb) setPayErr((e) => ({ ...e, rb: "" }));
+                                  }}
+                                  onCommit={(v) => {
+                                    const n = Number(String(v).replace(/[^0-9.]/g, "")) || 0;
                                     setPayErr((e) => ({ ...e, rb: "" }));
-                                }}
-                                onCommit={(v) => {
-                                  const n =
-                                    Number(String(v).replace(/[^0-9.]/g, "")) ||
-                                    0;
-                                  setPayErr((e) => ({ ...e, rb: "" }));
-                                  commit("newRB", n);
-                                  clearDraft(["rbStr"]);
-                                }}
-                              />
-                              {exceptionalMode && (
+                                    commit("newRB", n);
+                                    clearDraft(["rbStr"]);
+                                  }}
+                                />
                                 <select
                                   value={employee.monthRB || ""}
                                   disabled={!canEditF("newRB")}
@@ -2826,8 +2823,27 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                                   <option value="">Month</option>
                                   {["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"].map((month) => <option key={month} value={month}>{month}</option>)}
                                 </select>
-                              )}
-                            </div>
+                              </div>
+                            ) : (
+                              <EditInput
+                                key={`${employee.id}-newRB-${payReset.rb}`}
+                                defaultValue={fmt(proposedRB ?? 0)}
+                                edited={isEdited("newRB")}
+                                locked={!canEditF("newRB")}
+                                invalid={rbLow}
+                                className="w-[75%]"
+                                onLive={(v) => {
+                                  setDraft({ rbStr: v });
+                                  if (payErr.rb) setPayErr((e) => ({ ...e, rb: "" }));
+                                }}
+                                onCommit={(v) => {
+                                  const n = Number(String(v).replace(/[^0-9.]/g, "")) || 0;
+                                  setPayErr((e) => ({ ...e, rb: "" }));
+                                  commit("newRB", n);
+                                  clearDraft(["rbStr"]);
+                                }}
+                              />
+                            )}
                             <span
                               role={payErr.rb || rbLow ? "alert" : undefined}
                               style={{
