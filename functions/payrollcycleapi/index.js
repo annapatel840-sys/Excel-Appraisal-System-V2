@@ -206,6 +206,13 @@ function lookupReferenceValues(value) {
     .filter(Boolean);
   return [...new Set(values)];
 }
+
+// Normalize Catalyst lookup/reference columns consistently across eligibility
+// reads and writes. Keep this at module scope because multiple handlers use it.
+function referenceId(value) {
+  return lookupReferenceValues(value)[0] || String(value || "").trim();
+}
+
 function sheetFieldValues(sheet, ...names) {
   const keys = Object.keys(sheet || {});
   return names.flatMap((name) => {
