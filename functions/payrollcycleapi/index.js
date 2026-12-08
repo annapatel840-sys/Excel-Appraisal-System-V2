@@ -29,8 +29,9 @@ const TABLES = {
   lastEditNotes: "74008000000495355",
   // Catalyst Console > Data Store > Exceptional_Appraisal_Requests > Table ID.
   exceptionalRequests: "74008000000663238", // Exceptional request workflow.
-  exceptionalAppraisalSheet: "74008000000658549",
-  exceptionalBonusDetails: "74008000000658951",
+  exceptionalAppraisalSheet: "74008000000658549", // Catalyst Console > Data Store > Exceptional_Appraisal_Sheet > Table ID.
+  exceptionalBonusDetails: "74008000000658951", // Catalyst Console > Data Store > Exceptional_Bonus_Details > Table ID.
+
 };
 const PAGE_SIZE = 200;
 
