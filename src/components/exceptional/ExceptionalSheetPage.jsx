@@ -112,7 +112,6 @@ export function ExceptionalSheetPage() {
   const selectedAppraisal = data.appraisal.find((row) => empKey(row) === selectedKey) || {};
   const selectedBonuses = data.bonuses.filter((row) => empKey(row) === selectedKey);
   const selectedRequest = requestsByEmployee.get(selectedKey) || {};
-  const selectedConsolidated = selectedBonuses.find((row) => String(row.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
   const selectedPB = getExceptionalBonusSummary(selectedEmployee, "PB");
   const selectedRB = getExceptionalBonusSummary(selectedEmployee, "RB");
   const totalNewBonus = selectedPB.newAmount + selectedRB.newAmount;
@@ -281,8 +280,8 @@ export function ExceptionalSheetPage() {
               <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs">
                 <p><strong>Appraisal status:</strong> {selectedAppraisal.appraisal_status || "Draft"}</p>
                 <p><strong>Hike amount:</strong> {money(selectedAppraisal.hike_amount)}</p>
-                <p><strong>PB new:</strong> {money(selectedConsolidated.pb_new_amount)}</p>
-                <p><strong>RB new:</strong> {money(selectedConsolidated.rb_new_amount)}</p>
+                <p><strong>PB new:</strong> {money(selectedPB.newAmount)}</p>
+                <p><strong>RB new:</strong> {money(selectedRB.newAmount)}</p>
                 <p><strong>Approver:</strong> {selectedRequest.approval_assignee_name || (String(selectedRequest.approval_chain || "").toUpperCase() === "GLOBAL_HR" ? "Global HR" : "Assigned Location HR")}</p>
               </div>
               <div className="flex justify-end gap-2">
