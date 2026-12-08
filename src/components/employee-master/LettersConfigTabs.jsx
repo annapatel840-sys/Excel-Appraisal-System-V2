@@ -329,7 +329,7 @@ export function RulesTab({ S, actor, ui, toast, config, location }) {
           </div>
         )}
         <div className="lt-cfg">
-          <DataGrid defs={defs} grid={grid} allRows={rs} rows={view} rowKey={(r) => r.id} emptyText={loc ? "No rules for " + loc + " yet." : "No Rules."} />
+          <DataGrid closeFilterOnScroll defs={defs} grid={grid} allRows={rs} rows={view} rowKey={(r) => r.id} emptyText={loc ? "No rules for " + loc + " yet." : "No Rules."} />
         </div>
         <datalist id="lt-fam">
           {familyChoices.map((f) => (
@@ -461,7 +461,7 @@ export function FieldsTab({ S, actor, ui, toast, config }) {
         <LockNote S={S} />
         <LtErrs errs={errs} />
         <div className="lt-cfg">
-          <DataGrid defs={defs} grid={grid} allRows={fs} rows={view} rowKey={(f) => f.id} emptyText="No Fields." />
+          <DataGrid closeFilterOnScroll defs={defs} grid={grid} allRows={fs} rows={view} rowKey={(f) => f.id} emptyText="No Fields." />
         </div>
         <div className="lt-foot2">Hike, PB, RB And The Rest Are Rows In This List: Rename Or Remove Them. "In Words" Tags Are Created Automatically For Amount Fields.</div>
       </div>
@@ -1196,7 +1196,7 @@ export function TemplatesTab({ S, actor, ui, toast, selectedId, setSelectedId })
       <div className="lt-content grid">
         <LockNote S={S} />
         <div className="lt-cfg tpl">
-          <DataGrid defs={defs} grid={grid} allRows={filtered} rows={view} rowKey={(t) => t.id} rowClass={(t) => (t.id === selectedId ? "lt-act" : "")} emptyText="No templates yet. Click New template." />
+          <DataGrid closeFilterOnScroll defs={defs} grid={grid} allRows={filtered} rows={view} rowKey={(t) => t.id} rowClass={(t) => (t.id === selectedId ? "lt-act" : "")} emptyText="No templates yet. Click New template." />
         </div>
         <div className="lt-template-library-footer">
           <span>{view.length} templates</span>
@@ -1234,7 +1234,7 @@ export function AuditTab({ S, onBack, onExport }) {
         <button type="button" className="lt-btn" onClick={() => onExport(view)}>Export to Excel</button>
       </div>
       <div className="lt-content grid">
-        <DataGrid defs={AUDIT_DEFS} grid={grid} allRows={S.audit} rows={paged.pageRows} rowKey={(a) => a.id + a.when + a.action} emptyText="No audit entries yet." fillWidth />
+        <DataGrid closeFilterOnScroll defs={AUDIT_DEFS} grid={grid} allRows={S.audit} rows={paged.pageRows} rowKey={(a) => a.id + a.when + a.action} emptyText="No audit entries yet." fillWidth />
         <ClientPager page={paged.page} pages={paged.pages} from={paged.from} to={paged.to} total={view.length} allTotal={S.audit.length} onPage={paged.setPage} grid={grid} />
       </div>
     </>

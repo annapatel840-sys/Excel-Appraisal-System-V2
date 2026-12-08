@@ -781,7 +781,7 @@ export function BudgetDistributionPage() {
                 <thead>
                   <tr>
                     {visibleCols.map((c) => (
-                      <FilterTh key={c.key} tf={tf} rz={rz} col={c} className={c.num ? "num" : ""} />
+                      <FilterTh key={c.key} tf={tf} rz={rz} col={c} closeOnScroll className={c.num ? "num" : ""} />
                     ))}
                   </tr>
                 </thead>

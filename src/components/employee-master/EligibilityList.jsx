@@ -4,7 +4,7 @@
 // import { ClientPager, DataGrid, useGridState, useGridView } from "./DataGrid";
 // import { PanelTab, SidePanel } from "./SidePanel";
 // import { AddEmployeeModal } from "./AddEmployeeModal";
-import { ExceptionalAddEmployeeModal } from "@/components/exceptional/ExceptionalAddEmployeeModal";
+import { ExceptionalAddEmployeeModal } from "./ExceptionalAddEmployeeModal";
 // import { usePanel } from "./panelStore";
 // import { fmtDoj } from "@/lib/employee-master-utils";
 // import { LocationMasterControl } from "./LocationMasterControl";
@@ -1359,6 +1359,7 @@ export function EligibilityList({
                 rows={pageRows}
                 rowKey={(e) => e.empId}
                 selectable
+                closeFilterOnScroll
                 selected={selectedIds}
                 onToggleRow={toggleRow}
                 onToggleAll={toggleAll}

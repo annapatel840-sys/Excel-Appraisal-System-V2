@@ -1521,6 +1521,7 @@ function AuditTable({ list, showName }) {
                   tf={tf}
                   rz={rz}
                   col={c}
+                  closeOnScroll
                   className={c.n ? "n" : ""}
                 />
               ))}
@@ -2441,6 +2442,7 @@ export function TechEdBudgetDistribution() {
                           tf={allocTf}
                           rz={allocRz}
                           col={c}
+                          closeOnScroll
                           className={[
                             c.r ? "r" : "",
                             c.key === "level" ? "level-col" : "",

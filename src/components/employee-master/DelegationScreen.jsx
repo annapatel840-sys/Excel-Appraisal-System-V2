@@ -2741,6 +2741,7 @@ export default function DelegationScreen({
                             label={c.label}
                             allowGroup={false}
                             alwaysBelow
+                            closeOnScroll
                             filter={colFilters[c.key]}
                             options={optionsFor(c.key)}
                             allValues={[]}

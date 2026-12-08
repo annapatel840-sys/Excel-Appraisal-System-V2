@@ -769,6 +769,7 @@ export function LettersPage({ canEdit = true, onNavigate }) {
           allRows={secRows}
           rows={paged.pageRows}
           rowKey={(l) => l.id}
+          closeFilterOnScroll
           selectable={canEdit}
           selected={sel}
           onToggleRow={toggleRow}

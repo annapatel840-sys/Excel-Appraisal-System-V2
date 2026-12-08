@@ -295,6 +295,7 @@ export function TeamChangesPage() {
                     tf={tf}
                     rz={rz}
                     col={col}
+                    closeOnScroll
                     className="sticky top-0 z-10 border border-[#cbd5e1] bg-[#eef2f7] px-2.5 py-2 text-left text-[12px] font-bold text-[#1e3a5f]"
                   />
                 ))}
