@@ -158,8 +158,9 @@ function schedulePayload(row, kind, record, patch) {
 }
 
 function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
+  const defaultMonth = summary.annualRecords.find((record) => !isPaid(record) && record.payment_month)?.payment_month || "";
   const records = summary.requestRecords.length ? summary.requestRecords : [{
-    source: "Exceptional request", installment_no: 1, payment_month: "",
+    source: "Exceptional request", installment_no: 1, payment_month: defaultMonth,
     installment_amount: summary.newAmount, new_request_amount: summary.newAmount, payment_status: "Pending",
   }];
   const saveMonth = (record, month) => {
