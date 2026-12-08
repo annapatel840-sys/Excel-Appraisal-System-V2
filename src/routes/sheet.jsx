@@ -170,7 +170,7 @@ export function SheetPage() {
   const isCompManagerPreview = effectiveId === "compmanager" && actualId === "teched";
   const distributionBudget = useDistributionBudget();
   const selectedCompManager = distributionBudget.selectedManagerNode?.name || "";
-  const role = String(catalystUser?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  const role = String(access.role || catalystUser?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
   const isTechEd = role.includes("teched");
   const isHR = role.includes("hr");
   // Access rules (permissive when accessapi is unavailable).
