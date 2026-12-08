@@ -183,7 +183,7 @@ export function ExceptionalSheetPage() {
                 {panelTab === "Config" && <>
                   <InfoRow label="Request Status" value={selectedRequest.request_status || "No request record"} />
                   <InfoRow label="Approval Step" value={selectedRequest.approval_step || "Not assigned"} />
-                  <InfoRow label="Approval Route" value={String(selectedRequest.approval_chain || "").toUpperCase() === "GLOBAL_HR" ? "Global HR" : selectedRequest.approval_chain ? "Assigned Location HR" : "Not configured"} />
+                  <InfoRow label="Approval Assignee" value={selectedRequest.approval_assignee_name || (String(selectedRequest.approval_chain || "").toUpperCase() === "GLOBAL_HR" ? "Global HR" : selectedRequest.approval_chain ? "Assigned Location HR" : "Not configured")} />
                   <p className="text-xs text-slate-500">The supplied Exceptional tables do not contain a configurable approval-matrix schema. This panel displays the live routing stored in Exceptional_Appraisal_Requests and does not invent approver names or thresholds.</p>
                 </>}
               </div>
