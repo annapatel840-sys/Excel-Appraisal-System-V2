@@ -8469,7 +8469,7 @@ async function routeRequest(req, res, identity, resource, a) {
           updated_by: actor,
         };
         const payload = Object.fromEntries(Object.entries(values)
-          .filter(([key, value]) => exceptionalColumnNames.has(key) && value !== undefined));
+          .filter(([key, value]) => exceptionalColumnNames.has(key) && value !== undefined && value !== null));
         await tables.exceptionalAppraisalSheet.insertRow(payload);
         existingEmployeeIds.add(masterId);
       }
@@ -9683,7 +9683,7 @@ async function routeRequest(req, res, identity, resource, a) {
           updated_by: actor,
         };
         const payload = Object.fromEntries(Object.entries(values)
-          .filter(([key, value]) => exceptionalColumnNames.has(key) && value !== undefined));
+          .filter(([key, value]) => exceptionalColumnNames.has(key) && value !== undefined && value !== null));
         await tables.exceptionalAppraisalSheet.insertRow(payload);
         existingKeys.add(masterId);
         initialized += 1;
