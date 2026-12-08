@@ -40,7 +40,7 @@ export function getExceptionalBonusSummary(row, kind) {
   const committedRecords = details.filter((record) => !isRequestRecord(record) && isCommittedRecord(record));
   const storedAnnualRecords = details.filter((record) => !isRequestRecord(record) && !isCommittedRecord(record) && isAnnualRecord(record));
   const hasValue = (value) => value !== undefined && value !== null && value !== "";
-  const fallbackDue = Number(row?.[prefix + "ToBePaid"]) || 0;
+  const fallbackDue = Number(row?.[prefix + "ToBePaid"] ?? row?.[prefix + "_to_be_paid"]) || 0;
   const fallbackAnnual = Number(
     row?.[type === "PB" ? "previousYearPerformanceBonus" : "previousYearRetentionBonus"] ??
     row?.[type === "PB" ? "previous_year_performance_bonus" : "previous_year_retention_bonus"] ??
@@ -203,7 +203,7 @@ function schedulePayload(row, kind, record, patch) {
 }
 
 function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
-  const defaultMonth = summary.annualRecords.find((record) => !isPaid(record) && record.payment_month)?.payment_month || row[kind === "PB" ? "monthPB" : "monthRB"] || "";
+  const defaultMonth = summary.annualRecords.find((record) => !isPaid(record) && record.payment_month)?.payment_month || row[kind === "PB" ? "monthPB" : "monthRB"] || row[kind === "PB" ? "month_pb" : "month_rb"] || "";
   const records = summary.requestRecords.length ? summary.requestRecords : [{
     source: "Exceptional request", installment_no: 1, payment_month: defaultMonth,
     installment_amount: summary.newAmount, new_request_amount: summary.newAmount, payment_status: "Pending",
@@ -309,8 +309,8 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
     const defaultMonths = summary.annualRecords
       .filter((record) => !isPaid(record) && record.payment_month)
       .map((record) => record.payment_month);
-    if (!defaultMonths.length && row[kind === "PB" ? "monthPB" : "monthRB"]) {
-      defaultMonths.push(row[kind === "PB" ? "monthPB" : "monthRB"]);
+    if (!defaultMonths.length && (row[kind === "PB" ? "monthPB" : "monthRB"] || row[kind === "PB" ? "month_pb" : "month_rb"])) {
+      defaultMonths.push(row[kind === "PB" ? "monthPB" : "monthRB"] || row[kind === "PB" ? "month_pb" : "month_rb"]);
     }
     const records = [];
     for (let index = 1; index <= count; index += 1) {
