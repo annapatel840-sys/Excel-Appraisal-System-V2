@@ -278,6 +278,7 @@ export function DataGrid({
   fillWidth = false, // stretch columns to the full width of the grid area
   actionWidth = 130,
   stickyAction = false, // keep the action column pinned on the right while the rest scrolls
+  closeFilterOnScroll = false, // close an open column filter menu on any scroll (left/right or up/down)
 }) {
   const [menu, setMenu] = useState(null);
 
@@ -384,6 +385,7 @@ export function DataGrid({
                           alwaysBelow
                           scrollToHeader
                           allowGroup={false}
+                          closeOnScroll={closeFilterOnScroll}
                           columnKey={`emx:${d.key}`}
                           label={d.label}
                           kind={d.kind === "number" ? "number" : "text"}

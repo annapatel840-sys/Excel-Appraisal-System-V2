@@ -212,6 +212,8 @@ export function ColumnFilter({
   // Close the open menu as soon as the table scrolls sideways, so it never
   // drifts off the screen with its column (used by the Appraisal Sheet).
   closeOnHorizontalScroll = false,
+  // Close the open menu on any scroll, sideways or up/down (Employee Master).
+  closeOnScroll = false,
 
   // optional: for screens whose columns are not in the appraisal column list
   label: labelProp,
@@ -241,34 +243,71 @@ export function ColumnFilter({
   // Custom AutoFilter / Top 10 dialog
   const [dialog, setDialog] = useState(null);
 
-  // Horizontal scroll closes the menu (closeOnHorizontalScroll).
-  // On open, remember the sideways scroll position of every box that holds
-  // the filter icon (and of the page). Any later change to one of them means
-  // the column moved sideways, so the menu closes. Vertical scrolling and
-  // scrolling inside the menu's own value list are ignored.
+  // Scrolling closes the menu, so it never drifts off the screen with its
+  // column.
+  //  - closeOnScroll: any scroll (left/right or up/down) of the page or of a
+  //    box around the table closes it (Employee Master).
+  //  - closeOnHorizontalScroll: only sideways scrolling closes it (Appraisal
+  //    Sheet); on open, the sideways position of every box that holds the
+  //    filter icon is remembered and any change to one of them closes it.
+  // Scrolling inside the menu itself (its value list) never closes it.
+  // With scrollToHeader, opening the menu scrolls the page itself to bring
+  // the header into view; that scroll is let through, and watching starts
+  // once it has finished (no scroll for 150 ms).
   useEffect(() => {
-    if (!open || !closeOnHorizontalScroll || !triggerRef.current) return;
+    if (!open || (!closeOnScroll && !closeOnHorizontalScroll)) return;
+    if (!triggerRef.current) return;
 
-    const boxes = [];
-    for (let el = triggerRef.current.parentElement; el; el = el.parentElement) {
-      boxes.push([el, el.scrollLeft]);
-    }
-    const pageX = window.scrollX;
+    let boxes = [];
+    let pageX = 0;
+    const snapshot = () => {
+      boxes = [];
+      for (let el = triggerRef.current?.parentElement; el; el = el.parentElement) {
+        boxes.push([el, el.scrollLeft]);
+      }
+      pageX = window.scrollX;
+    };
+    snapshot();
 
-    const onScroll = () => {
+    let settling = scrollToHeader;
+    let settleTimer = null;
+    const settleSoon = () => {
+      clearTimeout(settleTimer);
+      settleTimer = setTimeout(() => {
+        settling = false;
+        snapshot();
+      }, 150);
+    };
+    if (settling) settleSoon();
+
+    const close = () => {
+      setSubOpen(false);
+      setOpen(false);
+    };
+
+    const onScroll = (event) => {
+      const target = event.target;
+      if (target instanceof Node && contentRef.current?.contains(target)) return;
+      if (settling) {
+        settleSoon();
+        return;
+      }
+      if (closeOnScroll) {
+        close();
+        return;
+      }
       const movedSideways =
         window.scrollX !== pageX ||
         boxes.some(([el, left]) => el.scrollLeft !== left);
-      if (movedSideways) {
-        setSubOpen(false);
-        setOpen(false);
-      }
+      if (movedSideways) close();
     };
 
     window.addEventListener("scroll", onScroll, { capture: true, passive: true });
-    return () =>
+    return () => {
+      clearTimeout(settleTimer);
       window.removeEventListener("scroll", onScroll, { capture: true });
-  }, [open, closeOnHorizontalScroll]);
+    };
+  }, [open, closeOnScroll, closeOnHorizontalScroll, scrollToHeader]);
 
   const isNumberColumn = (kindProp ?? meta?.kind) === "number";
   const isEnumColumn = meta?.kind === "enum";

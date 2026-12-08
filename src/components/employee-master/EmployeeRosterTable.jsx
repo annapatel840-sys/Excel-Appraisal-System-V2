@@ -404,6 +404,7 @@ export function EmployeeRosterTable({
           rows={view}
           rowKey={(e) => getEmployeeId(e) || String(getEmployeeName(e))}
           selectable
+          closeFilterOnScroll
           selected={selected}
           onToggleRow={toggleRow}
           onToggleAll={toggleAll}
