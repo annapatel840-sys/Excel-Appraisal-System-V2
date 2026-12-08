@@ -1425,7 +1425,7 @@ const histGrid = (widths) => widths.map((w) => `${w}%`).join(" ");
    ------------------------------------------------------------------ */
 // renderBeforeHistory(employee): optional block shown above the employee
 // history, used by cycle-specific screens (components/exceptional).
-export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptionalMode = false, exceptionalData = {}, onExceptionalSave, onExceptionalSendForApproval, exceptionalRequestStatus = "", exceptionalSending = false } = {}) {
+export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptionalMode = false, exceptionalData = {}, onExceptionalSave, onExceptionalSendForApproval, exceptionalRequests = [], exceptionalRequestStatus = "", exceptionalSending = false } = {}) {
   const {
     rows: liveRows,
     audit,
@@ -1675,6 +1675,12 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       repayIfLeaves: Boolean(exceptionalRBSummary?.repay),
     };
   }, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPBSummary, exceptionalRBSummary, exceptionalPBMonth, exceptionalRBMonth]);
+  const currentExceptionalRequest = exceptionalMode
+    ? (exceptionalRequests || []).find((request) =>
+        String(request.emp_id || request.empId || "").trim().toLowerCase() === String(employee?.empId || "").trim().toLowerCase()
+      ) || {}
+    : {};
+  const currentExceptionalRequestStatus = String(currentExceptionalRequest.request_status || exceptionalRequestStatus || "");
 
   useEffect(() => {
     if (selectionSynced && employee?.empId) {
@@ -3188,16 +3194,16 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                   </span>
                   <div className="flex items-center gap-2">
                     {exceptionalMode && onExceptionalSendForApproval &&
-                      ["approved", "sent back"].includes(String(exceptionalRequestStatus || "").toLowerCase()) && (
+                      ["approved", "sent back"].includes(currentExceptionalRequestStatus.toLowerCase()) && (
                         <button
                           type="button"
                           onMouseDown={(event) => event.preventDefault()}
-                          onClick={onExceptionalSendForApproval}
+                          onClick={() => onExceptionalSendForApproval(employee)}
                           disabled={exceptionalSending || readOnlyCycle || !detailEditable}
                           className="rounded px-3 py-[5px] text-[12px] font-bold disabled:opacity-50"
                           style={{ background: "#0B7A75", color: "#fff" }}
                         >
-                          {exceptionalSending ? "Sending…" : String(exceptionalRequestStatus).toLowerCase() === "sent back" ? "Resend for approval" : "Send for approval"}
+                          {exceptionalSending ? "Sending…" : currentExceptionalRequestStatus.toLowerCase() === "sent back" ? "Resend for approval" : "Send for approval"}
                         </button>
                       )}
                     <button
