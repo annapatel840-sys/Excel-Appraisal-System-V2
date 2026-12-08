@@ -24,6 +24,7 @@ import {
 } from "@/lib/location-store";
 import { matchesCycleType, useSelectedCycleType } from "@/lib/cycle-type-store";
 import {
+  decisionOf,
   isActionNeededStatus,
   isInactiveStatus,
   statusOf,
@@ -655,8 +656,9 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
       ]);
     });
 
-    // Eligibility: exactly what the Eligibility List "Action Needed" tab counts
-    // (status is neither Active nor Inactive), for this location, minus Removed rows.
+    // Eligibility: people whose status is neither Active nor Inactive (HR decides), for this location,
+    // minus Removed rows. Also listed: people newly added after the criteria were edited who are Eligible
+    // but have no Delegation row yet (see below).
     const eligRows = filterByLocation(elig?.data || [], location, locOf).filter(
       (e) => String(e.changeTag || e.eligibilityTag || "") !== "Removed",
     );
@@ -679,7 +681,32 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
       out.elig.push(row);
     });
 
-    // Delegation: no Comp Manager, or the Comp Manager is no longer active.
+    // Newly added after editing the criteria: Delegation was already generated for the cycle (the roster
+    // only holds people with a saved Delegation row), but this Eligible, newly tagged person has none yet,
+    // so HR has to press Generate Delegation again. Not listed before the first Generate Delegation (then
+    // everyone is "new" and the cycle step already says so), nor while the Delegation read is empty/failed.
+    if ((roster || []).length > 0) {
+      eligRows.forEach((e) => {
+        if (isActionNeededStatus(e) || isInactiveStatus(e)) return; // listed above / not in the appraisal
+        if (String(e.changeTag || e.eligibilityTag || "") !== "New") return;
+        if (decisionOf(e) !== "Eligible") return;
+        const eid = norm(e.empId || e.name);
+        if (!eid || seenElig.has(eid) || rosterIds.has(eid)) return;
+        seenElig.add(eid);
+        out.elig.push([
+          C("Eligibility"),
+          C(labelFor(e.name, e.empId) || "—"),
+          pill("Delegation not generated", "b"),
+          C("Newly added after the criteria edit — Generate Delegation for this employee"),
+          C(labelOf(e.appraiser || e.rawEmployee?.appraiser_tech_ed) || "—"),
+          C("—"),
+          C(SCREENS.elig.open, null),
+        ]);
+      });
+    }
+
+    // Delegation: no Comp Manager, or the Comp Manager is no longer active; and people whose Delegation
+    // is saved but whose Appraisal Sheet row has not been generated yet.
     const masters = elig?.masterEmployees || [];
     const statusOfPerson = (value) => {
       const hit = masters.find(
@@ -711,11 +738,21 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
         type = "Comp Manager inactive";
         detail = `${labelOf(comp)} is inactive`;
       }
+      // The Delegation roster marks an employee with no Appraisal Sheet row as sheet_generated:false.
+      const waitingSheet = r.sheet_generated === false;
+      if (waitingSheet) {
+        if (!type) {
+          type = "Awaiting Appraisal Sheet";
+          detail = "Delegation generated, waiting for Appraisal Sheet generate";
+        } else {
+          detail += " · Appraisal Sheet not generated yet";
+        }
+      }
       if (!type) return;
       const row = [
         C("Delegation"),
         C(name),
-        pill(type, "a"),
+        pill(type, type === "Awaiting Appraisal Sheet" ? "b" : "a"),
         C(detail),
         C(te),
         C("—"),
@@ -1022,13 +1059,13 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
       const d = byScr("del");
       out.push({
         h: "Delegation",
-        v: `${d.length} open: ${d.filter((x) => T(x.r[2]) === "No Comp Manager").length} with no Comp Manager, ${d.filter((x) => T(x.r[2]) === "Comp Manager inactive").length} with an inactive one`,
+        v: `${d.length} open: ${d.filter((x) => T(x.r[2]) === "No Comp Manager").length} with no Comp Manager, ${d.filter((x) => T(x.r[2]) === "Comp Manager inactive").length} with an inactive one, ${d.filter((x) => T(x.r[2]) === "Awaiting Appraisal Sheet").length} waiting for the Appraisal Sheet to be generated`,
       });
     }
     if (is("eligibility", "elig"))
       out.push({
         h: "Eligibility",
-        v: `${byScreen.elig.length} employees need action in the Eligibility List`,
+        v: `${byScreen.elig.length} employees need action in the Eligibility List (${byScreen.elig.filter((x) => T(x.r[2]) === "Delegation not generated").length} newly added, waiting for Delegation)`,
       });
     if (is("letters", "letter")) {
       const l = byScr("let");
