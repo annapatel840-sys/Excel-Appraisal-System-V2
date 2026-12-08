@@ -9558,6 +9558,59 @@ async function routeRequest(req, res, identity, resource, a) {
         allCycles: cycles,
       },
     );
+
+    // Once the Exceptional Appraisal Sheet has been generated successfully,
+    // initialize its dedicated employee records from this cycle's generated
+    // roster. Existing Exceptional edits are never overwritten on reruns.
+    if (String(cycleProcessOf(cycle)).toLowerCase() === "exceptional") {
+      const [generatedRows, masterRows, existingExceptionalRows] = await Promise.all([
+        getAllRows(tables.employees),
+        getAllRows(tables.employeeMaster),
+        getAllRows(tables.exceptionalAppraisalSheet),
+      ]);
+      const masterByEmpId = new Map(masterRows.map((master) => [
+        String(master.emp_id || master.employee_id || "").trim().toLowerCase(),
+        master,
+      ]));
+      const existingKeys = new Set(existingExceptionalRows
+        .filter((row) => referenceId(row.appraisal_cycle_id) === String(cycle.sourceRowId || cycle.id))
+        .map((row) => referenceId(row.employee_id)));
+      const exceptionalColumns = await tables.exceptionalAppraisalSheet.getAllColumns();
+      const exceptionalColumnNames = new Set((exceptionalColumns || [])
+        .map((column) => String(column.column_name || "").trim()).filter(Boolean));
+      let initialized = 0;
+      for (const sheetRow of generatedRows.filter((row) => sheetBelongsToCycle(row, cycle))) {
+        const empId = String(sheetRow.emp_id || sheetRow.emp_ID || sheetRow.employee_id || "").trim();
+        const master = masterByEmpId.get(empId.toLowerCase());
+        if (!master) continue;
+        const masterId = String(master.ROWID || master.rowid || "");
+        if (!masterId || existingKeys.has(masterId)) continue;
+        const values = {
+          appraisal_cycle_id: cycle.sourceRowId || cycle.id,
+          employee_id: masterId,
+          emp_id: String(master.emp_id || empId),
+          employee_name: String(master.emp_name || master.name || sheetRow.name || ""),
+          designation: String(sheetRow.designation || master.designation || ""),
+          reason: String(sheetRow.reason || ""),
+          offer_ctc: sheetRow.offer_ctc === "" || sheetRow.offer_ctc == null ? null : Number(sheetRow.offer_ctc),
+          hike_amount: Number(sheetRow.hike_amount || sheetRow.hikeAmount || 0),
+          hike_percentage: Number(sheetRow.hike_pct || sheetRow.hike_percentage || sheetRow.hikePct || 0),
+          effective_date: sheetRow.effective_date || null,
+          new_base_salary: Number(sheetRow.new_base_salary || sheetRow.newBaseSalary || 0),
+          target_pb_next_year: Number(sheetRow.target_pb_next_year || sheetRow.targetPBNextYear || 0),
+          new_title: String(sheetRow.new_title || sheetRow.newTitle || ""),
+          appraisal_status: "Draft",
+          created_by: actor,
+          updated_by: actor,
+        };
+        const payload = Object.fromEntries(Object.entries(values)
+          .filter(([key, value]) => exceptionalColumnNames.has(key) && value !== undefined));
+        await tables.exceptionalAppraisalSheet.insertRow(payload);
+        existingKeys.add(masterId);
+        initialized += 1;
+      }
+      result.exceptionalInitialized = initialized;
+    }
     return sendJson(res, 200, { success: true, data: result });
   }
 
