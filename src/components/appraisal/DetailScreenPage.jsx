@@ -60,6 +60,7 @@ import { useSelectedLocation } from "@/lib/location-store";
 import { useIsTechEdLogin, useRemoteDetailNotes } from "@/lib/my-notes-api";
 import { DetailSidePanel, PANEL_MIN_W } from "./DetailSidePanel";
 import { cycleNameWithoutLocation } from "@/lib/cycle-name";
+import { useSelectedCycleType } from "@/lib/cycle-type-store";
 
 const APPRAISAL_HISTORY_API_URL = catalystFunctionUrl("appraisalhistoryapi");
 const NAVY = "#12304f";
@@ -1409,6 +1410,7 @@ const histGrid = (widths) => widths.map((w) => `${w}%`).join(" ");
    PAGE
    ------------------------------------------------------------------ */
 export function DetailScreenPage({ onViewBudget } = {}) {
+  const [selectedCycleType] = useSelectedCycleType();
   const {
     rows: liveRows,
     audit,
@@ -3006,6 +3008,34 @@ export function DetailScreenPage({ onViewBudget } = {}) {
       </div>
 
       {/* ============ SCREEN 2 - scroll the page to reach history ============ */}
+      {employee && selectedCycleType === "Exceptional" ? (
+        <section className="ds-card mb-3 overflow-hidden" aria-label="Exceptional monthly bonus schedule">
+          <div className="flex items-center justify-between gap-3 px-4 py-3" style={{background:NAVY,color:"#fff"}}>
+            <strong className="text-[13px]">Exceptional Bonus Schedule — {employee.empId}</strong>
+            <span className="text-[11px] text-blue-100">PB / RB month-wise view</span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 p-3 lg:grid-cols-2">
+            {[
+              {code:"PB",label:"Performance Bonus",amount:Number(employee.allocatedPBAmount || employee.newPBToBeOffered || 0),month:String(employee.monthPB || employee.pbMonth || ""),count:Number(employee.newPBInstallment || employee.pbInstallment || 1)},
+              {code:"RB",label:"Retention Bonus",amount:Number(employee.newRB || employee.retentionBonus || 0),month:String(employee.monthRB || employee.rbMonth || ""),count:Number(employee.rbInstallment || 1)},
+            ].map((bonus) => {
+              const months=["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"];
+              const start=Math.max(0,months.indexOf(bonus.month.slice(0,3)));
+              const count=Math.max(1,Math.min(12,bonus.count || 1));
+              const each=Math.floor((bonus.amount || 0)/count);
+              const schedule=Array.from({length:count},(_,i)=>({month:months[(start+i)%12],amount:i===count-1?(bonus.amount-each*(count-1)):each}));
+              return <div key={bonus.code} className="overflow-hidden rounded-md border" style={{borderColor:LINE}}>
+                <div className="flex items-center justify-between bg-[#eef3f3] px-3 py-2"><b className="text-[12px]" style={{color:INK}}>{bonus.label} ({bonus.code})</b><b className="text-[12px] tabular-nums" style={{color:INK}}>{inr(bonus.amount)}</b></div>
+                <div className="overflow-x-auto"><table className="w-full text-[11px]"><thead><tr className="text-left" style={{color:MUTED}}><th className="px-3 py-2">Month</th><th className="px-3 py-2 text-right">Instalment</th><th className="px-3 py-2 text-right">Payment status</th></tr></thead>
+                  <tbody>{schedule.map((item)=> <tr key={item.month} className="border-t" style={{borderColor:LINE}}><td className="px-3 py-2">{item.month}</td><td className="px-3 py-2 text-right tabular-nums">{inr(item.amount)}</td><td className="px-3 py-2 text-right" style={{color:MUTED}}>Not recorded</td></tr>)}</tbody>
+                </table></div>
+                {!bonus.month && <p className="px-3 pb-2 text-[10px]" style={{color:MUTED}}>No payment month is saved for this bonus yet.</p>}
+              </div>;
+            })}
+          </div>
+        </section>
+      ) : null}
+
       {employee ? (
         <section className="ds-card ds-hist" aria-label="Employee history">
           <div
