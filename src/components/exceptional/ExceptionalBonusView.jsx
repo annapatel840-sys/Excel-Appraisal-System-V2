@@ -123,9 +123,9 @@ export function getExceptionalBonusSummary(row, kind) {
   const repay = requestRecords.some((record) => record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true") ||
     details.some((record) => record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true");
   const hasCommittedSource = committedRecords.length > 0 || hasValue(aggregate[prefix + "_committed_this_fy"]);
-  const hasAnnualSource = storedAnnualRecords.length > 0 || hasValue(aggregate[prefix + "_annual_amount"]);
+  const hasAnnualSource = annualRecords.length > 0 || hasValue(aggregate[prefix + "_annual_amount"]);
   const hasPaidSource = storedAnnualRecords.length > 0 || storedCommittedRecords.length > 0 || hasValue(aggregate[prefix + "_paid_amount"]) || (!isNewJoinerSource && fallbackDue > 0 && fallbackAnnual > 0);
-  const hasDueSource = storedAnnualRecords.length > 0 || hasValue(aggregate[prefix + "_due_amount"]);
+  const hasDueSource = annualRecords.length > 0 || hasValue(aggregate[prefix + "_due_amount"]);
   return {
     committed, committedMonth, committedStatus, annual, paid, annualPaid, annualPaidForThisYear,
     due, newAmount, delta, thisYearRequest: annualPaidForThisYear + newAmount,
