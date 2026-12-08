@@ -103,13 +103,13 @@ export function getExceptionalBonusSummary(row, kind) {
   }, 0);
   const due = storedAnnualRecords.length ? dueFromDetails :
     hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : (isNewJoinerSource ? 0 : fallbackDue);
+  const annualPaidForThisYear = storedAnnualRecords.length ? annualPaid : Math.max(0, paid - committedPaid);
   const newAmount = newFromDetails > 0
     ? newFromDetails
     : hasValue(aggregate[prefix + "_new_amount"])
       ? Number(aggregate[prefix + "_new_amount"]) || 0
-      : 0;
+      : Math.max(0, annual - annualPaidForThisYear);
   const delta = Math.max(0, paid + newAmount - (committed + annual));
-  const annualPaidForThisYear = storedAnnualRecords.length ? annualPaid : Math.max(0, paid - committedPaid);
   const committedMonth = committedRecords.find((record) => record.payment_month)?.payment_month || "";
   const currentMonth = new Date().toLocaleString("en-US", { month: "short" });
   const committedMonthIndex = MONTHS.indexOf(String(committedMonth).slice(0, 3));
@@ -122,9 +122,14 @@ export function getExceptionalBonusSummary(row, kind) {
     details.find((record) => record.retention_period_months != null)?.retention_period_months ?? 0;
   const repay = requestRecords.some((record) => record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true") ||
     details.some((record) => record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true");
+  const hasCommittedSource = storedCommittedRecords.length > 0 || hasValue(aggregate[prefix + "_committed_this_fy"]);
+  const hasAnnualSource = storedAnnualRecords.length > 0 || hasValue(aggregate[prefix + "_annual_amount"]);
+  const hasPaidSource = storedAnnualRecords.length > 0 || storedCommittedRecords.length > 0 || hasValue(aggregate[prefix + "_paid_amount"]);
+  const hasDueSource = storedAnnualRecords.length > 0 || hasValue(aggregate[prefix + "_due_amount"]);
   return {
     committed, committedMonth, committedStatus, annual, paid, annualPaid, annualPaidForThisYear,
     due, newAmount, delta, thisYearRequest: annualPaidForThisYear + newAmount,
+    hasCommittedSource, hasAnnualSource, hasPaidSource, hasDueSource,
     annualRecords, committedRecords, requestRecords, installmentCount, retention: Number(retention) || 0, repay,
   };
 }
