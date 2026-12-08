@@ -147,21 +147,13 @@ function buildExceptionalAggregateRecord(row, kind, newAmount) {
   const nextPB = kind === "PB" ? { ...pb, newAmount, delta: Math.max(0, pb.paid + newAmount - (pb.committed + pb.annual)) } : pb;
   const nextRB = kind === "RB" ? { ...rb, newAmount, delta: Math.max(0, rb.paid + newAmount - (rb.committed + rb.annual)) } : rb;
   const hike = Number(row.appraisalRecord?.hike_amount) || 0;
-  return {
+  const record = {
     emp_id: row.empId,
     record_type: "CONSOLIDATED",
     bonus_type: "PB/RB",
     source: "Exceptional request",
-    pb_committed_this_fy: nextPB.committed,
-    pb_annual_amount: nextPB.annual,
-    pb_paid_amount: nextPB.paid,
-    pb_due_amount: nextPB.due,
     pb_new_amount: nextPB.newAmount,
     pb_delta: nextPB.delta,
-    rb_committed_this_fy: nextRB.committed,
-    rb_annual_amount: nextRB.annual,
-    rb_paid_amount: nextRB.paid,
-    rb_due_amount: nextRB.due,
     rb_new_amount: nextRB.newAmount,
     rb_delta: nextRB.delta,
     total_to_be_paid_this_fy: nextPB.committed + nextRB.committed,
@@ -171,6 +163,15 @@ function buildExceptionalAggregateRecord(row, kind, newAmount) {
     hike_amount: hike,
     budget_delta: hike + nextPB.delta + nextRB.delta,
   };
+  if (nextPB.hasCommittedSource) record.pb_committed_this_fy = nextPB.committed;
+  if (nextPB.hasAnnualSource) record.pb_annual_amount = nextPB.annual;
+  if (nextPB.hasPaidSource) record.pb_paid_amount = nextPB.paid;
+  if (nextPB.hasDueSource) record.pb_due_amount = nextPB.due;
+  if (nextRB.hasCommittedSource) record.rb_committed_this_fy = nextRB.committed;
+  if (nextRB.hasAnnualSource) record.rb_annual_amount = nextRB.annual;
+  if (nextRB.hasPaidSource) record.rb_paid_amount = nextRB.paid;
+  if (nextRB.hasDueSource) record.rb_due_amount = nextRB.due;
+  return record;
 }
 
 function EditableNumber({ value, readOnly, onSave, className = "h-8 w-28" }) {
