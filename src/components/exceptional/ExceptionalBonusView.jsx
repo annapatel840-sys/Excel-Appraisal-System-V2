@@ -295,17 +295,19 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
   };
   const saveRepay = (row, value) => {
     const summary = getExceptionalBonusSummary(row, "RB");
+    const defaultMonth = summary.annualRecords.find((record) => !isPaid(record) && record.payment_month)?.payment_month || row.monthRB || "";
     const records = summary.requestRecords.length
       ? summary.requestRecords.map((record) => schedulePayload(row, "RB", record, {
           repay_if_leaves: value !== "No repayment",
           retention_period_months: value === "No repayment" ? 0 : Number(value),
         }))
       : [schedulePayload(row, "RB", null, {
-          emp_id: row.empId, installment_no: 1, payment_month: "",
+          emp_id: row.empId, installment_no: 1, payment_month: defaultMonth,
           installment_amount: summary.newAmount, new_request_amount: summary.newAmount,
           repay_if_leaves: value !== "No repayment",
           retention_period_months: value === "No repayment" ? 0 : Number(value),
         })];
+    records.push(buildExceptionalAggregateRecord(row, "RB", summary.newAmount));
     onSave?.("BONUS", { records });
   };
 
