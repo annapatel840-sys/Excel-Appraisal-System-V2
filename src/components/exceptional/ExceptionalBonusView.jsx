@@ -38,13 +38,7 @@ export function getExceptionalBonusSummary(row, kind) {
   );
   const requestRecords = details.filter(isRequestRecord).sort((a, b) => Number(a.installment_no || 0) - Number(b.installment_no || 0));
   const committedRecords = details.filter((record) => !isRequestRecord(record) && isCommittedRecord(record));
-  const annualRecords = details.filter((record) => !isRequestRecord(record) && !isCommittedRecord(record) && isAnnualRecord(record));
-  const annualPaid = annualRecords.reduce((sum, record) => sum + paidAmountOf(record), 0);
-  const committedPaid = committedRecords.reduce((sum, record) => sum + paidAmountOf(record), 0);
-  const paidFromDetails = annualPaid + committedPaid;
-  const annualFromDetails = sumDistinctSource(annualRecords, "annual_amount", "due_amount") || annualRecords.reduce((sum, record) => sum + (Number(record.installment_amount) || 0), 0);
-  const committedFromDetails = sumDistinctSource(committedRecords, "committed_amount", "eligible_amount") || committedRecords.reduce((sum, record) => sum + (Number(record.installment_amount) || 0), 0);
-  const newFromDetails = requestRecords.reduce((sum, record) => sum + (Number(record.installment_amount) || Number(record.new_request_amount) || 0), 0);
+  const storedAnnualRecords = details.filter((record) => !isRequestRecord(record) && !isCommittedRecord(record) && isAnnualRecord(record));
   const hasValue = (value) => value !== undefined && value !== null && value !== "";
   const fallbackDue = Number(row?.[prefix + "ToBePaid"]) || 0;
   const fallbackAnnual = Number(
@@ -52,9 +46,36 @@ export function getExceptionalBonusSummary(row, kind) {
     row?.[type === "PB" ? "previous_year_performance_bonus" : "previous_year_retention_bonus"] ??
     0
   ) || fallbackDue;
+  const aggregateAnnual = hasValue(aggregate[prefix + "_annual_amount"])
+    ? Number(aggregate[prefix + "_annual_amount"]) || 0
+    : 0;
+  const aggregateDue = hasValue(aggregate[prefix + "_due_amount"])
+    ? Number(aggregate[prefix + "_due_amount"]) || 0
+    : 0;
+  // When no detailed annual ledger exists yet, show the prior Payroll_Data
+  // due amount as a read-only source row. It is never treated as a new request.
+  const annualRecords = storedAnnualRecords.length
+    ? storedAnnualRecords
+    : (aggregateDue > 0 || fallbackDue > 0)
+      ? [{
+          source: "Prior payroll",
+          annual_amount: aggregateAnnual || fallbackAnnual,
+          due_amount: aggregateDue || fallbackDue,
+          installment_amount: aggregateDue || fallbackDue,
+          paid_amount: 0,
+          payment_month: row?.[type === "PB" ? "monthPB" : "monthRB"] || "",
+          payment_status: "Due",
+        }]
+      : [];
+  const annualPaid = annualRecords.reduce((sum, record) => sum + paidAmountOf(record), 0);
+  const committedPaid = committedRecords.reduce((sum, record) => sum + paidAmountOf(record), 0);
+  const paidFromDetails = annualPaid + committedPaid;
+  const annualFromDetails = sumDistinctSource(annualRecords, "annual_amount", "due_amount") || annualRecords.reduce((sum, record) => sum + (Number(record.installment_amount) || 0), 0);
+  const committedFromDetails = sumDistinctSource(committedRecords, "committed_amount", "eligible_amount") || committedRecords.reduce((sum, record) => sum + (Number(record.installment_amount) || 0), 0);
+  const newFromDetails = requestRecords.reduce((sum, record) => sum + (Number(record.installment_amount) || Number(record.new_request_amount) || 0), 0);
   const committed = committedRecords.length ? committedFromDetails :
     hasValue(aggregate[prefix + "_committed_this_fy"]) ? Number(aggregate[prefix + "_committed_this_fy"]) || 0 : committedFromDetails;
-  const annual = annualRecords.length ? annualFromDetails :
+  const annual = storedAnnualRecords.length ? annualFromDetails :
     hasValue(aggregate[prefix + "_annual_amount"]) ? Number(aggregate[prefix + "_annual_amount"]) || 0 : fallbackAnnual;
   const paid = hasValue(aggregate[prefix + "_paid_amount"])
     ? Number(aggregate[prefix + "_paid_amount"]) || 0
@@ -64,17 +85,15 @@ export function getExceptionalBonusSummary(row, kind) {
     const alreadyPaid = Number(record.paid_amount) || 0;
     return sum + Math.max(0, due - alreadyPaid);
   }, 0);
-  const due = annualRecords.length ? dueFromDetails :
-    hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : (fallbackDue || Math.max(0, annual - annualPaid));
-  // Prior Payroll_Data *_to_be_paid values are outstanding annual amounts,
-  // not amounts newly requested in this Exceptional appraisal.
+  const due = storedAnnualRecords.length ? dueFromDetails :
+    hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : fallbackDue;
   const newAmount = newFromDetails > 0
     ? newFromDetails
     : hasValue(aggregate[prefix + "_new_amount"])
       ? Number(aggregate[prefix + "_new_amount"]) || 0
       : 0;
   const delta = Math.max(0, paid + newAmount - (committed + annual));
-  const annualPaidForThisYear = annualRecords.length ? annualPaid : Math.max(0, paid - committedPaid);
+  const annualPaidForThisYear = storedAnnualRecords.length ? annualPaid : Math.max(0, paid - committedPaid);
   const committedMonth = committedRecords.find((record) => record.payment_month)?.payment_month || "";
   const currentMonth = new Date().toLocaleString("en-US", { month: "short" });
   const committedMonthIndex = MONTHS.indexOf(String(committedMonth).slice(0, 3));
@@ -93,7 +112,6 @@ export function getExceptionalBonusSummary(row, kind) {
     annualRecords, committedRecords, requestRecords, installmentCount, retention: Number(retention) || 0, repay,
   };
 }
-
 function splitAmount(total, count) {
   const safeCount = Math.max(1, Number(count) || 1);
   const cents = Math.round((Number(total) || 0) * 100);
