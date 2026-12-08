@@ -1012,7 +1012,7 @@ export function LocationMasterControl({
               <thead>
                 <tr>
                   {LOC_COLS.map((c) => (
-                    <FilterTh key={c.key} tf={tf} rz={rz} col={c} />
+                    <FilterTh key={c.key} tf={tf} rz={rz} col={c} closeOnScroll />
                   ))}
                   {!readOnly && <FilterTh tf={tf} rz={rz} noFilter col={{ key: "actions", label: "Actions" }} />}
                 </tr>

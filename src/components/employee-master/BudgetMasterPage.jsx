@@ -5328,6 +5328,7 @@ function HRApplyBudget() {
                     rz={rz}
                     col={c}
                     className={c.num ? "bm-n" : ""}
+                    closeOnScroll
                   />
                 ))}
                 {!reasonHidden && <FilterTh tf={tf} rz={rz} noFilter col={{ key: "reason", label: "Reason" }} />}

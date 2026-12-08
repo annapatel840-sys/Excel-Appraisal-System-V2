@@ -178,7 +178,10 @@ export function ResizableCols({ rz, keys, flexKey }) {
 /* One header cell: label on the left, the Appraisal-sheet filter icon on the
    right. `className` is passed to <th> (e.g. "r" / "n" for right-aligned
    numeric columns) so each screen's own table CSS keeps controlling the look. */
-export function FilterTh({ tf, col, rz, noFilter = false, className = "", style }) {
+// closeOnScroll: close this column's open filter menu as soon as the page or
+// the table scrolls in any direction (left/right or up/down), so the menu never
+// drifts off the screen. UI only: filtering itself is unchanged.
+export function FilterTh({ tf, col, rz, noFilter = false, className = "", style, closeOnScroll = false }) {
   const sortIndex = tf.sorts.findIndex((s) => s.key === col.key);
   return (
     <th className={(className + " ft-th").trim()} style={style}>
@@ -191,6 +194,7 @@ export function FilterTh({ tf, col, rz, noFilter = false, className = "", style 
           boxed
           alwaysBelow
           allowGroup={false}
+          closeOnScroll={closeOnScroll}
           columnKey={col.key}
           label={col.label}
           kind={col.kind}

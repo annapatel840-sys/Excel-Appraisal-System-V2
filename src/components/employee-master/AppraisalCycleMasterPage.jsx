@@ -2004,7 +2004,7 @@ export function AppraisalCycleMasterPage({
           <thead>
             <tr>
               {CYCLE_COLS.map((col) => (
-                <FilterTh key={col.key} tf={tf} col={col} rz={rz} />
+                <FilterTh key={col.key} tf={tf} col={col} rz={rz} closeOnScroll />
               ))}
               <FilterTh
                 tf={tf}
