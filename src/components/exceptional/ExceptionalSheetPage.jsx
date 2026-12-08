@@ -108,6 +108,8 @@ export function ExceptionalSheetPage() {
   const selectedBonuses = data.bonuses.filter((row) => empKey(row) === selectedKey);
   const selectedRequest = requestsByEmployee.get(selectedKey) || {};
   const selectedConsolidated = selectedBonuses.find((row) => String(row.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
+  const selectedPB = getExceptionalBonusSummary(selectedEmployee, "PB");
+  const selectedRB = getExceptionalBonusSummary(selectedEmployee, "RB");
   const totalNewBonus =
     (Number(selectedConsolidated.pb_new_amount) || 0) + (Number(selectedConsolidated.rb_new_amount) || 0);
   const totalPaidBonus =
@@ -123,9 +125,48 @@ export function ExceptionalSheetPage() {
     if (!selectedEmployee || !cycleId) return;
     setSending(true);
     try {
+      const empId = selectedEmployee.empId || selectedEmployee.emp_id;
+      const pb = getExceptionalBonusSummary(selectedEmployee, "PB");
+      const rb = getExceptionalBonusSummary(selectedEmployee, "RB");
+      const scheduleRows = [];
+      if (!pb.requestRecords.length && pb.newAmount > 0) {
+        scheduleRows.push({
+          emp_id: empId, record_type: "PB", bonus_type: "PB", source: "Exceptional request",
+          installment_no: 1,
+          payment_month: pb.annualRecords.find((record) => !["Paid", "Completed"].includes(String(record.payment_status || "")) && record.payment_month)?.payment_month || "",
+          installment_amount: pb.newAmount, new_request_amount: pb.newAmount, payment_status: "Pending",
+        });
+      }
+      if (!rb.requestRecords.length && rb.newAmount > 0) {
+        scheduleRows.push({
+          emp_id: empId, record_type: "RB", bonus_type: "RB", source: "Exceptional request",
+          installment_no: 1,
+          payment_month: rb.annualRecords.find((record) => !["Paid", "Completed"].includes(String(record.payment_status || "")) && record.payment_month)?.payment_month || "",
+          installment_amount: rb.newAmount, new_request_amount: rb.newAmount, payment_status: "Pending",
+          retention_period_months: rb.retention || 0, repay_if_leaves: rb.repay,
+        });
+      }
+      const pbDelta = Math.max(0, pb.paid + pb.newAmount - (pb.committed + pb.annual));
+      const rbDelta = Math.max(0, rb.paid + rb.newAmount - (rb.committed + rb.annual));
+      const hike = Number(selectedAppraisal.hike_amount) || 0;
+      await payrollCycleRequest("exceptional-data", {
+        method: "POST",
+        body: {
+          cycleId, recordType: "BONUS",
+          records: [...scheduleRows, {
+            emp_id: empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
+            pb_new_amount: pb.newAmount, rb_new_amount: rb.newAmount, pb_delta: pbDelta, rb_delta: rbDelta,
+            total_to_be_paid_this_fy: pb.committed + rb.committed,
+            total_paid_amount: pb.paid + rb.paid,
+            total_new_bonus: pb.newAmount + rb.newAmount,
+            total_bonus_delta: pbDelta + rbDelta,
+            hike_amount: hike, budget_delta: hike + pbDelta + rbDelta,
+          }],
+        },
+      });
       await payrollCycleRequest("exceptional-requests", {
         method: "POST",
-        body: { action: "submit_appraisal", cycleId, empId: selectedEmployee.empId || selectedEmployee.emp_id },
+        body: { action: "submit_appraisal", cycleId, empId },
       });
       showNotice("Exceptional appraisal sent to the assigned HR approver.");
       await loadExceptionalData();
