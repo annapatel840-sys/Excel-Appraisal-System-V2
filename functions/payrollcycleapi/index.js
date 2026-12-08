@@ -8202,7 +8202,7 @@ async function routeRequest(req, res, identity, resource, a) {
       if (recordType === "APPRAISAL") {
         values.employee_name = values.employee_name || String(master.emp_name || master.employee_name || master.name || "");
         values.designation = values.designation || String(master.designation || "");
-        values.updated_by = actor;
+        values.updated_by = String(actor).slice(0, 50);
       } else {
         values.record_type = String(source.record_type || recordType).trim().toUpperCase();
         if (!["CONSOLIDATED", "PB", "RB"].includes(values.record_type)) {
