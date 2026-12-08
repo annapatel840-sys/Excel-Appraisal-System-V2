@@ -8546,6 +8546,80 @@ async function routeRequest(req, res, identity, resource, a) {
     const actorApprovalKeys = new Set([actorId, actorMaster?.emp_id, actorMaster?.ROWID, actorMaster?.rowid]
       .map((value) => String(value || "").trim().toLowerCase()).filter(Boolean));
 
+    if (action === "submit_appraisal") {
+      if (!isTechEd || isGlobalHr || isLocationHr) {
+        throw new access.HttpError(403, "Only the assigned Tech-Ed can submit an Exceptional appraisal for approval.");
+      }
+      if (!isActiveExceptional(cycle)) throw new ApiError("Select an active, open Exceptional cycle.", 409);
+      const empId = String(body.empId || body.emp_id || "").trim();
+      const master = masterByEmp.get(empId.toLowerCase()) || resolveMaster(empId);
+      if (!master || String(master.emp_status || master.status || "").trim().toLowerCase() !== "active") {
+        throw new ApiError("The employee must be Active in Employee Master.", 409);
+      }
+      if (!inCycleLocation(cycle, master, locations)) throw new ApiError("The employee does not belong to this Exceptional cycle location.", 403);
+      if (!(employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))) {
+        throw new access.HttpError(403, "You can submit only employees assigned to your Tech-Ed team.");
+      }
+      const masterId = String(master.ROWID || master.rowid || "");
+      const request = requests.find((row) =>
+        referenceId(row.appraisal_cycle_id) === String(cycle.id) &&
+        String(row.emp_id || "").trim().toLowerCase() === empId.toLowerCase()
+      );
+      if (!request) throw new ApiError("The employee has no existing approved Exceptional request to submit for appraisal approval.", 409);
+      if (!["approved", "sent back"].includes(String(request.request_status || "").trim().toLowerCase())) {
+        throw new ApiError("Only an approved or sent-back Exceptional request can be submitted for appraisal approval.", 409);
+      }
+      const appraisalRows = await getAllRows(tables.exceptionalAppraisalSheet);
+      const appraisal = appraisalRows.find((row) =>
+        referenceId(row.appraisal_cycle_id) === String(cycle.sourceRowId || cycle.id) &&
+        referenceId(row.employee_id) === masterId
+      );
+      if (!appraisal) throw new ApiError("Generate the Exceptional Appraisal Sheet and save the employee appraisal before sending it for approval.", 409);
+      const bonusRows = await getAllRows(tables.exceptionalBonusDetails);
+      const snapshot = {
+        approvalType: "APPRAISAL",
+        sheetStatus: "Pending Appraisal Approval",
+        techEdEmpId: actorId,
+        techEdEmail: actorEmail,
+        techEdName: actor,
+        appraisal: { ...appraisal },
+        bonuses: bonusRows.filter((row) =>
+          referenceId(row.appraisal_cycle_id) === String(cycle.sourceRowId || cycle.id) &&
+          referenceId(row.employee_id) === masterId
+        ),
+      };
+      const history = parseJson(request.history);
+      history.push({ action: "Appraisal submitted for approval", by: actor, at: now, status: "In approval" });
+      const approvalChain = String(request.approval_chain || "").trim();
+      const updated = {
+        ROWID: rowId(request),
+        request_status: "In approval",
+        approval_step: approvalChain.toUpperCase() === "GLOBAL_HR" ? "Global HR Appraisal Review" : "Location HR Appraisal Review",
+        request_data: jsonText(snapshot),
+        history: jsonText(history),
+        updated_by: actorEmail.slice(0, 255),
+        updated_at: now,
+      };
+      await tables.exceptionalRequests.updateRow(updated);
+      await tables.exceptionalAppraisalSheet.updateRow({
+        ROWID: appraisal.ROWID || appraisal.rowid,
+        appraisal_status: "Pending Approval",
+        updated_by: actor,
+      });
+      try {
+        await writeAudit(tables.audit, {
+          actor, source: "Exceptional Appraisal", cycle,
+          action: "Exceptional appraisal sent for approval",
+          details: { requestId: rowId(request), approvalStep: updated.approval_step },
+          empId, employeeName: master.emp_name || master.name || "",
+          oldValue: appraisal.appraisal_status || "Draft", newValue: "Pending Approval",
+        });
+      } catch (auditError) {
+        console.warn("[Exceptional] Appraisal submission audit write failed:", auditError?.message || auditError);
+      }
+      return sendJson(res, 200, { success: true, data: { ...request, ...updated } });
+    }
+
     if (action === "withdraw") {
       if (!isTechEd) throw new access.HttpError(403, "Only the submitting Tech-Ed can withdraw an Exceptional request.");
       const requestId = String(body.requestId || body.id || "").trim();
@@ -8835,23 +8909,41 @@ async function routeRequest(req, res, identity, resource, a) {
       if (action !== "approve" && !reviewRemarks) {
         throw new ApiError(action === "send_back" ? "A reason is required when sending a request back to Tech-Ed." : "A rejection reason is required.", 400);
       }
+      const data = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
+      const isAppraisalApproval = String(data.approvalType || "").toUpperCase() === "APPRAISAL";
       if (action === "approve") {
         if (!master || String(master.emp_status || master.status || "").trim().toLowerCase() !== "active")
           throw new ApiError("The employee is no longer Active in Employee Master. The request cannot be approved.", 409);
-        // Annual and Exceptional cycles may coexist; approval writes only to this Exceptional cycle.
-        await saveEligibilityRow(tables, {
-          cycleId: referenceId(request.appraisal_cycle_id),
-          empId: request.emp_id,
-          eligible_status: "Eligible",
-          source: "Manual",
-          reason: "Exceptional request approved",
-        }, actor);
+        if (!isAppraisalApproval) {
+          // Initial Exceptional employee request approval adds cycle-specific eligibility.
+          await saveEligibilityRow(tables, {
+            cycleId: referenceId(request.appraisal_cycle_id),
+            empId: request.emp_id,
+            eligible_status: "Eligible",
+            source: "Manual",
+            reason: "Exceptional request approved",
+          }, actor);
+        }
       }
       const nextStatus = action === "approve" ? "Approved" : action === "reject" ? "Rejected" : "Sent back";
       const history = parseJson(request.history);
       history.push({ action: action === "send_back" ? "Sent back" : action[0].toUpperCase() + action.slice(1), by: actor, at: now, status: nextStatus, remarks: reviewRemarks });
-      const data = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
-      if (action === "approve") data.sheetStatus = "Pending Generate Delegation";
+      if (isAppraisalApproval) {
+        data.sheetStatus = action === "approve" ? "Approved" : action === "send_back" ? "Tech-Ed action required" : "Rejected";
+        const appraisalRows = await getAllRows(tables.exceptionalAppraisalSheet);
+        const employeeMasterId = String(master?.ROWID || master?.rowid || "");
+        const appraisal = appraisalRows.find((row) =>
+          referenceId(row.appraisal_cycle_id) === String(requestCycle.sourceRowId || requestCycle.id) &&
+          referenceId(row.employee_id) === employeeMasterId
+        );
+        if (appraisal) {
+          await tables.exceptionalAppraisalSheet.updateRow({
+            ROWID: appraisal.ROWID || appraisal.rowid,
+            appraisal_status: action === "approve" ? "Approved" : action === "send_back" ? "Sent back" : "Rejected",
+            updated_by: actor,
+          });
+        }
+      } else if (action === "approve") data.sheetStatus = "Pending Generate Delegation";
       else if (action === "send_back") data.sheetStatus = "Tech-Ed action required";
       else data.sheetStatus = "Rejected";
       const updated = {
