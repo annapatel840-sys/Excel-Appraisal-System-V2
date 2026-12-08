@@ -47,10 +47,15 @@ export function getExceptionalBonusSummary(row, kind) {
   const newFromDetails = requestRecords.reduce((sum, record) => sum + (Number(record.installment_amount) || Number(record.new_request_amount) || 0), 0);
   const hasValue = (value) => value !== undefined && value !== null && value !== "";
   const fallbackDue = Number(row?.[prefix + "ToBePaid"]) || 0;
+  const fallbackAnnual = Number(
+    row?.[type === "PB" ? "previousYearPerformanceBonus" : "previousYearRetentionBonus"] ??
+    row?.[type === "PB" ? "previous_year_performance_bonus" : "previous_year_retention_bonus"] ??
+    0
+  ) || fallbackDue;
   const committed = committedRecords.length ? committedFromDetails :
     hasValue(aggregate[prefix + "_committed_this_fy"]) ? Number(aggregate[prefix + "_committed_this_fy"]) || 0 : committedFromDetails;
   const annual = annualRecords.length ? annualFromDetails :
-    hasValue(aggregate[prefix + "_annual_amount"]) ? Number(aggregate[prefix + "_annual_amount"]) || 0 : (annualFromDetails || fallbackDue);
+    hasValue(aggregate[prefix + "_annual_amount"]) ? Number(aggregate[prefix + "_annual_amount"]) || 0 : fallbackAnnual;
   const paid = hasValue(aggregate[prefix + "_paid_amount"])
     ? Number(aggregate[prefix + "_paid_amount"]) || 0
     : paidFromDetails;
@@ -61,11 +66,13 @@ export function getExceptionalBonusSummary(row, kind) {
   }, 0);
   const due = annualRecords.length ? dueFromDetails :
     hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : (fallbackDue || Math.max(0, annual - annualPaid));
+  // Prior Payroll_Data *_to_be_paid values are outstanding annual amounts,
+  // not amounts newly requested in this Exceptional appraisal.
   const newAmount = newFromDetails > 0
     ? newFromDetails
     : hasValue(aggregate[prefix + "_new_amount"])
       ? Number(aggregate[prefix + "_new_amount"]) || 0
-      : (fallbackDue || Math.max(0, annual - annualPaid));
+      : 0;
   const delta = Math.max(0, paid + newAmount - (committed + annual));
   const annualPaidForThisYear = annualRecords.length ? annualPaid : Math.max(0, paid - committedPaid);
   const committedMonth = committedRecords.find((record) => record.payment_month)?.payment_month || "";
