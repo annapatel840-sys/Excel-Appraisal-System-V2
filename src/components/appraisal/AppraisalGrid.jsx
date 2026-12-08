@@ -2247,6 +2247,7 @@ export function AppraisalGrid({
   isTechEd = false,
   isHR = false,
   onRequest,
+  exceptionalMode = false,
 }) {
   const { updateCell, updateLinkedCells, bulkUpdate, modified, readOnlyCycle } =
     useAppraisal();
@@ -2345,7 +2346,7 @@ export function AppraisalGrid({
   );
 
   // Request tab: Tech Ed login only. HR sees Feedback + More.
-  const showRequestTab = access.ok ? canDelegate : isTechEd && !isHR;
+  const showRequestTab = !exceptionalMode && (access.ok ? canDelegate : isTechEd && !isHR);
 
   const cellRefs = useRef({});
   const clickTimerRef = useRef(null);
