@@ -3207,7 +3207,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                           type="button"
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => onExceptionalSendForApproval(employee)}
-                          disabled={exceptionalSaving || exceptionalSending || readOnlyCycle || !detailEditable}
+                          disabled={exceptionalSaving || exceptionalSending || exceptionalWithdrawing || readOnlyCycle || !detailEditable}
                           className="rounded px-3 py-[5px] text-[12px] font-bold disabled:opacity-50"
                           style={{ background: "#0B7A75", color: "#fff" }}
                         >
