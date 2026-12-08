@@ -118,9 +118,21 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
           const record = consolidated(row);
           return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
             <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
-            {fields.map(([label, field]) => <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs">
-              <EditableNumber value={record[field]} readOnly={readOnly} onSave={(next) => saveConsolidated(row, field, next)} />
-            </td>)}
+            {fields.map(([label, field]) => {
+              const derived = {
+                pb_delta: (Number(record.pb_new_amount) || 0) - (Number(record.pb_due_amount) || 0),
+                rb_delta: (Number(record.rb_new_amount) || 0) - (Number(record.rb_due_amount) || 0),
+                total_to_be_paid_this_fy: (Number(record.pb_due_amount) || 0) + (Number(record.rb_due_amount) || 0),
+                total_paid_amount: (Number(record.pb_paid_amount) || 0) + (Number(record.rb_paid_amount) || 0),
+                total_new_bonus: (Number(record.pb_new_amount) || 0) + (Number(record.rb_new_amount) || 0),
+                total_bonus_delta: (Number(record.pb_delta) || ((Number(record.pb_new_amount) || 0) - (Number(record.pb_due_amount) || 0))) +
+                  (Number(record.rb_delta) || ((Number(record.rb_new_amount) || 0) - (Number(record.rb_due_amount) || 0))),
+              };
+              const value = record[field] === undefined || record[field] === null || record[field] === "" ? derived[field] ?? "" : record[field];
+              return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs">
+                <EditableNumber value={value} readOnly={readOnly} onSave={(next) => saveConsolidated(row, field, next)} />
+              </td>;
+            })}
           </tr>;
         })}</tbody>
       </table>
@@ -148,14 +160,22 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
         return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
           <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
           {MONTHS.map((month) => {
+            const monthRecord = records.find((record) => String(record.payment_month || "").slice(0, 3).toLowerCase() === month.toLowerCase());
             const amount = monthTotal(month);
-            return <td key={month} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right">
+            const saveMonth = (patch) => onSave?.("BONUS", {
+              emp_id: row.empId, record_type: kind, bonus_type: kind, source: monthRecord?.source || "Exceptional request",
+              payment_month: month, installment_no: Number(monthRecord?.installment_no || 1),
+              installment_amount: amount, new_request_amount: amount,
+              payment_status: monthRecord?.payment_status || "Pending", ...patch,
+            });
+            return <td key={month} className="border-b border-r border-[#e1e7ef] px-1 py-2 text-right">
               <EditableNumber value={amount || ""} readOnly={readOnly} className="h-8 w-24"
-                onSave={(value) => onSave?.("BONUS", {
-                  emp_id: row.empId, record_type: kind, bonus_type: kind, source: "Exceptional request",
-                  payment_month: month, installment_no: 1, installment_amount: value,
-                  new_request_amount: value, payment_status: "Pending",
-                })} />
+                onSave={(value) => saveMonth({ installment_amount: Number(value) || 0, new_request_amount: Number(value) || 0 })} />
+              <select disabled={readOnly} value={monthRecord?.payment_status || "Pending"}
+                onChange={(event) => saveMonth({ payment_status: event.target.value })}
+                className="mt-1 h-6 w-24 rounded border border-slate-200 bg-white px-1 text-[10px] disabled:bg-slate-50">
+                {["Pending", "Paid", "Partially Paid", "Cancelled"].map((status) => <option key={status}>{status}</option>)}
+              </select>
             </td>;
           })}
           <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(paid)}</td>
