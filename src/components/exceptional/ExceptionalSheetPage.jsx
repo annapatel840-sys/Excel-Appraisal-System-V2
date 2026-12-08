@@ -134,7 +134,7 @@ export function ExceptionalSheetPage() {
         scheduleRows.push({
           emp_id: empId, record_type: "PB", bonus_type: "PB", source: "Exceptional request",
           installment_no: 1,
-          payment_month: pb.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) && record.payment_month)?.payment_month || "",
+          payment_month: pb.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) && record.payment_month)?.payment_month || selectedEmployee.monthPB || "",
           installment_amount: pb.newAmount, new_request_amount: pb.newAmount, payment_status: "Pending",
         });
       }
@@ -142,7 +142,7 @@ export function ExceptionalSheetPage() {
         scheduleRows.push({
           emp_id: empId, record_type: "RB", bonus_type: "RB", source: "Exceptional request",
           installment_no: 1,
-          payment_month: rb.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) && record.payment_month)?.payment_month || "",
+          payment_month: rb.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) && record.payment_month)?.payment_month || selectedEmployee.monthRB || "",
           installment_amount: rb.newAmount, new_request_amount: rb.newAmount, payment_status: "Pending",
           retention_period_months: rb.retention || 0, repay_if_leaves: rb.repay,
         });
