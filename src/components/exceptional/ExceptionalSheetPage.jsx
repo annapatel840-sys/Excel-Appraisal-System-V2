@@ -87,6 +87,7 @@ export function ExceptionalSheetPage() {
           body: { cycleId, recordType: "BONUS", records: [{
             emp_id: record.emp_id, record_type: "CONSOLIDATED", bonus_type: "PB/RB",
             source: "Exceptional request", hike_amount: hike,
+            pb_new_amount: pb.newAmount, rb_new_amount: rb.newAmount,
             pb_delta: pb.delta, rb_delta: rb.delta,
             total_to_be_paid_this_fy: pb.committed + rb.committed,
             total_paid_amount: pb.paid + rb.paid,
