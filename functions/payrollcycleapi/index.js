@@ -8220,7 +8220,6 @@ async function routeRequest(req, res, identity, resource, a) {
         const type = values.record_type;
         const bonusType = values.bonus_type || "";
         const sourceKey = String(values.source || "").trim().toLowerCase();
-        const month = String(values.payment_month || "").trim().toLowerCase();
         const installment = values.installment_no === null || values.installment_no === undefined ? "" : String(values.installment_no);
         existing = existingRows.find((row) =>
           sameEmployee(row) &&
