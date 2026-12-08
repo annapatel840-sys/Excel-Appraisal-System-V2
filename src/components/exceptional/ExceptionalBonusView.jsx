@@ -155,29 +155,42 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
   }
 
   const kind = tab === "PB" ? "PB" : "RB";
-  const monthRows = (row) => row.bonusRecords.filter((record) =>
-    String(record.record_type || "").toUpperCase() === kind &&
-    String(record.bonus_type || kind).toUpperCase() === kind
-  );
+  const monthGroups = employees.flatMap((row) => {
+    const records = row.bonusRecords.filter((record) =>
+      String(record.record_type || "").toUpperCase() === kind &&
+      String(record.bonus_type || kind).toUpperCase() === kind
+    );
+    const grouped = new Map();
+    records.forEach((record) => {
+      const source = String(record.source || "Unspecified").trim() || "Unspecified";
+      if (!grouped.has(source)) grouped.set(source, []);
+      grouped.get(source).push(record);
+    });
+    if (!grouped.size) grouped.set("Exceptional request", []);
+    return [...grouped.entries()].map(([source, sourceRecords]) => ({ row, source, records: sourceRecords }));
+  });
   return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
-    <table className="min-w-[1550px] w-full border-collapse">
+    <table className="min-w-[1650px] w-full border-collapse">
       <thead className="sticky top-0 bg-[#12304F] text-white"><tr>
         <th className="sticky left-0 z-10 bg-[#12304F] px-3 py-3 text-left text-xs">Employee</th>
+        <th className="px-3 py-3 text-left text-xs">Source</th>
         {MONTHS.map((month) => <th key={month} className="px-3 py-3 text-right text-xs">{month}</th>)}
         <th className="px-3 py-3 text-right text-xs">Paid</th><th className="px-3 py-3 text-right text-xs">Yet to be Paid</th>
       </tr></thead>
-      <tbody>{employees.map((row) => {
-        const records = monthRows(row);
-        const monthTotal = (month) => records.filter((record) => String(record.payment_month || "").slice(0, 3).toLowerCase() === month.toLowerCase()).reduce((sum, record) => sum + amountOf(record), 0);
+      <tbody>{monthGroups.map(({ row, source, records }, index) => {
+        const monthRecords = (month) => records.filter((record) => String(record.payment_month || "").slice(0, 3).toLowerCase() === month.toLowerCase());
+        const monthTotal = (month) => monthRecords(month).reduce((sum, record) => sum + amountOf(record), 0);
         const paid = records.filter(paidRecord).reduce((sum, record) => sum + amountOf(record), 0);
         const pending = records.filter((record) => !paidRecord(record)).reduce((sum, record) => sum + amountOf(record), 0);
-        return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
+        return <tr key={row.empId + "|" + source + "|" + index} className="hover:bg-[#f5f8fc]">
           <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
+          <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs">{source}</td>
           {MONTHS.map((month) => {
-            const monthRecord = records.find((record) => String(record.payment_month || "").slice(0, 3).toLowerCase() === month.toLowerCase());
+            const matching = monthRecords(month);
+            const monthRecord = matching.find((record) => Number(record.installment_no || 1) === 1) || matching[0];
             const amount = monthTotal(month);
             const saveMonth = (patch) => onSave?.("BONUS", {
-              emp_id: row.empId, record_type: kind, bonus_type: kind, source: monthRecord?.source || "Exceptional request",
+              emp_id: row.empId, record_type: kind, bonus_type: kind, source,
               payment_month: month, installment_no: Number(monthRecord?.installment_no || 1),
               installment_amount: amount, new_request_amount: amount,
               payment_status: monthRecord?.payment_status || "Pending", ...patch,
@@ -197,7 +210,7 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
         </tr>;
       })}</tbody>
     </table>
-    <p className="border-t border-[#e1e7ef] px-3 py-2 text-[11px] text-slate-500">Month-wise values are saved as installment records. Paid and pending totals use the saved payment status/date; blank payment data is not assumed to be paid.</p>
+    <p className="border-t border-[#e1e7ef] px-3 py-2 text-[11px] text-slate-500">PB/RB amounts are grouped by saved source and month. Paid and pending totals use saved payment status or paid date; blank payment data is not assumed to be paid.</p>
     {!employees.length && <p className="p-8 text-center text-xs text-slate-500">No employees are available for this cycle.</p>}
   </div>;
 }
