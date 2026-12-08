@@ -10,7 +10,6 @@ const sourceOf = (row) => String(row?.source || "").trim().toLowerCase();
 const isRequestRecord = (row) => /exceptional|request/.test(sourceOf(row)) || Number(row?.new_request_amount) > 0;
 const isCommittedRecord = (row) => /joiner|offer|committed/.test(sourceOf(row)) || Number(row?.committed_amount) > 0;
 const isAnnualRecord = (row) => /annual/.test(sourceOf(row)) || Number(row?.annual_amount) > 0 || Number(row?.due_amount) > 0;
-const amountOf = (row) => Number(row?.installment_amount ?? row?.new_request_amount ?? row?.annual_amount ?? row?.eligible_amount ?? 0) || 0;
 const paidAmountOf = (row) => Number(row?.paid_amount) || (isPaid(row) ? Number(row?.installment_amount) || 0 : 0);
 
 function sumDistinctSource(records, field, fallbackField) {
@@ -337,7 +336,7 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
               {onSendForApproval ? <button type="button" onClick={() => onSendForApproval(row)}
                 className="rounded-md bg-[#14A3A3] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#108b8b]">Send for Approval</button> : <span className="text-[11px] text-slate-400">—</span>}
             </td>
-            {columns.map(([label, field, type]) => {
+            {columns.map(([, field, type]) => {
               if (type === "summary") {
                 const value = field === "pb_paid" ? pb.annualPaidForThisYear :
                   field === "rb_paid" ? rb.annualPaidForThisYear :
