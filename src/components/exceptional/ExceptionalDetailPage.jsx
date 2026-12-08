@@ -31,7 +31,7 @@ export function ExceptionalDetailPage() {
     if (readOnlyCycle) throw new Error("This appraisal cycle is read-only.");
     await payrollCycleRequest("exceptional-data", {
       method: "POST",
-      body: { cycleId, recordType, records: [record] },
+      body: { cycleId, recordType, records: Array.isArray(record.records) ? record.records : [record] },
     });
     if (recordType === "APPRAISAL" && record.hike_amount !== undefined) {
       await payrollCycleRequest("exceptional-data", {
