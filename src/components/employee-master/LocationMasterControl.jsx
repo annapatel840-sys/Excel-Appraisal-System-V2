@@ -865,12 +865,22 @@ export function LocationMasterControl({
         <section className="em-location-master-page">
           <div className="em-location-master-page-head">
             <div className="em-location-master-titlerow">
-              <h2>Location Master</h2>
-              <span className="em-location-master-counts">
-                {loading
-                  ? "Loading locations..."
-                  : `${locations.length} total locations · ${active.length} active · ${locations.length - active.length} inactive`}
-              </span>
+              {loading ? (
+                <span className="em-location-master-counts">Loading locations...</span>
+              ) : (
+                <div className="em-location-master-metrics">
+                  {[
+                    ["Total locations", locations.length],
+                    ["Active", active.length],
+                    ["Inactive", locations.length - active.length],
+                  ].map(([label, n]) => (
+                    <div className="em-location-metric" key={label}>
+                      <strong>{n}</strong>
+                      <span>{label}</span>
+                    </div>
+                  ))}
+                </div>
+              )}
               <span
                 className="em-info-tip"
                 tabIndex={0}
@@ -884,7 +894,7 @@ export function LocationMasterControl({
             <div className="em-location-master-page-actions">
               <button
                 type="button"
-                className="em-btn"
+                className="em-btn em-location-refresh"
                 onClick={() => load(true)}
                 disabled={loading}
               >

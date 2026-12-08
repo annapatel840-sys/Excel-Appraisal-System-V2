@@ -478,3 +478,19 @@
 }
 .em-info-tip:hover::after, .em-info-tip:focus-visible::after { opacity: 1; }
 @media (max-width: 640px) { .em-location-master-page-head { flex-wrap: wrap; } }
+
+/* Location Master: metric tiles instead of a heading, and a visible Refresh button */
+.em-location-master-metrics { display: flex; align-items: stretch; gap: 10px; flex-wrap: wrap; }
+.em-location-metric { display: flex; flex-direction: column; gap: 2px; min-width: 112px; padding: 9px 16px; border: 1px solid #dbe1ea; border-radius: 10px; background: #f8fafc; }
+.em-location-metric strong { font-size: 22px; font-weight: 700; line-height: 1.1; color: #102a43; font-variant-numeric: tabular-nums; }
+.em-location-metric span { font-size: 12.5px; font-weight: 600; color: #64748b; }
+.em-location-metric:nth-child(2) strong { color: #166534; }
+.em-location-metric:nth-child(3) strong { color: #991b1b; }
+.em-location-master-page .em-location-refresh {
+  display: inline-flex; align-items: center; justify-content: center; padding: 8px 16px; border: 1px solid #cbd5e1;
+  border-radius: 8px; background: #fff; color: #1d3b5e; font-size: 13.5px; font-weight: 700; cursor: pointer;
+  box-shadow: 0 1px 2px rgba(16, 42, 67, .08);
+}
+.em-location-master-page .em-location-refresh:hover:not(:disabled) { background: #eaf2ff; border-color: #2f6fed; color: #1d4fa8; }
+.em-location-master-page .em-location-refresh:active:not(:disabled) { background: #dcebff; }
+.em-location-master-page .em-location-refresh:disabled { opacity: .55; cursor: not-allowed; }
