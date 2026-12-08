@@ -2600,9 +2600,13 @@ async function enrichPreviousAppraisalValues(
             b.rowTime.localeCompare(a.rowTime, undefined, { numeric: true }),
           )[0] || null
       : null;
-    const bonusPayroll =
-      sharedSourcePayroll?.row ||
-      (empKey ? bonusPayrollByEmployee.get(empKey)?.row : null);
+    const bonusPayrollSelection =
+      sharedSourcePayroll ||
+      (empKey ? bonusPayrollByEmployee.get(empKey) : null);
+    const bonusPayroll = bonusPayrollSelection?.row || null;
+    const bonusSourceCycleName = bonusPayrollSelection?.cycle
+      ? historyCycleName(bonusPayrollSelection.cycle)
+      : "";
     const sameYearNewJoinerPayroll =
       employeePayrollRows
         .filter(
@@ -3251,6 +3255,7 @@ async function enrichPreviousAppraisalValues(
       previous_year_joining_bonus: payrollPreviousJoiningBonus,
       previous_year_performance_bonus: payrollPreviousPerformanceBonus,
       previous_year_retention_bonus: payrollPreviousRetentionBonus,
+      bonus_source_cycle_name: bonusSourceCycleName,
       month_pb: payrollPreviousPBMonth,
       month_rb: payrollPreviousRBMonth,
       target_pb_allocated_for_may: targetPBForNextYear,
