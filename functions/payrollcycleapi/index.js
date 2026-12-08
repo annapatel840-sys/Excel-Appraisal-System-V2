@@ -8410,7 +8410,7 @@ async function routeRequest(req, res, identity, resource, a) {
         status: "Active",
         eligible_status: "Eligible",
         location: employeeLocationName(master, locations),
-        updated_by: String(actor).slice(0, 50),
+        updated_by: actor,
         updated_at: nowLocal(),
       };
       const row = Object.fromEntries(
