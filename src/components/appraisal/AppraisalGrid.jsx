@@ -5404,6 +5404,7 @@ export function AppraisalGrid({
                                 toggleGroupColumn(col.key, col.label)
                               }
                               textFilters={!!col.editable}
+                              closeOnHorizontalScroll
                             />
                           </div>
                         )}

@@ -209,6 +209,9 @@ export function ColumnFilter({
   // columns. The Appraisal Sheet turns this on for its editable columns so
   // they get the same filter menu as the Employee column.
   textFilters = false,
+  // Close the open menu as soon as the table scrolls sideways, so it never
+  // drifts off the screen with its column (used by the Appraisal Sheet).
+  closeOnHorizontalScroll = false,
 
   // optional: for screens whose columns are not in the appraisal column list
   label: labelProp,
@@ -237,6 +240,35 @@ export function ColumnFilter({
 
   // Custom AutoFilter / Top 10 dialog
   const [dialog, setDialog] = useState(null);
+
+  // Horizontal scroll closes the menu (closeOnHorizontalScroll).
+  // On open, remember the sideways scroll position of every box that holds
+  // the filter icon (and of the page). Any later change to one of them means
+  // the column moved sideways, so the menu closes. Vertical scrolling and
+  // scrolling inside the menu's own value list are ignored.
+  useEffect(() => {
+    if (!open || !closeOnHorizontalScroll || !triggerRef.current) return;
+
+    const boxes = [];
+    for (let el = triggerRef.current.parentElement; el; el = el.parentElement) {
+      boxes.push([el, el.scrollLeft]);
+    }
+    const pageX = window.scrollX;
+
+    const onScroll = () => {
+      const movedSideways =
+        window.scrollX !== pageX ||
+        boxes.some(([el, left]) => el.scrollLeft !== left);
+      if (movedSideways) {
+        setSubOpen(false);
+        setOpen(false);
+      }
+    };
+
+    window.addEventListener("scroll", onScroll, { capture: true, passive: true });
+    return () =>
+      window.removeEventListener("scroll", onScroll, { capture: true });
+  }, [open, closeOnHorizontalScroll]);
 
   const isNumberColumn = (kindProp ?? meta?.kind) === "number";
   const isEnumColumn = meta?.kind === "enum";
@@ -529,13 +561,6 @@ export function ColumnFilter({
           ref={contentRef}
           align={alwaysBelow && alignEnd ? "end" : "start"}
           {...(alwaysBelow ? { side: "bottom", avoidCollisions: false } : {})}
-          // Keep the open menu on screen while the grid scrolls sideways.
-          // Radix's default sticky="partial" keeps the menu glued to the
-          // filter icon, so when the column scrolled out of view the menu was
-          // carried off the screen with it. "always" stops it at the screen
-          // edge instead, so it stays visible and usable.
-          sticky="always"
-          collisionPadding={8}
           hideWhenDetached={false}
           // Dragging / clicking the grid's horizontal or vertical scrollbar
           // counts as a click "outside" and used to close the menu. Keep it
