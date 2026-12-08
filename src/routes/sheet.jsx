@@ -188,7 +188,6 @@ export function SheetPage() {
   const [exceptionalLoading, setExceptionalLoading] = useState(false);
   const [exceptionalSaving, setExceptionalSaving] = useState(false);
   const [exceptionalError, setExceptionalError] = useState("");
-  const [exceptionalNotice, setExceptionalNotice] = useState("");
   const [exceptionalCycleId, setExceptionalCycleId] = useState("");
   const sheetEditable = access.canScreen("appraisalSheet", "edit") && !readOnlyCycle;
   const canImport = selectedCycleType !== "Exceptional" && sheetEditable && access.canAction("importAppraisal");
@@ -257,7 +256,6 @@ export function SheetPage() {
     setAddEmployeeOpen(true);
     setExceptionalLoading(true);
     setExceptionalError("");
-    setExceptionalNotice("");
     setExceptionalSelected([]);
     try {
       const cycleRows = await payrollCycleRequest("cycles", { fresh: true });
@@ -299,7 +297,7 @@ export function SheetPage() {
         body: { cycleId: exceptionalCycleId, employeeIds: exceptionalSelected },
       });
       await refreshEmployees();
-      setExceptionalNotice(result?.message || "Employees added to the Exceptional Appraisal Sheet.");
+      showNotice(result?.message || "Employees added to the Exceptional Appraisal Sheet.");
       setAddEmployeeOpen(false);
       setExceptionalSelected([]);
       setExceptionalSearch("");
