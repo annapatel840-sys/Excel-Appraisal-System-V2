@@ -1,20 +1,86 @@
 import { useMemo } from "react";
 
 const MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
-const money = (value) => value === undefined || value === null || value === "" ? "—" : new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
+const money = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
 const numberValue = (value) => value === undefined || value === null || value === "" ? "" : String(value);
 const keyOf = (row) => String(row?.emp_id || row?.empId || "").trim().toLowerCase();
-const paidRecord = (row) => ["paid", "completed", "settled"].includes(String(row?.payment_status || "").trim().toLowerCase()) || Boolean(row?.paid_date);
+const isPaid = (row) => ["paid", "completed", "settled"].includes(String(row?.payment_status || "").trim().toLowerCase()) || Boolean(row?.paid_date);
+const isCancelled = (row) => ["cancelled", "canceled", "withdrawn"].includes(String(row?.payment_status || "").trim().toLowerCase());
+const sourceOf = (row) => String(row?.source || "").trim().toLowerCase();
+const isRequestRecord = (row) => /exceptional|request/.test(sourceOf(row)) || Number(row?.new_request_amount) > 0;
+const isCommittedRecord = (row) => /joiner|offer|committed/.test(sourceOf(row)) || Number(row?.committed_amount) > 0;
+const isAnnualRecord = (row) => /annual/.test(sourceOf(row)) || Number(row?.annual_amount) > 0 || Number(row?.due_amount) > 0;
 const amountOf = (row) => Number(row?.installment_amount ?? row?.new_request_amount ?? row?.annual_amount ?? row?.eligible_amount ?? 0) || 0;
+const paidAmountOf = (row) => Number(row?.paid_amount) || (isPaid(row) ? Number(row?.installment_amount) || 0 : 0);
+
+function sumDistinctSource(records, field, fallbackField) {
+  const bySource = new Map();
+  records.forEach((record) => {
+    const source = sourceOf(record) || "unspecified";
+    const value = Number(record?.[field] ?? record?.[fallbackField] ?? 0) || 0;
+    bySource.set(source, Math.max(bySource.get(source) || 0, value));
+  });
+  return [...bySource.values()].reduce((sum, value) => sum + value, 0);
+}
+
+export function getExceptionalBonusSummary(row, kind) {
+  const type = String(kind || "PB").toUpperCase();
+  const prefix = type.toLowerCase();
+  const aggregate = (row?.bonusRecords || []).find((record) => String(record.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
+  const details = (row?.bonusRecords || []).filter((record) =>
+    String(record.record_type || "").toUpperCase() === type &&
+    String(record.bonus_type || type).toUpperCase() === type &&
+    !isCancelled(record)
+  );
+  const requestRecords = details.filter(isRequestRecord).sort((a, b) => Number(a.installment_no || 0) - Number(b.installment_no || 0));
+  const committedRecords = details.filter((record) => !isRequestRecord(record) && isCommittedRecord(record));
+  const annualRecords = details.filter((record) => !isRequestRecord(record) && !isCommittedRecord(record) && isAnnualRecord(record));
+  const annualPaid = annualRecords.reduce((sum, record) => sum + paidAmountOf(record), 0);
+  const committedPaid = committedRecords.reduce((sum, record) => sum + paidAmountOf(record), 0);
+  const paidFromDetails = annualPaid + committedPaid;
+  const annualFromDetails = sumDistinctSource(annualRecords, "annual_amount", "due_amount");
+  const committedFromDetails = sumDistinctSource(committedRecords, "committed_amount", "eligible_amount");
+  const newFromDetails = requestRecords.reduce((sum, record) => sum + (Number(record.installment_amount) || Number(record.new_request_amount) || 0), 0);
+  const hasValue = (value) => value !== undefined && value !== null && value !== "";
+  const committed = hasValue(aggregate[prefix + "_committed_this_fy"]) ? Number(aggregate[prefix + "_committed_this_fy"]) || 0 : committedFromDetails;
+  const annual = hasValue(aggregate[prefix + "_annual_amount"]) ? Number(aggregate[prefix + "_annual_amount"]) || 0 : annualFromDetails;
+  const paid = hasValue(aggregate[prefix + "_paid_amount"]) ? Number(aggregate[prefix + "_paid_amount"]) || 0 : paidFromDetails;
+  const dueFromDetails = annualRecords.reduce((sum, record) => {
+    const due = Number(record.due_amount ?? record.installment_amount ?? record.annual_amount ?? 0) || 0;
+    const alreadyPaid = Number(record.paid_amount) || 0;
+    return sum + Math.max(0, due - alreadyPaid);
+  }, 0);
+  const due = hasValue(aggregate[prefix + "_due_amount"])
+    ? Number(aggregate[prefix + "_due_amount"]) || 0
+    : annualRecords.length ? dueFromDetails : Math.max(0, annual - annualPaid);
+  const newAmount = hasValue(aggregate[prefix + "_new_amount"])
+    ? Number(aggregate[prefix + "_new_amount"]) || 0
+    : newFromDetails;
+  const calculatedDelta = Math.max(0, paid + newAmount - (committed + annual));
+  const delta = hasValue(aggregate[prefix + "_delta"]) ? Number(aggregate[prefix + "_delta"]) || 0 : calculatedDelta;
+  const annualPaidForThisYear = annualRecords.length ? annualPaid : Math.max(0, paid - committedPaid);
+  const committedMonth = committedRecords.find((record) => record.payment_month)?.payment_month || "";
+  const committedStatus = committedRecords.some(isPaid) ? "Paid" : committedRecords.length ? "Due" : "";
+  const installmentCount = requestRecords.length ? Math.max(...requestRecords.map((record) => Number(record.installment_no) || 1)) : 1;
+  const retention = requestRecords.find((record) => record.retention_period_months != null)?.retention_period_months ??
+    details.find((record) => record.retention_period_months != null)?.retention_period_months ?? 0;
+  const repay = requestRecords.some((record) => record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true") ||
+    details.some((record) => record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true");
+  return {
+    committed, committedMonth, committedStatus, annual, paid, annualPaid, annualPaidForThisYear,
+    due, newAmount, delta, thisYearRequest: annualPaidForThisYear + newAmount,
+    annualRecords, committedRecords, requestRecords, installmentCount, retention: Number(retention) || 0, repay,
+  };
+}
 
 function EditableNumber({ value, readOnly, onSave, className = "h-8 w-28" }) {
   return <input type="number" min="0" step="0.01" disabled={readOnly} defaultValue={numberValue(value)}
-    onBlur={(event) => { if (event.target.value !== numberValue(value)) onSave(event.target.value); }}
+    onBlur={(event) => { if (event.target.value !== numberValue(value)) onSave?.(event.target.value); }}
     className={className + " rounded border border-slate-300 bg-white px-2 text-right text-xs tabular-nums disabled:bg-slate-50"} />;
 }
 
 function EmployeeCell({ row, onEmployeeInfo }) {
-  return <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-left">
+  return <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-left align-top">
     <div className="flex items-center gap-2">
       <span className="min-w-0 text-xs font-semibold text-[#12304F]">{row.empId || row.emp_id} - {row.name || row.employee_name}</span>
       <button type="button" title="Employee information" aria-label={"Employee information for " + (row.empId || row.emp_id)}
@@ -22,6 +88,72 @@ function EmployeeCell({ row, onEmployeeInfo }) {
     </div>
     <div className="text-[10px] text-slate-500">{row.designation || "—"}</div>
   </td>;
+}
+
+function ScheduleList({ records, empty = "No instalments" }) {
+  if (!records?.length) return <span className="text-[11px] text-slate-400">{empty}</span>;
+  return <div className="min-w-36 space-y-1">
+    {records.map((record, index) => {
+      const status = isPaid(record) ? "Paid" : Number(record.paid_amount) > 0 ? "Short" : "Due";
+      const amount = Number(record.installment_amount ?? record.due_amount ?? record.annual_amount ?? 0) || 0;
+      return <div key={record.ROWID || record.rowid || record.installment_no || index}
+        className="flex items-center justify-between gap-2 rounded bg-slate-50 px-2 py-1 text-[10px]">
+        <span className="font-medium text-slate-600">{record.payment_month || "Month not set"}</span>
+        <span className="tabular-nums text-slate-700">{money(amount)}</span>
+        <span className={status === "Paid" ? "font-semibold text-emerald-700" : status === "Short" ? "font-semibold text-amber-700" : "font-semibold text-slate-500"}>{status}</span>
+      </div>;
+    })}
+  </div>;
+}
+
+function schedulePayload(row, kind, record, patch) {
+  return {
+    emp_id: row.empId,
+    record_type: kind,
+    bonus_type: kind,
+    source: record?.source || "Exceptional request",
+    installment_no: Number(record?.installment_no || 1),
+    payment_month: record?.payment_month || "",
+    installment_amount: Number(record?.installment_amount ?? 0) || 0,
+    new_request_amount: Number(record?.new_request_amount ?? record?.installment_amount ?? 0) || 0,
+    payment_status: record?.payment_status || "Pending",
+    retention_period_months: record?.retention_period_months ?? 0,
+    repay_if_leaves: record?.repay_if_leaves === true || String(record?.repay_if_leaves).toLowerCase() === "true",
+    ...patch,
+  };
+}
+
+function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
+  const records = summary.requestRecords.length ? summary.requestRecords : [{
+    source: "Exceptional request", installment_no: 1, payment_month: "",
+    installment_amount: summary.newAmount, new_request_amount: summary.newAmount, payment_status: "Pending",
+  }];
+  const saveMonth = (record, month) => {
+    const next = records.map((item) => item.installment_no === record.installment_no ? { ...item, payment_month: month } : item);
+    const total = next.reduce((sum, item) => sum + (Number(item.installment_amount) || 0), 0);
+    onSave?.("BONUS", { records: [
+      ...next.map((item) => schedulePayload(row, kind, item, { payment_month: item.payment_month || "" })),
+      { emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request", [kind === "PB" ? "pb_new_amount" : "rb_new_amount"]: total },
+    ] });
+  };
+  const saveAmount = (record, value) => {
+    const next = records.map((item) => item.installment_no === record.installment_no ? { ...item, installment_amount: Number(value) || 0, new_request_amount: Number(value) || 0 } : item);
+    const total = next.reduce((sum, item) => sum + (Number(item.installment_amount) || 0), 0);
+    onSave?.("BONUS", { records: [
+      ...next.map((item) => schedulePayload(row, kind, item, { installment_amount: Number(item.installment_amount) || 0, new_request_amount: Number(item.installment_amount) || 0 })),
+      { emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request", [kind === "PB" ? "pb_new_amount" : "rb_new_amount"]: total },
+    ] });
+  };
+  return <div className="min-w-44 space-y-1">
+    {records.map((record, index) => <div key={record.ROWID || record.installment_no || index} className="flex items-center gap-1">
+      <select disabled={readOnly} value={record.payment_month || ""} onChange={(event) => saveMonth(record, event.target.value)}
+        className="h-7 w-[68px] rounded border border-slate-300 bg-white px-1 text-[10px] disabled:bg-slate-50">
+        <option value="">Month</option>{MONTHS.map((month) => <option key={month} value={month}>{month}</option>)}
+      </select>
+      <EditableNumber value={record.installment_amount ?? summary.newAmount} readOnly={readOnly}
+        className="h-7 w-20" onSave={(value) => saveAmount(record, value)} />
+    </div>)}
+  </div>;
 }
 
 export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOnly = false, onEmployeeInfo }) {
@@ -50,30 +182,60 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
 
   const saveAppraisal = (row, field, value) => onSave?.("APPRAISAL", { emp_id: row.empId, [field]: value });
   const consolidated = (row) => row.bonusRecords.find((record) => String(record.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
-  const saveConsolidated = (row, field, value) => {
-    const current = consolidated(row);
-    const pbAnnual = field === "pb_annual_amount" ? Number(value) || 0 : Number(current.pb_annual_amount) || 0;
-    const pbPaid = field === "pb_paid_amount" ? Number(value) || 0 : Number(current.pb_paid_amount) || 0;
-    const rbAnnual = field === "rb_annual_amount" ? Number(value) || 0 : Number(current.rb_annual_amount) || 0;
-    const rbPaid = field === "rb_paid_amount" ? Number(value) || 0 : Number(current.rb_paid_amount) || 0;
-    const pbDue = Math.max(0, pbAnnual - pbPaid);
-    const rbDue = Math.max(0, rbAnnual - rbPaid);
-    const pbNew = field === "pb_new_amount" ? Number(value) || 0 : Number(current.pb_new_amount) || 0;
-    const rbNew = field === "rb_new_amount" ? Number(value) || 0 : Number(current.rb_new_amount) || 0;
-    const pbDelta = pbNew - pbDue;
-    const rbDelta = rbNew - rbDue;
-    return onSave?.("BONUS", {
-      emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
-      [field]: value,
-      pb_due_amount: pbDue,
-      rb_due_amount: rbDue,
-      pb_delta: pbDelta,
-      rb_delta: rbDelta,
-      total_to_be_paid_this_fy: pbDue + rbDue,
-      total_paid_amount: pbPaid + rbPaid,
-      total_new_bonus: pbNew + rbNew,
-      total_bonus_delta: pbDelta + rbDelta,
+  const saveNewAmount = (row, kind, value) => {
+    const summary = getExceptionalBonusSummary(row, kind);
+    const amount = Number(value) || 0;
+    const field = kind === "PB" ? "pb_new_amount" : "rb_new_amount";
+    const records = summary.requestRecords.length
+      ? summary.requestRecords.map((record) => schedulePayload(row, kind, record, {
+          installment_amount: amount / summary.requestRecords.length,
+          new_request_amount: amount / summary.requestRecords.length,
+        }))
+      : [];
+    records.push({
+      emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB",
+      source: "Exceptional request", [field]: amount,
     });
+    onSave?.("BONUS", { records });
+  };
+  const saveInstallmentCount = (row, kind, count) => {
+    const summary = getExceptionalBonusSummary(row, kind);
+    const existing = summary.requestRecords;
+    const amount = summary.newAmount;
+    const share = Number((amount / Math.max(1, count)).toFixed(2));
+    const records = [];
+    for (let index = 1; index <= count; index += 1) {
+      const previous = existing.find((record) => Number(record.installment_no || 1) === index) || {
+        source: "Exceptional request", installment_no: index, payment_month: "", payment_status: "Pending",
+      };
+      records.push(schedulePayload(row, kind, previous, {
+        installment_no: index, installment_amount: share, new_request_amount: share,
+        payment_status: previous.payment_status || "Pending",
+      }));
+    }
+    existing.filter((record) => Number(record.installment_no || 1) > count).forEach((record) => {
+      records.push(schedulePayload(row, kind, record, { payment_status: "Cancelled" }));
+    });
+    records.push({
+      emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB",
+      source: "Exceptional request", [kind === "PB" ? "pb_new_amount" : "rb_new_amount"]: amount,
+    });
+    onSave?.("BONUS", { records });
+  };
+  const saveRepay = (row, value) => {
+    const summary = getExceptionalBonusSummary(row, "RB");
+    const records = summary.requestRecords.length
+      ? summary.requestRecords.map((record) => schedulePayload(row, "RB", record, {
+          repay_if_leaves: value !== "No repayment",
+          retention_period_months: value === "No repayment" ? 0 : Number(value),
+        }))
+      : [schedulePayload(row, "RB", null, {
+          emp_id: row.empId, installment_no: 1, payment_month: "",
+          installment_amount: summary.newAmount, new_request_amount: summary.newAmount,
+          repay_if_leaves: value !== "No repayment",
+          retention_period_months: value === "No repayment" ? 0 : Number(value),
+        })];
+    onSave?.("BONUS", { records });
   };
 
   if (tab === "Appraisal Sheet") {
@@ -81,11 +243,16 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
       ["Reason", "reason", "text"], ["Offer CTC", "offer_ctc", "number"],
       ["Hike Amount", "hike_amount", "number"], ["Hike %", "hike_percentage", "number"],
       ["Effective Date", "effective_date", "date"], ["New Base Salary", "new_base_salary", "number"],
-      ["New PB", "pb_new_amount", "bonus"], ["New RB", "rb_new_amount", "bonus"],
+      ["PB Paid So Far", "pb_paid", "summary"], ["PB Instalments", "pb_instalments", "annualSchedule"],
+      ["New PB", "pb_new", "newBonus"], ["PB Instalment", "pb_count", "count"],
+      ["Month (New PB)", "pb_months", "newSchedule"],
+      ["RB Paid So Far", "rb_paid", "summary"], ["RB Instalments", "rb_instalments", "annualSchedule"],
+      ["New RB", "rb_new", "newBonus"], ["RB Instalment", "rb_count", "count"],
+      ["Month (New RB)", "rb_months", "newSchedule"], ["Repay if Leaves (RB)", "rb_repay", "repay"],
       ["Target PB Next Year", "target_pb_next_year", "number"], ["New Title", "new_title", "text"],
     ];
     return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
-      <table className="min-w-[1700px] w-full border-collapse">
+      <table className="min-w-[2550px] w-full border-collapse">
         <thead className="sticky top-0 bg-[#12304F] text-white"><tr>
           <th className="sticky left-0 z-10 bg-[#12304F] px-3 py-3 text-left text-xs">Employee</th>
           {columns.map(([label]) => <th key={label} className="px-3 py-3 text-left text-xs">{label}</th>)}
@@ -93,14 +260,43 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
         </tr></thead>
         <tbody>{employees.map((row) => {
           const record = row.appraisalRecord;
-          const bonus = consolidated(row);
+          const pb = getExceptionalBonusSummary(row, "PB");
+          const rb = getExceptionalBonusSummary(row, "RB");
           return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
             <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
             {columns.map(([label, field, type]) => {
-              const value = type === "bonus" ? bonus[field] : record[field];
+              if (type === "summary") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs tabular-nums">{money(field === "pb_paid" ? pb.paid : rb.paid)}</td>;
+              if (type === "annualSchedule") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2"><ScheduleList records={field === "pb_instalments" ? pb.annualRecords : rb.annualRecords} /></td>;
+              if (type === "newBonus") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2">
+                <EditableNumber value={field === "pb_new" ? pb.newAmount : rb.newAmount} readOnly={readOnly}
+                  onSave={(value) => saveNewAmount(row, field === "pb_new" ? "PB" : "RB", value)} />
+              </td>;
+              if (type === "count") {
+                const summary = field === "pb_count" ? pb : rb;
+                const kind = field === "pb_count" ? "PB" : "RB";
+                return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2">
+                  <select disabled={readOnly} value={String(summary.installmentCount)} onChange={(event) => saveInstallmentCount(row, kind, Number(event.target.value))}
+                    className="h-8 w-16 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50">
+                    {[1, 2, 3, 4].map((count) => <option key={count} value={count}>{count}</option>)}
+                  </select>
+                </td>;
+              }
+              if (type === "newSchedule") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2">
+                <NewScheduleCell row={row} kind={field === "pb_months" ? "PB" : "RB"}
+                  summary={field === "pb_months" ? pb : rb} readOnly={readOnly} onSave={onSave} />
+              </td>;
+              if (type === "repay") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2">
+                <select disabled={readOnly} value={rb.repay ? String(rb.retention || 12) : "No repayment"}
+                  onChange={(event) => saveRepay(row, event.target.value)}
+                  className="h-8 min-w-28 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50">
+                  <option value="No repayment">No repayment</option>
+                  {[6, 12, 18, 24].map((months) => <option key={months} value={months}>Within {months} months</option>)}
+                </select>
+              </td>;
+              const value = record[field];
               return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">
-                {type === "number" || type === "bonus" ? <EditableNumber value={value} readOnly={readOnly}
-                  onSave={(next) => type === "bonus" ? saveConsolidated(row, field, next) : saveAppraisal(row, field, next)} /> :
+                {type === "number" ? <EditableNumber value={value} readOnly={readOnly}
+                  onSave={(next) => saveAppraisal(row, field, next)} /> :
                   <input type={type === "date" ? "date" : "text"} disabled={readOnly} defaultValue={value || ""}
                     onBlur={(event) => { if (event.target.value !== (value || "")) saveAppraisal(row, field, event.target.value); }}
                     className="h-8 min-w-28 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50" />}
@@ -122,49 +318,39 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
 
   if (tab === "Consolidated") {
     const fields = [
-      ["PB Committed this FY", "pb_committed_this_fy"], ["PB Annual", "pb_annual_amount"],
-      ["PB Paid", "pb_paid_amount"], ["PB Due", "pb_due_amount"], ["PB New", "pb_new_amount"], ["PB Delta", "pb_delta"],
-      ["RB Committed this FY", "rb_committed_this_fy"], ["RB Annual", "rb_annual_amount"],
-      ["RB Paid", "rb_paid_amount"], ["RB Due", "rb_due_amount"], ["RB New", "rb_new_amount"], ["RB Delta", "rb_delta"],
-      ["To be Paid this FY", "total_to_be_paid_this_fy"], ["Total Paid", "total_paid_amount"],
-      ["Total New Bonus", "total_new_bonus"], ["Total Bonus Delta", "total_bonus_delta"],
-      ["Hike Amount", "hike_amount"], ["Budget Delta", "budget_delta"],
+      ["PB Committed this FY", "pb_committed_this_fy", "PB", "committed"], ["PB For This Year (Annual)", "pb_annual_amount", "PB", "annual"],
+      ["PB Paid (actual)", "pb_paid_amount", "PB", "paid"], ["PB Due (Annual, not paid)", "pb_due_amount", "PB", "due"],
+      ["PB New (this request)", "pb_new_amount", "PB", "newAmount"], ["PB Delta", "pb_delta", "PB", "delta"],
+      ["RB Committed this FY", "rb_committed_this_fy", "RB", "committed"], ["RB For This Year (Annual)", "rb_annual_amount", "RB", "annual"],
+      ["RB Paid (actual)", "rb_paid_amount", "RB", "paid"], ["RB Due (Annual, not paid)", "rb_due_amount", "RB", "due"],
+      ["RB New (this request)", "rb_new_amount", "RB", "newAmount"], ["RB Delta", "rb_delta", "RB", "delta"],
     ];
     return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
-      <table className="min-w-[1900px] w-full border-collapse">
-        <thead className="sticky top-0 bg-[#12304F] text-white"><tr>
-          <th className="px-3 py-3 text-left text-xs">Employee</th>
-          {fields.map(([label]) => <th key={label} className="px-3 py-3 text-right text-xs">{label}</th>)}
-        </tr></thead>
+      <table className="min-w-[1850px] w-full border-collapse">
+        <thead className="sticky top-0 bg-[#12304F] text-white">
+          <tr><th rowSpan={2} className="px-3 py-3 text-left text-xs">Employee</th><th colSpan={6} className="border-l border-white/20 px-3 py-2 text-center text-xs">Performance Bonus (PB)</th><th colSpan={6} className="border-l border-white/20 px-3 py-2 text-center text-xs">Retention Bonus (RB)</th><th colSpan={2} className="border-l border-white/20 px-3 py-2 text-center text-xs">All Bonus Types / Budget</th></tr>
+          <tr>{fields.map(([label, field]) => <th key={field} className="px-3 py-3 text-right text-xs">{label}</th>)}<th className="px-3 py-3 text-right text-xs">To be paid this FY</th><th className="px-3 py-3 text-right text-xs">Paid / New / Bonus Delta</th></tr>
+        </thead>
         <tbody>{employees.map((row) => {
-          const record = consolidated(row);
+          const pb = getExceptionalBonusSummary(row, "PB");
+          const rb = getExceptionalBonusSummary(row, "RB");
+          const totalToPay = pb.committed + rb.committed;
+          const totalPaid = pb.paid + rb.paid;
+          const totalNew = pb.newAmount + rb.newAmount;
+          const totalDelta = pb.delta + rb.delta;
+          const hike = Number(row.appraisalRecord.hike_amount) || 0;
+          const values = fields.map(([label, field, kind, key]) => {
+            const summary = kind === "PB" ? pb : rb;
+            return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs tabular-nums">{money(summary[key])}</td>;
+          });
           return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
             <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
-            {fields.map(([label, field]) => {
-              const pbDue = record.pb_due_amount === undefined || record.pb_due_amount === null || record.pb_due_amount === ""
-                ? Math.max(0, (Number(record.pb_annual_amount) || 0) - (Number(record.pb_paid_amount) || 0))
-                : Number(record.pb_due_amount) || 0;
-              const rbDue = record.rb_due_amount === undefined || record.rb_due_amount === null || record.rb_due_amount === ""
-                ? Math.max(0, (Number(record.rb_annual_amount) || 0) - (Number(record.rb_paid_amount) || 0))
-                : Number(record.rb_due_amount) || 0;
-              const pbDelta = (Number(record.pb_new_amount) || 0) - pbDue;
-              const rbDelta = (Number(record.rb_new_amount) || 0) - rbDue;
-              const derived = {
-                pb_due_amount: pbDue,
-                rb_due_amount: rbDue,
-                pb_delta: pbDelta,
-                rb_delta: rbDelta,
-                total_to_be_paid_this_fy: pbDue + rbDue,
-                total_paid_amount: (Number(record.pb_paid_amount) || 0) + (Number(record.rb_paid_amount) || 0),
-                total_new_bonus: (Number(record.pb_new_amount) || 0) + (Number(record.rb_new_amount) || 0),
-                total_bonus_delta: pbDelta + rbDelta,
-              };
-              const value = record[field] === undefined || record[field] === null || record[field] === "" ? (field === "hike_amount" ? row.appraisalRecord.hike_amount ?? "" : derived[field] ?? "") : record[field];
-              const calculated = ["pb_due_amount", "rb_due_amount", "pb_delta", "rb_delta", "total_to_be_paid_this_fy", "total_paid_amount", "total_new_bonus", "total_bonus_delta", "hike_amount"].includes(field);
-              return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs">
-                <EditableNumber value={value} readOnly={readOnly || calculated} onSave={(next) => saveConsolidated(row, field, next)} />
-              </td>;
-            })}
+            {values}
+            <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(totalToPay)}</td>
+            <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs">
+              <div>{money(totalPaid)} / {money(totalNew)}</div><div className="font-semibold text-[#12304F]">Delta {money(totalDelta)}</div>
+              <div className="text-[10px] text-slate-500">Hike {money(hike)} · Budget Δ {money(hike + totalDelta)}</div>
+            </td>
           </tr>;
         })}</tbody>
       </table>
@@ -173,62 +359,71 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
   }
 
   const kind = tab === "PB" ? "PB" : "RB";
-  const monthGroups = employees.flatMap((row) => {
-    const records = row.bonusRecords.filter((record) =>
-      String(record.record_type || "").toUpperCase() === kind &&
-      String(record.bonus_type || kind).toUpperCase() === kind
-    );
-    const grouped = new Map();
-    records.forEach((record) => {
-      const source = String(record.source || "Unspecified").trim() || "Unspecified";
-      if (!grouped.has(source)) grouped.set(source, []);
-      grouped.get(source).push(record);
-    });
-    if (!grouped.size) grouped.set("Exceptional request", []);
-    return [...grouped.entries()].map(([source, sourceRecords]) => ({ row, source, records: sourceRecords }));
-  });
   return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
-    <table className="min-w-[1650px] w-full border-collapse">
-      <thead className="sticky top-0 bg-[#12304F] text-white"><tr>
-        <th className="sticky left-0 z-10 bg-[#12304F] px-3 py-3 text-left text-xs">Employee</th>
-        <th className="px-3 py-3 text-left text-xs">Source</th>
-        {MONTHS.map((month) => <th key={month} className="px-3 py-3 text-right text-xs">{month}</th>)}
-        <th className="px-3 py-3 text-right text-xs">Paid</th><th className="px-3 py-3 text-right text-xs">Yet to be Paid</th>
-      </tr></thead>
-      <tbody>{monthGroups.map(({ row, source, records }, index) => {
-        const monthRecords = (month) => records.filter((record) => String(record.payment_month || "").slice(0, 3).toLowerCase() === month.toLowerCase());
-        const monthTotal = (month) => monthRecords(month).reduce((sum, record) => sum + amountOf(record), 0);
-        const paid = records.filter(paidRecord).reduce((sum, record) => sum + amountOf(record), 0);
-        const pending = records.filter((record) => !paidRecord(record)).reduce((sum, record) => sum + amountOf(record), 0);
-        return <tr key={row.empId + "|" + source + "|" + index} className="hover:bg-[#f5f8fc]">
+    <table className="min-w-[1750px] w-full border-collapse">
+      <thead className="sticky top-0 bg-[#12304F] text-white">
+        <tr>
+          <th rowSpan={2} className="sticky left-0 z-10 bg-[#12304F] px-3 py-3 text-left text-xs">Employee</th>
+          <th colSpan={2} className="px-3 py-2 text-center text-xs">Committed this FY · new joiners / offer</th>
+          <th colSpan={3} className="border-l border-white/20 px-3 py-2 text-center text-xs">Annual 2026-27</th>
+          <th colSpan={4} className="border-l border-white/20 px-3 py-2 text-center text-xs">This request</th>
+          <th rowSpan={2} className="border-l border-white/20 px-3 py-3 text-right text-xs">Delta over budgeted</th>
+          {kind === "RB" && <th rowSpan={2} className="px-3 py-3 text-left text-xs">Repay if leaves</th>}
+        </tr>
+        <tr>
+          <th className="px-3 py-3 text-right text-xs">To be paid this FY</th><th className="px-3 py-3 text-left text-xs">Month ({kind})</th>
+          <th className="px-3 py-3 text-right text-xs">For This Year</th><th className="px-3 py-3 text-right text-xs">Paid (actual)</th><th className="px-3 py-3 text-left text-xs">Instalments · month / amount / status</th>
+          <th className="px-3 py-3 text-right text-xs">New {kind}</th><th className="px-3 py-3 text-center text-xs">Instalment</th><th className="px-3 py-3 text-left text-xs">Payment months · month / amount</th><th className="px-3 py-3 text-right text-xs">{kind} for This Year</th>
+        </tr>
+      </thead>
+      <tbody>{employees.map((row) => {
+        const summary = getExceptionalBonusSummary(row, kind);
+        const saveCommitted = (field, value) => onSave?.("BONUS", {
+          emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request", [field]: value,
+        });
+        const saveMonth = (record, month) => onSave?.("BONUS", {
+          emp_id: row.empId, record_type: kind, bonus_type: kind,
+          source: record.source || "Annual 2026-27", installment_no: Number(record.installment_no || 1),
+          payment_month: month, installment_amount: Number(record.installment_amount) || 0,
+          paid_amount: Number(record.paid_amount) || 0, due_amount: Number(record.due_amount) || 0,
+          payment_status: record.payment_status || "Pending", paid_date: record.paid_date || "",
+        });
+        const committedRecord = summary.committedRecords[0];
+        const retentionValue = summary.repay ? String(summary.retention || 12) : "No repayment";
+        return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
           <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
-          <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs">{source}</td>
-          {MONTHS.map((month) => {
-            const matching = monthRecords(month);
-            const monthRecord = matching.find((record) => Number(record.installment_no || 1) === 1) || matching[0];
-            const amount = monthTotal(month);
-            const saveMonth = (patch) => onSave?.("BONUS", {
-              emp_id: row.empId, record_type: kind, bonus_type: kind, source,
-              payment_month: month, installment_no: Number(monthRecord?.installment_no || 1),
-              installment_amount: amount, new_request_amount: amount,
-              payment_status: monthRecord?.payment_status || "Pending", ...patch,
-            });
-            return <td key={month} className="border-b border-r border-[#e1e7ef] px-1 py-2 text-right">
-              <EditableNumber value={amount || ""} readOnly={readOnly} className="h-8 w-24"
-                onSave={(value) => saveMonth({ installment_amount: Number(value) || 0, new_request_amount: Number(value) || 0 })} />
-              <select disabled={readOnly} value={monthRecord?.payment_status || "Pending"}
-                onChange={(event) => saveMonth({ payment_status: event.target.value })}
-                className="mt-1 h-6 w-24 rounded border border-slate-200 bg-white px-1 text-[10px] disabled:bg-slate-50">
-                {["Pending", "Paid", "Partially Paid", "Cancelled"].map((status) => <option key={status}>{status}</option>)}
-              </select>
-            </td>;
-          })}
-          <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(paid)}</td>
-          <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(pending)}</td>
+          <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(summary.committed)}</td>
+          <td className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">
+            {committedRecord?.payment_month || summary.committedMonth || "—"}
+            {summary.committedStatus && <span className={"ml-1 rounded px-1.5 py-0.5 text-[10px] " + (summary.committedStatus === "Paid" ? "bg-emerald-50 text-emerald-700" : "bg-amber-50 text-amber-700")}>{summary.committedStatus}</span>}
+          </td>
+          <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(summary.annual)}</td>
+          <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(summary.paid)}</td>
+          <td className="border-b border-r border-[#e1e7ef] px-2 py-2"><ScheduleList records={summary.annualRecords} empty="No annual instalments" /></td>
+          <td className="border-b border-r border-[#e1e7ef] px-2 py-2">
+            <EditableNumber value={summary.newAmount} readOnly={readOnly} onSave={(value) => saveNewAmount(row, kind, value)} />
+          </td>
+          <td className="border-b border-r border-[#e1e7ef] px-2 py-2 text-center">
+            <select disabled={readOnly} value={String(summary.installmentCount)} onChange={(event) => saveInstallmentCount(row, kind, Number(event.target.value))}
+              className="h-8 w-16 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50">
+              {[1, 2, 3, 4].map((count) => <option key={count} value={count}>{count}</option>)}
+            </select>
+          </td>
+          <td className="border-b border-r border-[#e1e7ef] px-2 py-2">
+            <NewScheduleCell row={row} kind={kind} summary={summary} readOnly={readOnly} onSave={onSave} />
+          </td>
+          <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(summary.thisYearRequest)}</td>
+          <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs font-semibold tabular-nums">{money(summary.delta)}</td>
+          {kind === "RB" && <td className="border-b border-r border-[#e1e7ef] px-2 py-2">
+            <select disabled={readOnly} value={retentionValue} onChange={(event) => saveRepay(row, event.target.value)}
+              className="h-8 min-w-28 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50">
+              <option value="No repayment">No repayment</option>
+              {[6, 12, 18, 24].map((months) => <option key={months} value={months}>Within {months} months</option>)}
+            </select>
+          </td>}
         </tr>;
       })}</tbody>
     </table>
-    <p className="border-t border-[#e1e7ef] px-3 py-2 text-[11px] text-slate-500">PB/RB amounts are grouped by saved source and month. Paid and pending totals use saved payment status or paid date; blank payment data is not assumed to be paid.</p>
     {!employees.length && <p className="p-8 text-center text-xs text-slate-500">No employees are available for this cycle.</p>}
   </div>;
 }
