@@ -56,6 +56,7 @@ import { NotificationBell, useNoticeItems } from "@/components/appraisal/Notific
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { useCurrentCycleName } from "@/lib/current-cycle";
+import { setSelectedEmpId } from "@/lib/selected-employee";
 
 
 // ============================================================
@@ -774,6 +775,11 @@ export function SheetPage() {
             isTechEd={isTechEd}
             isHR={isHR}
             exceptionalMode={isExceptionalCycle}
+            onEmployeeOpen={(row) => {
+              setSelectedEmpId(row.empId);
+              window.history.pushState({}, "", "/exceptional-detail");
+              window.dispatchEvent(new PopStateEvent("popstate"));
+            }}
             onRequest={async (request) => {
               const isScreenRequest = request.type === "screen";
               try {
