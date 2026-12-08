@@ -53,11 +53,10 @@ export function getExceptionalBonusSummary(row, kind) {
   const due = hasValue(aggregate[prefix + "_due_amount"])
     ? Number(aggregate[prefix + "_due_amount"]) || 0
     : annualRecords.length ? dueFromDetails : Math.max(0, annual - annualPaid);
-  const newAmount = hasValue(aggregate[prefix + "_new_amount"])
-    ? Number(aggregate[prefix + "_new_amount"]) || 0
-    : newFromDetails;
-  const calculatedDelta = Math.max(0, paid + newAmount - (committed + annual));
-  const delta = hasValue(aggregate[prefix + "_delta"]) ? Number(aggregate[prefix + "_delta"]) || 0 : calculatedDelta;
+  const newAmount = requestRecords.length
+    ? newFromDetails
+    : hasValue(aggregate[prefix + "_new_amount"]) ? Number(aggregate[prefix + "_new_amount"]) || 0 : newFromDetails;
+  const delta = Math.max(0, paid + newAmount - (committed + annual));
   const annualPaidForThisYear = annualRecords.length ? annualPaid : Math.max(0, paid - committedPaid);
   const committedMonth = committedRecords.find((record) => record.payment_month)?.payment_month || "";
   const committedStatus = committedRecords.some(isPaid) ? "Paid" : committedRecords.length ? "Due" : "";
@@ -131,17 +130,23 @@ function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
   const saveMonth = (record, month) => {
     const next = records.map((item) => item.installment_no === record.installment_no ? { ...item, payment_month: month } : item);
     const total = next.reduce((sum, item) => sum + (Number(item.installment_amount) || 0), 0);
+    const delta = Math.max(0, summary.paid + total - (summary.committed + summary.annual));
     onSave?.("BONUS", { records: [
       ...next.map((item) => schedulePayload(row, kind, item, { payment_month: item.payment_month || "" })),
-      { emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request", [kind === "PB" ? "pb_new_amount" : "rb_new_amount"]: total },
+      { emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
+        [kind === "PB" ? "pb_new_amount" : "rb_new_amount"]: total,
+        [kind === "PB" ? "pb_delta" : "rb_delta"]: delta },
     ] });
   };
   const saveAmount = (record, value) => {
     const next = records.map((item) => item.installment_no === record.installment_no ? { ...item, installment_amount: Number(value) || 0, new_request_amount: Number(value) || 0 } : item);
     const total = next.reduce((sum, item) => sum + (Number(item.installment_amount) || 0), 0);
+    const delta = Math.max(0, summary.paid + total - (summary.committed + summary.annual));
     onSave?.("BONUS", { records: [
       ...next.map((item) => schedulePayload(row, kind, item, { installment_amount: Number(item.installment_amount) || 0, new_request_amount: Number(item.installment_amount) || 0 })),
-      { emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request", [kind === "PB" ? "pb_new_amount" : "rb_new_amount"]: total },
+      { emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
+        [kind === "PB" ? "pb_new_amount" : "rb_new_amount"]: total,
+        [kind === "PB" ? "pb_delta" : "rb_delta"]: delta },
     ] });
   };
   return <div className="min-w-44 space-y-1">
@@ -192,9 +197,11 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
           new_request_amount: amount / summary.requestRecords.length,
         }))
       : [];
+    const delta = Math.max(0, summary.paid + amount - (summary.committed + summary.annual));
     records.push({
       emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB",
       source: "Exceptional request", [field]: amount,
+      [kind === "PB" ? "pb_delta" : "rb_delta"]: delta,
     });
     onSave?.("BONUS", { records });
   };
@@ -216,9 +223,11 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
     existing.filter((record) => Number(record.installment_no || 1) > count).forEach((record) => {
       records.push(schedulePayload(row, kind, record, { payment_status: "Cancelled" }));
     });
+    const delta = Math.max(0, summary.paid + amount - (summary.committed + summary.annual));
     records.push({
       emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB",
       source: "Exceptional request", [kind === "PB" ? "pb_new_amount" : "rb_new_amount"]: amount,
+      [kind === "PB" ? "pb_delta" : "rb_delta"]: delta,
     });
     onSave?.("BONUS", { records });
   };
@@ -265,7 +274,7 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
           return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
             <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
             {columns.map(([label, field, type]) => {
-              if (type === "summary") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs tabular-nums">{money(field === "pb_paid" ? pb.paid : rb.paid)}</td>;
+              if (type === "summary") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs tabular-nums">{money(field === "pb_paid" ? pb.annualPaidForThisYear : rb.annualPaidForThisYear)}</td>;
               if (type === "annualSchedule") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2"><ScheduleList records={field === "pb_instalments" ? pb.annualRecords : rb.annualRecords} /></td>;
               if (type === "newBonus") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2">
                 <EditableNumber value={field === "pb_new" ? pb.newAmount : rb.newAmount} readOnly={readOnly}
