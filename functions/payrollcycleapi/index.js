@@ -8410,7 +8410,7 @@ async function routeRequest(req, res, identity, resource, a) {
         status: "Active",
         eligible_status: "Eligible",
         location: employeeLocationName(master, locations),
-        updated_by: actor,
+        updated_by: String(actor).slice(0, 50),
         updated_at: nowLocal(),
       };
       const row = Object.fromEntries(
@@ -8650,7 +8650,7 @@ async function routeRequest(req, res, identity, resource, a) {
       await tables.exceptionalAppraisalSheet.updateRow({
         ROWID: appraisal.ROWID || appraisal.rowid,
         appraisal_status: "Pending Approval",
-        updated_by: actor,
+        updated_by: String(actor).slice(0, 50),
       });
       try {
         await writeAudit(tables.audit, {
@@ -8783,7 +8783,7 @@ async function routeRequest(req, res, identity, resource, a) {
         if (appraisal) await tables.exceptionalAppraisalSheet.updateRow({
           ROWID: appraisal.ROWID || appraisal.rowid,
           appraisal_status: "Pending Approval",
-          updated_by: actor,
+          updated_by: String(actor).slice(0, 50),
         });
       }
       try {
@@ -9017,7 +9017,7 @@ async function routeRequest(req, res, identity, resource, a) {
           await tables.exceptionalAppraisalSheet.updateRow({
             ROWID: appraisal.ROWID || appraisal.rowid,
             appraisal_status: action === "approve" ? "Approved" : action === "send_back" ? "Sent back" : "Rejected",
-            updated_by: actor,
+            updated_by: String(actor).slice(0, 50),
           });
         }
       } else if (action === "approve") data.sheetStatus = "Pending Generate Delegation";
