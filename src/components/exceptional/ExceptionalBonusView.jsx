@@ -191,9 +191,11 @@ function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
   </div>;
 }
 
-export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOnly = false, onEmployeeInfo }) {
+export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOnly = false, onEmployeeInfo, onSendForApproval }) {
   const appraisal = Array.isArray(data.appraisal) ? data.appraisal : [];
   const bonuses = Array.isArray(data.bonuses) ? data.bonuses : [];
+  const requests = Array.isArray(data.requests) ? data.requests : [];
+  const requestByEmployee = useMemo(() => new Map(requests.map((request) => [keyOf(request), request])), [requests]);
   const appraisalByEmployee = useMemo(() => new Map(appraisal.map((record) => [keyOf(record), record])), [appraisal]);
   const bonusByEmployee = useMemo(() => {
     const grouped = new Map();
@@ -212,8 +214,9 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
       name: row.name || row.employee_name,
       appraisalRecord: appraisalByEmployee.get(key) || {},
       bonusRecords: bonusByEmployee.get(key) || [],
+      requestRecord: requestByEmployee.get(key) || {},
     };
-  }), [rows, appraisalByEmployee, bonusByEmployee]);
+  }), [rows, appraisalByEmployee, bonusByEmployee, requestByEmployee]);
 
   const saveAppraisal = (row, field, value) => onSave?.("APPRAISAL", { emp_id: row.empId, [field]: value });
   const consolidated = (row) => row.bonusRecords.find((record) => String(record.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
@@ -271,20 +274,24 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
   if (tab === "Appraisal Sheet") {
     const columns = [
       ["Reason", "reason", "text"], ["Offer CTC", "offer_ctc", "number"],
+      ["Request Status", "request_status", "request"], ["Current Approver", "current_approver", "approver"],
       ["Hike Amount", "hike_amount", "number"], ["Hike %", "hike_percentage", "number"],
       ["Effective Date", "effective_date", "date"], ["New Base Salary", "new_base_salary", "number"],
       ["PB Paid So Far", "pb_paid", "summary"], ["PB Instalments", "pb_instalments", "annualSchedule"],
       ["New PB", "pb_new", "newBonus"], ["PB Instalment", "pb_count", "count"],
-      ["Month (New PB)", "pb_months", "newSchedule"],
+      ["Month (New PB)", "pb_months", "newSchedule"], ["PB for This Year", "pb_this_year", "summary"],
       ["RB Paid So Far", "rb_paid", "summary"], ["RB Instalments", "rb_instalments", "annualSchedule"],
       ["New RB", "rb_new", "newBonus"], ["RB Instalment", "rb_count", "count"],
-      ["Month (New RB)", "rb_months", "newSchedule"], ["Repay if Leaves (RB)", "rb_repay", "repay"],
+      ["Month (New RB)", "rb_months", "newSchedule"], ["RB for This Year", "rb_this_year", "summary"],
+      ["Repay if Leaves (RB)", "rb_repay", "repay"],
       ["Target PB Next Year", "target_pb_next_year", "number"], ["New Title", "new_title", "text"],
+      ["Delta from Exceptional Budget", "budget_delta", "summary"], ["Justification", "justification", "justification"],
     ];
     return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
       <table className="min-w-[2550px] w-full border-collapse">
         <thead className="sticky top-0 bg-[#12304F] text-white"><tr>
           <th className="sticky left-0 z-10 bg-[#12304F] px-3 py-3 text-left text-xs">Employee</th>
+          <th className="px-3 py-3 text-left text-xs">Action</th>
           {columns.map(([label]) => <th key={label} className="px-3 py-3 text-left text-xs">{label}</th>)}
           <th className="px-3 py-3 text-left text-xs">Status</th>
         </tr></thead>
@@ -294,8 +301,22 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
           const rb = getExceptionalBonusSummary(row, "RB");
           return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
             <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
+            <td className="border-b border-r border-[#e1e7ef] px-2 py-2">
+              {onSendForApproval ? <button type="button" onClick={() => onSendForApproval(row)}
+                className="rounded-md bg-[#14A3A3] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#108b8b]">Send for Approval</button> : <span className="text-[11px] text-slate-400">—</span>}
+            </td>
             {columns.map(([label, field, type]) => {
-              if (type === "summary") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs tabular-nums">{money(field === "pb_paid" ? pb.annualPaidForThisYear : rb.annualPaidForThisYear)}</td>;
+              if (type === "summary") {
+                const value = field === "pb_paid" ? pb.annualPaidForThisYear :
+                  field === "rb_paid" ? rb.annualPaidForThisYear :
+                  field === "pb_this_year" ? pb.thisYearRequest :
+                  field === "rb_this_year" ? rb.thisYearRequest :
+                  field === "budget_delta" ? (Number(record.hike_amount) || 0) + pb.delta + rb.delta : 0;
+                return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs tabular-nums">{money(value)}</td>;
+              }
+              if (type === "request") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row.requestRecord.request_status || "Not submitted"}</td>;
+              if (type === "approver") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row.requestRecord.approval_assignee_name || "—"}</td>;
+              if (type === "justification") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row.requestRecord.justification || record.reason || "—"}</td>;
               if (type === "annualSchedule") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2"><ScheduleList records={field === "pb_instalments" ? pb.annualRecords : rb.annualRecords} /></td>;
               if (type === "newBonus") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2">
                 <EditableNumber value={field === "pb_new" ? pb.newAmount : rb.newAmount} readOnly={readOnly}
