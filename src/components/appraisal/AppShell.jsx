@@ -458,7 +458,6 @@ const TECH_ED_PATHS = [
   "/bulk-edit",
   "/budget-distribution",
   "/employee-master?tab=delegation",
-  "/exceptional-requests",
   "/exceptional-sheet",
   "/exceptional-detail",
   "/settings",
