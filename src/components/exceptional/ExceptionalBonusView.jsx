@@ -121,8 +121,8 @@ export function getExceptionalBonusSummary(row, kind) {
   const installmentCount = requestRecords.length ? Math.max(...requestRecords.map((record) => Number(record.installment_no) || 1)) : 1;
   const retention = requestRecords.find((record) => record.retention_period_months != null)?.retention_period_months ??
     details.find((record) => record.retention_period_months != null)?.retention_period_months ?? 0;
-  const repay = requestRecords.some((record) => record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true") ||
-    details.some((record) => record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true");
+  const repay = requestRecords.some((record) => record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true" || Number(record.retention_period_months) > 0) ||
+    details.some((record) => record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true" || Number(record.retention_period_months) > 0);
   const hasCommittedSource = committedRecords.length > 0 || hasValue(aggregate[prefix + "_committed_this_fy"]);
   const hasAnnualSource = annualRecords.length > 0 || hasValue(aggregate[prefix + "_annual_amount"]);
   const hasPaidSource = storedAnnualRecords.length > 0 || storedCommittedRecords.length > 0 || hasValue(aggregate[prefix + "_paid_amount"]) || (!isNewJoinerSource && fallbackDue > 0 && fallbackAnnual > 0);
