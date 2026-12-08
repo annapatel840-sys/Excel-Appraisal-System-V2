@@ -2037,14 +2037,14 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       .catch((error) => console.error("[Exceptional detail] Bonus save failed:", error));
   };
   const exceptionalAggregateRecord = (overrides = {}) => {
-    const pbNew = Number(overrides.pb_new_amount ?? exceptionalConsolidated.pb_new_amount) || 0;
-    const rbNew = Number(overrides.rb_new_amount ?? exceptionalConsolidated.rb_new_amount) || 0;
-    const pbCommitted = Number(exceptionalConsolidated.pb_committed_this_fy) || 0;
-    const rbCommitted = Number(exceptionalConsolidated.rb_committed_this_fy) || 0;
-    const pbAnnual = Number(exceptionalConsolidated.pb_annual_amount) || 0;
-    const rbAnnual = Number(exceptionalConsolidated.rb_annual_amount) || 0;
-    const pbPaid = Number(exceptionalConsolidated.pb_paid_amount) || 0;
-    const rbPaid = Number(exceptionalConsolidated.rb_paid_amount) || 0;
+    const pbNew = Number(overrides.pb_new_amount ?? exceptionalPBSummary?.newAmount) || 0;
+    const rbNew = Number(overrides.rb_new_amount ?? exceptionalRBSummary?.newAmount) || 0;
+    const pbCommitted = Number(exceptionalPBSummary?.committed) || 0;
+    const rbCommitted = Number(exceptionalRBSummary?.committed) || 0;
+    const pbAnnual = Number(exceptionalPBSummary?.annual) || 0;
+    const rbAnnual = Number(exceptionalRBSummary?.annual) || 0;
+    const pbPaid = Number(exceptionalPBSummary?.paid) || 0;
+    const rbPaid = Number(exceptionalRBSummary?.paid) || 0;
     const pbDelta = Math.max(0, pbPaid + pbNew - (pbCommitted + pbAnnual));
     const rbDelta = Math.max(0, rbPaid + rbNew - (rbCommitted + rbAnnual));
     const hike = Number(exceptionalAppraisalRecord.hike_amount) || 0;
@@ -2059,18 +2059,52 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       budget_delta: hike + pbDelta + rbDelta,
     };
   };
-  const saveExceptionalAggregate = (overrides = {}) => {
-    saveExceptionalBonus(exceptionalAggregateRecord(overrides));
+  const saveExceptionalAggregate = (overrides = {}, monthOverrides = {}) => {
+    const records = [];
+    const split = (amount, count) => {
+      const cents = Math.round((Number(amount) || 0) * 100);
+      const base = Math.floor(cents / Math.max(1, count));
+      const remainder = cents - base * Math.max(1, count);
+      return Array.from({ length: Math.max(1, count) }, (_, index) =>
+        (base + (index === Math.max(1, count) - 1 ? remainder : 0)) / 100
+      );
+    };
+    const appendSchedule = (kind, summary, amount) => {
+      const existing = summary?.requestRecords || [];
+      const count = Math.max(1, existing.length);
+      const shares = split(amount, count);
+      if (existing.length) {
+        existing.forEach((record, index) => records.push({
+          emp_id: employee.empId, record_type: kind, bonus_type: kind,
+          source: record.source || "Exceptional request",
+          installment_no: Number(record.installment_no || index + 1),
+          payment_month: index === 0 && monthOverrides[kind] !== undefined ? monthOverrides[kind] : record.payment_month || "",
+          installment_amount: shares[index], new_request_amount: shares[index],
+          payment_status: record.payment_status || "Pending",
+          retention_period_months: record.retention_period_months ?? 0,
+          repay_if_leaves: record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true",
+        }));
+      } else if (amount > 0) {
+        const defaultMonth = summary?.annualRecords?.find((record) =>
+          !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) && record.payment_month
+        )?.payment_month || "";
+        records.push({
+          emp_id: employee.empId, record_type: kind, bonus_type: kind, source: "Exceptional request",
+          installment_no: 1, payment_month: monthOverrides[kind] ?? defaultMonth,
+          installment_amount: amount, new_request_amount: amount, payment_status: "Pending",
+          retention_period_months: kind === "RB" ? Number(summary?.retention) || 0 : 0,
+          repay_if_leaves: kind === "RB" ? Boolean(summary?.repay) : false,
+        });
+      }
+    };
+    if (overrides.pb_new_amount !== undefined) appendSchedule("PB", exceptionalPBSummary, Number(overrides.pb_new_amount) || 0);
+    if (overrides.rb_new_amount !== undefined) appendSchedule("RB", exceptionalRBSummary, Number(overrides.rb_new_amount) || 0);
+    records.push(exceptionalAggregateRecord(overrides));
+    saveExceptionalBonus({ records });
   };
   const saveExceptionalMonth = (kind, month, amount) => {
-    const value = Number(amount) || 0;
-    const detail = {
-      emp_id: employee.empId, record_type: kind, bonus_type: kind, source: "Exceptional request",
-      payment_month: month, installment_no: 1, installment_amount: value,
-      new_request_amount: value, payment_status: "Pending",
-    };
-    const override = kind === "PB" ? { pb_new_amount: value } : { rb_new_amount: value };
-    saveExceptionalBonus({ records: [detail, exceptionalAggregateRecord(override)] });
+    const field = kind === "PB" ? "pb_new_amount" : "rb_new_amount";
+    saveExceptionalAggregate({ [field]: Number(amount) || 0 }, { [kind]: month });
   };
   const commit = (field, value) => {
     const current = isBlank(employee[field]) ? "" : String(employee[field]);
