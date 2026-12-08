@@ -1,25 +1,24 @@
-import { useState } from "react";
-import { Info } from "lucide-react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { SheetPage } from "@/routes/sheet";
 import { cn } from "@/lib/utils";
 import { useAccess } from "@/lib/access-store";
 import { useAppraisal } from "@/lib/appraisal-store";
 import { useCatalystUser } from "@/lib/catalyst-auth";
+import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
+import { showNotice } from "@/lib/show-notice";
+import { Dialog, DialogContent, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 
 import { ExceptionalBonusView } from "./ExceptionalBonusView";
 import { ExceptionalAddEmployeeDialog } from "./ExceptionalAddEmployeeDialog";
-import { ExceptionalStatusMatrixDrawer } from "./ExceptionalStatusMatrixDrawer";
-import { openExceptionalDetail } from "./exceptional-routes";
 
 const TABS = ["Appraisal Sheet", "Consolidated", "PB", "RB"];
+const PANEL_TABS = ["Info", "Insights", "Feedback", "Config"];
+const money = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
+const empKey = (row) => String(row?.emp_id || row?.empId || "").trim().toLowerCase();
 
-// The Appraisal Sheet shown while the Exceptional cycle is selected
-// (route /exceptional-sheet). It reuses the shared sheet (search, filters,
-// budget bar, grid) and adds the Exceptional-only parts: the Status & Matrix
-// drawer, Add Employee for the Tech-ED, and the Consolidated / PB / RB tabs.
 export function ExceptionalSheetPage() {
-  const { readOnlyCycle, updateCell } = useAppraisal();
+  const { readOnlyCycle, cycleId } = useAppraisal();
   const access = useAccess();
   const catalystUser = useCatalystUser();
   const role = String(access.role || catalystUser?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -28,49 +27,192 @@ export function ExceptionalSheetPage() {
   const readOnly = readOnlyCycle || !access.canScreen("appraisalSheet", "edit");
 
   const [tab, setTab] = useState(TABS[0]);
-  const [matrixOpen, setMatrixOpen] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const [data, setData] = useState({ appraisal: [], bonuses: [] });
+  const [requests, setRequests] = useState([]);
+  const [loadingData, setLoadingData] = useState(false);
+  const [dataError, setDataError] = useState("");
+  const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const [panelTab, setPanelTab] = useState("Info");
+  const [sending, setSending] = useState(false);
+
+  const loadExceptionalData = useCallback(async () => {
+    if (!cycleId) {
+      setData({ appraisal: [], bonuses: [] });
+      setRequests([]);
+      return;
+    }
+    setLoadingData(true);
+    setDataError("");
+    try {
+      const [result, requestRows] = await Promise.all([
+        payrollCycleRequest("exceptional-data", { fresh: true, query: { cycleId } }),
+        payrollCycleRequest("exceptional-requests", { fresh: true, query: { cycleId } }).catch(() => []),
+      ]);
+      setData({
+        appraisal: Array.isArray(result?.appraisal) ? result.appraisal : [],
+        bonuses: Array.isArray(result?.bonuses) ? result.bonuses : [],
+      });
+      setRequests(Array.isArray(requestRows) ? requestRows : []);
+    } catch (error) {
+      setDataError(error?.message || "Unable to load Exceptional appraisal and bonus data.");
+    } finally {
+      setLoadingData(false);
+    }
+  }, [cycleId]);
+
+  useEffect(() => {
+    loadExceptionalData();
+  }, [loadExceptionalData]);
+
+  const saveExceptionalRecord = useCallback(async (recordType, record) => {
+    if (!cycleId) throw new Error("No active Exceptional cycle is selected.");
+    if (readOnly) throw new Error("This appraisal cycle is read-only.");
+    try {
+      await payrollCycleRequest("exceptional-data", {
+        method: "POST",
+        body: { cycleId, recordType, records: [record] },
+      });
+      await loadExceptionalData();
+      showNotice("Exceptional " + (recordType === "APPRAISAL" ? "appraisal" : "bonus") + " details saved.");
+    } catch (error) {
+      showNotice(error?.message || "Unable to save Exceptional data.");
+      throw error;
+    }
+  }, [cycleId, readOnly, loadExceptionalData]);
+
+  const requestsByEmployee = useMemo(() => new Map(requests.map((request) => [empKey(request), request])), [requests]);
+  const selectedKey = empKey(selectedEmployee);
+  const selectedAppraisal = data.appraisal.find((row) => empKey(row) === selectedKey) || {};
+  const selectedBonuses = data.bonuses.filter((row) => empKey(row) === selectedKey);
+  const selectedRequest = requestsByEmployee.get(selectedKey) || {};
+  const selectedConsolidated = selectedBonuses.find((row) => String(row.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
+  const totalNewBonus = Number(selectedConsolidated.total_new_bonus || 0) ||
+    Number(selectedConsolidated.pb_new_amount || 0) + Number(selectedConsolidated.rb_new_amount || 0);
+  const totalPaidBonus = Number(selectedConsolidated.total_paid_amount || 0) ||
+    Number(selectedConsolidated.pb_paid_amount || 0) + Number(selectedConsolidated.rb_paid_amount || 0);
+
+  const sendForApproval = async () => {
+    if (!selectedEmployee || !cycleId) return;
+    setSending(true);
+    try {
+      await payrollCycleRequest("exceptional-requests", {
+        method: "POST",
+        body: { action: "submit_appraisal", cycleId, empId: selectedEmployee.empId || selectedEmployee.emp_id },
+      });
+      showNotice("Exceptional appraisal sent to the assigned HR approver.");
+      await loadExceptionalData();
+      setSelectedEmployee(null);
+    } catch (error) {
+      showNotice(error?.message || "Unable to send this appraisal for approval.");
+    } finally {
+      setSending(false);
+    }
+  };
 
   return (
     <SheetPage
       disableImport
-      gridProps={{ exceptionalMode: true, onEmployeeOpen: openExceptionalDetail }}
+      gridProps={{ exceptionalMode: true }}
       toolbarActions={
         <>
-          <button type="button" onClick={() => setMatrixOpen(true)} title="Status and approval matrix reference"
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#12304F] hover:bg-[#f1f5f9]">
-            <Info className="size-4" /> Status & Matrix
-          </button>
           {canAddEmployee && (
-            <button
-              type="button"
-              onClick={() => setAddOpen(true)}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-[#14A3A3] px-3 text-[12px] font-semibold text-white hover:bg-[#108b8b]"
-            >
+            <button type="button" onClick={() => setAddOpen(true)}
+              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-[#14A3A3] px-3 text-[12px] font-semibold text-white hover:bg-[#108b8b]">
               + Add Employee
             </button>
           )}
+          <button type="button" onClick={() => loadExceptionalData()} disabled={loadingData}
+            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#12304F] hover:bg-[#f1f5f9] disabled:opacity-50">
+            {loadingData ? "Refreshing…" : "Refresh Exceptional Data"}
+          </button>
         </>
       }
       renderBody={(grid, { rows }) => (
         <>
+          {dataError && <div role="alert" className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{dataError}</div>}
           <div className="flex flex-wrap items-center gap-1 rounded-md border border-[#d9dee7] bg-white p-1">
             {TABS.map((name) => (
               <button key={name} type="button" onClick={() => setTab(name)} aria-pressed={tab === name}
                 className={cn("rounded px-4 py-2 text-xs font-semibold", tab === name ? "bg-[#12304F] text-white" : "text-[#43536b] hover:bg-[#eef2f7]")}>{name}</button>
             ))}
           </div>
-          {tab === "Appraisal Sheet" ? grid : (
-            <ExceptionalBonusView rows={rows} tab={tab} onUpdate={updateCell} readOnly={readOnly} onEmployeeOpen={openExceptionalDetail} />
-          )}
+          <ExceptionalBonusView rows={rows} tab={tab} data={data} onSave={saveExceptionalRecord}
+            readOnly={readOnly} onEmployeeInfo={(row) => { setSelectedEmployee(row); setPanelTab("Info"); }} />
         </>
       )}
       overlays={
         <>
-          <ExceptionalStatusMatrixDrawer open={matrixOpen} onOpenChange={setMatrixOpen} />
           <ExceptionalAddEmployeeDialog open={addOpen} onOpenChange={setAddOpen} />
+          <Dialog open={Boolean(selectedEmployee)} onOpenChange={(open) => { if (!open) setSelectedEmployee(null); }}>
+            <DialogContent className="fixed right-0 top-0 left-auto flex h-[100dvh] max-h-[100dvh] w-[min(94vw,520px)] max-w-[520px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-l border-[#d9dee7] p-0 sm:rounded-none">
+              <DialogHeader className="shrink-0 border-b border-[#d9dee7] bg-[#12304F] px-5 py-4 text-left text-white">
+                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-teal-200">Exceptional employee</p>
+                <DialogTitle className="mt-1 text-base font-semibold text-white">{selectedEmployee?.name || selectedEmployee?.employee_name || "Employee Information"}</DialogTitle>
+                <p className="text-xs text-slate-200">{selectedEmployee?.empId || selectedEmployee?.emp_id} · {selectedEmployee?.designation || "—"}</p>
+              </DialogHeader>
+              <div className="flex shrink-0 gap-1 border-b border-[#d9dee7] bg-white px-3 py-2">
+                {PANEL_TABS.map((name) => <button key={name} type="button" onClick={() => setPanelTab(name)}
+                  className={cn("rounded px-3 py-2 text-xs font-semibold", panelTab === name ? "bg-[#12304F] text-white" : "text-[#43536b] hover:bg-[#eef2f7]")}>{name}</button>)}
+              </div>
+              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#f8fafc] p-4 text-sm">
+                {panelTab === "Info" && <>
+                  <InfoRow label="Reason" value={selectedAppraisal.reason} />
+                  <InfoRow label="Offer CTC" value={selectedAppraisal.offer_ctc} />
+                  <InfoRow label="Hike Amount" value={selectedAppraisal.hike_amount} />
+                  <InfoRow label="Hike Percentage" value={selectedAppraisal.hike_percentage} />
+                  <InfoRow label="Effective Date" value={selectedAppraisal.effective_date} />
+                  <InfoRow label="New Base Salary" value={selectedAppraisal.new_base_salary} />
+                  <InfoRow label="Target PB Next Year" value={selectedAppraisal.target_pb_next_year} />
+                  <InfoRow label="New Title" value={selectedAppraisal.new_title} />
+                  <InfoRow label="Appraisal Status" value={selectedAppraisal.appraisal_status || "Not submitted"} />
+                </>}
+                {panelTab === "Insights" && <>
+                  <div className="grid grid-cols-2 gap-2">
+                    <Metric label="PB New" value={money(selectedConsolidated.pb_new_amount)} />
+                    <Metric label="RB New" value={money(selectedConsolidated.rb_new_amount)} />
+                    <Metric label="Total New Bonus" value={money(totalNewBonus)} />
+                    <Metric label="Total Paid Bonus" value={money(totalPaidBonus)} />
+                  </div>
+                  <p className="text-xs text-slate-500">Insights are calculated from the saved Exceptional bonus records for this employee and cycle.</p>
+                </>}
+                {panelTab === "Feedback" && <>
+                  <InfoRow label="Manager Rating" value={selectedEmployee?.managerRating || selectedEmployee?.manager_rating} />
+                  <InfoRow label="Manager Feedback" value={selectedEmployee?.managerFeedback || selectedEmployee?.manager_feedback} />
+                  <p className="text-xs text-slate-500">Exceptional cycles do not require an Annual Feedback upload. Only existing employee feedback data is displayed here.</p>
+                </>}
+                {panelTab === "Config" && <>
+                  <InfoRow label="Request Status" value={selectedRequest.request_status || "No request record"} />
+                  <InfoRow label="Approval Step" value={selectedRequest.approval_step || "Not assigned"} />
+                  <InfoRow label="Approval Route" value={String(selectedRequest.approval_chain || "").toUpperCase() === "GLOBAL_HR" ? "Global HR" : selectedRequest.approval_chain ? "Assigned Location HR" : "Not configured"} />
+                  <p className="text-xs text-slate-500">The supplied Exceptional tables do not contain a configurable approval-matrix schema. This panel displays the live routing stored in Exceptional_Appraisal_Requests and does not invent approver names or thresholds.</p>
+                </>}
+              </div>
+              <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#d9dee7] bg-white px-4 py-3">
+                <span className="text-[11px] text-slate-500">{selectedRequest.request_status || "Request not submitted"}</span>
+                {isTechEd && !readOnly && <button type="button" disabled={sending || !selectedAppraisal.emp_id}
+                  onClick={sendForApproval} className="rounded-md bg-[#14A3A3] px-4 py-2 text-xs font-semibold text-white hover:bg-[#108b8b] disabled:opacity-50">
+                  {sending ? "Sending…" : "Send for Approval"}
+                </button>}
+              </div>
+            </DialogContent>
+          </Dialog>
         </>
       }
     />
   );
+}
+
+function InfoRow({ label, value }) {
+  const display = value === null || value === undefined || value === "" ? "—" : String(value);
+  return <div className="flex items-start justify-between gap-4 rounded-md border border-[#e2e8f0] bg-white px-3 py-2">
+    <span className="text-xs text-slate-500">{label}</span><span className="max-w-[65%] whitespace-pre-wrap break-words text-right text-xs font-semibold text-[#12304F]">{display}</span>
+  </div>;
+}
+
+function Metric({ label, value }) {
+  return <div className="rounded-md border border-[#e2e8f0] bg-white p-3">
+    <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{label}</p>
+    <p className="mt-1 text-lg font-semibold tabular-nums text-[#12304F]">{value}</p>
+  </div>;
 }
