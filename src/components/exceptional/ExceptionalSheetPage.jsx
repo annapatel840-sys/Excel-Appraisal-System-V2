@@ -77,7 +77,6 @@ export function ExceptionalSheetPage() {
       showNotice("Exceptional " + (recordType === "APPRAISAL" ? "appraisal" : "bonus") + " details saved.");
     } catch (error) {
       showNotice(error?.message || "Unable to save Exceptional data.");
-      throw error;
     }
   }, [cycleId, readOnly, loadExceptionalData]);
 
