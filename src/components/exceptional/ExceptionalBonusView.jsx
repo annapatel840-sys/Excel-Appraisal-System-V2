@@ -60,7 +60,7 @@ export function getExceptionalBonusSummary(row, kind) {
   }, 0);
   const due = annualRecords.length ? dueFromDetails :
     hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : Math.max(0, annual - annualPaid);
-  const newAmount = requestRecords.length
+  const newAmount = newFromDetails > 0
     ? newFromDetails
     : hasValue(aggregate[prefix + "_new_amount"])
       ? Number(aggregate[prefix + "_new_amount"]) || 0
@@ -196,7 +196,7 @@ function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
         {record.payment_month && !MONTHS.includes(record.payment_month) && <option value={record.payment_month}>{record.payment_month}</option>}
         {MONTHS.map((month) => <option key={month} value={month}>{month}</option>)}
       </select>
-      <EditableNumber value={record.installment_amount ?? summary.newAmount} readOnly={readOnly}
+      <EditableNumber value={record.installment_amount === undefined || record.installment_amount === null || record.installment_amount === "" ? summary.newAmount / records.length : record.installment_amount} readOnly={readOnly}
         className="h-7 w-20" onSave={(value) => saveAmount(record, value)} />
     </div>)}
   </div>;
