@@ -102,7 +102,12 @@ export function ExceptionalSheetPage() {
     }
   }, [cycleId, readOnly, loadExceptionalData, data]);
 
-  const requestsByEmployee = useMemo(() => new Map(requests.map((request) => [empKey(request), request])), [requests]);
+  const requestsByEmployee = useMemo(() => {
+    const map = new Map();
+    [...requests].sort((a, b) => Date.parse(b.created_at || b.CREATEDTIME || 0) - Date.parse(a.created_at || a.CREATEDTIME || 0))
+      .forEach((request) => { const key = empKey(request); if (key && !map.has(key)) map.set(key, request); });
+    return map;
+  }, [requests]);
   const selectedKey = empKey(selectedEmployee);
   const selectedAppraisal = data.appraisal.find((row) => empKey(row) === selectedKey) || {};
   const selectedBonuses = data.bonuses.filter((row) => empKey(row) === selectedKey);
