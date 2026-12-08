@@ -2083,6 +2083,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
         if (key === "allocatedPBAmount") bonusFields.pb_new_amount = Number(value) || 0;
         if (key === "newRB") bonusFields.rb_new_amount = Number(value) || 0;
       });
+      if (fields.hikeAmount !== undefined && fields.hikeAmount !== null) {
+        appraisalFields.new_base_salary = (Number(baseNow) || 0) + (Number(fields.hikeAmount) || 0);
+      }
       if (Object.keys(appraisalFields).length) {
         Promise.resolve(onExceptionalSave?.("APPRAISAL", { emp_id: employee.empId, ...appraisalFields }))
           .catch((error) => console.error("[Exceptional detail] Appraisal save failed:", error));
