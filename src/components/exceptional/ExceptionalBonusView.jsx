@@ -141,14 +141,23 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
           return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
             <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
             {fields.map(([label, field]) => {
+              const pbDue = record.pb_due_amount === undefined || record.pb_due_amount === null || record.pb_due_amount === ""
+                ? Math.max(0, (Number(record.pb_annual_amount) || 0) - (Number(record.pb_paid_amount) || 0))
+                : Number(record.pb_due_amount) || 0;
+              const rbDue = record.rb_due_amount === undefined || record.rb_due_amount === null || record.rb_due_amount === ""
+                ? Math.max(0, (Number(record.rb_annual_amount) || 0) - (Number(record.rb_paid_amount) || 0))
+                : Number(record.rb_due_amount) || 0;
+              const pbDelta = (Number(record.pb_new_amount) || 0) - pbDue;
+              const rbDelta = (Number(record.rb_new_amount) || 0) - rbDue;
               const derived = {
-                pb_delta: (Number(record.pb_new_amount) || 0) - (Number(record.pb_due_amount) || 0),
-                rb_delta: (Number(record.rb_new_amount) || 0) - (Number(record.rb_due_amount) || 0),
-                total_to_be_paid_this_fy: (Number(record.pb_due_amount) || 0) + (Number(record.rb_due_amount) || 0),
+                pb_due_amount: pbDue,
+                rb_due_amount: rbDue,
+                pb_delta: pbDelta,
+                rb_delta: rbDelta,
+                total_to_be_paid_this_fy: pbDue + rbDue,
                 total_paid_amount: (Number(record.pb_paid_amount) || 0) + (Number(record.rb_paid_amount) || 0),
                 total_new_bonus: (Number(record.pb_new_amount) || 0) + (Number(record.rb_new_amount) || 0),
-                total_bonus_delta: (Number(record.pb_delta) || ((Number(record.pb_new_amount) || 0) - (Number(record.pb_due_amount) || 0))) +
-                  (Number(record.rb_delta) || ((Number(record.rb_new_amount) || 0) - (Number(record.rb_due_amount) || 0))),
+                total_bonus_delta: pbDelta + rbDelta,
               };
               const value = record[field] === undefined || record[field] === null || record[field] === "" ? (field === "hike_amount" ? row.appraisalRecord.hike_amount ?? "" : derived[field] ?? "") : record[field];
               const calculated = ["pb_due_amount", "rb_due_amount", "pb_delta", "rb_delta", "total_to_be_paid_this_fy", "total_paid_amount", "total_new_bonus", "total_bonus_delta", "hike_amount"].includes(field);
