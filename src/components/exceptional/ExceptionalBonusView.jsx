@@ -797,63 +797,11 @@ export function ExceptionalBonusView({
   if (tab === "Appraisal Sheet") {
     const columns = [
       ["Reason", "reason", "text"],
-      ["Offer CTC", "offer_ctc", "number"],
-      ["Request Status", "request_status", "request"],
-      ["Current Approver", "current_approver", "approver"],
       ["Hike Amount", "hike_amount", "number"],
-      ["Hike %", "hike_percentage", "number"],
-      ["Effective Date", "effective_date", "date"],
-      ["New Base Salary", "new_base_salary", "number"],
-      ["PB Paid So Far", "pb_paid", "summary"],
-      ["PB Instalments", "pb_instalments", "annualSchedule"],
       ["New PB", "pb_new", "newBonus"],
-      ["PB Instalment", "pb_count", "count"],
-      ["Month (New PB)", "pb_months", "newSchedule"],
-      ["PB for This Year", "pb_this_year", "summary"],
-      ["RB Paid So Far", "rb_paid", "summary"],
-      ["RB Instalments", "rb_instalments", "annualSchedule"],
       ["New RB", "rb_new", "newBonus"],
-      ["RB Instalment", "rb_count", "count"],
-      ["Month (New RB)", "rb_months", "newSchedule"],
-      ["RB for This Year", "rb_this_year", "summary"],
-      ["Repay if Leaves (RB)", "rb_repay", "repay"],
-      ["Target PB Next Year", "target_pb_next_year", "number"],
-      ["New Title", "new_title", "text"],
-      ["Delta from Exceptional Budget", "budget_delta", "summary"],
-      ["Justification", "justification", "justification"],
-      ...(showExtraColumns
-        ? [
-            ["Appraiser Tech-ED", "appraiserTechED", "rowText"],
-            ["Comp. Manager", "compManager", "rowText"],
-            ["Wissen Experience", "wissenExperience", "rowText"],
-            ["Total Experience", "totalExperience", "rowText"],
-            ["Manager Rating", "managerRating", "rowText"],
-            ["Client Rating", "clientRating", "rowText"],
-            ["Interview Count", "interviewCount", "rowText"],
-            ["RR%", "rrPercent", "rowText"],
-            ["Gross Margin", "grossMargin", "rowText"],
-            [
-              "Previous Total Rewards",
-              "previousAppraisalTotalCtcWithRewards",
-              "rowMoney",
-            ],
-            ["Current Annual Base Pay", "currentAnnualBasePay", "rowMoney"],
-            ["Annual Hike Amount", "annualHikeAmount", "rowMoney"],
-            ["Annual Hike %", "annualHikePercentage", "rowText"],
-            ["PB to be paid this FY", "pbToBePaid", "rowMoney"],
-            ["Month (PB)", "monthPB", "rowText"],
-            ["Target PB Set Last Year", "targetPBAllocatedForMay", "rowMoney"],
-            ["Target Criteria Set", "targetPBCriteria", "rowText"],
-            ["RB to be paid this FY", "rbToBePaid", "rowMoney"],
-            ["Month (RB)", "monthRB", "rowText"],
-            ["Joining Bonus", "joiningBonus", "rowMoney"],
-            ["Total Bonus (This Year)", "total_bonus", "summary"],
-            ["Flags", "flags", "rowText"],
-            ["Employment Status", "status", "rowText"],
-          ]
-        : []),
-    ];
-    return (
+      ["Total New Bonus", "total_bonus", "summary"],
+    ];    return (
       <div className="space-y-2">
         <div className="flex justify-end">
           <button
@@ -865,13 +813,12 @@ export function ExceptionalBonusView({
           </button>
         </div>
         <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
-          <table className="min-w-[2550px] w-full border-collapse">
+          <table className="min-w-[1120px] w-full border-collapse">
             <thead className="sticky top-0 z-20 bg-[#dfe8f3] text-[#12304F]">
               <tr>
                 <th className="sticky left-0 z-10 bg-[#dfe8f3] px-3 py-3 text-left text-xs">
                   Employee
                 </th>
-                <th className="px-3 py-3 text-left text-xs">Action</th>
                 {columns.map(([label]) => (
                   <th key={label} className="px-3 py-3 text-left text-xs">
                     {label}
@@ -890,70 +837,6 @@ export function ExceptionalBonusView({
                 return (
                   <tr key={row.empId} className="hover:bg-[#f5f8fc]">
                     <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
-                    <td className="border-b border-r border-[#e1e7ef] px-2 py-2 text-center">
-                      <div className="flex flex-wrap items-center justify-center gap-1">
-                        {onSendForApproval &&
-                          ["approved", "sent back"].includes(
-                            String(row.requestRecord?.request_status || "")
-                              .trim()
-                              .toLowerCase(),
-                          ) && (
-                            <button
-                              type="button"
-                              disabled={
-                                readOnly ||
-                                withdrawingKey === keyOf(row) ||
-                                !row.appraisalRecord?.emp_id
-                              }
-                              title="Send the approved Exceptional request for appraisal approval"
-                              onClick={() => onSendForApproval(row)}
-                              className="rounded-md bg-[#14A3A3] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#108b8b] disabled:cursor-not-allowed disabled:bg-slate-300"
-                            >
-                              {String(
-                                row.requestRecord?.request_status || "",
-                              ).toLowerCase() === "sent back"
-                                ? "Resend"
-                                : "Send for Approval"}
-                            </button>
-                          )}
-                        {onWithdraw &&
-                          ["in approval", "sent back"].includes(
-                            String(row.requestRecord?.request_status || "")
-                              .trim()
-                              .toLowerCase(),
-                          ) && (
-                            <button
-                              type="button"
-                              disabled={
-                                readOnly || withdrawingKey === keyOf(row)
-                              }
-                              title="Withdraw this Exceptional appraisal from approval"
-                              onClick={() => onWithdraw(row)}
-                              className="rounded-md border border-[#B42318] bg-white px-2.5 py-1.5 text-[10px] font-semibold text-[#B42318] disabled:cursor-not-allowed disabled:opacity-50"
-                            >
-                              {withdrawingKey === keyOf(row)
-                                ? "Withdrawing…"
-                                : "Withdraw"}
-                            </button>
-                          )}
-                        {(!onSendForApproval ||
-                          !["approved", "sent back"].includes(
-                            String(row.requestRecord?.request_status || "")
-                              .trim()
-                              .toLowerCase(),
-                          )) &&
-                          (!onWithdraw ||
-                            !["in approval", "sent back"].includes(
-                              String(row.requestRecord?.request_status || "")
-                                .trim()
-                                .toLowerCase(),
-                            )) && (
-                            <span className="text-[11px] text-slate-400">
-                              —
-                            </span>
-                          )}
-                      </div>
-                    </td>
                     {columns.map(([, field, type]) => {
                       if (type === "summary") {
                         const value =
@@ -1220,7 +1103,6 @@ export function ExceptionalBonusView({
                 <td className="sticky left-0 bg-[#dfe8f3] px-3 py-2">
                   Total · {employees.length}
                 </td>
-                <td />
                 {columns.map(([, field]) => {
                   const kind = field.startsWith("rb") ? "RB" : "PB";
                   const sum =
@@ -1236,7 +1118,11 @@ export function ExceptionalBonusView({
                               n + getExceptionalBonusSummary(e, kind).newAmount,
                             0,
                           )
-                        : null;
+                        : field === "total_bonus"
+                          ? employees.reduce((n, e) =>
+                              n + getExceptionalBonusSummary(e, "PB").newAmount +
+                                getExceptionalBonusSummary(e, "RB").newAmount, 0)
+                          : null;
                   return (
                     <td
                       key={field}
