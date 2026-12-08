@@ -46,8 +46,9 @@ export function getExceptionalBonusSummary(row, kind) {
     hasValue(aggregate[prefix + "_committed_this_fy"]) ? Number(aggregate[prefix + "_committed_this_fy"]) || 0 : committedFromDetails;
   const annual = annualRecords.length ? annualFromDetails :
     hasValue(aggregate[prefix + "_annual_amount"]) ? Number(aggregate[prefix + "_annual_amount"]) || 0 : annualFromDetails;
-  const paid = annualRecords.length || committedRecords.length ? paidFromDetails :
-    hasValue(aggregate[prefix + "_paid_amount"]) ? Number(aggregate[prefix + "_paid_amount"]) || 0 : paidFromDetails;
+  const paid = hasValue(aggregate[prefix + "_paid_amount"])
+    ? Number(aggregate[prefix + "_paid_amount"]) || 0
+    : paidFromDetails;
   const dueFromDetails = annualRecords.reduce((sum, record) => {
     const due = Number(record.due_amount ?? record.installment_amount ?? record.annual_amount ?? 0) || 0;
     const alreadyPaid = Number(record.paid_amount) || 0;
