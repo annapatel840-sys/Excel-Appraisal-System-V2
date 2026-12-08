@@ -30,7 +30,8 @@ export function ExceptionalDetailPage() {
 
   const save = useCallback(async (recordType, record) => {
     if (readOnlyCycle) throw new Error("This appraisal cycle is read-only.");
-    await payrollCycleRequest("exceptional-data", {
+    try {
+      await payrollCycleRequest("exceptional-data", {
       method: "POST",
       body: { cycleId, recordType, records: Array.isArray(record.records) ? record.records : [record] },
     });
@@ -55,8 +56,12 @@ export function ExceptionalDetailPage() {
         }] },
       });
     }
-    await load();
-    showNotice("Exceptional " + (recordType === "APPRAISAL" ? "appraisal" : "bonus") + " details saved.");
+      await load();
+      showNotice("Exceptional " + (recordType === "APPRAISAL" ? "appraisal" : "bonus") + " details saved.");
+    } catch (error) {
+      showNotice(error?.message || "Unable to save Exceptional details.");
+      throw error;
+    }
   }, [cycleId, readOnlyCycle, load, data]);
 
   return (
