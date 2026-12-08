@@ -74,6 +74,36 @@ export function getExceptionalBonusSummary(row, kind) {
   };
 }
 
+function splitAmount(total, count) {
+  const safeCount = Math.max(1, Number(count) || 1);
+  const cents = Math.round((Number(total) || 0) * 100);
+  const base = Math.floor(cents / safeCount);
+  const remainder = cents - base * safeCount;
+  return Array.from({ length: safeCount }, (_, index) => (base + (index === safeCount - 1 ? remainder : 0)) / 100);
+}
+
+function buildExceptionalAggregateRecord(row, kind, newAmount) {
+  const pb = getExceptionalBonusSummary(row, "PB");
+  const rb = getExceptionalBonusSummary(row, "RB");
+  const nextPB = kind === "PB" ? { ...pb, newAmount, delta: Math.max(0, pb.paid + newAmount - (pb.committed + pb.annual)) } : pb;
+  const nextRB = kind === "RB" ? { ...rb, newAmount, delta: Math.max(0, rb.paid + newAmount - (rb.committed + rb.annual)) } : rb;
+  const hike = Number(row.appraisalRecord?.hike_amount) || 0;
+  return {
+    emp_id: row.empId,
+    record_type: "CONSOLIDATED",
+    bonus_type: "PB/RB",
+    source: "Exceptional request",
+    [kind === "PB" ? "pb_new_amount" : "rb_new_amount"]: Number(newAmount) || 0,
+    [kind === "PB" ? "pb_delta" : "rb_delta"]: kind === "PB" ? nextPB.delta : nextRB.delta,
+    total_to_be_paid_this_fy: nextPB.committed + nextRB.committed,
+    total_paid_amount: nextPB.paid + nextRB.paid,
+    total_new_bonus: nextPB.newAmount + nextRB.newAmount,
+    total_bonus_delta: nextPB.delta + nextRB.delta,
+    hike_amount: hike,
+    budget_delta: hike + nextPB.delta + nextRB.delta,
+  };
+}
+
 function EditableNumber({ value, readOnly, onSave, className = "h-8 w-28" }) {
   return <input type="number" min="0" step="0.01" disabled={readOnly} defaultValue={numberValue(value)}
     onBlur={(event) => { if (event.target.value !== numberValue(value)) onSave?.(event.target.value); }}
