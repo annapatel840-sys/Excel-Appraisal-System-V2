@@ -191,16 +191,6 @@ export function TeamChangesPage() {
     <div className="em-tab-content tc-root w-full flex flex-col overflow-visible">
       <style>{filterTableCss(".tc-root", "table")}</style>
       <div className="w-full min-w-0 overflow-hidden rounded-lg border border-[#d4dbe5] bg-white">
-        <div
-          className="px-4 py-2.5 text-[13px] font-semibold text-white"
-          style={{ background: "#17365d" }}
-        >
-          Team Changes — {isHR ? "all teams" : `${currentUser.name}'s team`} ·{" "}
-          {allocationSnapshot.date
-            ? `since allocation on ${allocationSnapshot.date}`
-            : "no allocation snapshot configured"}
-        </div>
-
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-[#e1e5eb] px-4 py-3">
           <div className="flex flex-wrap gap-2">
           {[

@@ -287,7 +287,7 @@ export function RulesTab({ S, actor, ui, toast, config, location }) {
     },
     { key: "active", label: "Active", w: 80, get: (r) => (r.active ? "Yes" : "No"), render: (r) => (ed ? <input type="checkbox" checked={!!r.active} onChange={(e) => toggleActive(r, e.target.checked)} /> : r.active ? "Yes" : "No") },
     ...(viewOnly ? [{ key: "loc", label: "Location", w: 110, get: (r) => r.location || "" }] : []),
-    { key: "gets", label: "Gets it now", w: 90, get: (r) => String(cnt[r.id] || 0), sv: (r) => cnt[r.id] || 0, render: (r) => <span className="lt-num">{cnt[r.id] || 0}</span> },
+    { key: "gets", label: "Gets It Now", w: 90, get: (r) => String(cnt[r.id] || 0), sv: (r) => cnt[r.id] || 0, render: (r) => <span className="lt-num">{cnt[r.id] || 0}</span> },
     ...(ed ? [{ key: "x", label: "", w: 44, fixed: true, get: () => "", render: (r) => <button type="button" className="lt-ib" title="Remove Rule" onClick={() => remove(r.id)}>✕</button> }] : []),
   ];
   const grid = useLtGrid(defs, null);
@@ -406,10 +406,10 @@ export function FieldsTab({ S, actor, ui, toast, config }) {
     ed ? <input type="checkbox" checked={!!f[key]} onChange={(e) => setField(f.id, { [key]: e.target.checked })} /> : f[key] ? "Yes" : "No";
 
   const defs = [
-    { key: "label", label: "Name", w: 190, get: (f) => f.label, render: (f) => (ed ? <input type="text" className="lt-cell-in" value={f.label} placeholder="Field Name" onChange={(e) => setField(f.id, { label: e.target.value })} /> : f.label) },
+    { key: "label", label: "Field Name", w: 190, get: (f) => f.label, render: (f) => (ed ? <input type="text" className="lt-cell-in" value={f.label} placeholder="Field Name" onChange={(e) => setField(f.id, { label: e.target.value })} /> : f.label) },
     {
       key: "col",
-      label: "Source column",
+      label: "Source Column",
       w: 260,
       get: (f) => {
         const c = catOf(f.col);
@@ -433,10 +433,10 @@ export function FieldsTab({ S, actor, ui, toast, config }) {
           ""
         ),
     },
-    { key: "rules", label: "Use In Rules", w: 100, get: (f) => (f.rules ? "Yes" : "No"), render: (f) => check(f, "rules") },
+    { key: "rules", label: "Use in Rules", w: 100, get: (f) => (f.rules ? "Yes" : "No"), render: (f) => check(f, "rules") },
     { key: "tag", label: "Use As Tag", w: 100, get: (f) => (f.tag ? "Yes" : "No"), render: (f) => check(f, "tag") },
     { key: "tagName", label: "Tag Name", w: 190, get: (f) => (f.tag ? `{{${f.tagName}}}` : ""), render: (f) => (ed ? <input type="text" className="lt-cell-in" value={f.tagName || ""} placeholder="Tag Name" onChange={(e) => setField(f.id, { tagName: e.target.value })} /> : f.tag ? `{{${f.tagName}}}` : "") },
-    { key: "show", label: "Show In Grid (Default)", w: 150, get: (f) => (f.show ? "Yes" : "No"), render: (f) => check(f, "show") },
+    { key: "show", label: "Show in Grid (Default)", w: 150, get: (f) => (f.show ? "Yes" : "No"), render: (f) => check(f, "show") },
     ...(ed ? [{ key: "x", label: "", w: 44, fixed: true, get: () => "", render: (f) => <button type="button" className="lt-ib" title="Remove Field" onClick={() => remove(f.id)}>✕</button> }] : []),
   ];
   const grid = useLtGrid(defs, null);
@@ -1077,10 +1077,10 @@ export function TemplatesTab({ S, actor, ui, toast, selectedId, setSelectedId })
         </label>
       ),
     },
-    { key: "used", label: "Used by rules", w: 210, get: used },
-    { key: "tags", label: "Fields used", w: 110, get: (t) => String(tagsIn(t.body || "").length), sv: (t) => tagsIn(t.body || "").length },
-    { key: "by", label: "Last edited by", w: 130, get: (t) => t.by || "" },
-    { key: "on", label: "Last edited", w: 130, get: (t) => t.on || "" },
+    { key: "used", label: "Used by Rules", w: 210, get: used },
+    { key: "tags", label: "Fields Used", w: 110, get: (t) => String(tagsIn(t.body || "").length), sv: (t) => tagsIn(t.body || "").length },
+    { key: "by", label: "Last Edited By", w: 130, get: (t) => t.by || "" },
+    { key: "on", label: "Last Edited", w: 130, get: (t) => t.on || "" },
     {
       key: "act",
       label: "Actions",
@@ -1215,10 +1215,10 @@ export const AUDIT_DEFS = [
   { key: "scope", label: "Area", w: 90, get: (a) => a.scope },
   { key: "ref", label: "Item", w: 120, get: (a) => a.ref },
   { key: "action", label: "Action", w: 160, get: (a) => a.action },
-  { key: "by", label: "Done by", w: 130, get: (a) => a.by },
+  { key: "by", label: "Done By", w: 130, get: (a) => a.by },
   { key: "reason", label: "Reason", w: 220, get: (a) => a.reason },
   { key: "detail", label: "Detail", w: 300, get: (a) => a.detail },
-  { key: "tpl", label: "Template version", w: 120, get: (a) => a.tpl },
+  { key: "tpl", label: "Template Version", w: 120, get: (a) => a.tpl },
 ];
 
 export function AuditTab({ S, onBack, onExport }) {

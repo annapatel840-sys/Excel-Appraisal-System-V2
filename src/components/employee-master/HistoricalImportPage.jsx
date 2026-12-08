@@ -339,16 +339,6 @@ export function HistoricalImportPage({ readOnly = false }) {
   return (
     <div className="hi">
       <style>{CSS}</style>
-      <div className="hi-head">
-        <div>
-          <div className="hi-title">Historical Import</div>
-          <div className="hi-sub">
-            Previous-year data goes straight into storage. No Eligibility, Delegation, Appraisal Sheet or budget step runs.
-          </div>
-        </div>
-        <span className="hi-tag warn">{readOnly ? "View only" : "HR only"}</span>
-      </div>
-
       {message && <div className={`hi-msg${message.error ? " err" : ""}`}>{message.text}</div>}
 
       {!readOnly && (

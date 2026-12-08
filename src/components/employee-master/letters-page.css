@@ -310,7 +310,7 @@
   display: flex;
   align-items: flex-start;
   gap: 14px;
-  padding: 14px 16px 18px;
+  padding: 0 16px 18px;
   min-height: 0;
   flex: 1 1 auto;
   overflow: auto;
@@ -330,8 +330,12 @@
   background: #fafafb;
   position: sticky;
   top: 0;
-  z-index: 8;
+  margin-top: 14px;
+  z-index: 30;
+  box-shadow: 0 1px 0 #d9e1eb, 0 4px 8px -4px rgba(16, 42, 67, .18);
 }
+.lt-editor-main { isolation: isolate; }
+.lt-editor-sheet-bg, .lt-editor-sheet { z-index: 0; }
 .lt-editor-toolbar select {
   height: 34px;
   min-width: 70px;
@@ -748,7 +752,7 @@
   .lt-editor-grid2 { grid-template-columns: 1fr; }
   .lt-editor-sheet-bg { padding: 10px; }
   .lt-editor-sheet { min-height: 720px; padding: 28px 20px; }
-  .lt-editor-toolbar { position: static; }
+  .lt-editor-toolbar { position: static; margin-top: 0; }
 }
 .lt-preview-signature {
   display: inline-block;
