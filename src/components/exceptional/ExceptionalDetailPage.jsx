@@ -28,6 +28,7 @@ export function ExceptionalDetailPage() {
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [requests, setRequests] = useState([]);
   const [sending, setSending] = useState(false);
+  const [withdrawing, setWithdrawing] = useState(false);
   const [saving, setSaving] = useState(false);
   const pendingSavesRef = useRef(0);
 
@@ -146,6 +147,39 @@ export function ExceptionalDetailPage() {
     }
   }, [cycleId, readOnlyCycle, requests, data, load]);
 
+  const withdraw = useCallback(async (activeEmployee) => {
+    if (!activeEmployee || !cycleId) return;
+    if (readOnlyCycle) {
+      showNotice("This appraisal cycle is read-only.");
+      return;
+    }
+    const key = employeeKey(activeEmployee);
+    const request = requests.find((item) => employeeKey(item) === key) || {};
+    const status = String(request.request_status || "").toLowerCase();
+    if (!["in approval", "sent back"].includes(status)) {
+      showNotice("Only an Exceptional appraisal that is In approval or Sent back can be withdrawn.");
+      return;
+    }
+    const requestId = String(request.ROWID || request.rowid || request.id || "").trim();
+    if (!requestId) {
+      showNotice("The Exceptional approval request ID is missing.");
+      return;
+    }
+    setWithdrawing(true);
+    try {
+      await payrollCycleRequest("exceptional-requests", {
+        method: "POST",
+        body: { action: "withdraw", cycleId, requestId },
+      });
+      showNotice("Exceptional appraisal withdrawn.");
+      await load();
+    } catch (error) {
+      showNotice(error?.message || "Unable to withdraw this Exceptional appraisal.");
+    } finally {
+      setWithdrawing(false);
+    }
+  }, [cycleId, readOnlyCycle, requests, load]);
+
   return (
     <AppShell>
       <DetailScreenPage
@@ -153,9 +187,11 @@ export function ExceptionalDetailPage() {
         exceptionalData={data}
         onExceptionalSave={save}
         onExceptionalSendForApproval={isTechEd && !readOnlyCycle ? sendForApproval : undefined}
+        onExceptionalWithdraw={isTechEd && !readOnlyCycle ? withdraw : undefined}
         exceptionalRequests={requests}
         exceptionalSaving={saving}
         exceptionalSending={sending}
+        exceptionalWithdrawing={withdrawing}
       />
     </AppShell>
   );
