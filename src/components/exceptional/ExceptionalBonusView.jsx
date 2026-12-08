@@ -50,9 +50,23 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
 
   const saveAppraisal = (row, field, value) => onSave?.("APPRAISAL", { emp_id: row.empId, [field]: value });
   const consolidated = (row) => row.bonusRecords.find((record) => String(record.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
-  const saveConsolidated = (row, field, value) => onSave?.("BONUS", {
-    emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request", [field]: value,
-  });
+  const saveConsolidated = (row, field, value) => {
+    const current = consolidated(row);
+    const pbNew = field === "pb_new_amount" ? Number(value) || 0 : Number(current.pb_new_amount) || 0;
+    const rbNew = field === "rb_new_amount" ? Number(value) || 0 : Number(current.rb_new_amount) || 0;
+    const pbDelta = pbNew - (Number(current.pb_due_amount) || 0);
+    const rbDelta = rbNew - (Number(current.rb_due_amount) || 0);
+    return onSave?.("BONUS", {
+      emp_id: row.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
+      [field]: value,
+      ...(field === "pb_new_amount" || field === "rb_new_amount" ? {
+        pb_delta: pbDelta,
+        rb_delta: rbDelta,
+        total_new_bonus: pbNew + rbNew,
+        total_bonus_delta: pbDelta + rbDelta,
+      } : {}),
+    });
+  };
 
   if (tab === "Appraisal Sheet") {
     const columns = [
