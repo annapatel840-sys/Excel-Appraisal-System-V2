@@ -8147,6 +8147,7 @@ async function routeRequest(req, res, identity, resource, a) {
       : [...allowedBonus].filter((key) => !["record_type", "bonus_type", "source", "payment_month", "payment_status", "paid_date", "repay_if_leaves", "remarks", "emp_id"].includes(key) && !["installment_no", "retention_period_months"].includes(key));
     const integerFields = ["installment_no", "retention_period_months"];
     const booleanFields = ["repay_if_leaves"];
+    const dateFields = recordType === "APPRAISAL" ? ["effective_date"] : ["paid_date"];
     const saved = [];
 
     for (const source of incoming) {
@@ -8190,6 +8191,12 @@ async function routeRequest(req, res, identity, resource, a) {
           }
         } else if (booleanFields.includes(key)) {
           values[key] = raw === true || String(raw).toLowerCase() === "true";
+        } else if (dateFields.includes(key)) {
+          const dateText = String(raw || "").trim();
+          if (!dateText) values[key] = null;
+          else if (!/^\d{4}-\d{2}-\d{2}$/.test(dateText)) {
+            throw new ApiError("Invalid date value for " + key + ". Use YYYY-MM-DD.", 400);
+          } else values[key] = dateText;
         } else if (typeof raw === "string") {
           values[key] = raw.trim();
         } else if (raw !== undefined) {
