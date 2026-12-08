@@ -2139,6 +2139,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
         Promise.resolve(onExceptionalSave?.("APPRAISAL", { emp_id: employee.empId, [fieldMap[field]]: value }))
           .catch((error) => console.error("[Exceptional detail] Appraisal save failed:", error));
       }
+      if (field === "hikeAmount") saveExceptionalAggregate({ hike_amount: Number(value) || 0 });
       return;
     }
     updateCell(employee.id, field, value, "Detail screen edit");
