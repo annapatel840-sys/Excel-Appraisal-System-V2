@@ -35,6 +35,7 @@ export function ExceptionalSheetPage() {
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [panelTab, setPanelTab] = useState("Info");
   const [sending, setSending] = useState(false);
+  const [approvalConfirmOpen, setApprovalConfirmOpen] = useState(false);
 
   const loadExceptionalData = useCallback(async () => {
     if (!cycleId) {
@@ -101,6 +102,7 @@ export function ExceptionalSheetPage() {
       });
       showNotice("Exceptional appraisal sent to the assigned HR approver.");
       await loadExceptionalData();
+      setApprovalConfirmOpen(false);
       setSelectedEmployee(null);
     } catch (error) {
       showNotice(error?.message || "Unable to send this appraisal for approval.");
@@ -190,9 +192,32 @@ export function ExceptionalSheetPage() {
               <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#d9dee7] bg-white px-4 py-3">
                 <span className="text-[11px] text-slate-500">{selectedRequest.request_status || "Request not submitted"}</span>
                 {isTechEd && !readOnly && <button type="button" disabled={sending || !selectedAppraisal.emp_id}
-                  onClick={sendForApproval} className="rounded-md bg-[#14A3A3] px-4 py-2 text-xs font-semibold text-white hover:bg-[#108b8b] disabled:opacity-50">
+                  onClick={() => setApprovalConfirmOpen(true)} className="rounded-md bg-[#14A3A3] px-4 py-2 text-xs font-semibold text-white hover:bg-[#108b8b] disabled:opacity-50">
                   {sending ? "Sending…" : "Send for Approval"}
                 </button>}
+              </div>
+            </DialogContent>
+          </Dialog>
+          <Dialog open={approvalConfirmOpen} onOpenChange={setApprovalConfirmOpen}>
+            <DialogContent className="max-w-md">
+              <DialogHeader>
+                <DialogTitle className="text-base font-semibold text-[#12304F]">Send Exceptional Appraisal for Approval</DialogTitle>
+              </DialogHeader>
+              <p className="text-sm text-slate-600">
+                Submit the saved appraisal and PB/RB bonus details for {selectedEmployee?.name || selectedEmployee?.employee_name || selectedEmployee?.empId || "this employee"} to the approval route already assigned to this Exceptional request?
+              </p>
+              <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs">
+                <p><strong>Appraisal status:</strong> {selectedAppraisal.appraisal_status || "Draft"}</p>
+                <p><strong>Hike amount:</strong> {money(selectedAppraisal.hike_amount)}</p>
+                <p><strong>PB new:</strong> {money(selectedConsolidated.pb_new_amount)}</p>
+                <p><strong>RB new:</strong> {money(selectedConsolidated.rb_new_amount)}</p>
+                <p><strong>Approver:</strong> {selectedRequest.approval_assignee_name || (String(selectedRequest.approval_chain || "").toUpperCase() === "GLOBAL_HR" ? "Global HR" : "Assigned Location HR")}</p>
+              </div>
+              <div className="flex justify-end gap-2">
+                <button type="button" onClick={() => setApprovalConfirmOpen(false)} className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700">Cancel</button>
+                <button type="button" disabled={sending} onClick={sendForApproval} className="rounded-md bg-[#14A3A3] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50">
+                  {sending ? "Sending…" : "Confirm & Send"}
+                </button>
               </div>
             </DialogContent>
           </Dialog>
