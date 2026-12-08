@@ -28,7 +28,9 @@ const TABLES = {
   // Appraisal Sheet "Last Edited" marker (one employee, or a whole bulk edit).
   lastEditNotes: "74008000000495355",
   // Catalyst Console > Data Store > Exceptional_Appraisal_Requests > Table ID.
-  exceptionalRequests: "74008000000663238", // Catalyst Console > Data Store > Exceptional_Appraisal_Requests > Table ID.
+  exceptionalRequests: "74008000000663238", // Exceptional request workflow.
+  exceptionalAppraisalSheet: "74008000000658549",
+  exceptionalBonusDetails: "74008000000658951",
 };
 const PAGE_SIZE = 200;
 
@@ -1526,6 +1528,8 @@ async function requirePayrollTables(adminApp) {
     designationConfig: datastore.table("Designation_Config"),
     lastEditNotes: datastore.table(TABLES.lastEditNotes),
     exceptionalRequests: datastore.table(TABLES.exceptionalRequests),
+    exceptionalAppraisalSheet: datastore.table(TABLES.exceptionalAppraisalSheet),
+    exceptionalBonusDetails: datastore.table(TABLES.exceptionalBonusDetails),
     // Catalyst Console > Data Store > Location_HR_DetailsTable > Table ID.
     locationHrDetails: datastore.table("74008000000568347"),
     // Used only by the fast read-only GET paths (readTableFast); null when the
@@ -8018,6 +8022,7 @@ async function routeRequest(req, res, identity, resource, a) {
     resource !== "session" &&
     resource !== "mynotes" &&
     resource !== "exceptional-employees" &&
+    resource !== "exceptional-data" &&
     !resource.startsWith("exceptional-requests") &&
     resource !== "dashsettings"
   ) {
@@ -8048,6 +8053,196 @@ async function routeRequest(req, res, identity, resource, a) {
     query.location = assigned;
   }
   const actor = identity.name || identity.email;
+
+  // Exceptional appraisal and bonus data live in their dedicated tables.
+  // These operations are always scoped to one active Exceptional cycle.
+  if (resource === "exceptional-data" && (req.method === "GET" || req.method === "POST")) {
+    const body = req.method === "POST" ? await readBody(req) : {};
+    const cycleId = String(query.cycleId || query.cycle_id || body.cycleId || body.cycle_id || "").trim();
+    if (!cycleId) throw new ApiError("Exceptional cycle ID is required.", 400);
+
+    const cycles = (await getAllRows(tables.cycles)).map(normalizeCycle);
+    const cycle = cycles.find((item) => String(item.id) === cycleId);
+    if (!cycle || String(cycleProcessOf(cycle)).toLowerCase() !== "exceptional" || cycle.archived || cycle.hidden) {
+      throw new ApiError("The selected cycle is not an available Exceptional cycle.", 409);
+    }
+    if (req.method === "POST" && String(cycle.status || "").toLowerCase() !== "active") {
+      throw new ApiError("Only an active Exceptional cycle can be edited.", 409);
+    }
+
+    const isGlobalHr = a?.role === "hr" || isHR(identity.user);
+    const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
+    const isTechEd = a?.role === "techEd" || techEdUser;
+    if (!isGlobalHr && !isLocationHr && !isTechEd) {
+      throw new access.HttpError(403, "Only Global HR, assigned Location HR, or the assigned Tech-Ed can access Exceptional appraisal data.");
+    }
+
+    const [appraisalRows, bonusRows, masters, locations] = await Promise.all([
+      getAllRows(tables.exceptionalAppraisalSheet),
+      getAllRows(tables.exceptionalBonusDetails),
+      getAllRows(tables.employeeMaster),
+      getAllRows(tables.locations),
+    ]);
+    const cycleRef = String(cycle.sourceRowId || cycle.id);
+    const cycleMatches = (row) => referenceId(row.appraisal_cycle_id) === cycleRef || referenceId(row.appraisal_cycle_id) === String(cycle.id);
+    const visibleMasters = masters.filter((master) =>
+      inCycleLocation(cycle, master, locations) &&
+      (isGlobalHr ||
+        (isLocationHr && locationAliases(a?.assignedLocation || a?.scope?.location || identity.location || "", locations)
+          .has(normalizedLocationValue(employeeLocationName(master, locations)))) ||
+        (isTechEd && (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))))
+    );
+    const visibleEmpIds = new Set(visibleMasters.map((master) => String(master.emp_id || master.employee_id || "").trim().toLowerCase()));
+    const visibleMasterIds = new Set(visibleMasters.map((master) => String(master.ROWID || master.rowid || "").trim()));
+    const inVisibleScope = (row) => {
+      const empId = String(row.emp_id || "").trim().toLowerCase();
+      const employeeId = referenceId(row.employee_id);
+      return visibleEmpIds.has(empId) || visibleMasterIds.has(employeeId);
+    };
+
+    if (req.method === "GET") {
+      return sendJson(res, 200, {
+        success: true,
+        data: {
+          appraisal: appraisalRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
+          bonuses: bonusRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
+        },
+      });
+    }
+
+    const recordType = String(body.recordType || body.record_type || "").trim().toUpperCase();
+    const incoming = Array.isArray(body.records) ? body.records : body.record ? [body.record] : [];
+    if (!["APPRAISAL", "BONUS"].includes(recordType)) {
+      throw new ApiError("recordType must be APPRAISAL or BONUS.", 400);
+    }
+    if (!incoming.length || incoming.length > 200) {
+      throw new ApiError("Provide between 1 and 200 records to save.", 400);
+    }
+
+    const table = recordType === "APPRAISAL" ? tables.exceptionalAppraisalSheet : tables.exceptionalBonusDetails;
+    const existingRows = recordType === "APPRAISAL" ? appraisalRows : bonusRows;
+    const columns = await table.getAllColumns();
+    const availableColumns = new Set((columns || []).map((column) => String(column.column_name || "").trim()).filter(Boolean));
+    const allowedAppraisal = new Set([
+      "emp_id", "employee_name", "designation", "reason", "offer_ctc", "hike_amount",
+      "hike_percentage", "effective_date", "new_base_salary", "target_pb_next_year",
+      "new_title", "appraisal_status", "created_by", "updated_by",
+    ]);
+    const allowedBonus = new Set([
+      "emp_id", "pb_committed_this_fy", "pb_annual_amount", "pb_paid_amount", "pb_due_amount",
+      "pb_new_amount", "pb_delta", "rb_committed_this_fy", "rb_annual_amount", "rb_paid_amount",
+      "rb_due_amount", "rb_new_amount", "rb_delta", "total_to_be_paid_this_fy",
+      "total_paid_amount", "total_new_bonus", "total_bonus_delta", "hike_amount", "budget_delta",
+      "record_type", "bonus_type", "source", "eligible_amount", "committed_amount",
+      "annual_amount", "paid_amount", "due_amount", "new_request_amount", "delta_amount",
+      "installment_no", "payment_month", "installment_amount", "payment_status", "paid_date",
+      "retention_period_months", "repay_if_leaves", "remarks",
+    ]);
+    const allowed = recordType === "APPRAISAL" ? allowedAppraisal : allowedBonus;
+    const masterByEmpId = new Map(masters.map((master) => [String(master.emp_id || master.employee_id || "").trim().toLowerCase(), master]));
+    const masterByRowId = new Map(masters.map((master) => [String(master.ROWID || master.rowid || "").trim(), master]));
+    const numberFields = recordType === "APPRAISAL"
+      ? ["offer_ctc", "hike_amount", "hike_percentage", "new_base_salary", "target_pb_next_year"]
+      : [...allowedBonus].filter((key) => !["record_type", "bonus_type", "source", "payment_month", "payment_status", "paid_date", "repay_if_leaves", "remarks", "emp_id"].includes(key) && !["installment_no", "retention_period_months"].includes(key));
+    const integerFields = ["installment_no", "retention_period_months"];
+    const booleanFields = ["repay_if_leaves"];
+    const saved = [];
+
+    for (const source of incoming) {
+      const empId = String(source.emp_id || source.empId || "").trim();
+      const master = masterByEmpId.get(empId.toLowerCase()) || masterByRowId.get(String(source.employee_id || "").trim());
+      if (!master) throw new ApiError("Employee " + (empId || "(unknown)") + " was not found in Employee Master.", 404);
+      if (String(master.emp_status || master.status || "").trim().toLowerCase() !== "active") {
+        throw new ApiError("Employee " + (master.emp_id || empId) + " is no longer Active in Employee Master.", 409);
+      }
+      if (!inCycleLocation(cycle, master, locations)) {
+        throw new ApiError("Employee " + (master.emp_id || empId) + " does not belong to this Exceptional cycle location.", 403);
+      }
+      if (isLocationHr) {
+        const assigned = locationAliases(a?.assignedLocation || a?.scope?.location || identity.location || "", locations);
+        const employeeAliases = locationAliases(employeeLocationName(master, locations), locations);
+        if (![...assigned].some((key) => employeeAliases.has(key))) {
+          throw new access.HttpError(403, "You can edit only employees in your assigned location.");
+        }
+      }
+      if (isTechEd && !(employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))) {
+        throw new access.HttpError(403, "You can edit only employees assigned to your Tech-Ed team.");
+      }
+
+      const employeeId = String(master.ROWID || master.rowid || "");
+      const values = {};
+      for (const [key, raw] of Object.entries(source)) {
+        if (!allowed.has(key) || !availableColumns.has(key)) continue;
+        if (numberFields.includes(key)) {
+          if (raw === "" || raw === null || raw === undefined) values[key] = null;
+          else {
+            const numeric = Number(raw);
+            if (!Number.isFinite(numeric)) throw new ApiError("Invalid numeric value for " + key + ".", 400);
+            values[key] = numeric;
+          }
+        } else if (integerFields.includes(key)) {
+          if (raw === "" || raw === null || raw === undefined) values[key] = null;
+          else {
+            const numeric = Number(raw);
+            if (!Number.isInteger(numeric)) throw new ApiError("Invalid integer value for " + key + ".", 400);
+            values[key] = numeric;
+          }
+        } else if (booleanFields.includes(key)) {
+          values[key] = raw === true || String(raw).toLowerCase() === "true";
+        } else if (typeof raw === "string") {
+          values[key] = raw.trim();
+        } else if (raw !== undefined) {
+          values[key] = raw;
+        }
+      }
+      values.appraisal_cycle_id = cycle.sourceRowId || cycle.id;
+      values.employee_id = employeeId;
+      values.emp_id = String(master.emp_id || empId).trim();
+      if (recordType === "APPRAISAL") {
+        values.employee_name = values.employee_name || String(master.emp_name || master.name || "");
+        values.designation = values.designation || String(master.designation || "");
+        values.updated_by = actor;
+      } else {
+        values.record_type = String(source.record_type || recordType).trim().toUpperCase();
+        if (!["CONSOLIDATED", "PB", "RB"].includes(values.record_type)) {
+          throw new ApiError("Bonus record_type must be CONSOLIDATED, PB, or RB.", 400);
+        }
+        values.bonus_type = String(source.bonus_type || (values.record_type === "PB" ? "PB" : values.record_type === "RB" ? "RB" : "")).trim().toUpperCase();
+      }
+
+      const sameEmployee = (row) => cycleMatches(row) &&
+        referenceId(row.employee_id) === employeeId;
+      let existing;
+      if (recordType === "APPRAISAL") {
+        existing = existingRows.find(sameEmployee);
+      } else {
+        const type = values.record_type;
+        const bonusType = values.bonus_type || "";
+        const sourceKey = String(values.source || "").trim().toLowerCase();
+        const month = String(values.payment_month || "").trim().toLowerCase();
+        const installment = values.installment_no === null || values.installment_no === undefined ? "" : String(values.installment_no);
+        existing = existingRows.find((row) =>
+          sameEmployee(row) &&
+          String(row.record_type || "").trim().toUpperCase() === type &&
+          String(row.bonus_type || "").trim().toUpperCase() === bonusType &&
+          String(row.source || "").trim().toLowerCase() === sourceKey &&
+          String(row.payment_month || "").trim().toLowerCase() === month &&
+          String(row.installment_no ?? "") === installment
+        );
+      }
+      const payload = { ...values };
+      if (existing?.ROWID || existing?.rowid) {
+        payload.ROWID = existing.ROWID || existing.rowid;
+        await table.updateRow(payload);
+        saved.push({ ...existing, ...payload });
+      } else {
+        if (availableColumns.has("created_by")) payload.created_by = actor;
+        const result = await table.insertRow(payload);
+        saved.push({ ...payload, ROWID: result?.ROWID || result?.rowid || "" });
+      }
+    }
+    return sendJson(res, 200, { success: true, data: saved });
+  }
 
   if (resource === "exceptional-employees" && req.method === "GET") {
     const cycleId = String(query.cycleId || query.cycle_id || "").trim();
@@ -11079,11 +11274,13 @@ module.exports = async function payrollCycleApi(req, res) {
       resource === "exceptional-requests" && (method === "GET" || method === "POST");
     const exceptionalEmployeeCall =
       resource === "exceptional-employees" && (method === "GET" || method === "POST");
+    const exceptionalDataCall =
+      resource === "exceptional-data" && (method === "GET" || method === "POST");
     // Dashboard settings are private to the signed-in login (handleDashSettings).
     const dashSettingsCall =
       resource === "dashsettings" && (method === "GET" || method === "POST");
     const a =
-      cycleMetadataRead || publicSessionRead || myNotesCall || dashSettingsCall
+      cycleMetadataRead || publicSessionRead || myNotesCall || dashSettingsCall || exceptionalDataCall
         ? { dryRun: true, enforced: false, scope: { all: false } }
         : await checkAccess(req);
 
@@ -11100,7 +11297,7 @@ module.exports = async function payrollCycleApi(req, res) {
     // (a bare `return routeRequest(...)` left them as unhandled rejections).
     if (resource === "session")
       return await routeRequest(req, res, identity, resource, a);
-    if (exceptionalRequestCall || exceptionalEmployeeCall)
+    if (exceptionalRequestCall || exceptionalEmployeeCall || exceptionalDataCall)
       return await routeRequest(req, res, identity, resource, a);
     if (myNotesCall) return await routeRequest(req, res, identity, resource, a);
     if (dashSettingsCall)
