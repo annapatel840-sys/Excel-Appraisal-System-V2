@@ -2047,12 +2047,17 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     const rbAnnual = Number(exceptionalRBSummary?.annual) || 0;
     const pbPaid = Number(exceptionalPBSummary?.paid) || 0;
     const rbPaid = Number(exceptionalRBSummary?.paid) || 0;
+    const pbDue = Number(exceptionalPBSummary?.due) || 0;
+    const rbDue = Number(exceptionalRBSummary?.due) || 0;
     const pbDelta = Math.max(0, pbPaid + pbNew - (pbCommitted + pbAnnual));
     const rbDelta = Math.max(0, rbPaid + rbNew - (rbCommitted + rbAnnual));
     const hike = Number(overrides.hike_amount ?? exceptionalAppraisalRecord.hike_amount) || 0;
     return {
       emp_id: employee.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
-      pb_new_amount: pbNew, rb_new_amount: rbNew, pb_delta: pbDelta, rb_delta: rbDelta,
+      pb_committed_this_fy: pbCommitted, pb_annual_amount: pbAnnual, pb_paid_amount: pbPaid, pb_due_amount: pbDue,
+      pb_new_amount: pbNew, pb_delta: pbDelta,
+      rb_committed_this_fy: rbCommitted, rb_annual_amount: rbAnnual, rb_paid_amount: rbPaid, rb_due_amount: rbDue,
+      rb_new_amount: rbNew, rb_delta: rbDelta,
       total_to_be_paid_this_fy: pbCommitted + rbCommitted,
       total_paid_amount: pbPaid + rbPaid,
       total_new_bonus: pbNew + rbNew,
