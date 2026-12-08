@@ -97,9 +97,10 @@ export function getExceptionalBonusSummary(row, kind) {
     ? Number(aggregate[prefix + "_paid_amount"]) || 0
     : paidFromDetails;
   const dueFromDetails = annualRecords.reduce((sum, record) => {
-    const due = Number(record.due_amount ?? record.installment_amount ?? record.annual_amount ?? 0) || 0;
+    if (hasValue(record.due_amount)) return sum + Math.max(0, Number(record.due_amount) || 0);
+    const annualDueBase = Number(record.annual_amount ?? record.installment_amount ?? 0) || 0;
     const alreadyPaid = Number(record.paid_amount) || 0;
-    return sum + Math.max(0, due - alreadyPaid);
+    return sum + Math.max(0, annualDueBase - alreadyPaid);
   }, 0);
   const due = storedAnnualRecords.length ? dueFromDetails :
     hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : (isNewJoinerSource ? 0 : fallbackDue);
@@ -196,7 +197,7 @@ function ScheduleList({ records, empty = "No instalments" }) {
   return <div className="min-w-36 space-y-1">
     {records.map((record, index) => {
       const status = isPaid(record) ? "Paid" : Number(record.paid_amount) > 0 ? "Short" : "Due";
-      const amount = Number(record.paid_amount) || Number(record.due_amount) || Number(record.installment_amount) || Number(record.annual_amount) || 0;
+      const amount = Number(record.installment_amount) || Number(record.due_amount) || Number(record.annual_amount) || Number(record.paid_amount) || 0;
       return <div key={record.ROWID || record.rowid || record.installment_no || index}
         className="flex items-center justify-between gap-2 rounded bg-slate-50 px-2 py-1 text-[10px]">
         <span className="font-medium text-slate-600">{record.payment_month || "Month not set"}</span>
