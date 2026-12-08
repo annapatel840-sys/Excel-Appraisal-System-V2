@@ -456,11 +456,6 @@ export function ExceptionalSheetPage() {
             </div>
           )}
           <div className="flex flex-wrap items-end gap-1 border-b border-[#d9dee7]">
-            {canAddEmployees && (
-              <button type="button" onClick={openAddEmployee} className="mb-1 h-9 rounded-lg bg-[#12304F] px-4 text-xs font-semibold text-white hover:bg-[#1b466e]">
-                + Add Employee
-              </button>
-            )}
             {TABS.map((name) => (
               <button
                 key={name}
@@ -477,6 +472,11 @@ export function ExceptionalSheetPage() {
                 {name}
               </button>
             ))}
+            {canAddEmployees && (
+              <button type="button" onClick={openAddEmployee} className="mb-1 h-9 rounded-lg bg-[#12304F] px-4 text-xs font-semibold text-white hover:bg-[#1b466e]">
+                + Add Employee
+              </button>
+            )}
             <input
               type="search"
               value={query}
@@ -507,7 +507,7 @@ export function ExceptionalSheetPage() {
             data={{ ...data, requests }}
             cycleName={currentCycleName}
             onSave={saveExceptionalRecord}
-            readOnly={readOnly}
+            readOnly={true}
             onEmployeeInfo={(row) => {
               setSelectedEmployee(row);
               setPanelTab("Info");
