@@ -8433,6 +8433,45 @@ async function routeRequest(req, res, identity, resource, a) {
       for (let index = 0; index < inserts.length; index += 100) {
         await tables.employees.insertRows(inserts.slice(index, index + 100));
       }
+
+      // Keep the dedicated Exceptional Appraisal Sheet in sync with newly
+      // added employees. Existing appraisal edits are preserved.
+      const [exceptionalRows, exceptionalColumns] = await Promise.all([
+        getAllRows(tables.exceptionalAppraisalSheet),
+        tables.exceptionalAppraisalSheet.getAllColumns(),
+      ]);
+      const exceptionalColumnNames = new Set((exceptionalColumns || [])
+        .map((column) => String(column.column_name || "").trim()).filter(Boolean));
+      const existingEmployeeIds = new Set(exceptionalRows
+        .filter((row) => referenceId(row.appraisal_cycle_id) === String(cycle.sourceRowId || cycle.id))
+        .map((row) => referenceId(row.employee_id)));
+      for (const inserted of inserts) {
+        const master = masterByEmpId.get(String(inserted.emp_id || "").trim().toLowerCase());
+        const masterId = String(master?.ROWID || master?.rowid || "");
+        if (!masterId || existingEmployeeIds.has(masterId)) continue;
+        const values = {
+          appraisal_cycle_id: cycle.sourceRowId || cycle.id,
+          employee_id: masterId,
+          emp_id: String(master.emp_id || inserted.emp_id),
+          employee_name: String(master.emp_name || master.name || inserted.name || ""),
+          designation: String(inserted.designation || master.designation || ""),
+          reason: "",
+          offer_ctc: null,
+          hike_amount: 0,
+          hike_percentage: 0,
+          effective_date: null,
+          new_base_salary: 0,
+          target_pb_next_year: 0,
+          new_title: "",
+          appraisal_status: "Draft",
+          created_by: actor,
+          updated_by: actor,
+        };
+        const payload = Object.fromEntries(Object.entries(values)
+          .filter(([key, value]) => exceptionalColumnNames.has(key) && value !== undefined));
+        await tables.exceptionalAppraisalSheet.insertRow(payload);
+        existingEmployeeIds.add(masterId);
+      }
     }
     return sendJson(res, 200, {
       success: true,
