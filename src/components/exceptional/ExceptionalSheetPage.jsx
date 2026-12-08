@@ -83,25 +83,6 @@ export function ExceptionalSheetPage() {
     }
   }, [cycleId, canAddEmployees]);
 
-  const addSelectedEmployees = useCallback(async () => {
-    if (!cycleId || !selectedEmployeeIds.length || addingEmployees) return;
-    setAddingEmployees(true);
-    try {
-      await payrollCycleRequest("exceptional-employees", {
-        method: "POST",
-        body: { cycleId, employeeIds: selectedEmployeeIds },
-      });
-      showNotice(selectedEmployeeIds.length + " employee(s) added to the Exceptional Appraisal Sheet.");
-      setAddEmployeeOpen(false);
-      setSelectedEmployeeIds([]);
-      await loadExceptionalData();
-    } catch (error) {
-      showNotice(error?.message || "Unable to add employees to this Exceptional cycle.");
-    } finally {
-      setAddingEmployees(false);
-    }
-  }, [cycleId, selectedEmployeeIds, addingEmployees, loadExceptionalData]);
-
   const loadExceptionalData = useCallback(async () => {
     if (!cycleId) {
       setData({ appraisal: [], bonuses: [] });
@@ -135,6 +116,25 @@ export function ExceptionalSheetPage() {
       setLoadingData(false);
     }
   }, [cycleId]);
+
+  const addSelectedEmployees = useCallback(async () => {
+    if (!cycleId || !selectedEmployeeIds.length || addingEmployees) return;
+    setAddingEmployees(true);
+    try {
+      await payrollCycleRequest("exceptional-employees", {
+        method: "POST",
+        body: { cycleId, employeeIds: selectedEmployeeIds },
+      });
+      showNotice(selectedEmployeeIds.length + " employee(s) added to the Exceptional Appraisal Sheet.");
+      setAddEmployeeOpen(false);
+      setSelectedEmployeeIds([]);
+      await loadExceptionalData();
+    } catch (error) {
+      showNotice(error?.message || "Unable to add employees to this Exceptional cycle.");
+    } finally {
+      setAddingEmployees(false);
+    }
+  }, [cycleId, selectedEmployeeIds, addingEmployees, loadExceptionalData]);
 
   useEffect(() => {
     loadExceptionalData();
