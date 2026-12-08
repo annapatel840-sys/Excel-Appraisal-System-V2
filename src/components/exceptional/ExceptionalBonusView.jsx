@@ -261,7 +261,7 @@ function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
   </div>;
 }
 
-export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOnly = false, onEmployeeInfo, onSendForApproval, cycleName = "" }) {
+export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOnly = false, onEmployeeInfo, onSendForApproval, onWithdraw, withdrawingKey = "", cycleName = "" }) {
   const [showExtraColumns, setShowExtraColumns] = useState(false);
   const cycleYear = String(cycleName || "").match(/\b20\d{2}(?:[-/–]\d{2,4})?\b/)?.[0] || "";
   const annualLabel = cycleYear ? "Annual " + cycleYear : "Annual";
@@ -419,11 +419,29 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
           const rb = getExceptionalBonusSummary(row, "RB");
           return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
             <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
-            <td className="border-b border-r border-[#e1e7ef] px-2 py-2">
-              {onSendForApproval ? <button type="button" disabled={!row.appraisalRecord.emp_id || !["approved", "sent back"].includes(String(row.requestRecord.request_status || "").trim().toLowerCase())}
-                title="The Exceptional employee request must be approved or sent back before appraisal submission"
-                onClick={() => onSendForApproval(row)}
-                className="rounded-md bg-[#14A3A3] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#108b8b] disabled:cursor-not-allowed disabled:bg-slate-300">Send for Approval</button> : <span className="text-[11px] text-slate-400">—</span>}
+            <td className="border-b border-r border-[#e1e7ef] px-2 py-2 text-center">
+              <div className="flex flex-wrap items-center justify-center gap-1">
+                {onSendForApproval && ["approved", "sent back"].includes(String(row.requestRecord?.request_status || "").trim().toLowerCase()) && (
+                  <button type="button" disabled={readOnly || !row.appraisalRecord?.emp_id}
+                    title="Send the approved Exceptional request for appraisal approval"
+                    onClick={() => onSendForApproval(row)}
+                    className="rounded-md bg-[#14A3A3] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#108b8b] disabled:cursor-not-allowed disabled:bg-slate-300">
+                    {String(row.requestRecord?.request_status || "").toLowerCase() === "sent back" ? "Resend" : "Send for Approval"}
+                  </button>
+                )}
+                {onWithdraw && ["in approval", "sent back"].includes(String(row.requestRecord?.request_status || "").trim().toLowerCase()) && (
+                  <button type="button" disabled={readOnly || withdrawingKey === empKey(row)}
+                    title="Withdraw this Exceptional appraisal from approval"
+                    onClick={() => onWithdraw(row)}
+                    className="rounded-md border border-[#B42318] bg-white px-2.5 py-1.5 text-[10px] font-semibold text-[#B42318] disabled:cursor-not-allowed disabled:opacity-50">
+                    {withdrawingKey === empKey(row) ? "Withdrawing…" : "Withdraw"}
+                  </button>
+                )}
+                {(!onSendForApproval || !["approved", "sent back"].includes(String(row.requestRecord?.request_status || "").trim().toLowerCase())) &&
+                 (!onWithdraw || !["in approval", "sent back"].includes(String(row.requestRecord?.request_status || "").trim().toLowerCase())) && (
+                  <span className="text-[11px] text-slate-400">—</span>
+                )}
+              </div>
             </td>
             {columns.map(([, field, type]) => {
               if (type === "summary") {
