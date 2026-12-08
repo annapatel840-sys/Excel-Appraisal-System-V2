@@ -1859,11 +1859,12 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
 
   /* ---- live (while typing) values ----------------------------------- */
   if (employee && derived && ctcOffsetRef.current[employee.id] === undefined) {
-    ctcOffsetRef.current[employee.id] =
-      derived.totalCtc -
-      derived.newBase -
-      (Number(employee.allocatedPBAmount) || 0) -
-      (Number(employee.newRB) || 0);
+    ctcOffsetRef.current[employee.id] = exceptionalMode
+      ? 0
+      : derived.totalCtc -
+        derived.newBase -
+        (Number(employee.allocatedPBAmount) || 0) -
+        (Number(employee.newRB) || 0);
   }
 
   const draft = employee && draftState.id === employee.id ? draftState : {};
@@ -1967,21 +1968,21 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   /* ---- PB / RB "to be paid" floors + payment month ------------------- */
   const payFloors = useMemo(() => {
     if (!employee) return null;
-    const pbFloor = hid("pbToBePaid") ? 0 : Number(employee.pbToBePaid) || 0; // sheet: PB to be Paid
-    const rbFloor = hid("rbToBePaid") ? 0 : Number(employee.rbToBePaid) || 0; // sheet: RB to be Paid
+    const pbFloor = exceptionalMode || hid("pbToBePaid") ? 0 : Number(employee.pbToBePaid) || 0;
+    const rbFloor = exceptionalMode || hid("rbToBePaid") ? 0 : Number(employee.rbToBePaid) || 0;
     return {
       pbFloor,
-      pbMonth: hid("monthPB") ? "" : employee.monthPB || employee.pbMonth || "", // sheet: Month (PB)
-      pbTarget: hid("targetPBAllocatedForMay")
+      pbMonth: hid("monthPB") ? "" : employee.monthPB || employee.pbMonth || "",
+      pbTarget: exceptionalMode || hid("targetPBAllocatedForMay")
         ? 0
-        : Number(employee.targetPBAllocatedForMay) || 0, // sheet: Target PB Set Last Year
+        : Number(employee.targetPBAllocatedForMay) || 0,
       rbFloor,
-      rbMonth: hid("monthRB") ? "" : employee.monthRB || employee.rbMonth || "", // sheet: Month (RB)
+      rbMonth: hid("monthRB") ? "" : employee.monthRB || employee.rbMonth || "",
       pbDiff: (Number(proposedPB) || 0) - pbFloor,
       rbDiff: (Number(proposedRB) || 0) - rbFloor,
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [employee, access]);
+  }, [employee, access, exceptionalMode]);
 
   /* ---- Total CTC with Rewards vs last cycle's CTC (moves while typing) */
   const ctcCompare = useMemo(() => {
@@ -2454,19 +2455,21 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                     const pbLowMsg = `PB to be Paid (${fmt(pbLimit)})`;
                     const rbLowMsg = `RB to be Paid (${fmt(rbLimit)})`;
                     // "to be Paid" / target notes: only the figures this login may see.
-                    const pbNote = [
-                      hid("pbToBePaid")
-                        ? null
-                        : `PB to be Paid ${fmt(payFloors.pbFloor)}${payFloors.pbMonth ? ` · ${payFloors.pbMonth}` : ""}`,
-                      hid("targetPBAllocatedForMay")
-                        ? null
-                        : `Target PB set ${fmt(payFloors.pbTarget)}`,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ");
-                    const rbNote = hid("rbToBePaid")
-                      ? ""
-                      : `RB to be Paid ${fmt(payFloors.rbFloor)}${payFloors.rbMonth ? ` · ${payFloors.rbMonth}` : ""}`;
+                    const pbNote = exceptionalMode
+                      ? (payFloors.pbMonth ? `Scheduled for ${payFloors.pbMonth}` : "Select a payment month")
+                      : [
+                          hid("pbToBePaid")
+                            ? null
+                            : `PB to be Paid ${fmt(payFloors.pbFloor)}${payFloors.pbMonth ? ` · ${payFloors.pbMonth}` : ""}`,
+                          hid("targetPBAllocatedForMay")
+                            ? null
+                            : `Target PB set ${fmt(payFloors.pbTarget)}`,
+                        ].filter(Boolean).join(" · ");
+                    const rbNote = exceptionalMode
+                      ? (payFloors.rbMonth ? `Scheduled for ${payFloors.rbMonth}` : "Select a payment month")
+                      : hid("rbToBePaid")
+                        ? ""
+                        : `RB to be Paid ${fmt(payFloors.rbFloor)}${payFloors.rbMonth ? ` · ${payFloors.rbMonth}` : ""}`;
                     const naBox = (
                       <div
                         style={{
