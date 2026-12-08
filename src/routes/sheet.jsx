@@ -187,7 +187,14 @@ export function SheetPage({
   const isHR = role.includes("hr");
   const { settings } = useSettings();
   const sheetEditable = access.canScreen("appraisalSheet", "edit") && !readOnlyCycle;
-  const canImport = !disableImport && sheetEditable && access.canAction("importAppraisal");
+  // Import (and Undo Import) in the Menu dropdown is for the HR role only.
+  // access.role is the role key ("hr" covers HR Admin / Global HR / App
+  // Administrator); the Catalyst role names are the fallback when the access
+  // service is unavailable. Every other role (Location HR, Tech-ED,
+  // Comp Manager, custom roles) does not see the option.
+  const isHrOnlyRole = ["hr", "hradmin", "globalhr", "appadministrator"].includes(role);
+  const canImport =
+    !disableImport && isHrOnlyRole && sheetEditable && access.canAction("importAppraisal");
   const canExport = access.canAction("exportGrid");
   const canViewAudit = access.canAction("viewAudit");
   const [search, setSearch] = useState("");
