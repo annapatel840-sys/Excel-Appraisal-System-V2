@@ -939,7 +939,7 @@ var CK={hk:{gl:{"HR":{org:1,ted:0,cm:0,fixed:0},"Tech ED":{org:0,ted:1,cm:1,fixe
  hi:120,lo:80,hiRat:4,loRat:3,promoRat:3,promoYrs:1,entry:{"Associate":1},minGap:"",promoAll:1,noRew:6,types:{pb:1,rb:1,ex:0},minTypes:2,needRat:1,red:1,rwOn:1,cr:{},rw:{t:"r",ms:"rw",by:"mr",m:"range",d:"both",tl:0,rg:{"Rating 1":[0,10],"Rating 2":[2,14],"Rating 3":[6,20],"Rating 4":[10,26],"Rating 5":[14,34]}},
  on:{hike:1,bonus:1,pb:1,promo:1,next:1,tw:1,none:1},sel:"hike",show:25,flt:null,cfgOpen:0,chOpen:0,
  cv:{hike:{m:"tr",a:"exp"},bonus:{m:"pbrb",a:"mr"},pb:{m:"pbt",a:"mr"},promo:{m:"ys",a:"exp"},next:{m:"nx",a:"mr"},tw:{m:"tr",a:"exp"},none:{m:"tr",a:"exp"}},
- pyF:3,pyT:1,ysf:{0:1,3:1},ds1:{"Trainee Analyst":1},rs1:{yrs:1,rat:3},rs2:{yrs:1,rat:3},dgOn:1,dgYs:1,
+ pyF:3,pyT:1,ysf:{0:1,3:1},ds1:{"Trainee Analyst":1},ds1All:0,rs1:{yrs:1,rat:3},rs2:{yrs:1,rat:3},dgOn:1,dgYs:1,
  cuts:{ys:[1,2,3],exp:[2,5,10],wex:[2,5,10],cr:[3,4,4.5],rr:[70,85,100],gm:[25,35,45]},ag:{mr:1,exp:1,wex:1,cr:1,desg:1,cm:1,te:1,rr:1,gm:1}};
 var CYEF=["2026-04-01","2025-04-01","2024-04-01","2023-04-01"],CYEN=["Annual 2026","Annual 2025","Annual 2024","Annual 2023"]; /* demo: effective date of each Annual cycle; real tool reads the cycle master */
 /* Real cycles: the current cycle's name and date, and the date/name of each earlier cycle (newest first). Missing dates are one year apart. */
@@ -953,7 +953,9 @@ function ckBn(x){return x!==undefined&&x!==null&&x!==""&&isFinite(+x)?+x:null;}
 function ckBp(p){if(BUD||(opts&&opts.people)){var B=BUD||{},v=ckBn((B.cm||{})[p.cm]);if(v===null)v=ckBn((B.te||{})[p.te]);if(v===null)v=ckBn(B.org);return v;}return APCT[p.cm]||18;}
 function ckBf(v){v=ckBn(v);return v===null?"":String(Math.round(v*100)/100);}
 var DESGR=["Trainee Analyst"].concat(DESG),CKDM={"Trainee Analyst":{t:"Single",n:["Associate"]},"Associate":{t:"Single",n:["Senior Associate"]},"Senior Associate":{t:"Multiple",n:["Lead","Manager"]},"Lead":{t:"Group",n:["Manager","Senior Manager"]},"Manager":{t:"Free",n:[]},"Senior Manager":{}};/* demo stand-in for the Designation Master Next type + next designations */
-function ckNewDesg(p){var i=DESGR.indexOf(p.desg),sk=(+String(p.id).slice(1))%4===0;return DESGR[i+(sk?2:1)]||null;}
+/* Designations to pick from: the distinct designations on the Appraisal Sheet (the people on screen); the built-in demo list only when there are no real people. */
+function ckDesgs(){if(!(opts&&opts.people))return DESGR;var seen={},o=[];P.forEach(function(q){var d=String(q.desg||"").trim();if(d&&d!=="Unassigned"&&!seen[d]){seen[d]=1;o.push(d);}});o.sort(function(a,b){return a.localeCompare(b);});return o;}
+function ckNewDesg(p){if(opts&&opts.people){var nt=String((p.row&&p.row.newTitle)||"").trim();return nt&&nt!=="—"?nt:null;}var i=DESGR.indexOf(p.desg),sk=(+String(p.id).slice(1))%4===0;return DESGR[i+(sk?2:1)]||null;}
 /* Years in the current designation: since the last designation change; for a new joiner or someone never promoted in the cycles picked, the years with the company (Wissen experience). */
 function ckYr(p,y){y=y||ckYs(p);return y.st==="never"?Math.round(p.wex*10)/10:y.v;}
 function ckYs(p){var F=+CK.pyF,T=+CK.pyT,k;if(F<T){var t=F;F=T;T=t;}for(k=T;k<=F;k++){var q=p.prev[k-1];if(q&&q.promo){var d=(new Date(CYEF[0])-new Date(CYEF[k]))/31557600000;return {st:"ok",v:Math.round(d*10)/10,date:CYEF[k],cyc:CYEN[k]};}}return p.prev[F-1]?{st:"never",v:null}:{st:"new",v:Math.round(p.wex*10)/10};}
@@ -1059,7 +1061,7 @@ function ckAll(S){var C={hike:[],bonus:[],promo:[],next:[],tw:[],none:[]},promot
   var need=(CK.types.pb?1:0)+(CK.types.rb?1:0)+(CK.types.ex?1:0);if(need>=2&&ty.length===need)C.bonus.push({p:p,tk:["mb"],why:"Multiple bonuses: "+ty.join(" + "),bad:null,note:"–"});
   var tlA=ckTl(p);if(tlA){var paA=ckPa(p),r=paA/tlA*100,w1="PB "+inr(paA)+" is "+Math.round(r)+"% of the target PB set last year ("+inr(tlA)+")";
    if(r>CK.hi)C.bonus.push({p:p,tk:["hi"],why:w1+" · above "+CK.hi+"%",bad:null});else if(r<CK.lo)C.bonus.push({p:p,tk:["lo"],why:w1+" · below "+CK.lo+"%",bad:null});}
-  if(p.promo){promoted++;var w=[],wk=[],y=ckYs(p),rsn=CK.ds1[p.desg]?CK.rs1:CK.rs2,nd=ckNewDesg(p),dm=CKDM[p.desg]||{},
+  if(p.promo){promoted++;var w=[],wk=[],y=ckYs(p),rsn=(CK.ds1All||CK.ds1[p.desg])?CK.rs1:CK.rs2,nd=ckNewDesg(p),dm=(opts&&opts.people?{}:CKDM[p.desg]||{}),
     info=y.st==="ok"?"Last promoted "+ckFd(y.date)+" ("+y.cyc+") · "+y.v+" yrs ago":y.st==="never"?"Never promoted in the cycles picked":"New, not in the first cycle picked · years counted from joining (Wissen experience)";
    if(rsn.rat!==""&&p.mr<rsn.rat){w.push("Rating below "+rsn.rat);wk.push("pr");}
    if(rsn.yrs!==""&&ckYr(p,y)<rsn.yrs){w.push("Under "+rsn.yrs+" yr as "+p.desg);wk.push("yy");}
@@ -1080,6 +1082,7 @@ function ckAll(S){var C={hike:[],bonus:[],promo:[],next:[],tw:[],none:[]},promot
  C.promoted=promoted;C.hike=ckHike(S);return C;}
 var CKD=[["hike","Hike"],["bonus","Bonus"],["promo","Promotion"],["next","Next-year target PB"],["none","No reward"]];
 function ckNum(k,v,w){return '<input type="number" step="any" data-ck="'+k+'" value="'+v+'" style="width:'+(w||56)+'px">';}
+function ckDsPick(){return ckChk("ds1All","All designations",CK.ds1All)+(CK.ds1All?"":ckDesgs().map(function(d){return ckChk("ds1."+d.replace(/"/g,"&quot;"),d.replace(/</g,"&lt;"),CK.ds1[d]);}).join(""));}
 function ckChk(path,lab,on){return '<label style="display:flex;align-items:center;gap:5px"><input type="checkbox" data-ckb="'+path+'"'+(on?' checked':'')+'> '+lab+'</label>';}
 function ckRow(inner){return '<div style="display:flex;flex-wrap:wrap;gap:6px 18px;align-items:center;padding:5px 0">'+inner+'</div>';}
 function ckCfg(k){var H=CK.hk,x="";if(k==="hike")return "";
@@ -1130,8 +1133,8 @@ function ckLib(){var H=CK.hk,nm=function(k,l){return '<div style="margin-top:8px
   f("lo","PB below last year's target","under "+CK.lo+"%",null,'<label>PB under '+ckNum("lo",CK.lo,60)+'% of last year\'s target</label>')],
  promo:[
   f("ys","Promoted outside year range","flagged ranges: "+ckBands("ys").filter(function(b,i){return CK.ysf[i];}).join(", "),"dgYs",'<div class="mut" style="margin-bottom:6px">Last promotion = the cycle in which the designation last changed, inside the cycles picked. Ranges come from Parameters.</div><div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px 14px;margin-bottom:8px">Cycles from <select data-cks="pyF">'+[3,2,1].map(function(i){return '<option value="'+i+'"'+(+CK.pyF===i?' selected':'')+'>'+CYEN[i]+'</option>';}).join("")+'</select> to <select data-cks="pyT">'+[3,2,1].map(function(i){return '<option value="'+i+'"'+(+CK.pyT===i?' selected':'')+'>'+CYEN[i]+'</option>';}).join("")+'</select></div><div class="mut" style="margin-bottom:4px">Flag when the years since last promotion fall in</div>'+ckBands("ys").map(function(b,i){return ckChk("ysf."+i,b,CK.ysf[i]);}).join("")+'<div class="mut" style="margin-top:6px">Never promoted (in the first cycle picked, no designation change) and New (not in the first cycle picked) are separate filters, not flagged.</div>'),
-  f("pr","Rating below minimum","set 1: "+CK.rs1.rat+" · others: "+CK.rs2.rat,null,'<div class="mut" style="margin-bottom:4px">Designations in rule set 1 (everyone else is rule set 2)</div>'+DESGR.map(function(d){return ckChk("ds1."+d,d,CK.ds1[d]);}).join("")+'<div style="margin-top:8px"><label>Rule set 1: minimum rating '+ckNum("rs1.rat",CK.rs1.rat,44)+'</label></div><div style="margin-top:6px"><label>Rule set 2: minimum rating '+ckNum("rs2.rat",CK.rs2.rat,44)+'</label></div>'),
-  f("yy","Under minimum years in role","set 1: "+CK.rs1.yrs+" yr · others: "+CK.rs2.yrs+" yr",null,'<div class="mut" style="margin-bottom:4px">Uses the same designation selection as Rating below minimum.</div><div><label>Rule set 1: minimum years '+ckNum("rs1.yrs",CK.rs1.yrs,44)+'</label></div><div style="margin-top:6px"><label>Rule set 2: minimum years '+ckNum("rs2.yrs",CK.rs2.yrs,44)+'</label></div>'),
+  f("pr","Rating below minimum",CK.ds1All?"all designations: "+CK.rs1.rat:"set 1: "+CK.rs1.rat+" · others: "+CK.rs2.rat,null,'<div class="mut" style="margin-bottom:4px">'+(CK.ds1All?'Rule set 1 applies to every designation.':'Designations in rule set 1 (everyone else is rule set 2). The list is the designations on the Appraisal Sheet.')+'</div>'+ckDsPick()+'<div style="margin-top:8px"><label>'+(CK.ds1All?'Minimum rating (all designations) ':'Rule set 1: minimum rating ')+ckNum("rs1.rat",CK.rs1.rat,44)+'</label></div>'+(CK.ds1All?'':'<div style="margin-top:6px"><label>Rule set 2: minimum rating '+ckNum("rs2.rat",CK.rs2.rat,44)+'</label></div>')),
+  f("yy","Under minimum years in role",CK.ds1All?"all designations: "+CK.rs1.yrs+" yr":"set 1: "+CK.rs1.yrs+" yr · others: "+CK.rs2.yrs+" yr",null,'<div class="mut" style="margin-bottom:4px">Uses the same designation selection as Rating below minimum.</div><div><label>'+(CK.ds1All?'Minimum years (all designations) ':'Rule set 1: minimum years ')+ckNum("rs1.yrs",CK.rs1.yrs,44)+'</label></div>'+(CK.ds1All?'':'<div style="margin-top:6px"><label>Rule set 2: minimum years '+ckNum("rs2.yrs",CK.rs2.yrs,44)+'</label></div>')),
   f("dg","Promotion designation not as per grid","Designation Master Next type","dgOn",'<div class="mut">Only people whose designation changed this cycle. Next type Single / Multiple / Group: the new designation must be one of the mapped ones. Free select or not mapped: not flagged. This demo uses stand-in mapping data, the real tool reads the Designation Master.</div>'),
   f("al","List all promoted people","not only those failing","promoAll",'<div class="mut">When on, everyone promoted is listed, with failing ones marked.</div>')],
  next:[
@@ -1299,7 +1302,7 @@ document.addEventListener("change",function(e){var t=e.target;if(t&&t.getAttribu
  if(bk){var hd=(CK.hid[a[0]]=CK.hid[a[0]]||{});hd[bk]=t.checked?0:1;if(!t.checked){delete CK.cf[bk];if(CK.sort.k===bk)CK.sort={k:"",d:1};}}
  else(CK.xc[a[0]]=CK.xc[a[0]]||{})[a[1]]=t.checked?1:0;
  CK.pg=0;render();m2=document.querySelector("[data-ckxb]");if(m2)m2.scrollTop=st;}});
-function ckSet(path,v){if(path==="cc.hike.f.above")CK.cc.hike.f.below=v;if(path.indexOf("cv.")===0)CK.flt=null;var a=path.split("."),o=CK;for(var i=0;i<a.length-1;i++)o=o[a[i]];o[a[a.length-1]]=v;}
+function ckSet(path,v){if(path.indexOf("ds1.")===0){CK.ds1[path.slice(4)]=v;return;}if(path==="cc.hike.f.above")CK.cc.hike.f.below=v;if(path.indexOf("cv.")===0)CK.flt=null;var a=path.split("."),o=CK;for(var i=0;i<a.length-1;i++)o=o[a[i]];o[a[a.length-1]]=v;}
 function ckPanelHtml(){var H=CK.hk,roles=["HR","Tech ED","Comp Manager"],h="",sc=function(t,b){return ckCard(t,b);};
  h+='<div style="font-size:12.5px">';
  var orgBp=ckMean(P.map(ckBp)),inp=function(path,v,ph){return '<input type="number" step="any" data-ckg="'+path+'" value="'+(v===undefined?"":v)+'" placeholder="'+(ph===undefined?"":ph)+'" style="width:64px">';};
