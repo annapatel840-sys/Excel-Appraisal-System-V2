@@ -5,7 +5,6 @@ import { AppraisalProvider } from "@/lib/appraisal-store";
 import { BudgetProvider } from "@/lib/budget-store";
 import { Dashboard } from "@/routes/index";
 import { SheetPage } from "@/routes/sheet";
-import { ExceptionalRequestsPage } from "@/components/appraisal/ExceptionalRequestsPage";
 import { EmployeeMaster } from "@/pages/EmployeeMaster";
 import { SettingsPage } from "@/pages/SettingsPage";
 
@@ -51,7 +50,6 @@ const TECH_ED_PATHS = [
   "/budget-distribution",
   "/settings",
   "/employee-master",
-  "/exceptional-requests",
 ];
 
 // Screens that show Appraisal Sheet data. Opening one of them starts the
@@ -193,9 +191,7 @@ function accessAllowedPath(
       ? access.canScreen("bulkEditScreen")
       : path === "/employee-master"
         ? hrTabs.length > 0
-        : path === "/exceptional-requests"
-          ? access.canScreen("eligibility") || access.canScreen("dashboard")
-          : path === "/exceptional-sheet"
+        : path === "/exceptional-sheet"
             ? access.canScreen("appraisalSheet")
             : path === "/exceptional-detail"
               ? access.canScreen("detailScreen")
@@ -233,7 +229,7 @@ function AppRoutes() {
   const [selectedCycleType] = useSelectedCycleType();
 
   useEffect(() => {
-    if (["/exceptional-requests", "/exceptional-sheet", "/exceptional-detail"].includes(effectivePath)) {
+    if (["/exceptional-sheet", "/exceptional-detail"].includes(effectivePath)) {
       setSelectedCycleType("Exceptional");
     }
   }, [effectivePath, selectedCycleType]);
@@ -291,7 +287,7 @@ function AppRoutes() {
   }
 
   if (
-    ["/exceptional-requests", "/exceptional-sheet", "/exceptional-detail"].includes(effectivePath) &&
+    ["/exceptional-sheet", "/exceptional-detail"].includes(effectivePath) &&
     selectedCycleType !== "Exceptional"
   ) {
     return (
@@ -303,9 +299,7 @@ function AppRoutes() {
 
   let page;
 
-  if (effectivePath === "/exceptional-requests") {
-    page = <ExceptionalRequestsPage />;
-  } else if (effectivePath === "/exceptional-sheet") {
+  if (effectivePath === "/exceptional-sheet") {
     page = <SheetPage />;
   } else if (effectivePath === "/exceptional-detail") {
     page = <AppShell><DetailScreenPage /></AppShell>;
