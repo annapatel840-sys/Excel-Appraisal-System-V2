@@ -134,7 +134,7 @@ function SheetSearchInput({ value, onCommit }) {
 }
 
 
-function ExceptionalBonusView({ rows, tab, onEmployeeOpen }) {
+function ExceptionalBonusView({ rows, tab, onEmployeeOpen, onUpdate, readOnly }) {
   const money = (value) => value === undefined || value === null || value === "" ? "—" : new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
   const get = (row, keys) => { for (const key of keys) if (row && row[key] !== undefined && row[key] !== null && row[key] !== "") return row[key]; return ""; };
   const isPB = tab === "PB";
@@ -160,7 +160,7 @@ function ExceptionalBonusView({ rows, tab, onEmployeeOpen }) {
     <tbody>{bonusRows.map((item)=><tr key={item.row.id} className="hover:bg-[#f5f8fc]">
       <td className="border-b border-r border-[#e1e7ef] px-3 py-2"><button className="text-xs font-semibold text-[#1559a6] hover:underline" onClick={()=>onEmployeeOpen(item.row)}>{item.row.empId} - {item.row.name}</button></td>
       <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs">{item.row.designation||"—"}</td>
-      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs">{item.month||"Not set"}</td>
+      <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs"><select disabled={readOnly} value={item.month} onChange={(event)=>onUpdate(item.row.id, isPB ? "monthPB" : "monthRB", event.target.value, "Exceptional "+kind+" month")} className="h-8 rounded border border-slate-300 bg-white px-2 text-xs"><option value="">Not set</option>{["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"].map((m)=><option key={m} value={m}>{m}</option>)}</select></td>
       <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs">{money(item.amount)}</td>
       <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs">{item.instalments||"—"}</td>
       <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-xs">{item.status||"Not recorded in current sheet data"}</td>
@@ -863,7 +863,7 @@ export function SheetPage() {
             }}
           />
           ) : (
-            <ExceptionalBonusView rows={filtered} tab={exceptionalTab} onEmployeeOpen={(row) => {
+            <ExceptionalBonusView rows={filtered} tab={exceptionalTab} onUpdate={updateCell} readOnly={readOnlyCycle || !access.canScreen("appraisalSheet", "edit")} onEmployeeOpen={(row) => {
               setSelectedEmpId(row.empId);
               window.history.pushState({}, "", "/exceptional-detail");
               window.dispatchEvent(new PopStateEvent("popstate"));
