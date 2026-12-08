@@ -1427,7 +1427,6 @@ const histGrid = (widths) => widths.map((w) => `${w}%`).join(" ");
 export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptionalMode = false, exceptionalData = {}, onExceptionalSave } = {}) {
   const {
     rows: liveRows,
-    cycleId,
     audit,
     updateCell,
     updateLinkedCells,
@@ -2700,7 +2699,17 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                                   clearDraft(["pbStr"]);
                                 }}
                               />
-                              {!hid("pbInstallment") && (
+                              {exceptionalMode ? (
+                                <select
+                                  value={employee.monthPB || ""}
+                                  disabled={!canEditF("allocatedPBAmount")}
+                                  onChange={(e) => saveExceptionalMonth("PB", e.target.value, livePB)}
+                                  className="h-[30px] w-[76px] shrink-0 rounded border px-1 text-[11px] outline-none focus:border-[#0B7A75] disabled:opacity-60"
+                                >
+                                  <option value="">Month</option>
+                                  {["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"].map((month) => <option key={month} value={month}>{month}</option>)}
+                                </select>
+                              ) : !hid("pbInstallment") && (
                                 <select
                                   key={`${employee.id}-pbInstallment`}
                                   title={
@@ -2779,29 +2788,40 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                               />
                             }
                           >
-                            <EditInput
-                              key={`${employee.id}-newRB-${payReset.rb}`}
-                              defaultValue={fmt(proposedRB ?? 0)}
-                              edited={isEdited("newRB")}
-                              locked={!canEditF("newRB")}
-                              invalid={rbLow}
-                              className="w-[75%]"
-                              onLive={(v) => {
-                                setDraft({ rbStr: v });
-                                if (payErr.rb)
+                            <div className="flex items-center gap-1.5">
+                              <EditInput
+                                key={`${employee.id}-newRB-${payReset.rb}`}
+                                defaultValue={fmt(proposedRB ?? 0)}
+                                edited={isEdited("newRB")}
+                                locked={!canEditF("newRB")}
+                                invalid={rbLow}
+                                className={exceptionalMode ? "min-w-0 flex-1" : "w-[75%]"}
+                                onLive={(v) => {
+                                  setDraft({ rbStr: v });
+                                  if (payErr.rb)
+                                    setPayErr((e) => ({ ...e, rb: "" }));
+                                }}
+                                onCommit={(v) => {
+                                  const n =
+                                    Number(String(v).replace(/[^0-9.]/g, "")) ||
+                                    0;
                                   setPayErr((e) => ({ ...e, rb: "" }));
-                              }}
-                              onCommit={(v) => {
-                                // Same as the Appraisal Sheet: a value below
-                                // "RB to be Paid" is flagged (red) but kept.
-                                const n =
-                                  Number(String(v).replace(/[^0-9.]/g, "")) ||
-                                  0;
-                                setPayErr((e) => ({ ...e, rb: "" }));
-                                commit("newRB", n);
-                                clearDraft(["rbStr"]);
-                              }}
-                            />
+                                  commit("newRB", n);
+                                  clearDraft(["rbStr"]);
+                                }}
+                              />
+                              {exceptionalMode && (
+                                <select
+                                  value={employee.monthRB || ""}
+                                  disabled={!canEditF("newRB")}
+                                  onChange={(e) => saveExceptionalMonth("RB", e.target.value, liveRB)}
+                                  className="h-[30px] w-[76px] shrink-0 rounded border px-1 text-[11px] outline-none focus:border-[#0B7A75] disabled:opacity-60"
+                                >
+                                  <option value="">Month</option>
+                                  {["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"].map((month) => <option key={month} value={month}>{month}</option>)}
+                                </select>
+                              )}
+                            </div>
                             <span
                               role={payErr.rb || rbLow ? "alert" : undefined}
                               style={{
