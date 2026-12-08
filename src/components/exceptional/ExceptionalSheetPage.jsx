@@ -18,7 +18,7 @@ const money = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits:
 const empKey = (row) => String(row?.emp_id || row?.empId || "").trim().toLowerCase();
 
 export function ExceptionalSheetPage() {
-  const { readOnlyCycle, cycleId } = useAppraisal();
+  const { readOnlyCycle, cycleId, rows = [] } = useAppraisal();
   const access = useAccess();
   const catalystUser = useCatalystUser();
   const currentCycleName = useCurrentCycleName();
