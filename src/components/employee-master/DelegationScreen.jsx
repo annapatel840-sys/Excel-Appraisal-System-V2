@@ -2496,6 +2496,7 @@ export default function DelegationScreen({
                 </div>
               ))}
             </div>
+            <span style={{ flex: 1 }} />
           <div className="dg-tb-actions">
             <label className="dg-dflt">
               <span>Default Comp. Manager</span>
@@ -2571,7 +2572,6 @@ export default function DelegationScreen({
               </button>
             )}
           </div>
-            <span style={{ flex: 1 }} />
             <div className="dg-menu" ref={menuRef}>
               <button
                 type="button"
@@ -2873,6 +2873,21 @@ export default function DelegationScreen({
           </div>
 
           <div className="dg-foot">
+            <span className="dg-info">
+              <button
+                type="button"
+                className="dg-info-btn"
+                aria-label="How it works"
+              >
+                i
+              </button>
+              <span className="dg-info-pop" role="tooltip">
+                <b>How it works:</b>{" "}
+                {isHR
+                  ? "Tech-ED and Reporting Manager come from the Employee Master. Comp. Manager defaults to last cycle's; for new employees it defaults to the Tech-ED. Save updates only the Delegation table. Click Generate Appraisal Sheet to apply saved assignments and process newly eligible employees."
+                  : "You see employees whose Tech-ED is you. Save updates the Delegation table and matching existing Appraisal Sheet rows. It does not create new Appraisal Sheet rows."}
+              </span>
+            </span>
             <span>
               <b style={{ color: "#e0914f" }}>■</b> Orange = differs from
               previous cycle
@@ -2902,12 +2917,6 @@ export default function DelegationScreen({
                 Next ›
               </button>
             </span>
-          </div>
-          <div className="dg-help">
-            <b>How it works:</b>{" "}
-            {isHR
-              ? "Tech-ED and Reporting Manager come from the Employee Master. Comp. Manager defaults to last cycle's; for new employees it defaults to the Tech-ED. Save updates only the Delegation table. Click Generate Appraisal Sheet to apply saved assignments and process newly eligible employees."
-              : "You see employees whose Tech-ED is you. Save updates the Delegation table and matching existing Appraisal Sheet rows. It does not create new Appraisal Sheet rows."}
           </div>
         </div>
 
@@ -3697,7 +3706,13 @@ const CSS = `
 .dg-st{padding:10px 14px;border-right:1px solid #e6eaef}.dg-st:last-child{border-right:none}
 .dg-st .l{font-size:11.5px;color:#6b7685}.dg-st .v{font-size:17px;font-weight:800}
 .dg-st.click{cursor:pointer}.dg-st.click:hover{background:#f6f8fa}.dg-st.click:focus-visible{outline:2px solid #17365d;outline-offset:-2px}
-.dg-tb-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-left:12px;padding-left:14px;border-left:1px solid #e6eaef}
+.dg-tb-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-right:4px}
+.dg-info{position:relative;display:inline-flex;align-items:center}
+.dg-info-btn{width:18px;height:18px;border-radius:50%;border:1px solid #94a3b8;background:#fff;color:#475569;font:italic 700 11px/1 Georgia,serif;cursor:pointer;padding:0}
+.dg-info-btn:hover,.dg-info-btn:focus{background:#17365d;border-color:#17365d;color:#fff;outline:none}
+.dg-info-pop{display:none;position:absolute;left:0;bottom:calc(100% + 8px);width:380px;max-width:80vw;padding:10px 12px;background:#17365d;color:#fff;border-radius:8px;font-size:12px;line-height:1.5;font-weight:400;box-shadow:0 6px 18px rgba(16,42,67,.25);z-index:60;white-space:normal}
+.dg-info-pop b{color:#fff}
+.dg-info:hover .dg-info-pop,.dg-info:focus-within .dg-info-pop{display:block}
 .dg-tb{display:flex;gap:8px;padding:10px 12px;align-items:center;border-bottom:1px solid #e6eaef;flex-wrap:wrap}
 .dg .srch{border:1px solid #cfd8e1;border-radius:6px;padding:7px 11px;width:230px}
 .dg .f{border:1px solid #cfd8e1;border-radius:6px;padding:6px 8px;color:#374151;background:#fff;max-width:190px}
