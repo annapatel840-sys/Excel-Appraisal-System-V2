@@ -636,6 +636,7 @@ export function PayrollDataPage({ disableUpload = false } = {}) {
                           boxed
                           alwaysBelow
                           allowGroup={false}
+                          closeOnScroll
                           columnKey={`pd:${c.key}`}
                           label={c.label}
                           kind={fc.kind}

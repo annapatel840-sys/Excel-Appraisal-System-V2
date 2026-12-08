@@ -1195,6 +1195,7 @@ export function DesignationMasterPage({ readOnly = false }) {
                 rows={pageRows}
                 rowKey={rowKey}
                 selectable
+                closeFilterOnScroll
                 selected={tickedNow}
                 onToggleRow={toggleTick}
                 onToggleAll={toggleAllTicks}
