@@ -309,11 +309,12 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
         ["Manager Rating", "managerRating", "rowText"], ["Client Rating", "clientRating", "rowText"],
         ["Interview Count", "interviewCount", "rowText"], ["RR%", "rrPercent", "rowText"],
         ["Gross Margin", "grossMargin", "rowText"], ["Previous Total Rewards", "previousAppraisalTotalCtcWithRewards", "rowMoney"],
-        ["Current Annual Base Pay", "currentAnnualBasePay", "rowMoney"], ["Annual Hike Amount", "annualHikeAmount", "rowMoney"],
+        ["Current Annual Base Pay", "currentAnnualBasePay", "rowMoney"], ["Annual Hike Amount", "annualHikeAmount", "rowMoney"], ["Annual Hike %", "annualHikePercentage", "rowText"],
         ["PB to be paid this FY", "pbToBePaid", "rowMoney"], ["Month (PB)", "monthPB", "rowText"],
         ["Target PB Set Last Year", "targetPBAllocatedForMay", "rowMoney"], ["Target Criteria Set", "targetPBCriteria", "rowText"],
         ["RB to be paid this FY", "rbToBePaid", "rowMoney"], ["Month (RB)", "monthRB", "rowText"],
-        ["Joining Bonus", "joiningBonus", "rowMoney"], ["Employment Status", "status", "rowText"],
+        ["Joining Bonus", "joiningBonus", "rowMoney"], ["Total Bonus (This Year)", "total_bonus", "summary"],
+        ["Flags", "flags", "rowText"], ["Employment Status", "status", "rowText"],
       ] : []),
     ];
     return <div className="space-y-2">
@@ -347,6 +348,7 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
                   field === "rb_paid" ? rb.annualPaidForThisYear :
                   field === "pb_this_year" ? pb.thisYearRequest :
                   field === "rb_this_year" ? rb.thisYearRequest :
+                  field === "total_bonus" ? pb.thisYearRequest + rb.thisYearRequest :
                   field === "budget_delta" ? (Number(record.hike_amount) || 0) + pb.delta + rb.delta : 0;
                 return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs tabular-nums">{money(value)}</td>;
               }
