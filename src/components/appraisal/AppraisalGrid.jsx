@@ -980,7 +980,7 @@ const formatNoteTime = () => {
   );
 };
 
-function NotesPopover({ contextLabel }) {
+export function NotesPopover({ contextLabel }) {
   const [notes, setNotes] = useState(() => readStore(NOTES_KEY, []));
   const [text, setText] = useState(() => readStore(NOTE_DRAFT_KEY, ""));
   const [tie, setTie] = useState(true);
