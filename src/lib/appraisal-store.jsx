@@ -2792,6 +2792,7 @@ const mapCatalystEmployee = (employee, index) => {
     previousYearJoiningBonus: Number(employee.previous_year_joining_bonus || 0),
     previousYearPerformanceBonus: Number(employee.previous_year_performance_bonus || 0),
     previousYearRetentionBonus: Number(employee.previous_year_retention_bonus || 0),
+    bonusSourceCycleName: String(employee.bonus_source_cycle_name || employee.bonusSourceCycleName || ""),
     doj: String(employee.date_of_join || ""),
 
     rating:
