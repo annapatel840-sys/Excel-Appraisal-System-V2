@@ -192,13 +192,17 @@ function EmployeeCell({ row, onEmployeeInfo }) {
   </td>;
 }
 
-function ScheduleList({ records, empty = "No instalments" }) {
+export function ScheduleList({ records, empty = "No instalments" }) {
   if (!records?.length) return <span className="text-[11px] text-slate-400">{empty}</span>;
   return <div className="min-w-36 space-y-1">
     {records.map((record, index) => {
-      const status = isPaid(record) ? "Paid" : Number(record.paid_amount) > 0 ? "Short" : "Due";
+      const paymentStatus = String(record.payment_status || "").trim().toLowerCase();
+      const status = isPaid(record) ? "Paid" :
+        paymentStatus === "pending" ? "Pending" :
+        paymentStatus === "cancelled" ? "Cancelled" :
+        Number(record.paid_amount) > 0 ? "Short" : "Due";
       const amount = Number(record.installment_amount) || Number(record.due_amount) || Number(record.annual_amount) || Number(record.paid_amount) || 0;
-      return <div key={record.ROWID || record.rowid || record.installment_no || index}
+      return <div key={record.ROWID || record.rowid || [record.record_type, record.source, record.installment_no, record.payment_month, index].join("-")}
         className="flex items-center justify-between gap-2 rounded bg-slate-50 px-2 py-1 text-[10px]">
         <span className="font-medium text-slate-600">{record.payment_month || "Month not set"}</span>
         <span className="tabular-nums text-slate-700">{money(amount)}</span>
