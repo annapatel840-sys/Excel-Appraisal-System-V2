@@ -8263,8 +8263,7 @@ async function routeRequest(req, res, identity, resource, a) {
     const isTechEd = a?.role === "techEd" || techEdUser;
     if (!isTechEd && !isGlobalHr && !isLocationHr)
       throw new access.HttpError(403, "Only Tech-Ed, Location HR, or Global HR can access Exceptional employee selection.");
-    if (!isTechEd)
-      return sendJson(res, 200, { success: true, data: [] });
+    
     const [masters, locations, exceptionalRequests, eligibilityRows, sheetRows] = await Promise.all([
       getAllRows(tables.employeeMaster),
       getAllRows(tables.locations),
@@ -8303,7 +8302,10 @@ async function routeRequest(req, res, identity, resource, a) {
       inCycleLocation(cycle, master, locations) &&
       !alreadyOnThisCycle(master) &&
       !hasOtherOpenExceptionalRequest(master) &&
-      (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))
+      (isGlobalHr ||
+        (isLocationHr && locationAliases(a?.assignedLocation || a?.scope?.location || identity.location || "", locations)
+          .has(normalizedLocationValue(employeeLocationName(master, locations)))) ||
+        (isTechEd && (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))))
     );
     visible.sort((left, right) => String(left.emp_name || left.name || "").localeCompare(String(right.emp_name || right.name || "")));
     return sendJson(res, 200, {
@@ -8341,13 +8343,16 @@ async function routeRequest(req, res, identity, resource, a) {
       cycle.hidden
     ) throw new ApiError("Select an active, open Exceptional cycle.", 409);
 
+    const isGlobalHr = a?.role === "hr" || isHR(identity.user);
+    const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
     const isTechEd = a?.role === "techEd" || techEdUser;
-    if (!isTechEd) throw new access.HttpError(403, "Only the assigned Tech-Ed can add employees to an Exceptional Appraisal Sheet.");
+    if (!isGlobalHr && !isLocationHr && !isTechEd) throw new access.HttpError(403, "Only Global HR, assigned Location HR, or Tech-Ed can add employees to an Exceptional Appraisal Sheet.");
 
-    const [masters, locations, sheetRows] = await Promise.all([
+    const [masters, locations, exceptionalRows, exceptionalColumns] = await Promise.all([
       getAllRows(tables.employeeMaster),
       getAllRows(tables.locations),
-      getAllRows(tables.employees),
+      getAllRows(tables.exceptionalAppraisalSheet),
+      tables.exceptionalAppraisalSheet.getAllColumns(),
     ]);
     const masterByEmpId = new Map(
       masters.map((master) => [
@@ -8355,135 +8360,65 @@ async function routeRequest(req, res, identity, resource, a) {
         master,
       ]).filter(([id]) => id),
     );
-
-    const columns = await tables.employees.getAllColumns();
     const availableColumns = new Set(
-      (columns || []).map((column) => String(column.column_name || "").trim()).filter(Boolean),
+      (exceptionalColumns || []).map((column) => String(column.column_name || "").trim()).filter(Boolean),
     );
-    const requiredColumns = ["emp_id", "cycle_id"];
+    const requiredColumns = ["appraisal_cycle_id", "employee_id", "emp_id"];
     const missingColumns = requiredColumns.filter((name) => !availableColumns.has(name));
-    if (missingColumns.length) {
-      throw new ApiError(
-        "Appraisal_Sheet is missing required columns: " + missingColumns.join(", "),
-        500,
-      );
-    }
-
-    const inserts = [];
+    if (missingColumns.length) throw new ApiError("Exceptional_Appraisal_Sheet is missing required columns: " + missingColumns.join(", "), 500);
+    const cycleRef = String(cycle.sourceRowId || cycle.id);
+    const referenceId = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
     const alreadyAdded = [];
     const unavailable = [];
+    const inserts = [];
     for (const empId of requestedIds) {
       const master = masterByEmpId.get(empId.toLowerCase());
-      if (!master) {
-        unavailable.push(empId);
-        continue;
-      }
+      if (!master) { unavailable.push(empId); continue; }
       const active = String(master.emp_status || master.status || "").trim().toLowerCase() === "active";
       const inLocation = inCycleLocation(cycle, master, locations);
-      const inTechEdScope =
-        employeeBelongsToCurrentUser(master, identity.user) ||
-        (a?.role === "techEd" && a?.scope && access.inScope(a, master));
-      if (!active || !inLocation || !inTechEdScope) {
-        unavailable.push(empId);
-        continue;
-      }
+      const inRoleScope = isGlobalHr ||
+        (isLocationHr && locationAliases(a?.assignedLocation || a?.scope?.location || identity.location || "", locations)
+          .has(normalizedLocationValue(employeeLocationName(master, locations)))) ||
+        (isTechEd && (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master))));
+      if (!active || !inLocation || !inRoleScope) { unavailable.push(empId); continue; }
       const masterId = String(master.ROWID || master.rowid || "").trim();
-      const exists = sheetRows.some((row) =>
-        sheetBelongsToCycle(row, cycle) &&
-        sheetFieldValues(
-          row,
-          "emp_master_row_id",
-          "employee_master_row_id",
-          "employee_master_id",
-          "emp_master_id",
-          "emp_id",
-          "employee_id",
-          "emp_code",
-        ).some((value) =>
-          [empId.toLowerCase(), masterId.toLowerCase()].includes(String(value || "").trim().toLowerCase()),
-        ),
+      const exists = exceptionalRows.some((row) =>
+        referenceId(row.appraisal_cycle_id) === cycleRef &&
+        (referenceId(row.employee_id) === masterId ||
+          String(row.emp_id || "").trim().toLowerCase() === empId.toLowerCase())
       );
-      if (exists) {
-        alreadyAdded.push(empId);
-        continue;
-      }
-
+      if (exists) { alreadyAdded.push(empId); continue; }
       const values = {
-        emp_id: empId,
-        name: String(master.emp_name || master.name || ""),
+        appraisal_cycle_id: cycleRef,
+        employee_id: masterId,
+        emp_id: String(master.emp_id || empId),
+        employee_name: String(master.emp_name || master.employee_name || master.name || ""),
         designation: String(master.designation || ""),
-        department: String(master.department || ""),
-        emp_master_row_id: masterId,
-        cycle_id: cycleId,
-        status: "Active",
-        eligible_status: "Eligible",
-        location: employeeLocationName(master, locations),
-        updated_by: actor,
-        updated_at: nowLocal(),
+        reason: "",
+        offer_ctc: null,
+        hike_amount: 0,
+        hike_percentage: 0,
+        effective_date: null,
+        new_base_salary: 0,
+        target_pb_next_year: 0,
+        new_title: "",
+        appraisal_status: "Draft",
+        created_by: String(actor).slice(0, 50),
+        updated_by: String(actor).slice(0, 50),
       };
-      const row = Object.fromEntries(
-        Object.entries(values).filter(([key, value]) =>
-          availableColumns.has(key) && value !== undefined && value !== null,
-        ),
-      );
-      inserts.push(row);
+      const payload = Object.fromEntries(Object.entries(values)
+        .filter(([key, value]) => availableColumns.has(key) && value !== undefined && value !== null));
+      inserts.push(payload);
     }
-
-    if (unavailable.length) {
-      throw new ApiError(
-        "These employees are inactive, outside your assigned team/location, or unavailable: " +
-          unavailable.join(", "),
-        403,
-      );
+    if (unavailable.length) throw new ApiError("These employees are inactive, outside your assigned location/team, or unavailable: " + unavailable.join(", "), 403);
+    for (let index = 0; index < inserts.length; index += 100) {
+      await tables.exceptionalAppraisalSheet.insertRows(inserts.slice(index, index + 100));
     }
-    if (inserts.length) {
-      for (let index = 0; index < inserts.length; index += 100) {
-        await tables.employees.insertRows(inserts.slice(index, index + 100));
-      }
-
-      // Keep the dedicated Exceptional Appraisal Sheet in sync with newly
-      // added employees. Existing appraisal edits are preserved.
-      const [exceptionalRows, exceptionalColumns] = await Promise.all([
-        getAllRows(tables.exceptionalAppraisalSheet),
-        tables.exceptionalAppraisalSheet.getAllColumns(),
-      ]);
-      const exceptionalColumnNames = new Set((exceptionalColumns || [])
-        .map((column) => String(column.column_name || "").trim()).filter(Boolean));
-      const existingEmployeeIds = new Set(exceptionalRows
-        .filter((row) => referenceId(row.appraisal_cycle_id) === String(cycle.sourceRowId || cycle.id))
-        .map((row) => referenceId(row.employee_id)));
-      for (const inserted of inserts) {
-        const master = masterByEmpId.get(String(inserted.emp_id || "").trim().toLowerCase());
-        const masterId = String(master?.ROWID || master?.rowid || "");
-        if (!masterId || existingEmployeeIds.has(masterId)) continue;
-        const values = {
-          appraisal_cycle_id: cycle.sourceRowId || cycle.id,
-          employee_id: masterId,
-          emp_id: String(master.emp_id || inserted.emp_id),
-          employee_name: String(master.emp_name || master.employee_name || master.name || inserted.name || ""),
-          designation: String(inserted.designation || master.designation || ""),
-          reason: "",
-          offer_ctc: null,
-          hike_amount: 0,
-          hike_percentage: 0,
-          effective_date: null,
-          new_base_salary: 0,
-          target_pb_next_year: 0,
-          new_title: "",
-          appraisal_status: "Draft",
-          created_by: String(actor).slice(0, 50),
-          updated_by: String(actor).slice(0, 50),
-        };
-        const payload = Object.fromEntries(Object.entries(values)
-          .filter(([key, value]) => exceptionalColumnNames.has(key) && value !== undefined && value !== null));
-        await tables.exceptionalAppraisalSheet.insertRow(payload);
-        existingEmployeeIds.add(masterId);
-      }
-    }
+    const added = inserts.map((row) => row.emp_id);
     return sendJson(res, 200, {
       success: true,
       data: {
-        added: inserts.map((row) => row.emp_id),
+        added,
         alreadyAdded,
         message: inserts.length
           ? inserts.length + " employee(s) added to the Exceptional Appraisal Sheet."
