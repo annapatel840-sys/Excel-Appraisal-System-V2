@@ -203,7 +203,12 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
   const appraisal = Array.isArray(data.appraisal) ? data.appraisal : [];
   const bonuses = Array.isArray(data.bonuses) ? data.bonuses : [];
   const requests = Array.isArray(data.requests) ? data.requests : [];
-  const requestByEmployee = useMemo(() => new Map(requests.map((request) => [keyOf(request), request])), [requests]);
+  const requestByEmployee = useMemo(() => {
+    const map = new Map();
+    [...requests].sort((a, b) => Date.parse(b.created_at || b.CREATEDTIME || 0) - Date.parse(a.created_at || a.CREATEDTIME || 0))
+      .forEach((request) => { const key = keyOf(request); if (key && !map.has(key)) map.set(key, request); });
+    return map;
+  }, [requests]);
   const appraisalByEmployee = useMemo(() => new Map(appraisal.map((record) => [keyOf(record), record])), [appraisal]);
   const bonusByEmployee = useMemo(() => {
     const grouped = new Map();
