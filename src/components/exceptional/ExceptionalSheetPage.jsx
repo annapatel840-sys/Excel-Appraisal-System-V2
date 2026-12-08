@@ -198,12 +198,6 @@ export function ExceptionalSheetPage() {
       gridProps={{ exceptionalMode: true }}
       toolbarActions={
         <>
-          {canAddEmployee && (
-            <button type="button" onClick={() => setAddOpen(true)}
-              className="inline-flex h-9 shrink-0 items-center gap-1.5 rounded-md bg-[#14A3A3] px-3 text-[12px] font-semibold text-white hover:bg-[#108b8b]">
-              + Add Employee
-            </button>
-          )}
           <button type="button" onClick={() => loadExceptionalData()} disabled={loadingData}
             className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#12304F] hover:bg-[#f1f5f9] disabled:opacity-50">
             {loadingData ? "Refreshing…" : "Refresh Exceptional Data"}
