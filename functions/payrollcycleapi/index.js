@@ -27,6 +27,8 @@ const TABLES = {
   // LastEdit_MyNotes: Tech-Ed "My notes" (Dashboard + Detailed Screen) and the
   // Appraisal Sheet "Last Edited" marker (one employee, or a whole bulk edit).
   lastEditNotes: "74008000000495355",
+  // Catalyst Console > Data Store > Exceptional_Appraisal_Requests > Table ID.
+  exceptionalRequests: "74008000000663238", // Catalyst Console > Data Store > Exceptional_Appraisal_Requests > Table ID.
 };
 const PAGE_SIZE = 200;
 
@@ -1513,6 +1515,9 @@ async function requirePayrollTables(adminApp) {
     designationGroupMembers: datastore.table("Designation_Group_Members"),
     designationConfig: datastore.table("Designation_Config"),
     lastEditNotes: datastore.table(TABLES.lastEditNotes),
+    exceptionalRequests: datastore.table(TABLES.exceptionalRequests),
+    // Catalyst Console > Data Store > Location_HR_DetailsTable > Table ID.
+    locationHrDetails: datastore.table("74008000000568347"),
     // Used only by the fast read-only GET paths (readTableFast); null when the
     // SDK instance has no ZCQL, in which case those reads use the paged reader.
     zcql: typeof adminApp.zcql === "function" ? adminApp.zcql() : null,
@@ -1535,7 +1540,7 @@ async function syncEligibilityRows(tables, cycle, actor = "", readBack = null) {
     getAllRows(tables.locations),
   ]);
   const cycleRows = existingRows.filter(
-    (row) => String(row.appraisal_cycle_id || "") === String(cycle.id),
+    (row) => referenceId(row.appraisal_cycle_id) === String(cycle.id),
   );
   // Older versions seeded all active employees with System rows on first
   // page load. If this cycle has never had criteria applied, remove those
@@ -2382,6 +2387,8 @@ function shapeEligibilityRow(row, master, locations = []) {
     doj: master.joining_date || master.date_of_join || "",
     joining_date: master.joining_date || "",
     status: String(master.emp_status || master.status || "Active"),
+        workStatus: String(master.work_status || master.employment_status || master.employee_status || ""),
+        workStatus: String(master.work_status || master.employment_status || master.employee_status || ""),
     eligibility_status: eligibilityStatus,
     eligible_status: eligibilityStatus,
     eligibleReason: String(row.eligibility_reason || ""),
@@ -2440,7 +2447,7 @@ async function getEligibilityRows(tables, cycle, actor = "") {
   // Never repopulate it from audit criteria or Appraisal_Sheet on GET.
   const rowsForDisplay = eligibilityRows;
   const records = rowsForDisplay
-    .filter((row) => String(row.appraisal_cycle_id || "") === String(cycle.id))
+    .filter((row) => referenceId(row.appraisal_cycle_id) === String(cycle.id))
     .map((row) => {
       const master =
         masterById.get(String(row.employee_master_id || "")) ||
@@ -2525,8 +2532,8 @@ async function saveEligibilityRow(tables, body, actor) {
   const rows = await getAllRows(tables.eligibility);
   const existing = rows.find(
     (row) =>
-      String(row.appraisal_cycle_id || "") === cycleId &&
-      String(row.employee_master_id || "") === masterId,
+      referenceId(row.appraisal_cycle_id) === cycleId &&
+      lookupReferenceValues(row.employee_master_id).includes(String(masterId)),
   );
   if (!existing && !inCycleLocation(cycle, master, locations)) {
     throw new ApiError(
@@ -7834,7 +7841,9 @@ async function routeRequest(req, res, identity, resource, a) {
   const writeDeadline = Date.now() + WRITE_TIME_LIMIT_MS;
   const enforced = Boolean(a && a.enforced);
   // Location Master writes are checked against the caller's assigned row below.
-  access.guard(a, () => requirePayrollAccess(a, resource, req.method));
+  if (!resource.startsWith("exceptional-")) {
+    access.guard(a, () => requirePayrollAccess(a, resource, req.method));
+  }
 
   const isCycleWrite = resource.startsWith("cycles/") && req.method !== "GET";
   if (
@@ -7873,7 +7882,8 @@ async function routeRequest(req, res, identity, resource, a) {
     !enforced &&
     !canAccessPayroll(identity.user) &&
     !resource.startsWith("cycles") &&
-    !isMetadataRead
+    !isMetadataRead &&
+    !resource.startsWith("exceptional-")
   ) {
     return sendJson(res, 403, {
       success: false,
@@ -7886,7 +7896,8 @@ async function routeRequest(req, res, identity, resource, a) {
     techEdUser &&
     req.method !== "GET" &&
     resource !== "session" &&
-    resource !== "mynotes"
+    resource !== "mynotes" &&
+    !resource.startsWith("exceptional-requests")
   ) {
     return sendJson(res, 403, {
       success: false,
@@ -7915,6 +7926,515 @@ async function routeRequest(req, res, identity, resource, a) {
     query.location = assigned;
   }
   const actor = identity.name || identity.email;
+
+  if (resource === "exceptional-employees" && req.method === "GET") {
+    const cycleId = String(query.cycleId || query.cycle_id || "").trim();
+    if (!cycleId) throw new ApiError("Exceptional cycle ID is required.", 400);
+    const cycles = (await getAllRows(tables.cycles)).map(normalizeCycle);
+    const cycle = cycles.find((item) => item.id === cycleId);
+    if (!cycle || String(cycleProcessOf(cycle)).toLowerCase() !== "exceptional" || cycle.status.toLowerCase() !== "active" || cycle.archived || cycle.hidden)
+      throw new ApiError("Select an active, open Exceptional cycle.", 409);
+    const isGlobalHr = a?.role === "hr" || isHR(identity.user);
+    const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
+    const isTechEd = a?.role === "techEd" || techEdUser;
+    if (!isTechEd && !isGlobalHr && !isLocationHr)
+      throw new access.HttpError(403, "Only Tech-Ed, Location HR, or Global HR can access Exceptional employee selection.");
+    if (!isTechEd)
+      return sendJson(res, 200, { success: true, data: [] });
+    const [masters, locations, exceptionalRequests, eligibilityRows, sheetRows] = await Promise.all([
+      getAllRows(tables.employeeMaster),
+      getAllRows(tables.locations),
+      getAllRows(tables.exceptionalRequests),
+      getAllRows(tables.eligibility),
+      getAllRows(tables.employees),
+    ]);
+    const referenceId = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
+    const alreadyOnThisCycle = (master) => {
+      const empId = String(master.emp_id || master.employee_id || "").trim().toLowerCase();
+      const masterId = String(master.ROWID || master.rowid || "").trim();
+      const eligibilityMatch = eligibilityRows.some((row) =>
+        referenceId(row.appraisal_cycle_id || row.cycle_id) === String(cycle.id) &&
+        (
+          String(row.emp_id || row.emp_ID || row.employee_id || "").trim().toLowerCase() === empId ||
+          lookupReferenceValues(row.employee_master_id).includes(masterId)
+        )
+      );
+      const sheetMatch = sheetRows.some((row) =>
+        sheetBelongsToCycle(row, cycle) &&
+        sheetFieldValues(row, "emp_master_row_id", "employee_master_row_id", "employee_master_id", "emp_master_id", "emp_id", "employee_id", "emp_code")
+          .some((value) => [empId, masterId.toLowerCase()].includes(String(value).trim().toLowerCase()))
+      );
+      return eligibilityMatch || sheetMatch;
+    };
+    const hasOtherOpenExceptionalRequest = (master) => exceptionalRequests.some((request) => {
+      if (String(request.emp_id || "").trim().toLowerCase() !== String(master.emp_id || master.employee_id || "").trim().toLowerCase()) return false;
+      if (referenceId(request.appraisal_cycle_id) === String(cycle.id)) return false;
+      if (["rejected", "withdrawn", "cancelled"].includes(String(request.request_status || "").toLowerCase())) return false;
+      const otherCycle = cycles.find((item) => String(item.id) === referenceId(request.appraisal_cycle_id));
+      return otherCycle && String(cycleProcessOf(otherCycle)).toLowerCase() === "exceptional" &&
+        otherCycle.status.toLowerCase() === "active" && !otherCycle.archived && !otherCycle.hidden;
+    });
+    const visible = masters.filter((master) =>
+      String(master.emp_status || master.status || "").trim().toLowerCase() === "active" &&
+      inCycleLocation(cycle, master, locations) &&
+      !alreadyOnThisCycle(master) &&
+      !hasOtherOpenExceptionalRequest(master) &&
+      (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))
+    );
+    visible.sort((left, right) => String(left.emp_name || left.name || "").localeCompare(String(right.emp_name || right.name || "")));
+    return sendJson(res, 200, {
+      success: true,
+      data: visible.map((master) => ({
+        masterRowId: String(master.ROWID || master.rowid || ""),
+        empId: String(master.emp_id || master.employee_id || ""),
+        name: String(master.emp_name || master.name || ""),
+        designation: String(master.designation || ""),
+        location: employeeLocationName(master, locations),
+        doj: String(master.joining_date || master.date_of_join || master.doj || ""),
+        status: String(master.emp_status || master.status || "Active"),
+        workStatus: String(master.work_status || master.employment_status || master.employee_status || ""),
+      })),
+    });
+  }
+
+  // Exceptional requests are stored independently from Annual payroll data.
+  if (resource === "exceptional-requests" && req.method === "GET") {
+    const cycleId = String(query.cycleId || query.cycle_id || "").trim();
+    const referenceId = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
+    const [rows, cycleRows, locationRows, masters] = await Promise.all([
+      getAllRows(tables.exceptionalRequests),
+      getAllRows(tables.cycles),
+      getAllRows(tables.locations),
+      getAllRows(tables.employeeMaster),
+    ]);
+    const cycles = cycleRows.map(normalizeCycle);
+    const cycleById = new Map(cycles.map((item) => [String(item.id), item]));
+    const isGlobalHr = a?.role === "hr" || isHR(identity.user);
+    const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
+    const isTechEd = a?.role === "techEd" || techEdUser;
+    const actorEmpId = String(a?.user?.empId || identity.empId || "").trim().toLowerCase();
+    const actorEmail = String(identity.email || "").trim().toLowerCase();
+    const actorMaster = masters.find((row) => String(row.emp_id || "").trim().toLowerCase() === actorEmpId) ||
+      masters.find((row) => String(row.email_id || row.email || "").trim().toLowerCase() === actorEmail);
+    const actorApprovalKeys = new Set([actorEmpId, actorMaster?.emp_id, actorMaster?.ROWID, actorMaster?.rowid]
+      .map((value) => String(value || "").trim().toLowerCase()).filter(Boolean));
+    if (!isGlobalHr && !isLocationHr && !isTechEd)
+      throw new access.HttpError(403, "Only Tech-Ed, Location HR, or Global HR can access Exceptional requests.");
+    let visible = rows.filter((row) => {
+      if (cycleId && referenceId(row.appraisal_cycle_id) !== cycleId) return false;
+      const cycle = cycleById.get(referenceId(row.appraisal_cycle_id));
+      return cycle && String(cycleProcessOf(cycle)).toLowerCase() === "exceptional";
+    });
+    if (isLocationHr && !isGlobalHr) {
+      const assigned = String(a?.assignedLocation || a?.scope?.location || identity.location || "").trim();
+      if (!assigned) throw new access.HttpError(403, "No location is assigned to your Location HR account.");
+      const aliases = locationAliases(assigned, locationRows);
+      visible = visible.filter((row) => {
+        const cycle = cycleById.get(referenceId(row.appraisal_cycle_id));
+        const sameLocation = [...locationAliases(cycle?.location || "", locationRows)].some((key) => aliases.has(key));
+        const designated = String(row.approval_chain || "").trim();
+        return sameLocation && designated.toUpperCase() !== "GLOBAL_HR" &&
+          actorApprovalKeys.has(designated.toLowerCase());
+      });
+    } else if (isGlobalHr) {
+      visible = visible.filter((row) => String(row.approval_chain || "").trim() === "GLOBAL_HR");
+    } else if (isTechEd && !isGlobalHr && !isLocationHr) {
+      const email = actorEmail;
+      const actorId = actorEmpId;
+      visible = visible.filter((row) => {
+        let requestData = {};
+        try { requestData = JSON.parse(row.request_data || "{}"); } catch (_) {}
+        const submittedByEmpId = String(requestData.techEdEmpId || "").trim().toLowerCase();
+        return submittedByEmpId
+          ? submittedByEmpId === actorId
+          : String(row.created_by || "").trim().toLowerCase() === email;
+      });
+    }
+    const masterByEmpId = new Map(masters.map((row) => [String(row.emp_id || "").trim().toLowerCase(), row]));
+    visible = visible.map((row) => {
+      const master = masterByEmpId.get(String(row.emp_id || "").trim().toLowerCase());
+      let requestData = {};
+      try { requestData = JSON.parse(row.request_data || "{}"); } catch (_) {}
+      return {
+        ...row,
+        employee_name: master?.emp_name || master?.name || row.emp_id || "",
+        submitted_by_name: String(requestData.techEdName || "").trim(),
+      };
+    });
+    visible.sort((x, y) => String(y.created_at || y.CREATEDTIME || "").localeCompare(String(x.created_at || x.CREATEDTIME || "")));
+    return sendJson(res, 200, { success: true, data: visible });
+  }
+
+  if (resource === "exceptional-requests" && req.method === "POST") {
+    const body = await readBody(req);
+    const action = String(body.action || "create").trim().toLowerCase();
+    const isGlobalHr = a?.role === "hr" || isHR(identity.user);
+    const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
+    const isTechEd = a?.role === "techEd" || techEdUser;
+    const now = nowLocal();
+    const referenceId = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
+    const jsonText = (value) => JSON.stringify(value || {});
+    const parseJson = (value) => { try { return typeof value === "string" ? JSON.parse(value || "[]") : value || []; } catch (_) { return []; } };
+    const [cycleRows, masters, requests, locations] = await Promise.all([
+      getAllRows(tables.cycles), getAllRows(tables.employeeMaster),
+      getAllRows(tables.exceptionalRequests), getAllRows(tables.locations),
+    ]);
+    const cycles = cycleRows.map(normalizeCycle);
+    const masterByEmp = new Map(masters.map((row) => [String(row.emp_id || row.employee_id || "").trim().toLowerCase(), row]));
+    const resolveMaster = (value) => {
+      const raw = String(value || "").trim();
+      return masters.find((row) =>
+        [row.emp_id, row.employee_id, row.ROWID, row.rowid].some((v) => String(v || "").trim() === raw)
+      );
+    };
+    const cycle = cycles.find((item) => String(item.id) === String(body.cycleId || body.appraisal_cycle_id || ""));
+    const isActiveExceptional = (item) => item && String(cycleProcessOf(item)).toLowerCase() === "exceptional" &&
+      item.status.toLowerCase() === "active" && !item.archived && !item.hidden;
+    const actorEmail = String(identity.email || "").trim().toLowerCase();
+    const actorId = String(a?.user?.empId || identity.empId || "").trim();
+    const actorMaster = masters.find((row) => String(row.emp_id || "").trim().toLowerCase() === actorId.toLowerCase()) ||
+      masters.find((row) => String(row.email_id || row.email || "").trim().toLowerCase() === actorEmail);
+    const actorApprovalKeys = new Set([actorId, actorMaster?.emp_id, actorMaster?.ROWID, actorMaster?.rowid]
+      .map((value) => String(value || "").trim().toLowerCase()).filter(Boolean));
+
+    if (action === "withdraw") {
+      if (!isTechEd) throw new access.HttpError(403, "Only the submitting Tech-Ed can withdraw an Exceptional request.");
+      const requestId = String(body.requestId || body.id || "").trim();
+      const request = requests.find((row) => rowId(row) === requestId);
+      if (!request) throw new ApiError("Exceptional request was not found.", 404);
+      if (!["in approval", "sent back"].includes(String(request.request_status || "").trim().toLowerCase()))
+        throw new ApiError("Only requests In approval or Sent back can be withdrawn.", 409);
+      const requestData = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
+      const submittedByEmpId = String(requestData.techEdEmpId || "").trim().toLowerCase();
+      if (submittedByEmpId
+        ? submittedByEmpId !== actorId.toLowerCase()
+        : String(request.created_by || "").trim().toLowerCase() !== actorEmail)
+        throw new access.HttpError(403, "You can withdraw only your own Exceptional requests.");
+      const requestCycle = cycles.find((item) => String(item.id) === referenceId(request.appraisal_cycle_id));
+      if (!isActiveExceptional(requestCycle))
+        throw new ApiError("The linked Exceptional cycle is not active and open.", 409);
+      const history = parseJson(request.history);
+      history.push({ action: "Withdrawn", by: actor, at: now, status: "Withdrawn", remarks: String(body.remarks || "").trim().slice(0, 255) });
+      requestData.sheetStatus = "Withdrawn";
+      const updated = {
+        ROWID: requestId,
+        request_status: "Withdrawn",
+        approval_step: "Withdrawn by Tech-Ed",
+        request_data: jsonText(requestData),
+        history: jsonText(history),
+        updated_by: actorEmail.slice(0, 255),
+        updated_at: now,
+      };
+      await tables.exceptionalRequests.updateRow(updated);
+      try {
+        await writeAudit(tables.audit, {
+          actor,
+          source: "Exceptional Request",
+          cycle: requestCycle,
+          action: "Exceptional request withdrawn",
+          details: { requestId, remarks: String(body.remarks || "").trim() },
+          empId: request.emp_id,
+          oldValue: request.request_status,
+          newValue: "Withdrawn",
+        });
+      } catch (auditError) {
+        console.warn("[Exceptional] Withdrawal audit write failed:", auditError?.message || auditError);
+      }
+      return sendJson(res, 200, { success: true, data: { ...request, ...updated } });
+    }
+
+    if (action === "resubmit") {
+      if (!isTechEd) throw new access.HttpError(403, "Only the submitting Tech-Ed can resubmit a returned request.");
+      const requestId = String(body.requestId || body.id || "").trim();
+      const request = requests.find((row) => rowId(row) === requestId);
+      if (!request) throw new ApiError("Exceptional request was not found.", 404);
+      if (String(request.request_status || "").toLowerCase() !== "sent back")
+        throw new ApiError("Only Sent back requests can be resubmitted.", 409);
+      const requestDataForOwner = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
+      const submittedByEmpId = String(requestDataForOwner.techEdEmpId || "").trim().toLowerCase();
+      if (submittedByEmpId
+        ? submittedByEmpId !== actorId.toLowerCase()
+        : String(request.created_by || "").trim().toLowerCase() !== actorEmail)
+        throw new access.HttpError(403, "You can resubmit only your own Exceptional requests.");
+      const requestCycle = cycles.find((item) => String(item.id) === referenceId(request.appraisal_cycle_id));
+      if (!isActiveExceptional(requestCycle))
+        throw new ApiError("The linked Exceptional cycle is not active and open.", 409);
+      const master = resolveMaster(request.emp_id || request.employee_master_id);
+      if (!master || String(master.emp_status || master.status || "").trim().toLowerCase() !== "active")
+        throw new ApiError("The employee is no longer Active in Employee Master.", 409);
+      if (!inCycleLocation(requestCycle, master, locations))
+        throw new ApiError("The employee no longer belongs to the Exceptional cycle location.", 409);
+      // Annual and Exceptional cycles may coexist; resubmission stays cycle-scoped.
+      if (!(employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master))))
+        throw new access.HttpError(403, "You can resubmit only employees assigned to your Tech-Ed team.");
+      const requestData = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
+      const history = (() => { try { return JSON.parse(request.history || "[]"); } catch (_) { return []; } })();
+      const reason = String(body.request_reason || request.request_reason || "").trim().slice(0, 200);
+      const justification = String(body.justification || request.justification || "").trim().slice(0, 255);
+      if (!reason || !justification) throw new ApiError("Request reason and justification are required.", 400);
+      history.push({ action: "Resubmitted", by: actor, at: now, status: "In approval" });
+      const updated = {
+        ROWID: requestId,
+        request_reason: reason,
+        justification,
+        effective_date: String(body.effective_date || request.effective_date || "").trim() || null,
+        request_status: "In approval",
+        approval_step: String(request.approval_chain || "").trim() === "GLOBAL_HR" ? "Global HR" : "Location HR",
+        request_data: jsonText({ ...requestData, sheetStatus: "Pending HR Approval" }),
+        history: jsonText(history),
+        updated_by: actorEmail.slice(0, 255),
+        updated_at: now,
+      };
+      await tables.exceptionalRequests.updateRow(updated);
+      try {
+        await writeAudit(tables.audit, {
+          actor,
+          source: "Exceptional Request",
+          cycle: requestCycle,
+          action: "Exceptional request resubmitted",
+          details: { requestId, approvalStep: updated.approval_step },
+          empId: request.emp_id,
+          employeeName: master.emp_name || master.name || "",
+          oldValue: "Sent back",
+          newValue: "In approval",
+        });
+      } catch (auditError) {
+        console.warn("[Exceptional] Resubmission audit write failed:", auditError?.message || auditError);
+      }
+      return sendJson(res, 200, { success: true, data: { ...request, ...updated, employee_name: master.emp_name || master.name || "" } });
+    }
+
+    if (action === "create") {
+      if (!isTechEd || isGlobalHr || isLocationHr)
+        throw new access.HttpError(403, "Only Tech-Ed can submit an Exceptional employee request.");
+      if (!isActiveExceptional(cycle))
+        throw new ApiError("Select an active, open Exceptional cycle.", 409);
+      const ids = Array.isArray(body.employeeIds) ? body.employeeIds : [body.empId || body.emp_id];
+      const uniqueIds = [...new Set(ids.map((value) => String(value || "").trim()).filter(Boolean))];
+      if (!uniqueIds.length) throw new ApiError("Select at least one Employee Master employee.", 400);
+      if (!String(body.request_reason || "").trim())
+        throw new ApiError("Request reason is required.", 400);
+      if (!String(body.justification || "").trim())
+        throw new ApiError("Justification is required.", 400);
+
+      // Location HR assignment uses the same live table/columns as accessCore.
+      let assignmentRows = [];
+      try {
+        assignmentRows = await getAllRows(tables.locationHrDetails);
+      } catch (assignmentError) {
+        console.error("[Exceptional] Could not verify Location HR assignments:", assignmentError?.message || assignmentError);
+        throw new ApiError("Unable to verify the Location HR assignment right now. The request was not submitted; please retry.", 503);
+      }
+      const cycleAliases = locationAliases(cycle.location, locations);
+      const matchingAssignments = assignmentRows
+        .filter((row) => {
+          const assigned = lookupReferenceValues(row.assigned_location || row.location);
+          return assigned.some((value) => [...locationAliases(value, locations)].some((key) => cycleAliases.has(key)));
+        })
+        .sort((left, right) => Number(right.ROWID || right.rowid || 0) - Number(left.ROWID || left.rowid || 0));
+      // Resolve the newest valid active Location HR assignment. A stale/inactive
+      // assignment must never silently route an approval to Global HR.
+      const assignment = matchingAssignments.find((row) => {
+        const refs = lookupReferenceValues(row.employee_id);
+        return masters.some((hrMaster) =>
+          refs.some((ref) => [hrMaster.ROWID, hrMaster.rowid, hrMaster.emp_id, hrMaster.employee_id]
+            .some((value) => String(value || "").trim() === ref)) &&
+          String(hrMaster.emp_status || hrMaster.status || "").trim().toLowerCase() === "active"
+        );
+      });
+      if (matchingAssignments.length && !assignment) {
+        throw new ApiError("A Location HR is assigned to this location, but the assigned person is not Active or cannot be matched to Employee Master. Ask Global HR to correct the assignment.", 409);
+      }
+      let approvalChain = "GLOBAL_HR";
+      let approvalStep = "Global HR";
+      if (assignment) {
+        const refs = lookupReferenceValues(assignment.employee_id);
+        const hrMaster = masters.find((row) =>
+          refs.some((ref) => [row.ROWID, row.rowid, row.emp_id, row.employee_id].some((value) => String(value || "").trim() === ref)) &&
+          String(row.emp_status || row.status || "").trim().toLowerCase() === "active"
+        );
+        approvalChain = String(hrMaster.emp_id || hrMaster.ROWID || hrMaster.rowid || "").trim();
+        approvalStep = "Location HR";
+      }
+
+      // Prevent re-requesting employees already present in this Exceptional cycle's
+      // Eligibility List or Appraisal Sheet, including rows created before this request workflow.
+      const [cycleSheetRows, cycleEligibilityRows] = await Promise.all([
+        getAllRows(tables.employees),
+        getAllRows(tables.eligibility),
+      ]);
+      const masterByRowId = new Map(masters.map((row) => [String(row.ROWID || row.rowid || ""), row]));
+      const alreadyOnEligibility = (empId, masterId) => cycleEligibilityRows.some((row) =>
+        referenceId(row.appraisal_cycle_id || row.cycle_id) === String(cycle.id) &&
+        (
+          String(row.emp_id || row.emp_ID || row.employee_id || "").trim().toLowerCase() === empId.toLowerCase() ||
+          lookupReferenceValues(row.employee_master_id).includes(String(masterId))
+        )
+      );
+      const alreadyOnSheet = (empId, masterId) => cycleSheetRows.some((row) =>
+        sheetBelongsToCycle(row, cycle) &&
+        (
+          String(sheetEmployeeMaster(row, masterByEmp, masterByRowId)?.ROWID || sheetEmployeeMaster(row, masterByEmp, masterByRowId)?.rowid || "") === String(masterId) ||
+          sheetFieldValues(row, "emp_id", "emp_ID", "employee_id", "emp_code").some((value) => String(value).trim().toLowerCase() === empId.toLowerCase())
+        )
+      );
+
+      // Validate the whole selection before inserting any requests, so a bad
+      // employee cannot leave a partially submitted multi-select batch.
+      const validated = [];
+      for (const empId of uniqueIds) {
+        const master = masterByEmp.get(empId.toLowerCase()) || resolveMaster(empId);
+        if (!master) throw new ApiError("Employee " + empId + " was not found in Employee Master.", 404);
+        if (String(master.emp_status || master.status || "").trim().toLowerCase() !== "active")
+          throw new ApiError(empId + " is not Active in Employee Master.", 409);
+        if (!inCycleLocation(cycle, master, locations))
+          throw new ApiError(empId + " does not belong to " + cycle.location + ".", 409);
+        // Annual and Exceptional cycles may coexist for the same location.
+        // Exceptional eligibility remains isolated by its own appraisal_cycle_id.
+        const otherOpenExceptional = requests.find((row) => {
+          if (referenceId(row.appraisal_cycle_id) === String(cycle.id)) return false;
+          if (String(row.emp_id || "").trim().toLowerCase() !== empId.toLowerCase()) return false;
+          if (["rejected", "withdrawn", "cancelled"].includes(String(row.request_status || "").toLowerCase())) return false;
+          const otherCycle = cycles.find((item) => item.id === referenceId(row.appraisal_cycle_id));
+          return isActiveExceptional(otherCycle);
+        });
+        if (otherOpenExceptional)
+          throw new ApiError(empId + " already has an open request in another Exceptional cycle.", 409);
+        if (!(employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master))))
+          throw new access.HttpError(403, "You can request only employees assigned to your Tech-Ed team.");
+        const masterId = master.ROWID ?? master.rowid ?? "";
+        if (!masterId) throw new ApiError("Employee " + empId + " has no valid Employee Master ROWID.", 409);
+        if (alreadyOnEligibility(empId, masterId) || alreadyOnSheet(empId, masterId))
+          throw new ApiError(empId + " is already present in this Exceptional cycle's Eligibility List or Appraisal Sheet.", 409);
+        const duplicate = requests.find((row) =>
+          referenceId(row.appraisal_cycle_id) === String(cycle.id) &&
+          (lookupReferenceValues(row.employee_master_id).includes(String(masterId)) || String(row.emp_id || "").toLowerCase() === empId.toLowerCase()) &&
+          !["rejected", "withdrawn", "cancelled"].includes(String(row.request_status || "").toLowerCase())
+        );
+        if (duplicate) throw new ApiError(empId + " already has a request in this Exceptional cycle.", 409);
+        validated.push({ empId, master, masterId });
+      }
+
+      const created = [];
+      for (const { empId, master, masterId } of validated) {
+        const payload = {
+          appraisal_cycle_id: cycle.sourceRowId || cycle.id,
+          employee_master_id: masterId,
+          emp_id: String(master.emp_id || empId).trim(),
+          request_type: String(body.request_type || "Exceptional Appraisal").trim().slice(0, 100),
+          request_reason: String(body.request_reason).trim().slice(0, 200),
+          effective_date: String(body.effective_date || "").trim() || null,
+          justification: String(body.justification).trim().slice(0, 255),
+          request_status: "In approval",
+          approval_step: approvalStep,
+          approval_chain: approvalChain,
+          request_data: jsonText({ employeeName: master.emp_name || master.name || "", designation: master.designation || "", location: cycle.location, techEdEmpId: actorId, techEdEmail: actorEmail, techEdName: actor, sheetStatus: "Pending HR Approval" }),
+          history: jsonText([{ action: "Submitted", by: actor, at: now, status: "In approval" }]),
+          created_by: actorEmail.slice(0, 255),
+          updated_by: actorEmail.slice(0, 255),
+          created_at: now,
+          updated_at: now,
+        };
+        const saved = await tables.exceptionalRequests.insertRow(payload);
+        created.push({ ...payload, ROWID: saved?.ROWID || saved?.rowid || "", employee_name: master.emp_name || master.name || "" });
+        try {
+          await writeAudit(tables.audit, {
+            actor,
+            source: "Exceptional Request",
+            cycle,
+            action: "Exceptional request submitted",
+            details: { requestId: saved?.ROWID || saved?.rowid || "", approvalStep, approvalChain, requestReason: payload.request_reason },
+            empId: payload.emp_id,
+            employeeName: master.emp_name || master.name || "",
+            oldValue: "Not requested",
+            newValue: "In approval",
+          });
+        } catch (auditError) {
+          console.warn("[Exceptional] Submission audit write failed:", auditError?.message || auditError);
+        }
+      }
+      return sendJson(res, 201, { success: true, data: created });
+    }
+
+    if (["approve", "reject", "send_back"].includes(action)) {
+      if (!isGlobalHr && !isLocationHr)
+        throw new access.HttpError(403, "Only the assigned Location HR or Global HR can review Exceptional requests.");
+      const requestId = String(body.requestId || body.id || "").trim();
+      const request = requests.find((row) => rowId(row) === requestId);
+      if (!request) throw new ApiError("Exceptional request was not found.", 404);
+      if (String(request.request_status || "").toLowerCase() !== "in approval")
+        throw new ApiError("Only requests In approval can be reviewed.", 409);
+      const requestCycle = cycles.find((item) => String(item.id) === referenceId(request.appraisal_cycle_id));
+      if (!isActiveExceptional(requestCycle))
+        throw new ApiError("The linked Exceptional cycle is not active and open.", 409);
+      if (isGlobalHr && String(request.approval_chain || "").trim() !== "GLOBAL_HR")
+        throw new access.HttpError(403, "This request is assigned to the Location HR for its location.");
+      if (isLocationHr && !isGlobalHr) {
+        const assigned = String(a?.assignedLocation || a?.scope?.location || identity.location || "").trim();
+        const aliases = locationAliases(assigned, locations);
+        const targetAliases = locationAliases(requestCycle.location, locations);
+        if (![...aliases].some((alias) => targetAliases.has(alias)))
+          throw new access.HttpError(403, "You can review only requests for your assigned location.");
+        const designated = String(request.approval_chain || "").trim();
+        if (designated.toUpperCase() !== "GLOBAL_HR" && !actorApprovalKeys.has(designated.toLowerCase()))
+          throw new access.HttpError(403, "This request is assigned to a different Location HR.");
+      }
+      if (String(request.approval_chain || "") === "GLOBAL_HR" && !isGlobalHr)
+        throw new access.HttpError(403, "This request is assigned to Global HR.");
+      const master = resolveMaster(request.emp_id || request.employee_master_id);
+      const reviewRemarks = String(body.remarks || "").trim().slice(0, 255);
+      if (action !== "approve" && !reviewRemarks) {
+        throw new ApiError(action === "send_back" ? "A reason is required when sending a request back to Tech-Ed." : "A rejection reason is required.", 400);
+      }
+      if (action === "approve") {
+        if (!master || String(master.emp_status || master.status || "").trim().toLowerCase() !== "active")
+          throw new ApiError("The employee is no longer Active in Employee Master. The request cannot be approved.", 409);
+        // Annual and Exceptional cycles may coexist; approval writes only to this Exceptional cycle.
+        await saveEligibilityRow(tables, {
+          cycleId: referenceId(request.appraisal_cycle_id),
+          empId: request.emp_id,
+          eligible_status: "Eligible",
+          source: "Manual",
+          reason: "Exceptional request approved",
+        }, actor);
+      }
+      const nextStatus = action === "approve" ? "Approved" : action === "reject" ? "Rejected" : "Sent back";
+      const history = parseJson(request.history);
+      history.push({ action: action === "send_back" ? "Sent back" : action[0].toUpperCase() + action.slice(1), by: actor, at: now, status: nextStatus, remarks: reviewRemarks });
+      const data = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
+      if (action === "approve") data.sheetStatus = "Pending Generate Delegation";
+      else if (action === "send_back") data.sheetStatus = "Tech-Ed action required";
+      else data.sheetStatus = "Rejected";
+      const updated = {
+        ROWID: requestId,
+        request_status: nextStatus,
+        approval_step: action === "send_back" ? "Tech-Ed action required" : "Completed",
+        request_data: jsonText(data),
+        history: jsonText(history),
+        updated_by: actorEmail.slice(0, 255),
+        updated_at: now,
+      };
+      await tables.exceptionalRequests.updateRow(updated);
+      try {
+        await writeAudit(tables.audit, {
+          actor,
+          source: "Exceptional Request",
+          cycle: requestCycle,
+          action: "Exceptional request " + action.replace("_", " "),
+          details: { requestId, approvalStep: updated.approval_step, remarks: String(body.remarks || "").trim() },
+          empId: request.emp_id,
+          employeeName: master?.emp_name || master?.name || "",
+          oldValue: "In approval",
+          newValue: nextStatus,
+        });
+      } catch (auditError) {
+        console.warn("[Exceptional] Approval audit write failed:", auditError?.message || auditError);
+      }
+      return sendJson(res, 200, { success: true, data: { ...request, ...updated, employee_name: master?.emp_name || master?.name || "" } });
+    }
+
+    throw new ApiError("Unknown Exceptional request action.", 400);
+  }
 
   if (resource === "mynotes") {
     return handleMyNotes(req, res, identity, tables);
@@ -10297,6 +10817,8 @@ module.exports = async function payrollCycleApi(req, res) {
     // delegation-based check is run for them (handleMyNotes checks the role).
     const myNotesCall =
       resource === "mynotes" && (method === "GET" || method === "POST");
+    const exceptionalRequestCall = resource === "exceptional-requests" && (method === "GET" || method === "POST");
+    const exceptionalEmployeeCall = resource === "exceptional-employees" && method === "GET";
     const a =
       cycleMetadataRead || publicSessionRead || myNotesCall
         ? { dryRun: true, enforced: false, scope: { all: false } }
@@ -10314,6 +10836,8 @@ module.exports = async function payrollCycleApi(req, res) {
     // `return await` so errors thrown inside routeRequest reach the catch below
     // (a bare `return routeRequest(...)` left them as unhandled rejections).
     if (resource === "session")
+      return await routeRequest(req, res, identity, resource, a);
+    if (exceptionalRequestCall || exceptionalEmployeeCall)
       return await routeRequest(req, res, identity, resource, a);
     if (myNotesCall) return await routeRequest(req, res, identity, resource, a);
     if (

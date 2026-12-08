@@ -612,7 +612,7 @@ import { useBudget } from "@/lib/budget-store";
 //     .trim()
 //     .toLowerCase()
 //     .replace(/[^a-z0-9]/g, "");
-//   const isTechEd = role.includes("teched");
+//   const isTechEd = role.includes("teched") || access.role === "techEd";
 //   // UI gating only (the backend enforces authorization). Roster/status and
 //   // eligibility writes are for HR and App Administrator; others read only.
 //   const access = useAccess();
@@ -3989,8 +3989,9 @@ function AuditHistoryPanel({ open, title, description, entries, onClose }) {
 export function EmployeeMaster() {
   const { requestData: requestBudgetData } = useBudget({ requestOnMount: false });
   const catalystUser = useCatalystUser();
+  const access = useAccess();
   const { refreshEmployees } = useAppraisalRefresh();
-  const role = String(catalystUser?.role || "")
+  const role = String(access.role || catalystUser?.role || "")
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
@@ -4007,7 +4008,6 @@ export function EmployeeMaster() {
   const isTechEd = role.includes("teched");
   // UI gating only (the backend enforces authorization). Roster/status and
   // eligibility writes are for HR and App Administrator; others read only.
-  const access = useAccess();
   const isRoleHR =
     ["hr", "globalhr", "locationhr", "appadministrator"].includes(role) ||
     access.role === "hr" ||
@@ -4023,7 +4023,7 @@ export function EmployeeMaster() {
   // rules, "view" makes the screen read-only; without them HR edits.
   const canEditScreen = (key) =>
     access.ok ? access.canScreen(key, "edit") : isRoleHR;
-  const canUploadPayroll = ["hr", "globalhr", "locationhr", "compmanager"].includes(role);
+  const canUploadPayroll = ["hr", "globalhr", "locationhr", "compmanager"].includes(role) || ["hr", "locationHr", "compMgr"].includes(access.role);
   // Mirrors payrollcycleapi canAccessPayroll (HR, Comp. Manager, Tech-Ed).
   const canViewPayroll = canUploadPayroll || isTechEd;
   // Which HR Operations tabs to show: access rules when /me answered,
@@ -4036,7 +4036,7 @@ export function EmployeeMaster() {
     // Tech-Ed may open the existing Delegation screen without exposing the
     // other HR Operations tabs. DelegationScreen still applies action-level
     // permissions and routes Tech-Ed changes through HR approval.
-    if (tab === "payroll-upload" && selectedCycleType.toLowerCase() === "exceptional") return false;
+    if (["payroll-upload", "feedback-rating"].includes(tab) && selectedCycleType.toLowerCase() === "exceptional") return false;
     if (tab === "delegation" && isTechEd)
       return access.ok ? access.canScreen("delegation") : true;
     // Without access rules these HR Operations screens are HR only. With
@@ -4113,14 +4113,18 @@ export function EmployeeMaster() {
       "designation-master",
     ].filter(isTabVisible),
   );
-  // HR Operations opens on the HR Dashboard (when the user may see it).
-  const defaultTab = allowedTabs.has("hr-dashboard")
-    ? "hr-dashboard"
-    : allowedTabs.has("access")
-      ? "access"
-      : allowedTabs.has("roster") || !allowedTabs.size
-        ? "roster"
-        : [...allowedTabs][0];
+  // Exceptional HR Operations opens directly on Eligibility; Annual keeps
+  // the existing HR Dashboard-first landing behavior.
+  const defaultTab =
+    selectedCycleType.toLowerCase() === "exceptional" && allowedTabs.has("eligibility")
+      ? "eligibility"
+      : allowedTabs.has("hr-dashboard")
+        ? "hr-dashboard"
+        : allowedTabs.has("access")
+          ? "access"
+          : allowedTabs.has("roster") || !allowedTabs.size
+            ? "roster"
+            : [...allowedTabs][0];
   const [activeTab, setActiveTab] = useState(
     isTechEd && !access.ok && initialTab !== "delegation"
       ? "roster"
@@ -6830,7 +6834,9 @@ export function EmployeeMaster() {
               }
               onDownloadData={exportRosterEmployees}
               onUndoImport={
-                canEditEmployees && lastRosterImport
+                canEditEmployees &&
+                lastRosterImport &&
+                selectedCycleType.toLowerCase() !== "exceptional"
                   ? () => setUndoImportOpen(true)
                   : undefined
               }
@@ -6916,14 +6922,20 @@ export function EmployeeMaster() {
                       : undefined
                   }
                   onAddEmployee={
-                    canEditEmployees && Boolean(eligibilityCycleId) && !eligibilityShowingSnapshot
+                    canEditEmployees &&
+                    Boolean(eligibilityCycleId) &&
+                    !eligibilityShowingSnapshot &&
+                    eligibilityCycleType.toLowerCase() !== "exceptional"
                       ? addEmployeeToEligibility
                       : undefined
                   }
                   masterEmployees={eligibilityMasterEmployees}
                   onDownloadTemplate={downloadEligibilityTemplate}
                   onImport={
-                    canEditEmployees && Boolean(eligibilityCycleId) && !eligibilityShowingSnapshot
+                    canEditEmployees &&
+                    Boolean(eligibilityCycleId) &&
+                    !eligibilityShowingSnapshot &&
+                    eligibilityCycleType.toLowerCase() !== "exceptional"
                       ? handleEligibilityFile
                       : undefined
                   }
@@ -7006,10 +7018,9 @@ export function EmployeeMaster() {
                   }
                   onNavigate={(tab, requestedUploadScreen, cycle) => {
                     if (tab === "appraisal-sheet") {
-                      if (String(cycle?.process || "").toLowerCase() === "exceptional") {
-                        setSelectedCycleType("Exceptional");
-                      }
-                      window.location.assign("/sheet");
+                      const exceptional = String(cycle?.process || "").toLowerCase() === "exceptional";
+                      if (exceptional) setSelectedCycleType("Exceptional");
+                      window.location.assign(exceptional ? "/exceptional-sheet" : "/sheet");
                       return;
                     }
                     if (

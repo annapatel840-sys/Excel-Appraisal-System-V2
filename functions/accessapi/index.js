@@ -1011,7 +1011,7 @@ app.get(
     const shown = listDeleg || deleg;
     const locationAssignmentRows = await selectAll(
       zcql,
-      "Location_HR_Details",
+      "Location_HR_DetailsTable",
     ).catch(() => []);
     const locationByEmployeeRowId = new Map();
     locationAssignmentRows.forEach((row) => {
@@ -2556,7 +2556,7 @@ app.post(
   asyncRoute(
     withReason("Delegation generation failed", async (req, res) => {
       const ap = apps(req);
-      const me = await requireHR(ap);
+      const me = await requireHRorLocationHR(ap);
       const zcql = ap.admin.zcql(),
         ds = ap.admin.datastore();
       const body = req.body || {};
@@ -2570,6 +2570,33 @@ app.post(
         s = SETTINGS.appraisalSheet;
       const cyc = await selectAll(zcql, c.table, c.idColumn + " = " + cycleId);
       if (!cyc.length) throw new HttpError(404, "Cycle not found.");
+      if (me.role === "locationHr") {
+        const lookupText = (value) => {
+          if (value == null) return "";
+          if (typeof value === "object") {
+            return lookupText(value.ROWID ?? value.rowid ?? value.id ?? value.value ?? value.display_value ?? value.name ?? "");
+          }
+          return String(value).trim();
+        };
+        const cycleLocation = lookupText(cyc[0].location ?? cyc[0].location_id ?? cyc[0].cycle_location ?? cyc[0].location_name);
+        const assignedLocation = lookupText(me.assignedLocation);
+        let sameLocation = Boolean(cycleLocation && assignedLocation && norm(cycleLocation) === norm(assignedLocation));
+        if (!sameLocation) {
+          const locationRows = await selectAll(zcql, "Location_Master").catch(() => []);
+          const resolveLocationId = (value) => {
+            const raw = lookupText(value);
+            const row = locationRows.find((item) =>
+              lookupText(item.ROWID || item.rowid || item.id) === raw ||
+              norm(item.location_name || item.name || "") === norm(raw) ||
+              norm(item.location_code || "") === norm(raw)
+            );
+            return row ? lookupText(row.ROWID || row.rowid || row.id) : raw;
+          };
+          sameLocation = norm(resolveLocationId(cycleLocation)) === norm(resolveLocationId(assignedLocation));
+        }
+        if (!sameLocation)
+          throw new HttpError(403, "Location HR can generate Delegation only for the assigned location.");
+      }
 
       // Read the two cycle-scoped tables first. Appraisal_Sheet is historical
       // and grows every cycle, so it must never be scanned wholesale here.
@@ -3062,7 +3089,7 @@ app.post(
         "Only an active Employee Master user can be assigned as Location HR.",
       );
     const table = ap.admin.datastore().table("74008000000568347");
-    const rows = await selectAll(ap.admin.zcql(), "Location_HR_Details");
+    const rows = await selectAll(ap.admin.zcql(), "Location_HR_DetailsTable");
     const matchingAssignments = rows
       .filter((row) => {
         const value = row.employee_id;

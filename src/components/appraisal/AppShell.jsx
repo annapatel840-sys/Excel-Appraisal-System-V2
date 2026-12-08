@@ -9,7 +9,7 @@
 //   WalletCards,
 //   SlidersHorizontal,
 //   PanelLeftClose,
-//   PanelLeftOpen,
+//   PanelLeftOpen,\n  ClipboardList,
 // } from "lucide-react";
 
 // import { HR_TAB_SCREENS, useAccess } from "@/lib/access-store";
@@ -71,6 +71,7 @@
 //         .toLowerCase()
 //         .replace(/[^a-z0-9]/g, "");
 //   const isTechEd = role.includes("teched");
+  const isExceptionalRole = isTechEd || role.includes("hr");
 //   // Comp Managers get Budget Distribution in the top menu instead of
 //   // HR Operations.
 //   const isCompManager = role.includes("compmanager");
@@ -88,7 +89,7 @@
 //   const allNav = [
 //     { to: "/", label: "Dashboard", icon: LayoutDashboard },
 //     { to: "/sheet", label: "Appraisal Sheet", icon: Table2 },
-//     { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },
+//     { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },\n    ...(isExceptionalRole ? [{ to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList }] : []),\n    ...(isExceptionalRole ? [{ to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList }] : []),
 //     ...(isTechEd
 //       ? [{ to: "/employee-master?tab=delegation", label: "Delegation", icon: Users }]
 //       : []),
@@ -99,7 +100,7 @@
 //             to: "/employee-master",
 //             label: "HR Operations",
 //             icon: Users,
-//             go: HR_OPERATIONS_HOME,
+//             go: isExceptionalCycle ? "/employee-master?tab=eligibility" : HR_OPERATIONS_HOME,
 //           },
 //         ]
 //       : []),
@@ -188,7 +189,7 @@
 //           to: "/employee-master",
 //           label: "HR Operations",
 //           icon: Users,
-//           go: HR_OPERATIONS_HOME,
+//           go: isExceptionalCycle ? "/employee-master?tab=eligibility" : HR_OPERATIONS_HOME,
 //         },
 //       ].filter(Boolean)
 //     : fallbackNav;
@@ -436,6 +437,7 @@ import {
   SlidersHorizontal,
   PanelLeftClose,
   PanelLeftOpen,
+  ClipboardList,
 } from "lucide-react";
 
 import { HR_TAB_SCREENS, useAccess } from "@/lib/access-store";
@@ -443,6 +445,7 @@ import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useSettings } from "@/lib/settings-store";
 import { cn } from "@/lib/utils";
 import { useCurrentCycleName } from "@/lib/current-cycle";
+import { useSelectedCycleType } from "@/lib/cycle-type-store";
 import { useViewAs } from "@/lib/view-as-store";
 import { ProfileMenu } from "./ProfileMenu";
 import { ViewAsSwitcher } from "./ViewAsSwitcher";
@@ -456,6 +459,9 @@ const TECH_ED_PATHS = [
   "/bulk-edit",
   "/budget-distribution",
   "/employee-master?tab=delegation",
+  "/exceptional-requests",
+  "/exceptional-sheet",
+  "/exceptional-detail",
   "/settings",
 ];
 
@@ -495,14 +501,17 @@ export function AppShell({ children, headerActions, notifications }) {
   const { settings, saveSettings } = useSettings();
   const { effectiveId, preview } = useViewAs();
   const cycleName = useCurrentCycleName();
+  const [selectedCycleType] = useSelectedCycleType();
+  const isExceptionalCycle = selectedCycleType === "Exceptional";
 
   const role = preview
     ? effectiveId
-    : String(user?.role || "")
+    : String(access.role || user?.role || "")
         .trim()
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "");
   const isTechEd = role.includes("teched");
+  const isExceptionalRole = isTechEd || role.includes("hr");
   // Comp Manager accounts do not receive HR Operations navigation.
   const isCompManager = role.includes("compmanager");
   const isHR =
@@ -518,8 +527,14 @@ export function AppShell({ children, headerActions, notifications }) {
 
   const allNav = [
     { to: "/", label: "Dashboard", icon: LayoutDashboard },
-    { to: "/sheet", label: "Appraisal Sheet", icon: Table2 },
-    { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },
+    ...(!isExceptionalCycle ? [
+      { to: "/sheet", label: "Appraisal Sheet", icon: Table2 },
+      { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },
+    ] : [
+      ...(isExceptionalRole ? [{ to: "/exceptional-requests", label: "Exceptional Requests", icon: ClipboardList }] : []),
+      { to: "/exceptional-sheet", label: "Exceptional Appraisal Sheet", icon: Table2 },
+      { to: "/exceptional-detail", label: "Exceptional Detailed Screen", icon: BookOpen },
+    ]),
     ...(isTechEd
       ? [
           {
@@ -538,7 +553,7 @@ export function AppShell({ children, headerActions, notifications }) {
             to: "/employee-master",
             label: "HR Operations",
             icon: Users,
-            go: HR_OPERATIONS_HOME,
+            go: isExceptionalCycle ? "/employee-master?tab=eligibility" : HR_OPERATIONS_HOME,
           },
         ]
       : []),
@@ -590,14 +605,29 @@ export function AppShell({ children, headerActions, notifications }) {
             label: "Dashboard",
             icon: LayoutDashboard,
           },
-          access.canScreen("appraisalSheet") && {
+          !isExceptionalCycle && access.canScreen("appraisalSheet") && {
             to: "/sheet",
             label: "Appraisal Sheet",
             icon: Table2,
           },
-          access.canScreen("detailScreen") && {
+          !isExceptionalCycle && access.canScreen("detailScreen") && {
             to: "/detail-screen",
             label: "Detailed Screen",
+            icon: BookOpen,
+          },
+          isExceptionalRole && isExceptionalCycle && (access.canScreen("eligibility") || access.canScreen("dashboard")) && {
+            to: "/exceptional-requests",
+            label: "Exceptional Requests",
+            icon: ClipboardList,
+          },
+          isExceptionalCycle && access.canScreen("appraisalSheet") && {
+            to: "/exceptional-sheet",
+            label: "Exceptional Appraisal Sheet",
+            icon: Table2,
+          },
+          isExceptionalCycle && access.canScreen("detailScreen") && {
+            to: "/exceptional-detail",
+            label: "Exceptional Detailed Screen",
             icon: BookOpen,
           },
           isTechEd &&
@@ -623,7 +653,7 @@ export function AppShell({ children, headerActions, notifications }) {
               to: "/employee-master",
               label: "HR Operations",
               icon: Users,
-              go: HR_OPERATIONS_HOME,
+              go: isExceptionalCycle ? "/employee-master?tab=eligibility" : HR_OPERATIONS_HOME,
             },
         ].filter(Boolean)
       : fallbackNav;

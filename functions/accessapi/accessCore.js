@@ -67,7 +67,7 @@ const SETTINGS = {
   },
   cycle: { table: 'Appraisal_Cycle_Master', idColumn: 'ROWID', statusColumn: 'status', activeValue: 'Active', nameColumn: 'cycle_name' },
   appraisalSheet: { table: 'Appraisal_Sheet', empId: 'emp_id' },
-  locationHr: { table: 'Location_HR_Details', employeeId: 'employee_id', location: 'assigned_location' },
+  locationHr: { table: 'Location_HR_DetailsTable', employeeId: 'employee_id', location: 'assigned_location' },
 
   versionCheckMs: 30 * 1000
 };
@@ -862,7 +862,7 @@ async function get(cat, opts, context) {
   const locationHrRoleName = String(catalystRole || '').trim().toLowerCase();
   const isLocationHr = locationHrRoleName === 'location hr';
   // Employee_Master is the home-location source for Tech-ED and Comp Manager.
-  // Location HR keeps its dedicated Location_HR_Details assignment below.
+  // Location HR keeps its dedicated Location_HR_DetailsTable assignment below.
   let assignedLocation = String(person?.location || '').trim();
   if (isLocationHr) {
     if (!person || !person.rowId || !person.active) throw fail(403, 'Your Location HR account must match an active Employee Master record. Please contact Global HR.');

@@ -4362,9 +4362,15 @@ async function getEmployees(req, res) {
       .trim()
       .toLowerCase();
     const cycleTypeOfCycleRow = (cycle) => {
+      const process = String(cycle?.process ?? cycle?.cycle_process ?? "")
+        .trim()
+        .toLowerCase();
       const explicit = String(cycle?.cycle_type ?? cycle?.type ?? "")
         .trim()
         .toLowerCase();
+      // Exceptional is a distinct workflow process even when the cycle's
+      // underlying type field is inherited from an Annual setup.
+      if (process === "exceptional" || explicit === "exceptional") return "exceptional";
       if (explicit) return explicit;
       const name = historyCycleName(cycle)
         .replace(
