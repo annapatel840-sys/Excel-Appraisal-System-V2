@@ -110,10 +110,8 @@ export function ExceptionalSheetPage() {
   const selectedConsolidated = selectedBonuses.find((row) => String(row.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
   const selectedPB = getExceptionalBonusSummary(selectedEmployee, "PB");
   const selectedRB = getExceptionalBonusSummary(selectedEmployee, "RB");
-  const totalNewBonus =
-    (Number(selectedConsolidated.pb_new_amount) || 0) + (Number(selectedConsolidated.rb_new_amount) || 0);
-  const totalPaidBonus =
-    (Number(selectedConsolidated.pb_paid_amount) || 0) + (Number(selectedConsolidated.rb_paid_amount) || 0);
+  const totalNewBonus = selectedPB.newAmount + selectedRB.newAmount;
+  const totalPaidBonus = selectedPB.paid + selectedRB.paid;
 
   const openApprovalForEmployee = (row) => {
     setSelectedEmployee(row);
@@ -239,8 +237,8 @@ export function ExceptionalSheetPage() {
                 </>}
                 {panelTab === "Insights" && <>
                   <div className="grid grid-cols-2 gap-2">
-                    <Metric label="PB New" value={money(selectedConsolidated.pb_new_amount)} />
-                    <Metric label="RB New" value={money(selectedConsolidated.rb_new_amount)} />
+                    <Metric label="PB New" value={money(selectedPB.newAmount)} />
+                    <Metric label="RB New" value={money(selectedRB.newAmount)} />
                     <Metric label="Total New Bonus" value={money(totalNewBonus)} />
                     <Metric label="Total Paid Bonus" value={money(totalPaidBonus)} />
                   </div>
