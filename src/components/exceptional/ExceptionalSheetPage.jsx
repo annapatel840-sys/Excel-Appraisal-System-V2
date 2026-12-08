@@ -232,15 +232,38 @@ export function ExceptionalSheetPage() {
               </div>
               <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#f8fafc] p-4 text-sm">
                 {panelTab === "Info" && <>
+                  <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Key facts</p>
+                  {(selectedPB.due > 0 || selectedRB.due > 0) && <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">Outstanding annual bonus due: PB {money(selectedPB.due)} · RB {money(selectedRB.due)}</div>}
+                  <InfoRow label="Appraisal Status" value={selectedAppraisal.appraisal_status || "Draft"} />
+                  <InfoRow label="Request Status" value={selectedRequest.request_status || "Not submitted"} />
                   <InfoRow label="Reason" value={selectedAppraisal.reason} />
                   <InfoRow label="Offer CTC" value={selectedAppraisal.offer_ctc} />
+                  <p className="pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Employee details</p>
+                  <InfoRow label="Designation" value={selectedEmployee?.designation || selectedAppraisal.designation} />
+                  <InfoRow label="Location" value={selectedEmployee?.location || selectedEmployee?.workLocation || selectedEmployee?.work_location} />
+                  <InfoRow label="Source of Hire" value={selectedEmployee?.sourceOfHire || selectedEmployee?.source_of_hire} />
+                  <InfoRow label="Date of Joining" value={selectedEmployee?.dateOfJoin || selectedEmployee?.date_of_join || selectedEmployee?.joiningDate || selectedEmployee?.joining_date} />
+                  <InfoRow label="Appraiser Tech-ED" value={selectedEmployee?.appraiserTechED || selectedEmployee?.appraiser_tech_ed} />
+                  <InfoRow label="Comp. Manager" value={selectedEmployee?.compManager || selectedEmployee?.comp_manager} />
+                  <InfoRow label="Wissen Experience" value={selectedEmployee?.wissenExperience || selectedEmployee?.wissen_experience} />
+                  <InfoRow label="Total Experience" value={selectedEmployee?.totalExperience || selectedEmployee?.total_experience} />
+                  <InfoRow label="Manager Rating" value={selectedEmployee?.managerRating || selectedEmployee?.manager_rating} />
+                  <InfoRow label="Client Rating" value={selectedEmployee?.clientRating || selectedEmployee?.client_rating} />
+                  <InfoRow label="RR%" value={selectedEmployee?.rrPercent || selectedEmployee?.rr_percent} />
+                  <InfoRow label="Gross Margin" value={selectedEmployee?.grossMargin || selectedEmployee?.gross_margin} />
+                  <InfoRow label="Current Annual Base Pay" value={selectedEmployee?.currentAnnualBasePay || selectedEmployee?.current_annual_base_pay} />
+                  <InfoRow label="Previous Total Rewards" value={selectedEmployee?.previousAppraisalTotalCtcWithRewards || selectedEmployee?.previous_appraisal_total_ctc_with_rewards} />
+                  <p className="pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Exceptional appraisal</p>
                   <InfoRow label="Hike Amount" value={selectedAppraisal.hike_amount} />
                   <InfoRow label="Hike Percentage" value={selectedAppraisal.hike_percentage} />
                   <InfoRow label="Effective Date" value={selectedAppraisal.effective_date} />
                   <InfoRow label="New Base Salary" value={selectedAppraisal.new_base_salary} />
                   <InfoRow label="Target PB Next Year" value={selectedAppraisal.target_pb_next_year} />
                   <InfoRow label="New Title" value={selectedAppraisal.new_title} />
-                  <InfoRow label="Appraisal Status" value={selectedAppraisal.appraisal_status || "Not submitted"} />
+                  <p className="pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">Budget impact</p>
+                  <InfoRow label="PB Delta" value={money(selectedPB.delta)} />
+                  <InfoRow label="RB Delta" value={money(selectedRB.delta)} />
+                  <InfoRow label="Total Exceptional Budget Delta" value={money((Number(selectedAppraisal.hike_amount) || 0) + selectedPB.delta + selectedRB.delta)} />
                 </>}
                 {panelTab === "Insights" && <>
                   <div className="grid grid-cols-2 gap-2">
@@ -248,13 +271,36 @@ export function ExceptionalSheetPage() {
                     <Metric label="RB New" value={money(selectedRB.newAmount)} />
                     <Metric label="Total New Bonus" value={money(totalNewBonus)} />
                     <Metric label="Total Paid Bonus" value={money(totalPaidBonus)} />
+                    <Metric label="PB Due" value={money(selectedPB.due)} />
+                    <Metric label="RB Due" value={money(selectedRB.due)} />
+                    <Metric label="PB Delta" value={money(selectedPB.delta)} />
+                    <Metric label="RB Delta" value={money(selectedRB.delta)} />
+                    <Metric label="Hike Amount" value={money(selectedAppraisal.hike_amount)} />
+                    <Metric label="Total Budget Delta" value={money((Number(selectedAppraisal.hike_amount) || 0) + selectedPB.delta + selectedRB.delta)} />
                   </div>
-                  <p className="text-xs text-slate-500">Insights are calculated from the saved Exceptional bonus records for this employee and cycle.</p>
+                  <div className="space-y-2 rounded-md border border-[#e2e8f0] bg-white p-3">
+                    <p className="text-xs font-semibold text-[#12304F]">PB · saved cycle figures</p>
+                    <InfoRow label="Committed this FY" value={money(selectedPB.committed)} />
+                    <InfoRow label="Annual" value={money(selectedPB.annual)} />
+                    <InfoRow label="Paid actual" value={money(selectedPB.paid)} />
+                    <InfoRow label="New this request" value={money(selectedPB.newAmount)} />
+                    <p className="pt-2 text-xs font-semibold text-[#12304F]">RB · saved cycle figures</p>
+                    <InfoRow label="Committed this FY" value={money(selectedRB.committed)} />
+                    <InfoRow label="Annual" value={money(selectedRB.annual)} />
+                    <InfoRow label="Paid actual" value={money(selectedRB.paid)} />
+                    <InfoRow label="New this request" value={money(selectedRB.newAmount)} />
+                    <InfoRow label="Retention period (months)" value={selectedRB.retention} />
+                    <InfoRow label="Repay if leaves" value={selectedRB.repay ? "Yes" : "No"} />
+                  </div>
+                  <p className="text-xs text-slate-500">All insights are calculated from saved Exceptional appraisal and bonus records for this employee and cycle.</p>
                 </>}
                 {panelTab === "Feedback" && <>
                   <InfoRow label="Manager Rating" value={selectedEmployee?.managerRating || selectedEmployee?.manager_rating} />
+                  <InfoRow label="Client Rating" value={selectedEmployee?.clientRating || selectedEmployee?.client_rating} />
                   <InfoRow label="Manager Feedback" value={selectedEmployee?.managerFeedback || selectedEmployee?.manager_feedback} />
-                  <p className="text-xs text-slate-500">Exceptional cycles do not require an Annual Feedback upload. Only existing employee feedback data is displayed here.</p>
+                  <InfoRow label="Client Manager Feedback" value={selectedEmployee?.clientManagerFeedback || selectedEmployee?.client_manager_feedback} />
+                  <InfoRow label="Interview Count" value={selectedEmployee?.interviewCount || selectedEmployee?.interview_count} />
+                  <p className="text-xs text-slate-500">Exceptional cycles do not require an Annual Feedback upload. This panel displays only feedback and ratings already available in the employee data.</p>
                 </>}
                 {panelTab === "Config" && <>
                   <InfoRow label="Request Status" value={selectedRequest.request_status || "No request record"} />
