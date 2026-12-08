@@ -356,3 +356,13 @@
 /* Settings drawer: card list and flag pane scroll with the drawer (no sticky), so they never overlap the rule condition */
 .pfx #ckDrawer .cks .cknav, .pfx #ckDrawer .cks .ckpane { position: static; max-height: none; overflow: visible; }
 .pfx #ckDrawer .cks .ckmain { position: relative; }
+/* Dashboard settings drawer: dropdowns must look like dropdowns, and the remove-condition button must look like a button. */
+.pfx #ckDrawer .cks select:not(.zz){-webkit-appearance:none!important;appearance:none!important;height:30px!important;padding:2px 30px 2px 10px!important;border:1.5px solid #9db8ee!important;border-radius:8px!important;background:#f5f8fe url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%231D3B5E' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center!important;color:#102A43;font-weight:600;cursor:pointer;text-overflow:ellipsis}
+.pfx #ckDrawer .cks select:not(.zz):hover{border-color:#27548A!important;background-color:#fff!important}
+.pfx #ckDrawer .cks select:not(.zz):focus{outline:2px solid #BFD3EE;outline-offset:1px}
+.pfx #ckDrawer .cks button[data-ckcjd]:not(.zz){position:relative;flex:none;align-self:center;width:30px;height:30px;min-width:30px;padding:0!important;border:1.5px solid #d5dbe2!important;border-radius:8px!important;background:#fff!important;cursor:pointer}
+.pfx #ckDrawer .cks button[data-ckcjd]:not(.zz)::before{content:"";position:absolute;inset:0;margin:auto;width:12px;height:12px;background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 2l8 8M10 2l-8 8' stroke='%2364748B' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E") center/contain no-repeat}
+.pfx #ckDrawer .cks button[data-ckcjd]:not(.zz):hover{border-color:#F0A3A3!important;background:#FEF2F2!important}
+.pfx #ckDrawer .cks button[data-ckcjd]:not(.zz):hover::before{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'%3E%3Cpath d='M2 2l8 8M10 2l-8 8' stroke='%23DC2626' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E")}
+.pfx #ckDrawer .cks button[data-ckrd]:not(.zz){height:30px;padding:0 14px!important;border-radius:8px!important;border:1.5px solid #d5dbe2!important;color:#B91C1C!important;background:#fff!important}
+.pfx #ckDrawer .cks button[data-ckrd]:not(.zz):hover{border-color:#F0A3A3!important;background:#FEF2F2!important}
