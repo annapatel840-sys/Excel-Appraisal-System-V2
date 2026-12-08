@@ -43,6 +43,7 @@ import { createPortal } from "react-dom";
 import { Bell, X } from "lucide-react";
 import { useBudget } from "@/lib/budget-store";
 import { useDistributionBudget } from "@/lib/distribution-budget";
+import { getExceptionalBonusSummary } from "@/components/exceptional/ExceptionalBonusView";
 import {
   BudgetStatsBar,
   resolveBudgetAllocated,
@@ -1649,8 +1650,13 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     return (exceptionalData.bonuses || []).filter((record) => String(record.emp_id || "").trim().toLowerCase() === key);
   }, [exceptionalMode, exceptionalData.bonuses, baseEmployee?.empId]);
   const exceptionalConsolidated = exceptionalBonusRecords.find((record) => String(record.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
-  const exceptionalPBMonth = exceptionalBonusRecords.find((record) => String(record.record_type || "").toUpperCase() === "PB" && String(record.bonus_type || "PB").toUpperCase() === "PB")?.payment_month || "";
-  const exceptionalRBMonth = exceptionalBonusRecords.find((record) => String(record.record_type || "").toUpperCase() === "RB" && String(record.bonus_type || "RB").toUpperCase() === "RB")?.payment_month || "";
+  const exceptionalSummaryRow = { empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalBonusRecords };
+  const exceptionalPBSummary = exceptionalMode ? getExceptionalBonusSummary(exceptionalSummaryRow, "PB") : null;
+  const exceptionalRBSummary = exceptionalMode ? getExceptionalBonusSummary(exceptionalSummaryRow, "RB") : null;
+  const exceptionalPBMonth = exceptionalPBSummary?.requestRecords[0]?.payment_month ||
+    exceptionalPBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || "";
+  const exceptionalRBMonth = exceptionalRBSummary?.requestRecords[0]?.payment_month ||
+    exceptionalRBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || "";
   const employee = useMemo(() => {
     if (!exceptionalMode || !baseEmployee) return baseEmployee;
     return {
@@ -1659,8 +1665,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       hikePct: Number(exceptionalAppraisalRecord.hike_percentage) || 0,
       targetPBNextYear: Number(exceptionalAppraisalRecord.target_pb_next_year) || 0,
       newTitle: exceptionalAppraisalRecord.new_title || "",
-      allocatedPBAmount: Number(exceptionalConsolidated.pb_new_amount) || 0,
-      newRB: Number(exceptionalConsolidated.rb_new_amount) || 0,
+      allocatedPBAmount: Number(exceptionalPBSummary?.newAmount) || 0,
+      newRB: Number(exceptionalRBSummary?.newAmount) || 0,
       monthPB: exceptionalPBMonth,
       monthRB: exceptionalRBMonth,
     };
