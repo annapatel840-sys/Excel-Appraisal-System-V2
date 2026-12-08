@@ -2248,6 +2248,7 @@ export function AppraisalGrid({
   isHR = false,
   onRequest,
   exceptionalMode = false,
+  onEmployeeOpen,
 }) {
   const { updateCell, updateLinkedCells, bulkUpdate, modified, readOnlyCycle } =
     useAppraisal();
@@ -4158,6 +4159,10 @@ export function AppraisalGrid({
           type="button"
           onClick={(event) => {
             event.stopPropagation();
+            if (exceptionalMode && onEmployeeOpen) {
+              onEmployeeOpen(row);
+              return;
+            }
             openRow(row);
             openDetailPanel();
           }}
