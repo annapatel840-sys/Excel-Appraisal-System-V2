@@ -626,7 +626,6 @@ export function ExceptionalBonusView({
   withdrawingKey = "",
   cycleName = "",
 }) {
-  const [showExtraColumns, setShowExtraColumns] = useState(false);
   const cycleYear =
     String(cycleName || "").match(/\b20\d{2}(?:[-/–]\d{2,4})?\b/)?.[0] || "";
   const annualLabel = cycleYear ? "Annual " + cycleYear : "Annual";
@@ -801,17 +800,9 @@ export function ExceptionalBonusView({
       ["New PB", "pb_new", "newBonus"],
       ["New RB", "rb_new", "newBonus"],
       ["Total New Bonus", "total_bonus", "summary"],
-    ];    return (
+    ];
+    return (
       <div className="space-y-2">
-        <div className="flex justify-end">
-          <button
-            type="button"
-            onClick={() => setShowExtraColumns((value) => !value)}
-            className="rounded-md border border-[#cbd5e1] bg-white px-3 py-1.5 text-[11px] font-semibold text-[#12304F] hover:bg-[#f1f5f9]"
-          >
-            {showExtraColumns ? "Hide extra columns" : "More employee columns"}
-          </button>
-        </div>
         <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
           <table className="min-w-[1120px] w-full border-collapse">
             <thead className="sticky top-0 z-20 bg-[#dfe8f3] text-[#12304F]">
