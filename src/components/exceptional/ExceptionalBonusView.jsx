@@ -362,7 +362,7 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
           return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
             <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
             <td className="border-b border-r border-[#e1e7ef] px-2 py-2">
-              {onSendForApproval ? <button type="button" disabled={!row.appraisalRecord.emp_id || !["approved", "sent back"].includes(String(row.requestRecord.request_status || "").toLowerCase())}
+              {onSendForApproval ? <button type="button" disabled={!row.appraisalRecord.emp_id || !["approved", "sent back"].includes(String(row.requestRecord.request_status || "").trim().toLowerCase())}
                 title="The Exceptional employee request must be approved or sent back before appraisal submission"
                 onClick={() => onSendForApproval(row)}
                 className="rounded-md bg-[#14A3A3] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#108b8b] disabled:cursor-not-allowed disabled:bg-slate-300">Send for Approval</button> : <span className="text-[11px] text-slate-400">—</span>}
