@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { SheetPage } from "@/routes/sheet";
+import { NotesPopover } from "@/components/appraisal/AppraisalGrid";
 import { cn } from "@/lib/utils";
 import { useAccess } from "@/lib/access-store";
 import { useAppraisal } from "@/lib/appraisal-store";
@@ -45,6 +46,7 @@ export function ExceptionalSheetPage() {
 
   const [tab, setTab] = useState(TABS[0]);
   const [query, setQuery] = useState("");
+  const [notesOpen, setNotesOpen] = useState(false);
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [requests, setRequests] = useState([]);
   const [loadingData, setLoadingData] = useState(false);
@@ -433,6 +435,17 @@ export function ExceptionalSheetPage() {
               aria-label="Search employee"
               className="mb-1 ml-auto h-9 w-60 rounded-lg border border-[#cbd5e1] bg-white px-3 text-xs"
             />
+            <div className="relative mb-1">
+              <button
+                type="button"
+                aria-expanded={notesOpen}
+                onClick={() => setNotesOpen((open) => !open)}
+                className="h-9 rounded-lg border border-[#d9dee7] bg-[#eef2f7] px-4 text-xs font-semibold text-[#12304F]"
+              >
+                My Notes
+              </button>
+              {notesOpen && <NotesPopover contextLabel={currentCycleName} />}
+            </div>
           </div>
           <ExceptionalBonusView
             rows={rows.filter((row) =>
@@ -466,17 +479,16 @@ export function ExceptionalSheetPage() {
             }}
           >
             <DialogContent className="fixed right-0 top-0 left-auto flex h-[100dvh] max-h-[100dvh] w-[min(94vw,520px)] max-w-[520px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-l border-[#d9dee7] p-0 sm:rounded-none">
-              <DialogHeader className="shrink-0 border-b border-[#d9dee7] bg-[#12304F] px-5 py-4 text-left text-white">
-                <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-teal-200">
-                  Exceptional employee
-                </p>
-                <DialogTitle className="mt-1 text-base font-semibold text-white">
+              <DialogHeader className="shrink-0 border-b border-[#d9dee7] bg-white px-5 py-4 text-left">
+                <DialogTitle className="text-base font-bold text-[#12304F]">
                   {selectedEmployee?.name ||
                     selectedEmployee?.employee_name ||
-                    "Employee Information"}
+                    "Employee Information"}{" "}
+                  <span className="text-sm text-[#14A37F]">
+                    {selectedEmployee?.empId || selectedEmployee?.emp_id}
+                  </span>
                 </DialogTitle>
-                <p className="text-xs text-slate-200">
-                  {selectedEmployee?.empId || selectedEmployee?.emp_id} ·{" "}
+                <p className="text-xs text-slate-500">
                   {selectedEmployee?.designation || "—"}
                 </p>
               </DialogHeader>
@@ -487,17 +499,17 @@ export function ExceptionalSheetPage() {
                     type="button"
                     onClick={() => setPanelTab(name)}
                     className={cn(
-                      "rounded px-3 py-2 text-xs font-semibold",
+                      "border-b-2 px-3 py-2 text-xs font-semibold",
                       panelTab === name
-                        ? "bg-[#12304F] text-white"
-                        : "text-[#43536b] hover:bg-[#eef2f7]",
+                        ? "border-[#12304F] text-[#12304F]"
+                        : "border-transparent text-slate-500",
                     )}
                   >
                     {name}
                   </button>
                 ))}
               </div>
-              <div className="min-h-0 flex-1 space-y-3 overflow-y-auto bg-[#f8fafc] p-4 text-sm">
+              <div className="min-h-0 flex-1 grid grid-cols-2 content-start gap-2 overflow-y-auto bg-white p-4 text-sm [&>:not([data-card])]:col-span-2">
                 {panelTab === "Info" && (
                   <>
                     <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
@@ -940,11 +952,14 @@ function InfoRow({ label, value }) {
   const display =
     value === null || value === undefined || value === "" ? "—" : String(value);
   return (
-    <div className="flex items-start justify-between gap-4 rounded-md border border-[#e2e8f0] bg-white px-3 py-2">
-      <span className="text-xs text-slate-500">{label}</span>
-      <span className="max-w-[65%] whitespace-pre-wrap break-words text-right text-xs font-semibold text-[#12304F]">
+    <div
+      data-card
+      className="min-w-0 rounded-lg border border-[#e2e8f0] bg-white px-3 py-2"
+    >
+      <div className="text-[11px] text-slate-500">{label}</div>
+      <div className="whitespace-pre-wrap break-words text-[13px] font-bold text-[#12304F]">
         {display}
-      </span>
+      </div>
     </div>
   );
 }

@@ -866,9 +866,9 @@ export function ExceptionalBonusView({
         </div>
         <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
           <table className="min-w-[2550px] w-full border-collapse">
-            <thead className="sticky top-0 bg-[#12304F] text-white">
+            <thead className="sticky top-0 z-20 bg-[#dfe8f3] text-[#12304F]">
               <tr>
-                <th className="sticky left-0 z-10 bg-[#12304F] px-3 py-3 text-left text-xs">
+                <th className="sticky left-0 z-10 bg-[#dfe8f3] px-3 py-3 text-left text-xs">
                   Employee
                 </th>
                 <th className="px-3 py-3 text-left text-xs">Action</th>
@@ -877,7 +877,9 @@ export function ExceptionalBonusView({
                     {label}
                   </th>
                 ))}
-                <th className="px-3 py-3 text-left text-xs">Status</th>
+                <th className="sticky right-0 bg-[#dfe8f3] px-4 py-3 text-left text-xs">
+                  Status
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -1181,7 +1183,7 @@ export function ExceptionalBonusView({
                         </td>
                       );
                     })}
-                    <td className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">
+                    <td className="sticky right-0 whitespace-nowrap border-b border-l border-[#e1e7ef] bg-white px-3 py-2 text-xs shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.2)]">
                       <span
                         className={
                           "inline-flex rounded-full px-2 py-1 font-semibold " +
@@ -1214,6 +1216,38 @@ export function ExceptionalBonusView({
                   </tr>
                 );
               })}
+              <tr className="bg-[#dfe8f3] text-xs font-bold text-[#12304F]">
+                <td className="sticky left-0 bg-[#dfe8f3] px-3 py-2">
+                  Total · {employees.length}
+                </td>
+                <td />
+                {columns.map(([, field]) => {
+                  const kind = field.startsWith("rb") ? "RB" : "PB";
+                  const sum =
+                    field === "hike_amount"
+                      ? employees.reduce(
+                          (n, e) =>
+                            n + (Number(e.appraisalRecord.hike_amount) || 0),
+                          0,
+                        )
+                      : field === "pb_new" || field === "rb_new"
+                        ? employees.reduce(
+                            (n, e) =>
+                              n + getExceptionalBonusSummary(e, kind).newAmount,
+                            0,
+                          )
+                        : null;
+                  return (
+                    <td
+                      key={field}
+                      className="px-3 py-2 text-right tabular-nums"
+                    >
+                      {sum === null ? "" : money(sum)}
+                    </td>
+                  );
+                })}
+                <td className="sticky right-0 bg-[#dfe8f3]" />
+              </tr>
             </tbody>
           </table>
           {!employees.length && (
@@ -1223,6 +1257,9 @@ export function ExceptionalBonusView({
             </p>
           )}
         </div>
+        <p className="px-2 text-xs text-slate-600">
+          Showing {employees.length} employees · {cycleName}
+        </p>
       </div>
     );
   }
