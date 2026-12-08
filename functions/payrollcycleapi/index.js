@@ -8010,6 +8010,7 @@ async function routeRequest(req, res, identity, resource, a) {
     req.method !== "GET" &&
     resource !== "session" &&
     resource !== "mynotes" &&
+    resource !== "exceptional-employees" &&
     !resource.startsWith("exceptional-requests") &&
     resource !== "dashsettings"
   ) {
@@ -8108,6 +8109,138 @@ async function routeRequest(req, res, identity, resource, a) {
         status: String(master.emp_status || master.status || "Active"),
         workStatus: String(master.work_status || master.employment_status || master.employee_status || ""),
       })),
+    });
+  }
+
+  if (resource === "exceptional-employees" && req.method === "POST") {
+    const body = await readBody(req);
+    const cycleId = String(body.cycleId || body.cycle_id || "").trim();
+    const requestedIds = Array.isArray(body.employeeIds)
+      ? [...new Set(body.employeeIds.map((value) => String(value || "").trim()).filter(Boolean))]
+      : [];
+    if (!cycleId) throw new ApiError("Exceptional cycle ID is required.", 400);
+    if (!requestedIds.length) throw new ApiError("Select at least one employee.", 400);
+    if (requestedIds.length > 100) throw new ApiError("Add no more than 100 employees at a time.", 400);
+
+    const cycles = (await getAllRows(tables.cycles)).map(normalizeCycle);
+    const cycle = cycles.find((item) => item.id === cycleId);
+    if (
+      !cycle ||
+      String(cycleProcessOf(cycle)).toLowerCase() !== "exceptional" ||
+      cycle.status.toLowerCase() !== "active" ||
+      cycle.archived ||
+      cycle.hidden
+    ) throw new ApiError("Select an active, open Exceptional cycle.", 409);
+
+    const isTechEd = a?.role === "techEd" || techEdUser;
+    if (!isTechEd) throw new access.HttpError(403, "Only the assigned Tech-Ed can add employees to an Exceptional Appraisal Sheet.");
+
+    const [masters, locations, sheetRows] = await Promise.all([
+      getAllRows(tables.employeeMaster),
+      getAllRows(tables.locations),
+      getAllRows(tables.employees),
+    ]);
+    const masterByEmpId = new Map(
+      masters.map((master) => [
+        String(master.emp_id || master.employee_id || "").trim().toLowerCase(),
+        master,
+      ]).filter(([id]) => id),
+    );
+
+    const columns = await tables.employees.getAllColumns();
+    const availableColumns = new Set(
+      (columns || []).map((column) => String(column.column_name || "").trim()).filter(Boolean),
+    );
+    const requiredColumns = ["emp_id", "cycle_id"];
+    const missingColumns = requiredColumns.filter((name) => !availableColumns.has(name));
+    if (missingColumns.length) {
+      throw new ApiError(
+        "Appraisal_Sheet is missing required columns: " + missingColumns.join(", "),
+        500,
+      );
+    }
+
+    const inserts = [];
+    const alreadyAdded = [];
+    const unavailable = [];
+    for (const empId of requestedIds) {
+      const master = masterByEmpId.get(empId.toLowerCase());
+      if (!master) {
+        unavailable.push(empId);
+        continue;
+      }
+      const active = String(master.emp_status || master.status || "").trim().toLowerCase() === "active";
+      const inLocation = inCycleLocation(cycle, master, locations);
+      const inTechEdScope =
+        employeeBelongsToCurrentUser(master, identity.user) ||
+        (a?.role === "techEd" && a?.scope && access.inScope(a, master));
+      if (!active || !inLocation || !inTechEdScope) {
+        unavailable.push(empId);
+        continue;
+      }
+      const masterId = String(master.ROWID || master.rowid || "").trim();
+      const exists = sheetRows.some((row) =>
+        sheetBelongsToCycle(row, cycle) &&
+        sheetFieldValues(
+          row,
+          "emp_master_row_id",
+          "employee_master_row_id",
+          "employee_master_id",
+          "emp_master_id",
+          "emp_id",
+          "employee_id",
+          "emp_code",
+        ).some((value) =>
+          [empId.toLowerCase(), masterId.toLowerCase()].includes(String(value || "").trim().toLowerCase()),
+        ),
+      );
+      if (exists) {
+        alreadyAdded.push(empId);
+        continue;
+      }
+
+      const values = {
+        emp_id: empId,
+        name: String(master.emp_name || master.name || ""),
+        designation: String(master.designation || ""),
+        department: String(master.department || ""),
+        emp_master_row_id: masterId,
+        cycle_id: cycleId,
+        status: "Active",
+        eligible_status: "Eligible",
+        location: employeeLocationName(master, locations),
+        updated_by: actor,
+        updated_at: nowLocal(),
+      };
+      const row = Object.fromEntries(
+        Object.entries(values).filter(([key, value]) =>
+          availableColumns.has(key) && value !== undefined && value !== null,
+        ),
+      );
+      inserts.push(row);
+    }
+
+    if (unavailable.length) {
+      throw new ApiError(
+        "These employees are inactive, outside your assigned team/location, or unavailable: " +
+          unavailable.join(", "),
+        403,
+      );
+    }
+    if (inserts.length) {
+      for (let index = 0; index < inserts.length; index += 100) {
+        await tables.employees.insertRows(inserts.slice(index, index + 100));
+      }
+    }
+    return sendJson(res, 200, {
+      success: true,
+      data: {
+        added: inserts.map((row) => row.emp_id),
+        alreadyAdded,
+        message: inserts.length
+          ? inserts.length + " employee(s) added to the Exceptional Appraisal Sheet."
+          : "All selected employees are already on this Exceptional Appraisal Sheet.",
+      },
     });
   }
 
@@ -10938,7 +11071,7 @@ module.exports = async function payrollCycleApi(req, res) {
     const exceptionalRequestCall =
       resource === "exceptional-requests" && (method === "GET" || method === "POST");
     const exceptionalEmployeeCall =
-      resource === "exceptional-employees" && method === "GET";
+      resource === "exceptional-employees" && (method === "GET" || method === "POST");
     // Dashboard settings are private to the signed-in login (handleDashSettings).
     const dashSettingsCall =
       resource === "dashsettings" && (method === "GET" || method === "POST");
