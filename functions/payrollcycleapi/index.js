@@ -576,6 +576,9 @@ function requirePayrollAccess(a, resource, method) {
   // Tech-Ed's own notes / last-edit marker: handleMyNotes checks the role and
   // only ever reads or writes rows owned by the signed-in employee.
   if (resource === "mynotes") return;
+  // Dashboard settings of the signed-in login: handleDashSettings only ever reads or
+  // writes rows owned by that login's e-mail.
+  if (resource === "dashsettings") return;
   // Bulk Edit History + Scenarios of a cycle: anyone who can open the Bulk Edit
   // screen may read them; saving needs the same rights as applying a bulk edit.
   if (resource === "bulkstate") {
@@ -7645,6 +7648,116 @@ async function handleMyNotes(req, res, identity, tables) {
 }
 
 /* ============================================================
+   DASHBOARD SETTINGS (Dashboard tab: Cards and flags, Guidelines)
+   Table: LastEdit_MyNotes (same table as above, one more kind of row)
+
+   Record_Type = DASH_SETTING   one saved setting of one login.
+                                Owner_Emp_ID = the login's e-mail (lower case),
+                                Location = the location the setting belongs to,
+                                Batch_ID = the setting's name, Screen = "DASHBOARD".
+   The setting is a JSON text kept in Note_Text; a big one is cut into pieces of
+   DASHSET_CHUNK characters: Emp_Count = piece number (0, 1, ...), Emp_IDs =
+   "<piece>/<pieces>". Saving a setting replaces all its pieces.
+
+   Each login reads and writes only its own rows, so the settings follow the login
+   to any browser or computer.
+   ============================================================ */
+const DASHSET_KIND = "DASH_SETTING";
+const DASHSET_CHUNK = 4000;
+const DASHSET_MAX_CHARS = 1000000;
+
+const dashSetName = (value) =>
+  String(value || "")
+    .trim()
+    .replace(/[^A-Za-z0-9_.: -]/g, "")
+    .slice(0, 100);
+
+async function handleDashSettings(req, res, identity, tables) {
+  const owner = myNotesShort(identity.email).toLowerCase();
+  if (!owner) {
+    return sendJson(res, 409, {
+      success: false,
+      code: "NO_LOGIN",
+      message: "This login has no e-mail, so settings cannot be saved to the account.",
+    });
+  }
+  const table = tables.lastEditNotes;
+  const method = String(req.method || "GET").toUpperCase();
+  const mine = async (location) =>
+    (await getAllRows(table)).filter(
+      (row) =>
+        row.Record_Type === DASHSET_KIND &&
+        myNotesSame(row.Owner_Emp_ID, owner) &&
+        myNotesSame(row.Location, location),
+    );
+
+  if (method === "GET") {
+    const location = myNotesLocation(getQuery(req).location);
+    const byName = new Map();
+    (await mine(location)).forEach((row) => {
+      const name = String(row.Batch_ID || "");
+      if (!name) return;
+      if (!byName.has(name)) byName.set(name, []);
+      byName.get(name).push(row);
+    });
+    const settings = {};
+    byName.forEach((pieces, name) => {
+      pieces.sort(
+        (x, y) => (Number(x.Emp_Count) || 0) - (Number(y.Emp_Count) || 0),
+      );
+      const wanted =
+        Number(String(pieces[0].Emp_IDs || "").split("/")[1]) || pieces.length;
+      // A save that stopped half way is skipped, not shown broken.
+      if (pieces.length < wanted) return;
+      settings[name] = pieces.map((piece) => String(piece.Note_Text || "")).join("");
+    });
+    return sendJson(res, 200, { success: true, data: { settings } }, req);
+  }
+
+  if (method !== "POST")
+    return sendJson(res, 405, { success: false, message: "Method not allowed." });
+
+  const body = await readBody(req);
+  if (String(body.action || "") !== "save") {
+    return sendJson(res, 400, { success: false, message: "Unknown dashboard settings action." });
+  }
+  const name = dashSetName(body.name);
+  const location = myNotesLocation(body.location);
+  const text = String(body.value == null ? "" : body.value);
+  if (!name)
+    return sendJson(res, 400, { success: false, message: "name is required." });
+  if (text.length > DASHSET_MAX_CHARS)
+    return sendJson(res, 413, { success: false, message: "This setting is too large to save." });
+
+  const pieces = [];
+  for (let at = 0; at < text.length; at += DASHSET_CHUNK)
+    pieces.push(text.slice(at, at + DASHSET_CHUNK));
+  if (!pieces.length) pieces.push("");
+  const now = nowLocal();
+  const old = (await mine(location)).filter(
+    (row) => String(row.Batch_ID || "") === name,
+  );
+  // Write the new pieces first, then drop the old ones: a failure never loses the setting.
+  const records = pieces.map((piece, index) => ({
+    Location: location,
+    App_Cycle: "",
+    Record_Type: DASHSET_KIND,
+    Owner_Emp_ID: owner,
+    Screen: "DASHBOARD",
+    Note_Text: piece,
+    Emp_Count: index,
+    Emp_IDs: index + "/" + pieces.length,
+    Batch_ID: name,
+    Edited_At: now,
+  }));
+  const results = await writeRowsInBatches(table, records, "insert", null);
+  const failed = results.find((result) => !result.ok);
+  if (failed) throw failed.error || new Error("Could not save the setting.");
+  for (const row of old) await table.deleteRow(rowId(row)).catch(() => {});
+  return sendJson(res, 200, { success: true, data: { name } });
+}
+
+/* ============================================================
    BULK EDIT "HISTORY" + "SCENARIOS" (saved per appraisal cycle)
    Table: LastEdit_MyNotes (same table as above, two more kinds of row)
 
@@ -7897,7 +8010,11 @@ async function routeRequest(req, res, identity, resource, a) {
     req.method !== "GET" &&
     resource !== "session" &&
     resource !== "mynotes" &&
+<<<<<<< HEAD
     !resource.startsWith("exceptional-requests")
+=======
+    resource !== "dashsettings"
+>>>>>>> 86d593c6 (Update dashboard settings and payroll cycle API)
   ) {
     return sendJson(res, 403, {
       success: false,
@@ -8438,6 +8555,10 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "mynotes") {
     return handleMyNotes(req, res, identity, tables);
+  }
+
+  if (resource === "dashsettings") {
+    return handleDashSettings(req, res, identity, tables);
   }
 
   if (resource === "bulkstate") {
@@ -10817,10 +10938,16 @@ module.exports = async function payrollCycleApi(req, res) {
     // delegation-based check is run for them (handleMyNotes checks the role).
     const myNotesCall =
       resource === "mynotes" && (method === "GET" || method === "POST");
+<<<<<<< HEAD
     const exceptionalRequestCall = resource === "exceptional-requests" && (method === "GET" || method === "POST");
     const exceptionalEmployeeCall = resource === "exceptional-employees" && method === "GET";
+=======
+    // Dashboard settings are private to the signed-in login (handleDashSettings).
+    const dashSettingsCall =
+      resource === "dashsettings" && (method === "GET" || method === "POST");
+>>>>>>> 86d593c6 (Update dashboard settings and payroll cycle API)
     const a =
-      cycleMetadataRead || publicSessionRead || myNotesCall
+      cycleMetadataRead || publicSessionRead || myNotesCall || dashSettingsCall
         ? { dryRun: true, enforced: false, scope: { all: false } }
         : await checkAccess(req);
 
@@ -10840,6 +10967,8 @@ module.exports = async function payrollCycleApi(req, res) {
     if (exceptionalRequestCall || exceptionalEmployeeCall)
       return await routeRequest(req, res, identity, resource, a);
     if (myNotesCall) return await routeRequest(req, res, identity, resource, a);
+    if (dashSettingsCall)
+      return await routeRequest(req, res, identity, resource, a);
     if (
       resource === "bulkstate" &&
       (req.method === "GET" || req.method === "POST")

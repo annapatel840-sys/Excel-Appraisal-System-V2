@@ -519,7 +519,7 @@ MCOL.prh[0]="#1D3B5E";MCOL.pnh[0]="#9CA3AF";
 function dMs(){return (OUT.filter(function(o){return o[0]===TABD;})[0]||OUT[0])[2];}
 function dMeas(){var l=dMs(),m=l.filter(function(x){return x[0]===DM;})[0]||l[0];DM=m[0];return m[2];}
 var TOL=2,GKEY0="comp_home_guidance_v1:"+String((opts&&opts.location)||"All").toLowerCase(),LOGIN=String((opts&&opts.login)||"").trim().toLowerCase(),GKEY=LOGIN?GKEY0+"|"+LOGIN:GKEY0;/* settings are saved per location AND per login; the old per-location copy is only a starting point */
-function gSave(){try{localStorage.setItem(GKEY,JSON.stringify({DG:DG,DP:DP,CUTS:CUTS,TOL:TOL}));}catch(e){}}
+function gSave(){try{var gt=JSON.stringify({DG:DG,DP:DP,CUTS:CUTS,TOL:TOL});localStorage.setItem(GKEY,gt);if(opts&&opts.onSave)opts.onSave("guidance",gt);}catch(e){}}
 function gLoad(){try{var j=JSON.parse(localStorage.getItem(GKEY)||(LOGIN?localStorage.getItem(GKEY0):null)||"null");if(!j)return;if(isFinite(j.TOL)&&j.TOL!==null)TOL=j.TOL;
  ["hr","ted","cm"].forEach(function(o){var src=j.DG&&j.DG[o]||{},d={};Object.keys(src).forEach(function(r){d[r]=src[r].map(function(v){return v===null?NaN:v;});});DG[o]=d;var sp={},pj=j.DP&&j.DP[o]||{};Object.keys(pj).forEach(function(r){sp[r]=pj[r].map(function(v){return v===null?NaN:v;});});DP[o]=sp;});
  Object.keys(j.CUTS||{}).forEach(function(k){if(CUTS[k]&&j.CUTS[k].length){CUTS[k]=j.CUTS[k];bld(k);}});}catch(e){}}
@@ -1065,11 +1065,14 @@ function ckAll(S){var C={hike:[],bonus:[],promo:[],next:[],tw:[],none:[]},promot
    if(y.st==="never")wk.push("nv");else if(y.st==="new")wk.push("nn");
    if(CK.dgOn&&nd&&(dm.t==="Single"||dm.t==="Multiple"||dm.t==="Group")&&dm.n.indexOf(nd)<0){w.push("Moves to "+nd+"; grid allows "+dm.n.join(", "));wk.push("dg");}
    if(w.length||CK.promoAll)C.promo.push({p:p,tk:wk,why:(w.length?w.join(" · ")+" · ":"")+info,bad:w.length>0?true:null});}
-  if(p.tp>0){if(!pv||!(pv.tp>0))C.next.push({p:p,tk:["nw"],why:"New target PB "+f1(p.tp)+"% (none last year)",bad:null});
-   else{var r2=p.pb/p.tp*100;if(r2<CK.lo||r2>CK.hi)C.next.push({p:p,tk:["out"],why:"PB "+f1(p.pb)+"% is "+Math.round(r2)+"% of next-year target "+f1(p.tp)+"%",bad:null});}}
+  if(p.tp>0){/* Last year's target comes from the Appraisal Sheet (ckTl); the earlier cycle's record is only a fallback. */
+   if(!(ckTl(p)>0))C.next.push({p:p,tk:["nw"],why:"New target PB "+f1(p.tp)+"% (none last year)",bad:null});
+   /* Allocated PB against next year's target: worked out from the sheet values, whether or not there was a target last year. */
+   var r2=p.pb/p.tp*100;if(r2<CK.lo||r2>CK.hi)C.next.push({p:p,tk:["out"],why:"PB "+f1(p.pb)+"% is "+Math.round(r2)+"% of next-year target "+f1(p.tp)+"%",bad:null});}
   var tot=p.hk+p.pb+p.rb;
   if(tot<CK.noRew)C.none.push({p:p,tk:["nh"],why:"Total reward "+f1(tot)+"% is under the limit "+f1(CK.noRew)+"%",bad:null,note:"–"});});
  (function(){var o=[],ix=[];C.bonus.forEach(function(x){var i=ix.indexOf(x.p);if(i<0){ix.push(x.p);o.push({p:x.p,tk:x.tk.slice(),why:x.why,bad:x.bad,note:x.note});}else{var y=o[i];x.tk.forEach(function(t){if(y.tk.indexOf(t)<0)y.tk.push(t);});y.why+=" · "+x.why;if(x.bad===true)y.bad=true;else if(x.bad===false&&y.bad!==true)y.bad=false;if(!y.note||y.note==="–")y.note=x.note;}});C.bonus=o;})();
+ (function(){var o=[],ix=[];C.next.forEach(function(x){var i=ix.indexOf(x.p);if(i<0){ix.push(x.p);o.push({p:x.p,tk:x.tk.slice(),why:x.why,bad:x.bad,note:x.note});}else{var y=o[i];x.tk.forEach(function(t){if(y.tk.indexOf(t)<0)y.tk.push(t);});y.why+=" · "+x.why;if(x.bad===true)y.bad=true;else if(x.bad===false&&y.bad!==true)y.bad=false;if(!y.note||y.note==="–")y.note=x.note;}});C.next=o;})();
  CK.custom.forEach(function(c){C[c.id]=[];});CKD.forEach(function(d){var card=d[0];if(card==="hike")return;var cf=(CK.cc[card]||{}).f||{};if(cf.rule===0)return;var ma=CKMSA[card]||Object.keys(CKMSR);C[card]=C[card]||[];(CK.cr[card]||[]).forEach(function(r,ri){var nm=r.n&&r.n.trim()?r.n.trim():"Rule "+(ri+1),ms=r.ms||ma[0];S.forEach(function(p){var why="";if(r.t==="r"){var o=ckRsOut(r,p);if(o){var q=ckRsOf(r,p);why=nm+": "+CKMSR[ms]+" "+f1(ckMv({ms:ms},p))+"% is "+(o==="lo"?"below":"above")+" the range "+ckRsFmt(r,q.r)+" ("+ckGn(r.by,q.lab)+")";}}else{if(ckWhen(r,p)){var mv=ckMv({ms:ms},p);if(r.h==="<"?mv<r.hv:mv>r.hv)why=nm+": "+CKMSR[ms]+" "+f1(mv)+"% is "+(r.h==="<"?"below ":"above ")+r.hv+"%";}}
  if(!why)return;var ex=C[card].filter(function(x){return x.p===p;})[0];if(ex){if(!ex.tk)ex.tk=[];if(ex.tk.indexOf("rule")<0)ex.tk.push("rule");ex.why=(ex.why?ex.why+" · ":"")+why;}else C[card].push({p:p,tk:["rule"],why:why,bad:null,note:"–"});});});});
  C.promoted=promoted;C.hike=ckHike(S);return C;}
@@ -1498,7 +1501,7 @@ var CKDEF=ckSnap(),CKROLE={},CKCUR=$("viewAs").value;
 var CKSKEY0="comp_home_pf_checks_v1:"+String((opts&&opts.location)||"All").toLowerCase()+":",CKSKEY=LOGIN?"comp_home_pf_checks_v1:"+String((opts&&opts.location)||"All").toLowerCase()+"|"+LOGIN+":":CKSKEY0,CKSTMP={_C:1,_all:1,_cols:1,fc2:1,pg:1,cso:1,rsdOpen:1,cs:1,frt:1,hdo:1,hq:1,glFo:1,glPm:1,glSel:1,glO:1,glQ:1,glGv:1,glF:1,pmsg:1,rmsg:1},CKSLAST={};
 function ckMg(a,b){if(!b||typeof b!=="object"||Array.isArray(b)||!a||typeof a!=="object"||Array.isArray(a))return b===undefined?a:b;var o={};Object.keys(a).forEach(function(k){o[k]=a[k];});Object.keys(b).forEach(function(k){o[k]=ckMg(a[k],b[k]);});return o;}
 function ckStored(r){try{var j=JSON.parse(localStorage.getItem(CKSKEY+r)||(LOGIN?localStorage.getItem(CKSKEY0+r):null)||"null");if(!j||typeof j!=="object"||!Array.isArray(j._D))return null;var o={};Object.keys(CKDEF).forEach(function(k){o[k]=JSON.parse(JSON.stringify(CKDEF[k]));});Object.keys(j).forEach(function(k){o[k]=k==="_D"?j[k]:ckMg(o[k],j[k]);});return o;}catch(e){return null;}}
-function ckSaveNow(){try{var r=$("viewAs").value,sn=ckSnap();Object.keys(CKSTMP).forEach(function(k){delete sn[k];});var t=JSON.stringify(sn);if(CKSLAST[r]===t)return;CKSLAST[r]=t;localStorage.setItem(CKSKEY+r,t);}catch(e){}}
+function ckSaveNow(){try{var r=$("viewAs").value,sn=ckSnap();Object.keys(CKSTMP).forEach(function(k){delete sn[k];});var t=JSON.stringify(sn);if(CKSLAST[r]===t)return;CKSLAST[r]=t;localStorage.setItem(CKSKEY+r,t);if(opts&&opts.onSave)opts.onSave("checks:"+r,t);}catch(e){}}
 function ckInitRestore(){CKSLAST[CKCUR]=JSON.stringify((function(){var sn=ckSnap();Object.keys(CKSTMP).forEach(function(k){delete sn[k];});return sn;})());if(!ckStored(CKCUR))return;ckRoleSwap(CKCUR,true);}
 function ckRoleSwap(nr,force){if(nr===CKCUR&&!force)return;if(!force)CKROLE[CKCUR]=ckSnap();var sn=(force?null:CKROLE[nr])||ckStored(nr)||CKDEF;sn=JSON.parse(JSON.stringify(sn));Object.keys(sn).forEach(function(k){if(k!=="_D")CK[k]=sn[k];});CKD.length=0;sn._D.forEach(function(d){CKD.push(d);});
  for(var i=CKDIMS.length-1;i>=0;i--)if(/^p\d+$/.test(CKDIMS[i][0])){delete CKNUM[CKDIMS[i][0]];CKDIMS.splice(i,1);}for(i=CKRF.length-1;i>=0;i--)if(/^p\d+$/.test(CKRF[i][0]))CKRF.splice(i,1);

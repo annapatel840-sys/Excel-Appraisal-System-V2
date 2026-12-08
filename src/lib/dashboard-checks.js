@@ -660,11 +660,10 @@ export const ckAll = (cfg, S, ctx) => {
     }
     // Allocated PB against the target for next year
     if (p.tp > 0) {
-      if (!(p.lastTp > 0)) { if (flagOn(cfg, "next", "nw")) C.next.push({ p, tk: ["nw"], why: `New target PB ${f1(p.tp)}% (none last year)`, bad: null }); }
-      else {
-        const r2 = (p.pb / p.tp) * 100;
-        if (flagOn(cfg, "next", "out") && (r2 < cfg.lo || r2 > cfg.hi)) C.next.push({ p, tk: ["out"], why: `PB ${f1(p.pb)}% is ${Math.round(r2)}% of next-year target ${f1(p.tp)}%`, bad: null });
-      }
+      if (!(p.lastTp > 0) && flagOn(cfg, "next", "nw")) C.next.push({ p, tk: ["nw"], why: `New target PB ${f1(p.tp)}% (none last year)`, bad: null });
+      // Allocated PB against next year's target, worked out from the Appraisal Sheet values whether or not a target was set last year.
+      const r2 = (p.pb / p.tp) * 100;
+      if (flagOn(cfg, "next", "out") && (r2 < cfg.lo || r2 > cfg.hi)) C.next.push({ p, tk: ["out"], why: `PB ${f1(p.pb)}% is ${Math.round(r2)}% of next-year target ${f1(p.tp)}%`, bad: null });
     }
     // No reward
     const tot = p.hk + p.pb + p.rb;
@@ -680,6 +679,7 @@ export const ckAll = (cfg, S, ctx) => {
   });
   // One line per person, with every flag they hit.
   C.bonus = onePerPerson(C.bonus);
+  C.next = onePerPerson(C.next);
   C.none = onePerPerson(C.none);
   // Cards HR added: the old "when all of these are true" conditions, then the rules below.
   cfg.custom.forEach((c) => {

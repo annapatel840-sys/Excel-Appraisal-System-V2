@@ -7,6 +7,7 @@ import { useCurrentCycleInfo } from "@/lib/current-cycle";
 import { useBudget } from "@/lib/budget-store";
 import { allocationFor, cycleKeyOf, num, storedPercentage } from "@/lib/dashboard-overview";
 import { toPfPeople } from "@/lib/dashboard-people";
+import { createDashSettingsSaver, hydrateDashSettings } from "@/lib/dash-settings-api";
 import { useCompareCyclesLoaded, usePreviousCycleData } from "@/lib/overview-compare";
 import { useScopedRows } from "./useScopedRows";
 import { mountPf } from "./pf/mountPf";
@@ -127,6 +128,7 @@ function DashboardPfInner() {
   const latest = useRef({});
   latest.current = { people, cycleNames, cycleDates, busy, role, budget, cycleName, cycleInfo, location: locKey, login };
   const shown = useRef({ people: null, busy: null });
+  const saverRef = useRef(null);
   // The screen opens as soon as the current cycle's people are there. Previous cycles are read in the
   // background and handed to the open screen by the effect below (the "Compare with previous cycles"
   // box stays disabled until they arrive), so this never waits on those reads.
@@ -143,7 +145,21 @@ function DashboardPfInner() {
     const t = setTimeout(() => { if (freshRef.current) setReadyKey(locKey); }, 0);
     return () => clearTimeout(t);
   }, [fresh, locKey]);
-  const waitingForRows = readyKey !== locKey;
+  // This login's Dashboard settings come from the server first (so the same login sees the same settings on any
+  // browser or computer); the screen reads them synchronously, so it opens only once they are in.
+  const settingsKey = `${locKey}|${login}`;
+  const [settingsFor, setSettingsFor] = useState("");
+  useEffect(() => {
+    let live = true;
+    hydrateDashSettings(locKey, login).finally(() => {
+      if (live) setSettingsFor(settingsKey);
+    });
+    return () => {
+      live = false;
+    };
+  }, [settingsKey, locKey, login]);
+  const settingsReady = settingsFor === settingsKey;
+  const waitingForRows = readyKey !== locKey || !settingsReady;
 
   // A layout effect, so the screen is drawn before the first paint (no empty frame).
   // The shell is put in here, not through dangerouslySetInnerHTML: React 19 rewrites that HTML on every
@@ -155,7 +171,11 @@ function DashboardPfInner() {
     setCompareOn(false); // a freshly built screen starts with Compare unticked
     const now = latest.current;
     shown.current = { people: now.people, busy: now.busy };
+    // Every settings change is sent to the server a moment later (and straight away when the screen is left).
+    const saver = createDashSettingsSaver(now.location, now.login);
+    saverRef.current = saver;
     api.current = mountPf(el, {
+      onSave: (name, value) => saver.save(name, value),
       // Always the real people (even none): the screen never falls back to its built-in sample people.
       people: now.people,
       cycleNames: now.cycleNames.length ? now.cycleNames : undefined,
@@ -181,6 +201,8 @@ function DashboardPfInner() {
     return () => {
       window.removeEventListener("resize", place);
       window.removeEventListener("scroll", place, true);
+      saverRef.current?.flush();
+      saverRef.current = null;
       api.current?.destroy();
       api.current = null;
     };
