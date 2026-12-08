@@ -1671,6 +1671,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       newRB: Number(exceptionalRBSummary?.newAmount) || 0,
       monthPB: exceptionalPBMonth,
       monthRB: exceptionalRBMonth,
+      retentionPeriodMonths: Number(exceptionalRBSummary?.retention) || 0,
+      repayIfLeaves: Boolean(exceptionalRBSummary?.repay),
     };
   }, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPBSummary, exceptionalRBSummary, exceptionalPBMonth, exceptionalRBMonth]);
 
@@ -2095,8 +2097,14 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
           payment_month: index === 0 && monthOverrides[kind] !== undefined ? monthOverrides[kind] : record.payment_month || "",
           installment_amount: shares[index], new_request_amount: shares[index],
           payment_status: record.payment_status || "Pending",
-          retention_period_months: record.retention_period_months ?? 0,
-          repay_if_leaves: record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true",
+          retention_period_months: kind === "RB"
+            ? Number(overrides.rb_retention_period_months ?? record.retention_period_months ?? summary?.retention) || 0
+            : 0,
+          repay_if_leaves: kind === "RB"
+            ? (overrides.rb_repay_if_leaves !== undefined
+                ? Boolean(overrides.rb_repay_if_leaves)
+                : record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true" || Boolean(summary?.repay))
+            : false,
         }));
       } else if (amount > 0) {
         const defaultMonth = summary?.annualRecords?.find((record) =>
@@ -2106,8 +2114,12 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
           emp_id: employee.empId, record_type: kind, bonus_type: kind, source: "Exceptional request",
           installment_no: 1, payment_month: monthOverrides[kind] ?? defaultMonth,
           installment_amount: amount, new_request_amount: amount, payment_status: "Pending",
-          retention_period_months: kind === "RB" ? Number(summary?.retention) || 0 : 0,
-          repay_if_leaves: kind === "RB" ? Boolean(summary?.repay) : false,
+          retention_period_months: kind === "RB"
+            ? Number(overrides.rb_retention_period_months ?? summary?.retention) || 0
+            : 0,
+          repay_if_leaves: kind === "RB"
+            ? (overrides.rb_repay_if_leaves !== undefined ? Boolean(overrides.rb_repay_if_leaves) : Boolean(summary?.repay))
+            : false,
         });
       }
     };
@@ -2119,6 +2131,13 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   const saveExceptionalMonth = (kind, month, amount) => {
     const field = kind === "PB" ? "pb_new_amount" : "rb_new_amount";
     saveExceptionalAggregate({ [field]: Number(amount) || 0 }, { [kind]: month });
+  };
+  const saveExceptionalRepay = (months) => {
+    saveExceptionalAggregate({
+      rb_new_amount: Number(liveRB) || 0,
+      rb_retention_period_months: Number(months) || 0,
+      rb_repay_if_leaves: Number(months) > 0,
+    });
   };
   const commit = (field, value) => {
     const current = isBlank(employee[field]) ? "" : String(employee[field]);
@@ -2888,10 +2907,23 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                                   value={employee.monthRB || ""}
                                   disabled={!canEditF("newRB")}
                                   onChange={(e) => saveExceptionalMonth("RB", e.target.value, liveRB)}
+                                  aria-label="RB payment month"
                                   className="h-[30px] w-[76px] shrink-0 rounded border px-1 text-[11px] outline-none focus:border-[#0B7A75] disabled:opacity-60"
                                 >
                                   <option value="">Month</option>
                                   {["Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar"].map((month) => <option key={month} value={month}>{month}</option>)}
+                                </select>
+                                <select
+                                  value={Number(employee.retentionPeriodMonths) || 0}
+                                  disabled={!canEditF("newRB")}
+                                  onChange={(e) => saveExceptionalRepay(Number(e.target.value))}
+                                  aria-label="RB repayment period"
+                                  title="Repay if leaves"
+                                  className="h-[30px] w-[122px] shrink-0 rounded border px-1 text-[10px] outline-none focus:border-[#0B7A75] disabled:opacity-60"
+                                >
+                                  {[0, 6, 12, 18, 24].map((months) => (
+                                    <option key={months} value={months}>{months ? "Within " + months + " months" : "No repayment"}</option>
+                                  ))}
                                 </select>
                               </div>
                             ) : (
