@@ -63,7 +63,7 @@ export function getExceptionalBonusSummary(row, kind) {
           eligible_amount: fallbackAnnual || fallbackDue,
           due_amount: fallbackDue || fallbackAnnual,
           installment_amount: fallbackDue || fallbackAnnual,
-          paid_amount: 0,
+          paid_amount: Math.max(0, fallbackAnnual - fallbackDue),
           payment_month: row?.[type === "PB" ? "monthPB" : "monthRB"] || "",
           payment_status: "Due",
         }]
@@ -124,7 +124,7 @@ export function getExceptionalBonusSummary(row, kind) {
     details.some((record) => record.repay_if_leaves === true || String(record.repay_if_leaves).toLowerCase() === "true");
   const hasCommittedSource = committedRecords.length > 0 || hasValue(aggregate[prefix + "_committed_this_fy"]);
   const hasAnnualSource = storedAnnualRecords.length > 0 || hasValue(aggregate[prefix + "_annual_amount"]);
-  const hasPaidSource = storedAnnualRecords.length > 0 || storedCommittedRecords.length > 0 || hasValue(aggregate[prefix + "_paid_amount"]);
+  const hasPaidSource = storedAnnualRecords.length > 0 || storedCommittedRecords.length > 0 || hasValue(aggregate[prefix + "_paid_amount"]) || (!isNewJoinerSource && fallbackDue > 0 && fallbackAnnual > 0);
   const hasDueSource = storedAnnualRecords.length > 0 || hasValue(aggregate[prefix + "_due_amount"]);
   return {
     committed, committedMonth, committedStatus, annual, paid, annualPaid, annualPaidForThisYear,
