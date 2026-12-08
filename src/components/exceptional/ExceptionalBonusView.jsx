@@ -255,11 +255,13 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
     const existing = summary.requestRecords;
     const amount = summary.newAmount;
     const shares = splitAmount(amount, count);
-    const defaultMonth = summary.annualRecords.find((record) => !isPaid(record) && record.payment_month)?.payment_month || "";
+    const defaultMonths = summary.annualRecords
+      .filter((record) => !isPaid(record) && record.payment_month)
+      .map((record) => record.payment_month);
     const records = [];
     for (let index = 1; index <= count; index += 1) {
       const previous = existing.find((record) => Number(record.installment_no || 1) === index) || {
-        source: "Exceptional request", installment_no: index, payment_month: index === 1 ? defaultMonth : "", payment_status: "Pending",
+        source: "Exceptional request", installment_no: index, payment_month: defaultMonths[index - 1] || "", payment_status: "Pending",
       };
       records.push(schedulePayload(row, kind, previous, {
         installment_no: index, installment_amount: shares[index - 1], new_request_amount: shares[index - 1],
