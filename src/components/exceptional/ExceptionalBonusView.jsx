@@ -142,7 +142,7 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
                 total_bonus_delta: (Number(record.pb_delta) || ((Number(record.pb_new_amount) || 0) - (Number(record.pb_due_amount) || 0))) +
                   (Number(record.rb_delta) || ((Number(record.rb_new_amount) || 0) - (Number(record.rb_due_amount) || 0))),
               };
-              const value = record[field] === undefined || record[field] === null || record[field] === "" ? derived[field] ?? "" : record[field];
+              const value = record[field] === undefined || record[field] === null || record[field] === "" ? (field === "hike_amount" ? row.appraisalRecord.hike_amount ?? "" : derived[field] ?? "") : record[field];
               return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs">
                 <EditableNumber value={value} readOnly={readOnly} onSave={(next) => saveConsolidated(row, field, next)} />
               </td>;
