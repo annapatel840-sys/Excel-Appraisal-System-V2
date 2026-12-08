@@ -112,8 +112,18 @@ export function ExceptionalSheetPage() {
   const selectedKey = empKey(selectedEmployee);
   const selectedAppraisal = data.appraisal.find((row) => empKey(row) === selectedKey) || {};
   const selectedRequest = requestsByEmployee.get(selectedKey) || {};
-  const selectedPB = getExceptionalBonusSummary(selectedEmployee, "PB");
-  const selectedRB = getExceptionalBonusSummary(selectedEmployee, "RB");
+  const selectedBonusRecords = data.bonuses.filter((row) => empKey(row) === selectedKey);
+  const selectedBaseEmployee = rows.find((row) => empKey(row) === selectedKey) || {};
+  const selectedEmployeeData = selectedEmployee ? {
+    ...selectedBaseEmployee, ...selectedEmployee,
+    empId: selectedEmployee.empId || selectedEmployee.emp_id,
+    name: selectedEmployee.name || selectedEmployee.employee_name,
+    appraisalRecord: selectedAppraisal,
+    bonusRecords: selectedBonusRecords,
+    requestRecord: selectedRequest,
+  } : null;
+  const selectedPB = getExceptionalBonusSummary(selectedEmployeeData, "PB");
+  const selectedRB = getExceptionalBonusSummary(selectedEmployeeData, "RB");
   const totalNewBonus = selectedPB.newAmount + selectedRB.newAmount;
   const totalPaidBonus = selectedPB.paid + selectedRB.paid;
 
@@ -124,18 +134,18 @@ export function ExceptionalSheetPage() {
   };
 
   const sendForApproval = async () => {
-    if (!selectedEmployee || !cycleId) return;
+    if (!selectedEmployeeData || !cycleId) return;
     setSending(true);
     try {
-      const empId = selectedEmployee.empId || selectedEmployee.emp_id;
-      const pb = getExceptionalBonusSummary(selectedEmployee, "PB");
-      const rb = getExceptionalBonusSummary(selectedEmployee, "RB");
+      const empId = selectedEmployeeData.empId || selectedEmployeeData.emp_id;
+      const pb = getExceptionalBonusSummary(selectedEmployeeData, "PB");
+      const rb = getExceptionalBonusSummary(selectedEmployeeData, "RB");
       const scheduleRows = [];
       if (!pb.requestRecords.length && pb.newAmount > 0) {
         scheduleRows.push({
           emp_id: empId, record_type: "PB", bonus_type: "PB", source: "Exceptional request",
           installment_no: 1,
-          payment_month: pb.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) && record.payment_month)?.payment_month || selectedEmployee.monthPB || "",
+          payment_month: pb.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) && record.payment_month)?.payment_month || selectedEmployeeData.monthPB || "",
           installment_amount: pb.newAmount, new_request_amount: pb.newAmount, payment_status: "Pending",
         });
       }
@@ -143,7 +153,7 @@ export function ExceptionalSheetPage() {
         scheduleRows.push({
           emp_id: empId, record_type: "RB", bonus_type: "RB", source: "Exceptional request",
           installment_no: 1,
-          payment_month: rb.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) && record.payment_month)?.payment_month || selectedEmployee.monthRB || "",
+          payment_month: rb.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) && record.payment_month)?.payment_month || selectedEmployeeData.monthRB || "",
           installment_amount: rb.newAmount, new_request_amount: rb.newAmount, payment_status: "Pending",
           retention_period_months: rb.retention || 0, repay_if_leaves: rb.repay,
         });
