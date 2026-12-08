@@ -168,7 +168,7 @@ function schedulePayload(row, kind, record, patch) {
 }
 
 function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
-  const defaultMonth = summary.annualRecords.find((record) => !isPaid(record) && record.payment_month)?.payment_month || "";
+  const defaultMonth = summary.annualRecords.find((record) => !isPaid(record) && record.payment_month)?.payment_month || row[kind === "PB" ? "monthPB" : "monthRB"] || "";
   const records = summary.requestRecords.length ? summary.requestRecords : [{
     source: "Exceptional request", installment_no: 1, payment_month: defaultMonth,
     installment_amount: summary.newAmount, new_request_amount: summary.newAmount, payment_status: "Pending",
@@ -259,6 +259,9 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
     const defaultMonths = summary.annualRecords
       .filter((record) => !isPaid(record) && record.payment_month)
       .map((record) => record.payment_month);
+    if (!defaultMonths.length && row[kind === "PB" ? "monthPB" : "monthRB"]) {
+      defaultMonths.push(row[kind === "PB" ? "monthPB" : "monthRB"]);
+    }
     const records = [];
     for (let index = 1; index <= count; index += 1) {
       const previous = existing.find((record) => Number(record.installment_no || 1) === index) || {
