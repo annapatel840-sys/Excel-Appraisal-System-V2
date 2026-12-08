@@ -339,8 +339,10 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
           return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
             <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
             <td className="border-b border-r border-[#e1e7ef] px-2 py-2">
-              {onSendForApproval ? <button type="button" onClick={() => onSendForApproval(row)}
-                className="rounded-md bg-[#14A3A3] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#108b8b]">Send for Approval</button> : <span className="text-[11px] text-slate-400">—</span>}
+              {onSendForApproval ? <button type="button" disabled={!["approved", "sent back"].includes(String(row.requestRecord.request_status || "").toLowerCase())}
+                title="The Exceptional employee request must be approved or sent back before appraisal submission"
+                onClick={() => onSendForApproval(row)}
+                className="rounded-md bg-[#14A3A3] px-2.5 py-1.5 text-[10px] font-semibold text-white hover:bg-[#108b8b] disabled:cursor-not-allowed disabled:bg-slate-300">Send for Approval</button> : <span className="text-[11px] text-slate-400">—</span>}
             </td>
             {columns.map(([, field, type]) => {
               if (type === "summary") {
@@ -353,7 +355,7 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
                 return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs tabular-nums">{money(value)}</td>;
               }
               if (type === "request") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row.requestRecord.request_status || "Not submitted"}</td>;
-              if (type === "approver") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row.requestRecord.approval_assignee_name || "—"}</td>;
+              if (type === "approver") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row.requestRecord.approval_assignee_name || (String(row.requestRecord.approval_chain || "").toUpperCase() === "GLOBAL_HR" ? "Global HR" : row.requestRecord.approval_chain ? "Assigned Location HR" : "—")}</td>;
               if (type === "justification") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{row.requestRecord.justification || record.reason || "—"}</td>;
               if (type === "rowText") return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs">{rowValue(row, field) ?? "—"}</td>;
               if (type === "rowMoney") {
