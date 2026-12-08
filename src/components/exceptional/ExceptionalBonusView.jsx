@@ -142,7 +142,7 @@ function splitAmount(total, count) {
   return Array.from({ length: safeCount }, (_, index) => (base + (index === safeCount - 1 ? remainder : 0)) / 100);
 }
 
-function buildExceptionalAggregateRecord(row, kind, newAmount) {
+export function buildExceptionalAggregateRecord(row, kind, newAmount) {
   const pb = getExceptionalBonusSummary(row, "PB");
   const rb = getExceptionalBonusSummary(row, "RB");
   const nextPB = kind === "PB" ? { ...pb, newAmount, delta: Math.max(0, pb.paid + newAmount - (pb.committed + pb.annual)) } : pb;
@@ -208,7 +208,7 @@ function ScheduleList({ records, empty = "No instalments" }) {
   </div>;
 }
 
-function schedulePayload(row, kind, record, patch) {
+export function schedulePayload(row, kind, record, patch) {
   return {
     emp_id: row.empId,
     record_type: kind,
