@@ -326,19 +326,33 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
   }
 
   if (tab === "Consolidated") {
-    const fields = [
-      ["PB Committed this FY", "pb_committed_this_fy", "PB", "committed"], ["PB For This Year (Annual)", "pb_annual_amount", "PB", "annual"],
-      ["PB Paid (actual)", "pb_paid_amount", "PB", "paid"], ["PB Due (Annual, not paid)", "pb_due_amount", "PB", "due"],
-      ["PB New (this request)", "pb_new_amount", "PB", "newAmount"], ["PB Delta", "pb_delta", "PB", "delta"],
-      ["RB Committed this FY", "rb_committed_this_fy", "RB", "committed"], ["RB For This Year (Annual)", "rb_annual_amount", "RB", "annual"],
-      ["RB Paid (actual)", "rb_paid_amount", "RB", "paid"], ["RB Due (Annual, not paid)", "rb_due_amount", "RB", "due"],
-      ["RB New (this request)", "rb_new_amount", "RB", "newAmount"], ["RB Delta", "rb_delta", "RB", "delta"],
+    const headers = [
+      ["Committed this FY", "PB", "committed"], ["For This Year (Annual)", "PB", "annual"],
+      ["Paid (actual)", "PB", "paid"], ["Due (Annual, not paid)", "PB", "due"],
+      ["New (this request)", "PB", "newAmount"], ["Delta", "PB", "delta"],
+      ["Committed this FY", "RB", "committed"], ["For This Year (Annual)", "RB", "annual"],
+      ["Paid (actual)", "RB", "paid"], ["Due (Annual, not paid)", "RB", "due"],
+      ["New (this request)", "RB", "newAmount"], ["Delta", "RB", "delta"],
     ];
     return <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
-      <table className="min-w-[1850px] w-full border-collapse">
+      <table className="min-w-[2250px] w-full border-collapse">
         <thead className="sticky top-0 bg-[#12304F] text-white">
-          <tr><th rowSpan={2} className="px-3 py-3 text-left text-xs">Employee</th><th colSpan={6} className="border-l border-white/20 px-3 py-2 text-center text-xs">Performance Bonus (PB)</th><th colSpan={6} className="border-l border-white/20 px-3 py-2 text-center text-xs">Retention Bonus (RB)</th><th colSpan={2} className="border-l border-white/20 px-3 py-2 text-center text-xs">All Bonus Types / Budget</th></tr>
-          <tr>{fields.map(([label, field]) => <th key={field} className="px-3 py-3 text-right text-xs">{label}</th>)}<th className="px-3 py-3 text-right text-xs">To be paid this FY</th><th className="px-3 py-3 text-right text-xs">Paid / New / Bonus Delta</th></tr>
+          <tr>
+            <th rowSpan={2} className="sticky left-0 z-10 bg-[#12304F] px-3 py-3 text-left text-xs">Employee</th>
+            <th colSpan={6} className="border-l border-white/20 px-3 py-2 text-center text-xs">Performance Bonus (PB)</th>
+            <th colSpan={6} className="border-l border-white/20 px-3 py-2 text-center text-xs">Retention Bonus (RB)</th>
+            <th colSpan={4} className="border-l border-white/20 px-3 py-2 text-center text-xs">All Bonus Types</th>
+            <th colSpan={2} className="border-l border-white/20 px-3 py-2 text-center text-xs">Budget</th>
+          </tr>
+          <tr>
+            {headers.map(([label, kind, field], index) => <th key={kind + field + index} className="px-3 py-3 text-right text-xs">{label}</th>)}
+            <th className="px-3 py-3 text-right text-xs">To be paid this FY</th>
+            <th className="px-3 py-3 text-right text-xs">Paid</th>
+            <th className="px-3 py-3 text-right text-xs">New</th>
+            <th className="px-3 py-3 text-right text-xs">Bonus Delta</th>
+            <th className="px-3 py-3 text-right text-xs">Hike Amount</th>
+            <th className="px-3 py-3 text-right text-xs">Delta from Exceptional Budget</th>
+          </tr>
         </thead>
         <tbody>{employees.map((row) => {
           const pb = getExceptionalBonusSummary(row, "PB");
@@ -348,18 +362,18 @@ export function ExceptionalBonusView({ rows = [], tab, data = {}, onSave, readOn
           const totalNew = pb.newAmount + rb.newAmount;
           const totalDelta = pb.delta + rb.delta;
           const hike = Number(row.appraisalRecord.hike_amount) || 0;
-          const values = fields.map(([label, field, kind, key]) => {
-            const summary = kind === "PB" ? pb : rb;
-            return <td key={field} className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs tabular-nums">{money(summary[key])}</td>;
-          });
           return <tr key={row.empId} className="hover:bg-[#f5f8fc]">
             <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
-            {values}
+            {headers.map(([label, kind, field], index) => {
+              const summary = kind === "PB" ? pb : rb;
+              return <td key={kind + field + index} className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(summary[field])}</td>;
+            })}
             <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(totalToPay)}</td>
-            <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs">
-              <div>{money(totalPaid)} / {money(totalNew)}</div><div className="font-semibold text-[#12304F]">Delta {money(totalDelta)}</div>
-              <div className="text-[10px] text-slate-500">Hike {money(hike)} · Budget Δ {money(hike + totalDelta)}</div>
-            </td>
+            <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(totalPaid)}</td>
+            <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(totalNew)}</td>
+            <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs font-semibold tabular-nums">{money(totalDelta)}</td>
+            <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs tabular-nums">{money(hike)}</td>
+            <td className="border-b border-r border-[#e1e7ef] px-3 py-2 text-right text-xs font-semibold tabular-nums">{money(hike + totalDelta)}</td>
           </tr>;
         })}</tbody>
       </table>
