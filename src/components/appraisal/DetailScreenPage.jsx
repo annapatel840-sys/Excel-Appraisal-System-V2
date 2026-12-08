@@ -1424,9 +1424,10 @@ const histGrid = (widths) => widths.map((w) => `${w}%`).join(" ");
    ------------------------------------------------------------------ */
 // renderBeforeHistory(employee): optional block shown above the employee
 // history, used by cycle-specific screens (components/exceptional).
-export function DetailScreenPage({ onViewBudget, renderBeforeHistory } = {}) {
+export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptionalMode = false, exceptionalData = {}, onExceptionalSave } = {}) {
   const {
     rows: liveRows,
+    cycleId,
     audit,
     updateCell,
     updateLinkedCells,
@@ -1637,7 +1638,34 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory } = {}) {
     : preferredIndex > -1
       ? preferredIndex
       : 0;
-  const employee = rows[Math.min(activeIndex, rows.length - 1)] || rows[0];
+  const baseEmployee = rows[Math.min(activeIndex, rows.length - 1)] || rows[0];
+  const exceptionalAppraisalRecord = useMemo(() => {
+    if (!exceptionalMode || !baseEmployee) return {};
+    const key = String(baseEmployee.empId || "").trim().toLowerCase();
+    return (exceptionalData.appraisal || []).find((record) => String(record.emp_id || "").trim().toLowerCase() === key) || {};
+  }, [exceptionalMode, exceptionalData.appraisal, baseEmployee?.empId]);
+  const exceptionalBonusRecords = useMemo(() => {
+    if (!exceptionalMode || !baseEmployee) return [];
+    const key = String(baseEmployee.empId || "").trim().toLowerCase();
+    return (exceptionalData.bonuses || []).filter((record) => String(record.emp_id || "").trim().toLowerCase() === key);
+  }, [exceptionalMode, exceptionalData.bonuses, baseEmployee?.empId]);
+  const exceptionalConsolidated = exceptionalBonusRecords.find((record) => String(record.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
+  const exceptionalPBMonth = exceptionalBonusRecords.find((record) => String(record.record_type || "").toUpperCase() === "PB" && String(record.bonus_type || "PB").toUpperCase() === "PB")?.payment_month || "";
+  const exceptionalRBMonth = exceptionalBonusRecords.find((record) => String(record.record_type || "").toUpperCase() === "RB" && String(record.bonus_type || "RB").toUpperCase() === "RB")?.payment_month || "";
+  const employee = useMemo(() => {
+    if (!exceptionalMode || !baseEmployee) return baseEmployee;
+    return {
+      ...baseEmployee,
+      hikeAmount: Number(exceptionalAppraisalRecord.hike_amount) || 0,
+      hikePct: Number(exceptionalAppraisalRecord.hike_percentage) || 0,
+      targetPBNextYear: Number(exceptionalAppraisalRecord.target_pb_next_year) || 0,
+      newTitle: exceptionalAppraisalRecord.new_title || "",
+      allocatedPBAmount: Number(exceptionalConsolidated.pb_new_amount) || 0,
+      newRB: Number(exceptionalConsolidated.rb_new_amount) || 0,
+      monthPB: exceptionalPBMonth,
+      monthRB: exceptionalRBMonth,
+    };
+  }, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalConsolidated, exceptionalPBMonth, exceptionalRBMonth]);
 
   useEffect(() => {
     if (selectionSynced && employee?.empId) {
@@ -1997,16 +2025,77 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory } = {}) {
     );
     return true;
   };
+  const saveExceptionalBonus = (record) => {
+    if (!exceptionalMode || !employee || typeof onExceptionalSave !== "function") return;
+    Promise.resolve(onExceptionalSave("BONUS", { emp_id: employee.empId, ...record }))
+      .catch((error) => console.error("[Exceptional detail] Bonus save failed:", error));
+  };
+  const saveExceptionalMonth = (kind, month, amount) => {
+    saveExceptionalBonus({
+      record_type: kind,
+      bonus_type: kind,
+      source: "Exceptional request",
+      payment_month: month,
+      installment_no: 1,
+      installment_amount: Number(amount) || 0,
+      new_request_amount: Number(amount) || 0,
+      payment_status: "Pending",
+    });
+  };
   const commit = (field, value) => {
     const current = isBlank(employee[field]) ? "" : String(employee[field]);
     if (current === (isBlank(value) ? "" : String(value))) return;
     if (refuseLocked([field])) return;
     if (blockedMsg) setBlockedMsg("");
+    if (exceptionalMode) {
+      if (field === "allocatedPBAmount" || field === "newRB") {
+        const bonusField = field === "allocatedPBAmount" ? "pb_new_amount" : "rb_new_amount";
+        const bonusType = field === "allocatedPBAmount" ? "PB" : "RB";
+        Promise.resolve(onExceptionalSave?.("BONUS", {
+          emp_id: employee.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB",
+          source: "Exceptional request", [bonusField]: Number(value) || 0,
+        })).catch((error) => console.error("[Exceptional detail] Bonus save failed:", error));
+        return;
+      }
+      const fieldMap = {
+        hikeAmount: "hike_amount", hikePct: "hike_percentage",
+        targetPBNextYear: "target_pb_next_year", newTitle: "new_title",
+      };
+      if (fieldMap[field]) {
+        Promise.resolve(onExceptionalSave?.("APPRAISAL", { emp_id: employee.empId, [fieldMap[field]]: value }))
+          .catch((error) => console.error("[Exceptional detail] Appraisal save failed:", error));
+      }
+      return;
+    }
     updateCell(employee.id, field, value, "Detail screen edit");
   };
   const commitLinked = (fields) => {
     if (refuseLocked(Object.keys(fields))) return;
     if (blockedMsg) setBlockedMsg("");
+    if (exceptionalMode) {
+      const appraisalFields = {};
+      const bonusFields = {};
+      const fieldMap = {
+        hikeAmount: "hike_amount", hikePct: "hike_percentage",
+        targetPBNextYear: "target_pb_next_year", newTitle: "new_title",
+      };
+      Object.entries(fields).forEach(([key, value]) => {
+        if (fieldMap[key]) appraisalFields[fieldMap[key]] = value;
+        if (key === "allocatedPBAmount") bonusFields.pb_new_amount = Number(value) || 0;
+        if (key === "newRB") bonusFields.rb_new_amount = Number(value) || 0;
+      });
+      if (Object.keys(appraisalFields).length) {
+        Promise.resolve(onExceptionalSave?.("APPRAISAL", { emp_id: employee.empId, ...appraisalFields }))
+          .catch((error) => console.error("[Exceptional detail] Appraisal save failed:", error));
+      }
+      if (Object.keys(bonusFields).length) {
+        Promise.resolve(onExceptionalSave?.("BONUS", {
+          emp_id: employee.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB",
+          source: "Exceptional request", ...bonusFields,
+        })).catch((error) => console.error("[Exceptional detail] Bonus save failed:", error));
+      }
+      return;
+    }
     updateLinkedCells(employee.id, fields, "Detail screen edit");
   };
 
