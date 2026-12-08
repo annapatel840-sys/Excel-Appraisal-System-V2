@@ -8010,11 +8010,8 @@ async function routeRequest(req, res, identity, resource, a) {
     req.method !== "GET" &&
     resource !== "session" &&
     resource !== "mynotes" &&
-<<<<<<< HEAD
-    !resource.startsWith("exceptional-requests")
-=======
+    !resource.startsWith("exceptional-requests") &&
     resource !== "dashsettings"
->>>>>>> 86d593c6 (Update dashboard settings and payroll cycle API)
   ) {
     return sendJson(res, 403, {
       success: false,
@@ -10938,14 +10935,13 @@ module.exports = async function payrollCycleApi(req, res) {
     // delegation-based check is run for them (handleMyNotes checks the role).
     const myNotesCall =
       resource === "mynotes" && (method === "GET" || method === "POST");
-<<<<<<< HEAD
-    const exceptionalRequestCall = resource === "exceptional-requests" && (method === "GET" || method === "POST");
-    const exceptionalEmployeeCall = resource === "exceptional-employees" && method === "GET";
-=======
+    const exceptionalRequestCall =
+      resource === "exceptional-requests" && (method === "GET" || method === "POST");
+    const exceptionalEmployeeCall =
+      resource === "exceptional-employees" && method === "GET";
     // Dashboard settings are private to the signed-in login (handleDashSettings).
     const dashSettingsCall =
       resource === "dashsettings" && (method === "GET" || method === "POST");
->>>>>>> 86d593c6 (Update dashboard settings and payroll cycle API)
     const a =
       cycleMetadataRead || publicSessionRead || myNotesCall || dashSettingsCall
         ? { dryRun: true, enforced: false, scope: { all: false } }
