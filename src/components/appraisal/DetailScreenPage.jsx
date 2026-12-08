@@ -1656,9 +1656,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     ? getExceptionalBonusSummary({ empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalBonusRecords }, "RB")
     : null, [exceptionalMode, baseEmployee?.empId, exceptionalAppraisalRecord, exceptionalBonusRecords]);
   const exceptionalPBMonth = exceptionalPBSummary?.requestRecords[0]?.payment_month ||
-    exceptionalPBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || "";
+    exceptionalPBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || baseEmployee?.monthPB || "";
   const exceptionalRBMonth = exceptionalRBSummary?.requestRecords[0]?.payment_month ||
-    exceptionalRBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || "";
+    exceptionalRBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || baseEmployee?.monthRB || "";
   const employee = useMemo(() => {
     if (!exceptionalMode || !baseEmployee) return baseEmployee;
     return {
