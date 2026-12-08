@@ -64,7 +64,12 @@ export function getExceptionalBonusSummary(row, kind) {
   const delta = Math.max(0, paid + newAmount - (committed + annual));
   const annualPaidForThisYear = annualRecords.length ? annualPaid : Math.max(0, paid - committedPaid);
   const committedMonth = committedRecords.find((record) => record.payment_month)?.payment_month || "";
-  const committedStatus = committedRecords.some(isPaid) ? "Paid" : committedRecords.length ? "Due" : "";
+  const currentMonth = new Date().toLocaleString("en-US", { month: "short" });
+  const committedMonthIndex = MONTHS.indexOf(String(committedMonth).slice(0, 3));
+  const currentMonthIndex = MONTHS.indexOf(currentMonth);
+  const committedStatus = committedRecords.some(isPaid) ? "Paid" :
+    committedRecords.some((record) => record.payment_status) ? "Due" :
+    committedRecords.length ? (committedMonthIndex >= 0 && currentMonthIndex >= 0 && committedMonthIndex < currentMonthIndex ? "Paid" : "Due") : "";
   const installmentCount = requestRecords.length ? Math.max(...requestRecords.map((record) => Number(record.installment_no) || 1)) : 1;
   const retention = requestRecords.find((record) => record.retention_period_months != null)?.retention_period_months ??
     details.find((record) => record.retention_period_months != null)?.retention_period_months ?? 0;
