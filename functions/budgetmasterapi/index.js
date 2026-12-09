@@ -2518,10 +2518,8 @@ async function calculateBudgetBases(
 
     // Exceptional utilisation comes from the Exceptional appraisal and
     // consolidated PB/RB records, never from the Annual Appraisal_Sheet.
-    const [exceptionalAppraisals, exceptionalBonuses] = await Promise.all([
-      getAllRows(app, "Exceptional_Appraisal_Sheet"),
-      getAllRows(app, "Exceptional_Bonus_Details"),
-    ]);
+    const exceptionalAppraisals = await getAllRows(app, "Exceptional_Appraisal_Sheet");
+    const exceptionalBonuses = await getAllRows(app, "Exceptional_Bonus_Details");
     const masterByEmployeeId = new Map();
     const masterByRowId = new Map();
     masterEmployeeRows.forEach((employee) => {
