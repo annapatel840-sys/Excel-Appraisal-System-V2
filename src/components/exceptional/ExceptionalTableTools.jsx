@@ -117,9 +117,11 @@ export function ExceptionalFilterHeader({ filterKey, label, options = [] }) {
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState([]);
   const [position, setPosition] = useState({ top: 0, left: 0 });
+  const [domOptions, setDomOptions] = useState([]);
   const buttonRef = useRef(null);
   const menuRef = useRef(null);
-  const uniqueOptions = [...new Set((options || []).map((item) => String(item ?? "").trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+  const sourceOptions = options.length ? options : domOptions;
+  const uniqueOptions = [...new Set((sourceOptions || []).map((item) => String(item ?? "").trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
   const visibleOptions = uniqueOptions.filter((item) => item.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
   const allSelected = uniqueOptions.length > 0 && draft.length === uniqueOptions.length;
 
