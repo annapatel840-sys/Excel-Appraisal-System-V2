@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { Filter, Search, X, ArrowDownAZ, ArrowUpAZ } from "lucide-react";
 
 const ExceptionalTableContext = createContext(null);
@@ -135,7 +136,7 @@ export function ExceptionalFilterHeader({ filterKey, label, options = [] }) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState([]);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const [position, setPosition] = useState({ top: 0, left: 0, maxHeight: 410 });
   const [domOptions, setDomOptions] = useState([]);
   const buttonRef = useRef(null);
   const menuRef = useRef(null);
@@ -182,10 +183,15 @@ export function ExceptionalFilterHeader({ filterKey, label, options = [] }) {
       setDomOptions(popupOptions);
     }
     if (rect) {
-      const width = 290;
+      const width = Math.min(290, window.innerWidth - 16);
+      const spaceBelow = window.innerHeight - rect.bottom - 12;
+      const spaceAbove = rect.top - 12;
+      const openAbove = spaceBelow < 300 && spaceAbove > spaceBelow;
+      const available = Math.max(160, Math.min(410, openAbove ? spaceAbove : spaceBelow));
       setPosition({
-        top: Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 420)),
+        top: openAbove ? Math.max(8, rect.top - available - 4) : Math.min(window.innerHeight - 160, rect.bottom + 4),
         left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
+        maxHeight: available,
       });
     }
     setDraft(selected.length ? [...selected] : [...popupOptions].map((value) => value.toLocaleLowerCase()));
@@ -205,9 +211,9 @@ export function ExceptionalFilterHeader({ filterKey, label, options = [] }) {
         className={"inline-flex size-6 items-center justify-center rounded border " + (hasFilter && selected.length !== uniqueOptions.length ? "border-[#2f6fed] bg-[#e7f0ff] text-[#1559a6]" : "border-[#c4d1df] bg-white text-[#43536b] hover:bg-[#eef4fb]")}>
         <Filter size={13} strokeWidth={2.2} />
       </button>
-      {open && (
-        <div ref={menuRef} style={{ position: "fixed", top: position.top, left: position.left, width: 290, maxHeight: 410 }}
-          className="z-[9999] flex flex-col overflow-hidden rounded-md border border-[#cbd5e1] bg-white text-left text-xs shadow-2xl"
+      {open && createPortal(
+        <div ref={menuRef} style={{ position: "fixed", top: position.top, left: position.left, width: Math.min(290, window.innerWidth - 16), maxHeight: position.maxHeight, zIndex: 2147483000 }}
+          className="flex flex-col overflow-hidden rounded-md border border-[#cbd5e1] bg-white text-left text-xs shadow-2xl"
           onClick={(event) => event.stopPropagation()}>
           <button type="button" onClick={() => { context?.setSort({key: filterKey, direction: 1}); setOpen(false); }} className="flex items-center gap-2 border-b border-slate-100 px-3 py-2 text-left hover:bg-slate-50"><ArrowDownAZ size={15}/> Sort A to Z</button>
           <button type="button" onClick={() => { context?.setSort({key: filterKey, direction: -1}); setOpen(false); }} className="flex items-center gap-2 border-b border-slate-100 px-3 py-2 text-left hover:bg-slate-50"><ArrowUpAZ size={15}/> Sort Z to A</button>
@@ -235,7 +241,8 @@ export function ExceptionalFilterHeader({ filterKey, label, options = [] }) {
             <button type="button" onClick={() => { setOpen(false); setSearch(""); }} className="rounded border border-slate-300 px-3 py-1.5 hover:bg-slate-50">Cancel</button>
             <button type="button" onClick={() => { context?.setFilter(filterKey, draft); setOpen(false); setSearch(""); }} className="rounded bg-[#12304F] px-3 py-1.5 font-semibold text-white hover:bg-[#1d456d]">OK</button>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </span>
   );
