@@ -278,6 +278,7 @@ export function DataGrid({
   fillWidth = false, // stretch columns to the full width of the grid area
   actionWidth = 130,
   stickyAction = false, // keep the action column pinned on the right while the rest scrolls
+  stickyLastKey = null, // key of a data column that is the last visible one: pin it on the right (like stickyAction) and let the column before it stretch
   closeFilterOnScroll = false, // close an open column filter menu on any scroll (left/right or up/down)
 }) {
   const [menu, setMenu] = useState(null);
@@ -303,6 +304,9 @@ export function DataGrid({
   const widthOf = (c, index) => Math.max(minOf(index), c.w);
   const totalW = visible.reduce((s, x, i) => s + widthOf(x.c, i), 0) + (actionHeader ? ACTION_W : 0);
   const colSpan = visible.length + (actionHeader ? 1 : 0);
+  const pinLast = !!stickyLastKey && visible.length > 1 && visible[visible.length - 1].d.key === stickyLastKey;
+  // The stretching column is normally the last one; with a pinned last column it is the one before it.
+  const flexIndex = pinLast ? visible.length - 2 : visible.length - 1;
 
   const startResize = (event, key, w0, min) => {
     event.preventDefault();
@@ -353,7 +357,7 @@ export function DataGrid({
         >
           <colgroup>
             {visible.map(({ d, c }, i) => (
-              <col key={d.key} style={i === visible.length - 1 ? undefined : { width: widthOf(c, i) }} />
+              <col key={d.key} style={i === flexIndex ? undefined : { width: widthOf(c, i) }} />
             ))}
             {actionHeader && <col style={{ width: ACTION_W }} />}
           </colgroup>
@@ -363,7 +367,7 @@ export function DataGrid({
               {visible.map(({ d, c }, index) => {
                 const arrow = !grid.appraisal && grid.sort && grid.sort.key === d.key ? (grid.sort.dir === "asc" ? " ↑" : " ↓") : "";
                 return (
-                  <th key={d.key}>
+                  <th key={d.key} className={pinLast && index === visible.length - 1 ? "emx-actcol" : undefined}>
                     <div className="emx-thi">
                       {selectable && index === 0 && (
                         <input
@@ -440,7 +444,7 @@ export function DataGrid({
                     {visible.map(({ d, c }, index) => {
                       const content = d.render ? d.render(row) : String(d.get(row) ?? "");
                       return (
-                        <td key={d.key} className={c.wrap ? "wr" : ""} title={d.render ? undefined : String(d.get(row) ?? "")}>
+                        <td key={d.key} className={(c.wrap ? "wr" : "") + (pinLast && index === visible.length - 1 ? " emx-actcol" : "")} title={d.render ? undefined : String(d.get(row) ?? "")}>
                           {selectable && index === 0 ? (
                             <div className="emx-ef">
                               {selectableRow ? (

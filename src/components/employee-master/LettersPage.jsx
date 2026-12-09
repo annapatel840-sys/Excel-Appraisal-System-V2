@@ -295,20 +295,6 @@ export function LettersPage({ canEdit = true, onNavigate }) {
       ),
     },
     {
-      key: "pv",
-      label: "Actions",
-      w: 150,
-      get: () => "Preview",
-      render: (l) => (
-        <span className="lt-row-actions">
-          <button type="button" className="lt-btn sm pri" onClick={() => openPreview(l.id)}>Preview</button>
-          {sendable(l) && (
-            <button type="button" className="lt-btn sm success" disabled={sending} onClick={() => rowSend(l.id)}>{sending ? "Sending…" : "Send"}</button>
-          )}
-        </span>
-      ),
-    },
-    {
       key: "status",
       label: "Status",
       w: 112,
@@ -357,6 +343,20 @@ export function LettersPage({ canEdit = true, onNavigate }) {
       w: 180,
       get: (l) => l.remarks,
       render: (l) => (canEdit && fieldAccess.canEdit("Remarks") ? <RemarkInput letter={l} actor={actor} /> : l.remarks),
+    },
+    {
+      key: "pv",
+      label: "Actions",
+      w: 150,
+      get: () => "Preview",
+      render: (l) => (
+        <span className="lt-row-actions">
+          <button type="button" className="lt-btn sm pri" onClick={() => openPreview(l.id)}>Preview</button>
+          {sendable(l) && (
+            <button type="button" className="lt-btn sm success" disabled={sending} onClick={() => rowSend(l.id)}>{sending ? "Sending…" : "Send"}</button>
+          )}
+        </span>
+      ),
     },
   ];
   // Hidden fields are removed from the grid, the column chooser, the sums and the export.
@@ -770,6 +770,7 @@ export function LettersPage({ canEdit = true, onNavigate }) {
           rows={paged.pageRows}
           rowKey={(l) => l.id}
           closeFilterOnScroll
+          stickyLastKey="pv"
           selectable={canEdit}
           selected={sel}
           onToggleRow={toggleRow}

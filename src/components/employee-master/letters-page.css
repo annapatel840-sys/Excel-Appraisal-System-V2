@@ -884,3 +884,9 @@
    bottom rows, the scroll bar and the footer were pushed out of view and clipped. */
 .lt .lt-cfg.tpl { flex: 1 1 0; min-height: 0; padding-right: 40px; }   /* 40px keeps the "Panel" tab off the Actions column */
 .lt .lt-cfg.tpl .emx-wrap { flex: 1 1 0; min-height: 0; max-height: none; }
+/* Frozen Employee (left) and Actions (right) columns: keep the grid line and show the soft edge of the Appraisal sheet. */
+.lt .emx-wrap .emx-table th:first-child,
+.lt .emx-wrap .emx-table tbody tr td:first-child { border-right: 1px solid #c9d8ec; box-shadow: 6px 0 8px -6px rgba(16, 42, 67, 0.25); }
+.lt .emx-wrap .emx-table th.emx-actcol,
+.lt .emx-wrap .emx-table tbody tr td.emx-actcol { border-left: 1px solid #c9d8ec; border-right: 0; box-shadow: -6px 0 8px -6px rgba(16, 42, 67, 0.25); }
+.lt .emx-wrap .emx-table td.emx-empty:first-child { box-shadow: none; }
