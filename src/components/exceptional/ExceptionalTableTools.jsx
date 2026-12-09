@@ -110,7 +110,7 @@ export function useExceptionalTableFilters(rows, getValue) {
   const normalize = (input) => String(input ?? "")
     .toLocaleLowerCase()
     .replace(/,/g, "")
-    .replace(/[^a-z0-9.]+/g, " ")
+    .replace(/[^a-z0-9]+/g, " ")
     .split(/\s+/)
     .filter((token) => token && !["months", "month", "paid", "pending", "actual", "annual", "this", "request", "offer", "ctc", "effective", "next", "year", "due", "over", "budgeted"].includes(token));
   const filtered = rows.filter((row) => Object.entries(filters).every(([key, selected]) => {
