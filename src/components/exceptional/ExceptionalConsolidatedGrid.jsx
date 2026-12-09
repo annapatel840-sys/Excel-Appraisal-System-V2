@@ -79,7 +79,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
               <th className={HEAD + " sticky top-0 left-0 z-50"} />
               <th className={GROUP + " sticky top-0 z-40 text-center"} colSpan={2} />
               <th className={GROUP + " sticky top-0 z-40 border-[#2f6fed]"} colSpan={6}>Performance Bonus (PB)</th>
-              <th className={GROUP + " sticky top-0 z-40 border-[#2f6fed]"} colSpan={6}>Retention Bonus (RB)</th>
+              <th className={GROUP + " sticky top-0 z-40 border-b-2 border-[#0f766e] bg-[#d9f0ec] text-[#115e59]"} colSpan={6}>Retention Bonus (RB)</th>
               <th className={GROUP + " sticky top-0 z-40 border-[#64748b]"} colSpan={4}>All bonus types</th>
               <th className={GROUP + " sticky top-0 z-40 border-[#d97706] bg-[#fdf0dc]"} colSpan={2}>Budget</th>
             </tr>
@@ -90,7 +90,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
               <th className={HEAD + " sticky top-[34px] z-40"}>Status <ExceptionalFilterHeader filterKey="employment" label="Status" /><div className="text-[10px] font-normal text-slate-500">employment</div></th>
               <th className={HEAD + " sticky top-[34px] z-40"}>Request status <ExceptionalFilterHeader filterKey="requestStatus" label="Request status" /></th>
               {headings.map(([label, sub], index) => (
-                <th key={index} className={HEAD + " sticky top-[34px] z-30"}>
+                <th key={index} className={HEAD + " sticky top-[34px] z-30 " + (index >= 6 && index < 12 ? "border-[#9bd5ca] bg-[#e8f6f3] text-[#115e59]" : "")}>
                   {label} <ExceptionalFilterHeader filterKey={index < 6 ? "pb" + index : index < 12 ? "rb" + (index - 6) : index < 16 ? "all" + (index - 12) : "budget" + (index - 16)} label={label} /><div className="text-[10px] font-normal text-slate-500">{sub}</div>
                 </th>
               ))}
