@@ -6180,9 +6180,12 @@ module.exports = async function (req, res) {
           throw new access.HttpError(400, "The selected Tech-Ed employee was not found in Employee_Master.");
         }
         const distributionColumns = await getColumnNames(distTable);
-        const hasColumn = (name) => distributionColumns.some(
-          (column) => String(column).toLowerCase() === name.toLowerCase(),
-        );
+        const hasColumn = (name) =>
+          distributionColumns instanceof Set
+            ? distributionColumns.has(name)
+            : Array.isArray(distributionColumns)
+              ? distributionColumns.some((column) => String(column).toLowerCase() === name.toLowerCase())
+              : name === "appraiser_tech_ed_id";
         const insertData = {
           appraisal_cycle_id: cycleId,
           percentage:
