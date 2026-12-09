@@ -15,7 +15,6 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
     tables.forEach((table) => {
       const header = table.tHead?.rows?.[table.tHead.rows.length - 1];
       if (!header) return;
-      const bodyRows = [...table.tBodies].flatMap((body) => [...body.rows]);
       [...header.cells].forEach((cell, index) => {
         cell.style.position = "sticky";
         const handle = document.createElement("span");
@@ -30,7 +29,7 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
           const startWidth = cell.getBoundingClientRect().width;
           const move = (moveEvent) => {
             const width = Math.max(72, Math.min(520, startWidth + moveEvent.clientX - startX));
-            [header, ...bodyRows].forEach((row) => {
+            [header, ...[...table.tBodies].flatMap((body) => [...body.rows])].forEach((row) => {
               const target = row.cells[index];
               if (target) {
                 target.style.width = width + "px";
