@@ -32,14 +32,7 @@ export function ExceptionalTableTools({ children, tableKey }) {
 
       const applyFilters = () => {
         [...table.tBodies].forEach((body) => {
-          const bodyRows = [...body.rows];
-          const employeeFilter = filters.get(0) || "";
-          if (employeeFilter) {
-            body.style.display = body.textContent.toLowerCase().includes(employeeFilter) ? "" : "none";
-            return;
-          }
-          body.style.display = "";
-          bodyRows.forEach((row) => {
+          [...body.rows].forEach((row) => {
             const matches = [...filters.entries()].every(([index, value]) => {
               if (!value) return true;
               const cell = row.cells[index];
@@ -90,7 +83,7 @@ export function ExceptionalTableTools({ children, tableKey }) {
             const startWidth = cell.getBoundingClientRect().width;
             const move = (moveEvent) => {
               const width = Math.max(70, Math.min(520, startWidth + moveEvent.clientX - startX));
-              [...table.rows].forEach((row) => {
+              [...table.tBodies].flatMap((body) => [...body.rows]).concat([header]).forEach((row) => {
                 const target = row.cells[index];
                 if (target) {
                   target.style.width = width + "px";
@@ -137,7 +130,7 @@ export function ExceptionalTableTools({ children, tableKey }) {
       cleanups.forEach((cleanup) => cleanup());
       style.remove();
     };
-  }, [tableKey]);
+  }, [children, tableKey]);
 
   return <div ref={rootRef} className="min-w-0">{children}</div>;
 }
