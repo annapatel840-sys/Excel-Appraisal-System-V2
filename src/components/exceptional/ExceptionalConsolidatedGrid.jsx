@@ -29,7 +29,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
     const hike = Number(employee.appraisalRecord?.hike_amount) || 0;
     const bonusDelta = pb.delta + rb.delta;
     const values = [
-      employee.status || employee.employment_status || employee.employee_status || "—",
+      employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "—",
       employee.requestRecord?.request_status || "Not submitted",
       ...PB.map(([, , key]) => pb[key]),
       ...PB.map(([, , key]) => rb[key]),
