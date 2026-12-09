@@ -2495,6 +2495,36 @@ async function calculateBudgetBases(
     if (bundle.raw?.master)
       bundle.raw.master.set(mappedMaster.id, createdMaster);
   }
+  // Exceptional Budget is a fixed-amount Org -> Tech-Ed allocation.
+  // Do not run Annual's Appraisal_Sheet percentage/base recalculation here:
+  // it would overwrite the HR-entered Org amount and Tech-Ed allocations.
+  if (requestedCycleType === "exceptional") {
+    const exceptionalAliases = new Set(
+      activeSheetCycle ? cycleAliasesFor(activeSheetCycle) : [],
+    );
+    bundle.master = (bundle.master || []).filter((row) =>
+      exceptionalAliases.has(
+        cycleReference(row.appraisal_cycle_id).trim().toLowerCase(),
+      ),
+    );
+    bundle.techEd = (bundle.techEd || []).filter((row) =>
+      exceptionalAliases.has(
+        cycleReference(row.appraisal_cycle_id).trim().toLowerCase(),
+      ),
+    );
+    // Comp Manager distribution is intentionally not part of Exceptional Budget.
+    bundle.compManager = [];
+    bundle.employeeRoster = [];
+    bundle.active_appraisal_cycle_id = activeSheetCycleId;
+    bundle.diagnostics = {
+      cycleType: "Exceptional",
+      allocationModel: "fixed-amount",
+      orgBudgetRows: bundle.master.length,
+      techEdAllocations: bundle.techEd.length,
+    };
+    return bundle;
+  }
+
   const sheetCycleFields = [
     "cycle_id",
     "appraisal_cycle_id",
