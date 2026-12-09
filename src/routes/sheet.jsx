@@ -471,6 +471,7 @@ export function SheetPage({
                   onClick={() => (historyToggleAction ? historyToggleAction() : setShowHistory((previous) => !previous))}
                   aria-pressed={historyIsActive}
                   aria-label="History"
+                  data-history-toggle
                   className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-[#17365d] bg-white px-3 text-[12px] font-medium text-[#17365d] hover:bg-[#f1f5f9]"
                 >
                   <History className="size-3.5" />
