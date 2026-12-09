@@ -510,7 +510,7 @@ export function ExceptionalSheetPage() {
                 + Add employee (name or ID)
               </button>
             )}
-            <div className="relative mb-1">
+            <div ref={notesRootRef} className="relative mb-1">
               <button
                 type="button"
                 aria-expanded={notesOpen}
