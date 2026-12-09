@@ -5775,6 +5775,23 @@ module.exports = async function (req, res) {
         returnedCompManagerRows: bundle.compManager.length,
         returnedRosterRows: (bundle.employeeRoster || []).length,
       });
+      // Exceptional cycles have no Annual Appraisal_Sheet Tech-Ed assignments.
+      // Offer every active Employee_Master employee in the selected cycle location,
+      // so HR can choose the Tech-Ed owner before any Exceptional employees exist.
+      if (calculatedBundle.diagnostics?.cycleType === "Exceptional") {
+        const activeCycleForCandidates = (sourceRows.cycleRows || []).find(
+          (cycle) => cycleIdOf(cycle) === String(calculatedBundle.active_appraisal_cycle_id || ""),
+        );
+        const selectedLocationForCandidates =
+          requestedBudgetLocation ||
+          firstValue(activeCycleForCandidates || {}, ["location", "cycle_location", "cycleLocation"]);
+        responseTechEdOwners = buildTechEdCandidateDirectory(
+          sourceRows.masterEmployeeRows || [],
+          selectedLocationForCandidates,
+          sourceRows.locationRows || [],
+        );
+      }
+
       return sendJsonCompressed(req, res, 200, {
         success: true,
         data: bundle.techEd,
@@ -6080,23 +6097,6 @@ module.exports = async function (req, res) {
         // Setup/retry must be idempotent: never reset an existing location's
         // budget percentage, original snapshot, utilization, or applied amount
         // merely because the temporary cycle-setup button was clicked again.
-        // Exceptional cycles have no Annual Appraisal_Sheet Tech-Ed assignments.
-      // Offer every active Employee_Master employee in the selected cycle location,
-      // so HR can choose the Tech-Ed owner before any Exceptional employees exist.
-      if (calculatedBundle.diagnostics?.cycleType === "Exceptional") {
-        const activeCycleForCandidates = (sourceRows.cycleRows || []).find(
-          (cycle) => cycleIdOf(cycle) === String(calculatedBundle.active_appraisal_cycle_id || ""),
-        );
-        const selectedLocationForCandidates =
-          requestedBudgetLocation ||
-          firstValue(activeCycleForCandidates || {}, ["location", "cycle_location", "cycleLocation"]);
-        responseTechEdOwners = buildTechEdCandidateDirectory(
-          sourceRows.masterEmployeeRows || [],
-          selectedLocationForCandidates,
-          sourceRows.locationRows || [],
-        );
-      }
-
       return sendJson(res, 200, {
           success: true,
           resource: "master",
