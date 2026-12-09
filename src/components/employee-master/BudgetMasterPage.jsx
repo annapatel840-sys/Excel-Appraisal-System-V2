@@ -1,7 +1,7 @@
 // import { useEffect, useMemo, useRef, useState } from "react";
 // import { useCatalystUser } from "@/lib/catalyst-auth";
 // import { useAccess } from "@/lib/access-store";
-// import { useBudget } from "@/lib/budget-store";
+// import { useBudget, techEdOwnerForLogin } from "@/lib/budget-store";
 // import { useAppraisal } from "@/lib/appraisal-store";
 // import { TechEdBudgetMasterPage } from "./TechEdBudgetMasterPage";
 // import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
@@ -2698,6 +2698,59 @@ const EMPTY_BUDGET_CYCLE_SNAPSHOT = Object.freeze({});
 //    PAGE SWITCH
 //    ===================================================================== */
 // 
+function ExceptionalTechEdBudgetView() {
+  const user = useCatalystUser();
+  const {
+    budgetDistributionRows = [],
+    techEdOwners = [],
+    activeBudgetCycleId = "",
+    loading,
+    error,
+  } = useBudget();
+  const owner = techEdOwnerForLogin(techEdOwners, user, (item) =>
+    [item?.employee_id, item?.row_id, item?.ROWID, item?.assignment, item?.name, item?.email, item?.email_id]
+      .filter(Boolean)
+      .some((value) => String(value).trim().toLowerCase() === String(user?.empId || user?.emp_id || user?.email || user?.name || "").trim().toLowerCase()),
+  );
+  const identities = [
+    user?.empId, user?.emp_id, user?.employee_id, user?.employeeId,
+    owner?.employee_id, owner?.row_id, owner?.ROWID, owner?.assignment, owner?.name,
+  ].map((value) => String(value || "").trim().toLowerCase()).filter(Boolean);
+  const row = budgetDistributionRows.find((item) => {
+    if (String(item.appraisal_cycle_id || "") !== String(activeBudgetCycleId)) return false;
+    const raw = String(item.appraiser_tech_ed_id || item.tech_ed_id || "").trim().toLowerCase();
+    const aliases = raw.split(/\\s+-\\s+/);
+    return identities.some((identity) => aliases.includes(identity) || identity === raw);
+  }) || null;
+  const allocated = Number(row?.applied_budget ?? row?.calculated_budget) || 0;
+  const utilised = Number(row?.total_utilization ?? row?.budget_utilized) || 0;
+  const remaining = allocated - utilised;
+  const money = (value) => formatMoney(Number.isFinite(Number(value)) ? Number(value) : 0);
+  const label = String(owner?.assignment || owner?.name || user?.name || "My Exceptional Budget");
+  return (
+    <div className="w-full rounded-xl border border-[#D5DFEB] bg-white p-4 text-[#0f1f33] shadow-sm">
+      <h2 className="text-[17px] font-bold text-[#102A43]">My Exceptional Budget</h2>
+      <p className="mt-1 text-[12px] text-slate-500">{label}</p>
+      {error ? <p className="mt-3 text-[12px] text-red-600">{error}</p> : null}
+      <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+        <div className="rounded-lg border border-[#D5DFEB] bg-[#F8FAFC] p-4">
+          <div className="text-[11px] font-semibold uppercase text-slate-500">Allocated Amount</div>
+          <div className="mt-2 text-[22px] font-bold text-[#102A43]">{money(allocated)}</div>
+        </div>
+        <div className="rounded-lg border border-[#D5DFEB] p-4">
+          <div className="text-[11px] font-semibold uppercase text-slate-500">Utilised</div>
+          <div className="mt-2 text-[22px] font-bold text-[#102A43]">{money(utilised)}</div>
+        </div>
+        <div className="rounded-lg border border-[#D5DFEB] p-4">
+          <div className="text-[11px] font-semibold uppercase text-slate-500">Remaining</div>
+          <div className={"mt-2 text-[22px] font-bold " + (remaining < 0 ? "text-red-600" : "text-emerald-700")}>{money(remaining)}</div>
+        </div>
+      </div>
+      <p className="mt-3 text-[11px] text-slate-500">{loading ? "Loading your Exceptional allocation…" : row ? "This view shows only your Tech-Ed allocation. Comp Manager distribution is not enabled for Exceptional cycles." : "No Exceptional Budget allocation has been assigned to your Tech-Ed account for the selected cycle."}</p>
+    </div>
+  );
+}
+
 // Exceptional Budget uses the same Budget_Master and Budget_Distribution tables,
 // but fixed amounts rather than the Annual percentage-based allocation model.
 function ExceptionalBudgetPage() {
@@ -2980,7 +3033,7 @@ export function BudgetMasterPage() {
             : <HRAuditTrail />}
         </>
       ) : (
-        <TechEdBudgetMasterPage />
+        exceptional ? <ExceptionalTechEdBudgetView /> : <TechEdBudgetMasterPage />
       )}
     </div>
   );
