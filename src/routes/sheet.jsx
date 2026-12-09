@@ -143,6 +143,8 @@ export function SheetPage({
   overlays = null,
   disableImport = false,
   hideHistoryToggle = false,
+  historyToggleAction,
+  historyToggleActive,
 } = {}) {
   const {
     rows,
@@ -474,7 +476,7 @@ export function SheetPage({
                   <span
                     className={cn(
                       "relative block h-[16px] w-[30px] rounded-full transition-colors duration-200",
-                      showHistory ? "bg-[#3fae6a]" : "bg-[#5c7396]",
+                      historyIsActive ? "bg-[#3fae6a]" : "bg-[#5c7396]",
                     )}
                   >
                     <span
