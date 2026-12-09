@@ -33,23 +33,17 @@ const formatTeamChangeDate = (value) => {
   }).format(date);
 };
 
+// Column order: Employee (frozen left) ... Date & Time (frozen right).
 const TC_W = {
-  date: 210,
   name: 200,
   empId: 120,
   change: 150,
   from: 190,
   to: 190,
   source: 280,
+  date: 210,
 };
 const TC_COLS = [
-  {
-    key: "date",
-    label: "Date & Time",
-    kind: "text",
-    get: (c) => formatTeamChangeDate(c.at || c.date),
-    sort: (c) => c.at || c.date,
-  },
   { key: "name", label: "Employee", kind: "text", get: (c) => c.name },
   { key: "empId", label: "Emp ID", kind: "text", get: (c) => c.empId },
   {
@@ -61,8 +55,33 @@ const TC_COLS = [
   { key: "from", label: "From", kind: "text", get: (c) => c.from },
   { key: "to", label: "To", kind: "text", get: (c) => c.to },
   { key: "source", label: "Source", kind: "text", get: (c) => c.source },
+  {
+    key: "date",
+    label: "Date & Time",
+    kind: "text",
+    get: (c) => formatTeamChangeDate(c.at || c.date),
+    sort: (c) => c.at || c.date,
+  },
 ];
 const TC_KEYS = TC_COLS.map((c) => c.key);
+
+// Frozen columns: Employee sticks to the left edge, Date & Time to the right edge;
+// the columns between them scroll sideways. Inline styles are used because the shared
+// filter-table CSS sets position:relative on header cells.
+const FREEZE_L = TC_KEYS[0];
+const FREEZE_R = TC_KEYS[TC_KEYS.length - 1];
+const thFreeze = (key) =>
+  key === FREEZE_L
+    ? { position: "sticky", top: 0, left: 0, zIndex: 30 }
+    : key === FREEZE_R
+      ? { position: "sticky", top: 0, right: 0, zIndex: 30 }
+      : { position: "sticky", top: 0, zIndex: 10 };
+const tdFreeze = (key) =>
+  key === FREEZE_L
+    ? { position: "sticky", left: 0, zIndex: 5, background: "#fff", boxShadow: "2px 0 0 #cbd5e1" }
+    : key === FREEZE_R
+      ? { position: "sticky", right: 0, zIndex: 5, background: "#fff", boxShadow: "-2px 0 0 #cbd5e1" }
+      : undefined;
 
 const PILL_CLASS = {
   left: "bg-[#fff1f0] text-[#a8071a]",
@@ -276,7 +295,7 @@ export function TeamChangesPage() {
               height: pageRows.length >= 10 ? "100%" : undefined,
             }}
           >
-            <ResizableCols rz={rz} keys={TC_KEYS} />
+            <ResizableCols rz={rz} keys={TC_KEYS} flexKey="source" />
             <thead>
               <tr>
                 {TC_COLS.map((col) => (
@@ -286,7 +305,8 @@ export function TeamChangesPage() {
                     rz={rz}
                     col={col}
                     closeOnScroll
-                    className="sticky top-0 z-10 border border-[#cbd5e1] bg-[#eef2f7] px-2.5 py-2 text-left text-[12px] font-bold text-[#1e3a5f]"
+                    style={thFreeze(col.key)}
+                    className="border border-[#cbd5e1] bg-[#eef2f7] px-2.5 py-2 text-left text-[12px] font-bold text-[#1e3a5f]"
                   />
                 ))}
               </tr>
@@ -308,10 +328,10 @@ export function TeamChangesPage() {
               )}
               {pageRows.map((c, i) => (
                 <tr key={i}>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5">
-                    {formatTeamChangeDate(c.at || c.date)}
-                  </td>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5 font-bold">
+                  <td
+                    style={tdFreeze("name")}
+                    className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5 font-bold"
+                  >
                     {c.name}
                   </td>
                   <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5 text-[#1859a8]">
@@ -332,6 +352,12 @@ export function TeamChangesPage() {
                   </td>
                   <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5 text-slate-600">
                     {c.source}
+                  </td>
+                  <td
+                    style={tdFreeze("date")}
+                    className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5"
+                  >
+                    {formatTeamChangeDate(c.at || c.date)}
                   </td>
                 </tr>
               ))}
