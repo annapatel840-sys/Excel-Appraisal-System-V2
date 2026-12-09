@@ -75,7 +75,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
               <th className={groupCell}>Budget</th>
             </tr>
             <tr>
-              <th className={HEAD + " sticky top-[34px] left-0 z-50 min-w-[290px] text-left"}>
+              <th className={HEAD + " sticky top-[34px] left-0 z-50 min-w-[220px] text-left"}>
                 Employee <ExceptionalFilterHeader filterKey="employee" label="Employee" />
                 <div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
               </th>
@@ -98,7 +98,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
             {filteredRows.length === 0 && employees.length > 0 && <tr><td colSpan={isRB ? 14 : 13} className="px-4 py-8 text-center text-xs text-slate-500">No employees match the current filters.</td></tr>}
             {filteredRows.map((row, rowIndex) => (
               <tr key={row.employee.empId} className={rowIndex % 2 ? "bg-[#e8edf4]" : "bg-white"}>
-                <td className={CELL + " sticky left-0 z-10 min-w-[290px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
+                <td className={CELL + " sticky left-0 z-10 min-w-[220px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
                   <span className="text-left font-bold text-[#1559a6]">
                     {row.employee.empId} - {row.employee.name}
                   </span>
