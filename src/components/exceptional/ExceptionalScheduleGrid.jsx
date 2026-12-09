@@ -1,4 +1,21 @@
-import { ScheduleList } from "./ExceptionalBonusView";
+function ScheduleList({ records = [] }) {
+  if (!records.length) return <span className="text-[11px] text-slate-400">No instalments</span>;
+  return (
+    <div className="min-w-36 space-y-1">
+      {records.map((record, index) => {
+        const paid = ["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) || Boolean(record.paid_date);
+        const amount = Number(record.installment_amount) || Number(record.due_amount) || Number(record.annual_amount) || Number(record.paid_amount) || 0;
+        return (
+          <div key={record.ROWID || record.rowid || index} className="flex items-center justify-between gap-2 rounded bg-slate-50 px-2 py-1 text-[10px]">
+            <span className="font-medium text-slate-600">{record.payment_month || "Month not set"}</span>
+            <span className="tabular-nums text-slate-700">{fmt(amount)}</span>
+            <span className={paid ? "font-semibold text-emerald-700" : "font-semibold text-slate-500"}>{paid ? "Paid" : record.payment_status || "Due"}</span>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 
 const fmt = (value) =>
   new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
