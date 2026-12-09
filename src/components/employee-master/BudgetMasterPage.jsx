@@ -5868,14 +5868,11 @@ function ExceptionalBudgetPage() {
       row.tech_ed,
     ].map(ownerKey).filter(Boolean),
   ));
-  const availableOwners = techEdOwners.filter((owner) =>
-    [
-      owner.employee_id,
-      owner.row_id,
-      owner.assignment,
-      owner.name,
-    ].map(ownerKey).filter(Boolean).every((identity) => !alreadyAdded.has(identity)),
-  );
+  const availableOwners = techEdOwners.filter((owner) => {
+    const identities = [owner.employee_id, owner.row_id, owner.assignment]
+      .map(ownerKey).filter(Boolean);
+    return identities.length > 0 && !identities.some((identity) => alreadyAdded.has(identity));
+  });
   const totalAllocated = allocations.reduce((sum, row) => sum + numberValue(row.applied_budget), 0);
   const orgBudget = numberValue(orgAmount);
   const savedOrgBudget = numberValue(master?.org_budget_base ?? master?.applied_budget);
