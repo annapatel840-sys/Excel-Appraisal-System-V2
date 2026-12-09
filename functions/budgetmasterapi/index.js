@@ -1061,6 +1061,46 @@ function readField(row, candidates) {
   return "";
 }
 
+function buildTechEdCandidateDirectory(masterRows = [], selectedLocation = "", locationRows = []) {
+  const normalizeLocation = (raw) =>
+    referenceText(raw).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+  const selectedKey = normalizeLocation(selectedLocation);
+  const selectedLocationRow = selectedKey
+    ? locationRows.find((location) =>
+        [
+          firstValue(location, ["location_name", "name", "location"]),
+          firstValue(location, ["location_code", "code", "short_code"]),
+          idOf(location),
+        ].some((candidate) => normalizeLocation(candidate) === selectedKey),
+      )
+    : null;
+  const allowedLocationAliases = new Set([
+    selectedLocation,
+    selectedLocationRow && firstValue(selectedLocationRow, ["location_name", "name", "location"]),
+    selectedLocationRow && firstValue(selectedLocationRow, ["location_code", "code", "short_code"]),
+    selectedLocationRow && idOf(selectedLocationRow),
+  ].map(normalizeLocation).filter(Boolean));
+
+  return masterRows.map((employee) => {
+    const employeeId = String(readField(employee, ["emp_id", "empId", "employee_id"]) || "").trim();
+    const name = String(readField(employee, ["emp_name", "employee_name", "name"]) || "").trim();
+    const status = String(readField(employee, ["emp_status", "status", "employment_status", "employee_status"]) || "").trim().toLowerCase();
+    const location = readField(employee, [
+      "location", "work_location", "location_name", "location_code",
+      "location_id", "system_location", "emp_location",
+    ]);
+    if (!employeeId || ["inactive", "terminated", "resigned", "left", "separated"].includes(status)) return null;
+    if (allowedLocationAliases.size && !allowedLocationAliases.has(normalizeLocation(location))) return null;
+    return {
+      assignment: employeeId && name ? employeeId + " - " + name : employeeId || name,
+      row_id: idOf(employee),
+      employee_id: employeeId,
+      name,
+      email: String(readField(employee, ["email_id", "email", "work_email"]) || "").trim().toLowerCase(),
+    };
+  }).filter(Boolean);
+}
+
 async function readTechEdOwners(app, sourceRows) {
   // Reuse rows from the GET calculation when available. Write authorization
   // paths may call this helper independently, so retain a safe sequential
@@ -6040,7 +6080,24 @@ module.exports = async function (req, res) {
         // Setup/retry must be idempotent: never reset an existing location's
         // budget percentage, original snapshot, utilization, or applied amount
         // merely because the temporary cycle-setup button was clicked again.
-        return sendJson(res, 200, {
+        // Exceptional cycles have no Annual Appraisal_Sheet Tech-Ed assignments.
+      // Offer every active Employee_Master employee in the selected cycle location,
+      // so HR can choose the Tech-Ed owner before any Exceptional employees exist.
+      if (calculatedBundle.diagnostics?.cycleType === "Exceptional") {
+        const activeCycleForCandidates = (sourceRows.cycleRows || []).find(
+          (cycle) => cycleIdOf(cycle) === String(calculatedBundle.active_appraisal_cycle_id || ""),
+        );
+        const selectedLocationForCandidates =
+          requestedBudgetLocation ||
+          firstValue(activeCycleForCandidates || {}, ["location", "cycle_location", "cycleLocation"]);
+        responseTechEdOwners = buildTechEdCandidateDirectory(
+          sourceRows.masterEmployeeRows || [],
+          selectedLocationForCandidates,
+          sourceRows.locationRows || [],
+        );
+      }
+
+      return sendJson(res, 200, {
           success: true,
           resource: "master",
           data: mapMaster(existing),
@@ -6086,10 +6143,22 @@ module.exports = async function (req, res) {
       if (a?.role !== "locationHr") {
         access.guard(a, () => access.requireAction(a, "changeBudgetConfig"));
       }
-      const existing = (await getAllRows(app, "Budget_Distribution")).find(
-        (row) =>
-          String(value(row, "appraisal_cycle_id")) === cycleId &&
-          ownerKey(value(row, "appraiser_tech_ed_id")) === ownerKey(techEdId),
+      const employeeMasterRowsForOwner = await getAllRows(app, "Employee_Master");
+      const selectedOwner = employeeMasterRowsForOwner.find((employee) =>
+        [readField(employee, ["emp_id", "employee_id"]), idOf(employee)]
+          .some((identity) => ownerKey(identity) === ownerKey(techEdId)),
+      );
+      const selectedOwnerAliases = new Set([
+        techEdId,
+        selectedOwner && idOf(selectedOwner),
+        selectedOwner && readField(selectedOwner, ["emp_id", "employee_id"]),
+        selectedOwner && readField(selectedOwner, ["emp_name", "employee_name", "name"]),
+      ].map(ownerKey).filter(Boolean));
+      const existing = (await getAllRows(app, "Budget_Distribution")).find((row) =>
+        String(value(row, "appraisal_cycle_id")) === cycleId &&
+        [
+          readField(row, ["appraiser_tech_ed", "appraiser_tech_ed_id", "tech_ed_id", "tech_ed"]),
+        ].some((owner) => selectedOwnerAliases.has(ownerKey(referenceText(owner)))),
       );
       if (existing) {
         id = idOf(existing);
@@ -6100,9 +6169,22 @@ module.exports = async function (req, res) {
           ["calculated_budget", "claculated_budget"],
           "claculated_budget",
         );
-        const created = await distTable.insertRow({
+        const employeeMasterRows = await getAllRows(app, "Employee_Master");
+        const selectedTechEd = employeeMasterRows.find((employee) =>
+          [
+            readField(employee, ["emp_id", "employee_id"]),
+            idOf(employee),
+          ].some((identity) => ownerKey(identity) === ownerKey(techEdId)),
+        );
+        if (!selectedTechEd) {
+          throw new access.HttpError(400, "The selected Tech-Ed employee was not found in Employee_Master.");
+        }
+        const distributionColumns = await getColumnNames(distTable);
+        const hasColumn = (name) => distributionColumns.some(
+          (column) => String(column).toLowerCase() === name.toLowerCase(),
+        );
+        const insertData = {
           appraisal_cycle_id: cycleId,
-          appraiser_tech_ed_id: techEdId,
           percentage:
             body.percentage === "" || body.percentage === undefined
               ? null
@@ -6111,7 +6193,15 @@ module.exports = async function (req, res) {
           [calcField]: n(body.calculated_budget),
           applied_budget: n(body.applied_budget),
           total_utilization: n(body.total_utilization),
-        });
+        };
+        // Store both the stable employee ID and the actual Employee_Master
+        // lookup ROWID when those columns exist in this Data Store schema.
+        if (hasColumn("appraiser_tech_ed_id")) insertData.appraiser_tech_ed_id = techEdId;
+        if (hasColumn("appraiser_tech_ed")) insertData.appraiser_tech_ed = idOf(selectedTechEd);
+        if (!hasColumn("appraiser_tech_ed_id") && !hasColumn("appraiser_tech_ed")) {
+          throw new Error("Budget_Distribution has no Tech-Ed owner column.");
+        }
+        const created = await distTable.insertRow(insertData);
         id = idOf(created);
       }
     }
