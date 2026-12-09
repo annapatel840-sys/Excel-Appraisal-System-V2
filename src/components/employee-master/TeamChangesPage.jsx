@@ -70,17 +70,19 @@ const TC_KEYS = TC_COLS.map((c) => c.key);
 // filter-table CSS sets position:relative on header cells.
 const FREEZE_L = TC_KEYS[0];
 const FREEZE_R = TC_KEYS[TC_KEYS.length - 1];
+const SHADOW_L = "6px 0 8px -6px rgba(16,42,67,.25)";
+const SHADOW_R = "-6px 0 8px -6px rgba(16,42,67,.25)";
 const thFreeze = (key) =>
   key === FREEZE_L
-    ? { position: "sticky", top: 0, left: 0, zIndex: 30 }
+    ? { position: "sticky", top: 0, left: 0, zIndex: 30, boxShadow: SHADOW_L }
     : key === FREEZE_R
-      ? { position: "sticky", top: 0, right: 0, zIndex: 30 }
+      ? { position: "sticky", top: 0, right: 0, zIndex: 30, boxShadow: SHADOW_R }
       : { position: "sticky", top: 0, zIndex: 10 };
 const tdFreeze = (key) =>
   key === FREEZE_L
-    ? { position: "sticky", left: 0, zIndex: 5, background: "#fff", boxShadow: "2px 0 0 #cbd5e1" }
+    ? { position: "sticky", left: 0, zIndex: 5, background: "#fff", boxShadow: SHADOW_L }
     : key === FREEZE_R
-      ? { position: "sticky", right: 0, zIndex: 5, background: "#fff", boxShadow: "-2px 0 0 #cbd5e1" }
+      ? { position: "sticky", right: 0, zIndex: 5, background: "#fff", boxShadow: SHADOW_R }
       : undefined;
 
 const PILL_CLASS = {
@@ -287,9 +289,11 @@ export function TeamChangesPage() {
           }
         >
           <table
-            className="border-collapse border border-[#cbd5e1] text-[12.5px]"
+            className="text-[12.5px]"
             style={{
               ...resizableTableStyle(rz, TC_KEYS),
+              borderCollapse: "separate",
+              borderSpacing: 0,
               width: "max-content",
               minWidth: "100%",
               height: pageRows.length >= 10 ? "100%" : undefined,
@@ -306,7 +310,7 @@ export function TeamChangesPage() {
                     col={col}
                     closeOnScroll
                     style={thFreeze(col.key)}
-                    className="border border-[#cbd5e1] bg-[#eef2f7] px-2.5 py-2 text-left text-[12px] font-bold text-[#1e3a5f]"
+                    className={`border-b border-r border-[#cbd5e1] ${col.key === FREEZE_R ? "border-l" : ""} bg-[#eef2f7] px-2.5 py-2 text-left text-[12px] font-bold text-[#1e3a5f]`}
                   />
                 ))}
               </tr>
@@ -330,32 +334,32 @@ export function TeamChangesPage() {
                 <tr key={i}>
                   <td
                     style={tdFreeze("name")}
-                    className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5 font-bold"
+                    className="whitespace-nowrap border-b border-r border-[#d7dce3] px-2.5 py-1.5 font-bold"
                   >
                     {c.name}
                   </td>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5 text-[#1859a8]">
+                  <td className="whitespace-nowrap border-b border-r border-[#d7dce3] px-2.5 py-1.5 text-[#1859a8]">
                     {c.empId}
                   </td>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5">
+                  <td className="whitespace-nowrap border-b border-r border-[#d7dce3] px-2.5 py-1.5">
                     <span
                       className={`rounded-full px-2 py-[1px] text-[11px] font-bold ${PILL_CLASS[c.type]}`}
                     >
                       {TYPE_LABEL[c.type]}
                     </span>
                   </td>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5">
+                  <td className="whitespace-nowrap border-b border-r border-[#d7dce3] px-2.5 py-1.5">
                     {c.from}
                   </td>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5">
+                  <td className="whitespace-nowrap border-b border-r border-[#d7dce3] px-2.5 py-1.5">
                     {c.to}
                   </td>
-                  <td className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5 text-slate-600">
+                  <td className="whitespace-nowrap border-b border-r border-[#d7dce3] px-2.5 py-1.5 text-slate-600">
                     {c.source}
                   </td>
                   <td
                     style={tdFreeze("date")}
-                    className="whitespace-nowrap border border-[#d7dce3] px-2.5 py-1.5"
+                    className="whitespace-nowrap border-b border-l border-r border-[#d7dce3] px-2.5 py-1.5"
                   >
                     {formatTeamChangeDate(c.at || c.date)}
                   </td>
