@@ -3495,7 +3495,9 @@ font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12.5px;color:var(--ink);
 .acx input:disabled,.acx select:disabled{background:#F3F4F6;color:#6B7280}
 .acx-ta{width:100%;min-height:70px;resize:vertical}
 .acx-work{background:var(--gutter);border-radius:14px;padding:12px;display:flex;gap:12px;align-items:stretch}
-.acx-pane{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0}
+.acx-pane{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0;container-type:inline-size}
+/* Narrow screen (left menu open): tighter tabs and buttons so the tab row and its buttons stay on one line */
+@container (max-width:1150px){.acx-ttabs .ty{padding:9px 10px;gap:5px;font-size:12.5px}.acx-ttabs .ty .cnt{padding:1px 6px}.acx-ttbtns .acx-btn.cta{padding:6px 12px;font-size:11.5px;letter-spacing:.01em}.acx-ttbtns{gap:6px}.acx-srch{width:150px}}
 .acx-ph{background:var(--navy);color:#fff;padding:11px 16px;display:flex;align-items:center;gap:10px}
 .acx-ph .tt{font-size:16px;font-weight:800}.acx-ph .nt{margin-left:auto;color:#AAB4C0;font-size:11.5px;font-weight:600}
 .acx-pb{padding:14px 16px}

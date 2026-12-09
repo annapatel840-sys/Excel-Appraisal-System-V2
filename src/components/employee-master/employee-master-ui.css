@@ -494,3 +494,8 @@
 .em-location-master-page .em-location-refresh:hover:not(:disabled) { background: #eaf2ff; border-color: #2f6fed; color: #1d4fa8; }
 .em-location-master-page .em-location-refresh:active:not(:disabled) { background: #dcebff; }
 .em-location-master-page .em-location-refresh:disabled { opacity: .55; cursor: not-allowed; }
+/* Location Master: first column (Location) stays fixed while the table scrolls sideways */
+.em-location-master-page .em-location-master-table-wrap .em-location-table th.ft-th:first-child { position: sticky; left: 0; z-index: 3; box-shadow: 1px 0 0 #c3cedd; }
+.em-location-master-table-wrap .em-location-table tbody td:first-child { position: sticky; left: 0; z-index: 2; background: #fff; box-shadow: 1px 0 0 #c3cedd; }
+.em-location-master-table-wrap .em-location-table tbody tr:nth-child(even) td:first-child { background: #f7f9fc; }
+.em-location-master-table-wrap .em-location-table tbody tr:hover td:first-child { background: #eaf2ff; }

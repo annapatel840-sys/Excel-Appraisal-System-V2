@@ -11,7 +11,7 @@
 }
 
 .hrp-nav {
-  width: 230px;
+  width: 210px;
   flex: none;
   display: flex;
   flex-direction: column;
@@ -32,7 +32,7 @@
   background: transparent;
   text-align: left;
   font-family: "Inter", "Segoe UI", Arial, sans-serif;
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   color: #4b5563;
   cursor: pointer;
