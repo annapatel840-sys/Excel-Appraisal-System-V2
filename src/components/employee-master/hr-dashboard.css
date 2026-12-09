@@ -85,8 +85,12 @@
 .hrd-t .n{text-align:right;font-variant-numeric:tabular-nums}
 .hrd-th{display:flex;align-items:center;justify-content:space-between;gap:6px}
 .hrd-t .n .hrd-th{justify-content:flex-end}
-.hrd-fb{border:0;background:none;color:#64748b;border-radius:3px;width:20px;height:20px;font-size:10px;line-height:1;padding:0}
-.hrd-fb:hover,.hrd-fb.act{color:#17365d;background:#dbe6f2}
+/* Same look as the Employee Master column filter (.em-filter-button): small white boxed button, filled funnel, navy when a filter is applied. */
+.hrd-fb{display:inline-flex;align-items:center;justify-content:center;flex:0 0 auto;width:24px;height:24px;min-width:24px;padding:0;border:1px solid #9fb4ce;border-radius:5px;background:#fff;color:#102a43;cursor:pointer;transition:background-color .15s,color .15s}
+.hrd-fb:hover{background:#dcebff}
+.hrd-fb.act{border-color:#102a43;background:#102a43;color:#fff}
+.hrd-fb.act:hover{background:#102a43}
+.hrd-fb svg{fill:currentColor}
 .hrd-pill{border-radius:5px;padding:1px 8px;font-size:11px;font-weight:700;display:inline-block}
 .hrd-pill.p-b{color:#1d4fa8;background:#dceBff}
 .hrd-pill.p-a{color:#b7791f;background:#fef6e7}

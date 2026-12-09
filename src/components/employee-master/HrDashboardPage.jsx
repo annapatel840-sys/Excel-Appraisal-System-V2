@@ -1,6 +1,7 @@
 import { money as formatMoney } from "@/lib/currency-format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./hr-dashboard.css";
+import { Filter } from "lucide-react";
 
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import {
@@ -302,6 +303,7 @@ function Grid({ cols, rows, numCols = [], foot }) {
                   <button
                     type="button"
                     className={`hrd-fb${filt[i] ? " act" : ""}`}
+                    title={`Filter ${c}`}
                     aria-label={`Filter ${c}`}
                     onClick={(e) => {
                       e.stopPropagation();
@@ -321,7 +323,7 @@ function Grid({ cols, rows, numCols = [], foot }) {
                       );
                     }}
                   >
-                    ▾
+                    <Filter size={13} fill="currentColor" />
                   </button>
                 </div>
               </th>
