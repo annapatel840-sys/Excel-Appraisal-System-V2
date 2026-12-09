@@ -2215,6 +2215,6 @@ font-family:"Inter","Segoe UI",Arial,sans-serif;font-size:12.5px;color:var(--ink
 .hrc .hrc-locsel:disabled{background:#1B3A58;color:#AAB4C0;border-color:#38577A}
 .hrc .hrc-locsel option{color:var(--ink);background:#fff}
 .hrc .hrc-cur{background:var(--info-strip);color:var(--info);border-radius:10px;padding:3px 10px;font-weight:800;font-size:11px}
-.hrc .hrc-work{background:var(--gutter);border-radius:14px;padding:12px}
+.hrc .hrc-work{background:var(--gutter);border-radius:14px;padding:0}
 .hrc .hrc-work .hrc-cycle-body{padding:0}
 `;
