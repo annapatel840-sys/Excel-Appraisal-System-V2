@@ -1,10 +1,59 @@
-import { createContext, useContext, useMemo, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { Filter, Search, X } from "lucide-react";
 
 const ExceptionalTableContext = createContext(null);
 
 export function ExceptionalTableTools({ children, tableKey, style, className = "" }) {
   const [filters, setFilters] = useState({});
+  const rootRef = useRef(null);
+  useEffect(() => setFilters({}), [tableKey]);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!root) return undefined;
+    const tables = [...root.querySelectorAll("table")];
+    const listeners = [];
+    tables.forEach((table) => {
+      const header = table.tHead?.rows?.[table.tHead.rows.length - 1];
+      if (!header) return;
+      [...header.cells].forEach((cell, index) => {
+        cell.style.position = "sticky";
+        const handle = document.createElement("span");
+        handle.className = "absolute top-0 right-[-4px] z-[90] h-full w-[9px] cursor-col-resize touch-none";
+        handle.title = "Drag to resize column";
+        handle.setAttribute("role", "separator");
+        handle.setAttribute("aria-label", "Resize column " + (index + 1));
+        const down = (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          const startX = event.clientX;
+          const startWidth = cell.getBoundingClientRect().width;
+          const move = (moveEvent) => {
+            const width = Math.max(72, Math.min(520, startWidth + moveEvent.clientX - startX));
+            [...table.rows].forEach((row) => {
+              const target = row.cells[index];
+              if (target && row.parentElement !== table.tHead?.rows[0]?.parentElement || target) {
+                target.style.width = width + "px";
+                target.style.minWidth = width + "px";
+                target.style.maxWidth = width + "px";
+              }
+            });
+          };
+          const up = () => {
+            window.removeEventListener("pointermove", move);
+            window.removeEventListener("pointerup", up);
+          };
+          window.addEventListener("pointermove", move);
+          window.addEventListener("pointerup", up, { once: true });
+          listeners.push(() => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); });
+        };
+        handle.addEventListener("pointerdown", down);
+        cell.appendChild(handle);
+        listeners.push(() => handle.remove());
+      });
+    });
+    return () => listeners.forEach((cleanup) => cleanup());
+  }, [tableKey]);
+
   const context = useMemo(() => ({
     filters,
     setFilter: (key, value) => setFilters((current) => {
@@ -17,7 +66,7 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
 
   return (
     <ExceptionalTableContext.Provider value={context}>
-      <div key={tableKey} style={style} className={"min-w-0 " + className}>
+      <div ref={rootRef} style={style} className={"min-w-0 " + className}>
         {children}
       </div>
     </ExceptionalTableContext.Provider>
