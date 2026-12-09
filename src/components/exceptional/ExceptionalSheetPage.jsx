@@ -565,7 +565,10 @@ export function ExceptionalSheetPage() {
             modal={false}
             open={Boolean(selectedEmployee)}
             onOpenChange={(open) => {
-              if (!open) {\n                setSelectedEmployee(null);\n                setShowEmployeeHistory(false);\n              }
+              if (!open) {
+                setSelectedEmployee(null);
+                setShowEmployeeHistory(false);
+              }
             }}
           >
             <DialogContent hideOverlay className="fixed right-2 top-[154px] left-auto flex h-[calc(100dvh-166px)] max-h-[calc(100dvh-166px)] w-[min(34vw,425px)] max-w-[425px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
