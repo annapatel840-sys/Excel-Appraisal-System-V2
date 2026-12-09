@@ -48,7 +48,9 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
     annualSchedule: row.summary.annualRecords.map((item) => [item.payment_month, item.installment_amount, item.payment_status].join(" ")).join(" "),
     newAmount: row.summary.newAmount,
     installmentCount: row.summary.installmentCount || 1,
-    requestSchedule: row.schedule.map((item) => [item.payment_month, item.installment_amount, item.payment_status].join(" ")).join(" "),\n    retention: row.summary.retention,\n    repay: row.summary.repay ? "Yes" : "No",
+    requestSchedule: row.schedule.map((item) => [item.payment_month, item.installment_amount, item.payment_status].join(" ")).join(" "),
+    retention: row.summary.retention,
+    repay: row.summary.repay ? "Yes" : "No",
     thisYearRequest: row.summary.thisYearRequest,
     delta: row.summary.delta,
   })[key]);
@@ -80,7 +82,8 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
               <th className={HEAD}>Instalments <ExceptionalFilterHeader filterKey="annualSchedule" label="Instalments" /><div className="text-[10px] font-normal text-slate-500">month · amount · status</div></th>
               <th className={HEAD}>New {kind} <ExceptionalFilterHeader filterKey="newAmount" label="New amount" /><div className="text-[10px] font-normal text-slate-500">this request</div></th>
               <th className={HEAD}>Instalment <ExceptionalFilterHeader filterKey="installmentCount" label="Instalment count" /><div className="text-[10px] font-normal text-slate-500">for New</div></th>
-              <th className={HEAD}>Payment months <ExceptionalFilterHeader filterKey="requestSchedule" label="Payment months" /><div className="text-[10px] font-normal text-slate-500">month · amount</div></th>\n              {kind === "RB" && <><th className={HEAD}>Retention period <ExceptionalFilterHeader filterKey="retention" label="Retention period" /><div className="text-[10px] font-normal text-slate-500">months</div></th><th className={HEAD}>Repay if leaves <ExceptionalFilterHeader filterKey="repay" label="Repay if leaves" /></th></>}
+              <th className={HEAD}>Payment months <ExceptionalFilterHeader filterKey="requestSchedule" label="Payment months" /><div className="text-[10px] font-normal text-slate-500">month · amount</div></th>
+              {kind === "RB" && <><th className={HEAD}>Retention period <ExceptionalFilterHeader filterKey="retention" label="Retention period" /><div className="text-[10px] font-normal text-slate-500">months</div></th><th className={HEAD}>Repay if leaves <ExceptionalFilterHeader filterKey="repay" label="Repay if leaves" /></th></>}
               <th className={HEAD}>{kind} for This Year <ExceptionalFilterHeader filterKey="thisYearRequest" label="This Year request" /><div className="text-[10px] font-normal text-slate-500">this request</div></th>
               <th className={HEAD}>Delta <ExceptionalFilterHeader filterKey="delta" label="Delta" /><div className="text-[10px] font-normal text-slate-500">over what is budgeted</div></th>
             </tr>
