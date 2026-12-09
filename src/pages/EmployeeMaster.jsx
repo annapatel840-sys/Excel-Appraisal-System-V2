@@ -3264,6 +3264,7 @@ import { LettersPage } from "@/components/employee-master/LettersPage";
 import AccessPage from "@/components/employee-master/AccessPage";
 import { HrDashboardPage } from "@/components/employee-master/HrDashboardPage";
 import { HrOperationsNav } from "@/components/employee-master/HrOperationsNav";
+import { ErrorScreenPage } from "@/components/employee-master/ErrorScreenPage";
 import { ProcessingOverlay } from "@/components/ui/processing-overlay";
 import { HR_TAB_SCREENS, useAccess } from "@/lib/access-store";
 import {
@@ -4043,7 +4044,7 @@ export function EmployeeMaster() {
     // access rules each has its own screen (None / View / Edit), below.
     if (
       !access.ok &&
-      ["historical-import", "hr-dashboard", "change-mismatch", "letters"].includes(
+      ["historical-import", "hr-dashboard", "change-mismatch", "letters", "error-screen"].includes(
         tab,
       )
     ) {
@@ -4111,6 +4112,7 @@ export function EmployeeMaster() {
       "historical-import",
       "access",
       "designation-master",
+      "error-screen",
     ].filter(isTabVisible),
   );
   // Exceptional HR Operations opens directly on Eligibility; Annual keeps
@@ -7201,6 +7203,11 @@ export function EmployeeMaster() {
               />
             </div>
           )}
+        {isTabVisible("error-screen") && activeTab === "error-screen" && (
+          <div className="em-tab-content">
+            <ErrorScreenPage />
+          </div>
+        )}
 
         {/* ======================================================
             ELIGIBILITY MODAL

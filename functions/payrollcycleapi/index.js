@@ -27,6 +27,8 @@ const TABLES = {
   // LastEdit_MyNotes: Tech-Ed "My notes" (Dashboard + Detailed Screen) and the
   // Appraisal Sheet "Last Edited" marker (one employee, or a whole bulk edit).
   lastEditNotes: "74008000000495355",
+  // Catalyst Console > Data Store > Error_Screen > Table ID. Errors shown on HR Operations > Error Screen.
+  errorScreen: "74008000000668445",
   // Catalyst Console > Data Store > Exceptional_Appraisal_Requests > Table ID.
   exceptionalRequests: "74008000000663238", // Exceptional request workflow.
   exceptionalAppraisalSheet: "74008000000658549", // Catalyst Console > Data Store > Exceptional_Appraisal_Sheet > Table ID.
@@ -589,6 +591,12 @@ function requirePayrollAccess(a, resource, method) {
   // Dashboard settings of the signed-in login: handleDashSettings only ever reads or
   // writes rows owned by that login's e-mail.
   if (resource === "dashsettings") return;
+  // Error Screen: any signed-in login may REPORT an error (POST, always for its own
+  // e-mail); only logins with the Error Screen (HR Operations) may READ the list.
+  if (resource === "errors") {
+    if (method === "GET") access.requireScreen(a, "errorScreen", "view");
+    return;
+  }
   // Bulk Edit History + Scenarios of a cycle: anyone who can open the Bulk Edit
   // screen may read them; saving needs the same rights as applying a bulk edit.
   if (resource === "bulkstate") {
@@ -1528,6 +1536,7 @@ async function requirePayrollTables(adminApp) {
     designationGroupMembers: datastore.table("Designation_Group_Members"),
     designationConfig: datastore.table("Designation_Config"),
     lastEditNotes: datastore.table(TABLES.lastEditNotes),
+    errorScreen: datastore.table(TABLES.errorScreen),
     exceptionalRequests: datastore.table(TABLES.exceptionalRequests),
     exceptionalAppraisalSheet: datastore.table(TABLES.exceptionalAppraisalSheet),
     exceptionalBonusDetails: datastore.table(TABLES.exceptionalBonusDetails),
@@ -7770,6 +7779,133 @@ async function handleDashSettings(req, res, identity, tables) {
 }
 
 /* ============================================================
+   ERROR SCREEN (HR Operations > Error Screen)
+   Table: Error_Screen (Data Store). Columns: Screen_Name, How_It_Occurred,
+   Error_Message, Login_Email, Location, View_As, Cycle_Name, Status_Code, Source
+   (+ CREATEDTIME, which is the "Date & Time" of the screen).
+
+   GET  resource=errors            newest first (up to ERRORLOG_MAX_ROWS). Needs the
+                                    Error Screen (view). A Location HR login only gets
+                                    the errors of its assigned location (routeRequest
+                                    sets query.location).
+   POST resource=errors            the app reports an error. The login e-mail is taken
+                                    from the signed-in session, never from the request.
+   ============================================================ */
+const ERRORLOG_MAX_ROWS = 1000;
+const ERRORLOG_PAGE = 300; // ZCQL returns at most 300 rows per query
+const ERRORLOG_TEXT_MAX = 4000;
+const ERRORLOG_SAME_MS = 60 * 1000; // the same error from the same login is stored once a minute
+const ERRORLOG_PER_MIN = 30; // one login cannot flood the table
+const errorLogSeen = new Map(); // "email|screen|message" -> time
+const errorLogRate = new Map(); // email -> { start, count }
+
+const errorLogText = (value, max) =>
+  String(value == null ? "" : value)
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, max);
+
+function errorLogRowOut(row) {
+  const time = String(row.CREATEDTIME || "").replace("T", " ");
+  return {
+    id: String(row.ROWID || ""),
+    time: time.slice(0, 19),
+    screen: String(row.Screen_Name || ""),
+    how: String(row.How_It_Occurred || ""),
+    error: String(row.Error_Message || ""),
+    login: String(row.Login_Email || ""),
+    location: String(row.Location || ""),
+    viewAs: String(row.View_As || ""),
+    cycle: String(row.Cycle_Name || ""),
+    status: row.Status_Code == null || row.Status_Code === "" ? null : Number(row.Status_Code),
+    source: String(row.Source || ""),
+  };
+}
+
+async function readErrorLogRows(tables) {
+  const zcql = tables.zcql;
+  if (zcql && typeof zcql.executeZCQLQuery === "function") {
+    try {
+      const rows = [];
+      for (let offset = 0; offset < ERRORLOG_MAX_ROWS; offset += ERRORLOG_PAGE) {
+        const page = await fastReadQuery(
+          zcql,
+          "SELECT * FROM Error_Screen ORDER BY CREATEDTIME DESC LIMIT " +
+            offset +
+            ", " +
+            ERRORLOG_PAGE,
+          "Error_Screen page",
+        );
+        const list = Array.isArray(page) ? page : [];
+        list.forEach((item) => rows.push(item.Error_Screen || item));
+        if (list.length < ERRORLOG_PAGE) break;
+      }
+      return rows;
+    } catch (error) {
+      console.warn("Error_Screen ZCQL read failed, reading the table instead:", error?.message || error);
+    }
+  }
+  const all = await getAllRows(tables.errorScreen);
+  return all
+    .sort((x, y) => String(y.CREATEDTIME || "").localeCompare(String(x.CREATEDTIME || "")))
+    .slice(0, ERRORLOG_MAX_ROWS);
+}
+
+async function handleErrors(req, res, identity, tables, query) {
+  const method = String(req.method || "GET").toUpperCase();
+
+  if (method === "GET") {
+    const wanted = String((query && query.location) || "").trim().toLowerCase();
+    const rows = (await readErrorLogRows(tables))
+      .map(errorLogRowOut)
+      .filter((row) => !wanted || wanted === "all" || row.location.toLowerCase() === wanted);
+    return sendJson(res, 200, { success: true, data: { errors: rows } }, req);
+  }
+
+  if (method !== "POST")
+    return sendJson(res, 405, { success: false, message: "Method not allowed." });
+
+  const email = errorLogText(identity.email, 255).toLowerCase();
+  const body = await readBody(req);
+  const message = errorLogText(body.error, ERRORLOG_TEXT_MAX);
+  if (!message)
+    return sendJson(res, 400, { success: false, message: "error is required." });
+
+  const now = Date.now();
+  const rate = errorLogRate.get(email);
+  if (!rate || now - rate.start > 60000) errorLogRate.set(email, { start: now, count: 1 });
+  else if (++rate.count > ERRORLOG_PER_MIN)
+    return sendJson(res, 200, { success: true, data: { stored: false, reason: "rate-limited" } });
+
+  const screen = errorLogText(body.screen, 255);
+  const key = email + "|" + screen + "|" + message;
+  const last = errorLogSeen.get(key);
+  if (last && now - last < ERRORLOG_SAME_MS)
+    return sendJson(res, 200, { success: true, data: { stored: false, reason: "duplicate" } });
+  errorLogSeen.set(key, now);
+  if (errorLogSeen.size > 500) {
+    errorLogSeen.forEach((at, k) => {
+      if (now - at > ERRORLOG_SAME_MS) errorLogSeen.delete(k);
+    });
+  }
+
+  const record = {
+    Screen_Name: screen,
+    How_It_Occurred: errorLogText(body.how, ERRORLOG_TEXT_MAX),
+    Error_Message: message,
+    Login_Email: email,
+    Location: errorLogText(body.location, 255),
+    View_As: errorLogText(body.viewAs, 255),
+    Cycle_Name: errorLogText(body.cycle, 255),
+    Source: errorLogText(body.source, 255),
+  };
+  const status = Number(body.status);
+  if (Number.isFinite(status) && status > 0) record.Status_Code = Math.round(status);
+  await tables.errorScreen.insertRow(record);
+  return sendJson(res, 200, { success: true, data: { stored: true } });
+}
+
+/* ============================================================
    BULK EDIT "HISTORY" + "SCENARIOS" (saved per appraisal cycle)
    Table: LastEdit_MyNotes (same table as above, two more kinds of row)
 
@@ -8008,7 +8144,8 @@ async function routeRequest(req, res, identity, resource, a) {
     !canAccessPayroll(identity.user) &&
     !resource.startsWith("cycles") &&
     !isMetadataRead &&
-    !resource.startsWith("exceptional-")
+    !resource.startsWith("exceptional-") &&
+    !(resource === "errors" && req.method === "POST")
   ) {
     return sendJson(res, 403, {
       success: false,
@@ -8025,7 +8162,8 @@ async function routeRequest(req, res, identity, resource, a) {
     resource !== "exceptional-employees" &&
     resource !== "exceptional-data" &&
     !resource.startsWith("exceptional-requests") &&
-    resource !== "dashsettings"
+    resource !== "dashsettings" &&
+    resource !== "errors"
   ) {
     return sendJson(res, 403, {
       success: false,
@@ -9003,6 +9141,10 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "dashsettings") {
     return handleDashSettings(req, res, identity, tables);
+  }
+
+  if (resource === "errors") {
+    return handleErrors(req, res, identity, tables, query);
   }
 
   if (resource === "bulkstate") {
@@ -11444,8 +11586,15 @@ module.exports = async function payrollCycleApi(req, res) {
     // Dashboard settings are private to the signed-in login (handleDashSettings).
     const dashSettingsCall =
       resource === "dashsettings" && (method === "GET" || method === "POST");
+    // Reporting an error (POST) is open to every signed-in login; reading the list
+    // (GET) goes through the access check (Error Screen).
+    const errorReportCall = resource === "errors" && method === "POST";
     const a =
-      cycleMetadataRead || publicSessionRead || myNotesCall || dashSettingsCall
+      cycleMetadataRead ||
+      publicSessionRead ||
+      myNotesCall ||
+      dashSettingsCall ||
+      errorReportCall
         ? { dryRun: true, enforced: false, scope: { all: false } }
         : await checkAccess(req);
 
@@ -11466,6 +11615,8 @@ module.exports = async function payrollCycleApi(req, res) {
       return await routeRequest(req, res, identity, resource, a);
     if (myNotesCall) return await routeRequest(req, res, identity, resource, a);
     if (dashSettingsCall)
+      return await routeRequest(req, res, identity, resource, a);
+    if (resource === "errors" && (method === "GET" || method === "POST"))
       return await routeRequest(req, res, identity, resource, a);
     if (
       resource === "bulkstate" &&

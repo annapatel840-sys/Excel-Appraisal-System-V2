@@ -35,8 +35,10 @@ import {
   prefetchAppraisalRoster,
 } from "@/lib/employee-roster";
 import { clearSignedInUserData } from "@/lib/roster-snapshot";
-import { getViewAsSelected, useViewAs } from "@/lib/view-as-store";
+import { getViewAsSelected, roleLabelOf, useViewAs } from "@/lib/view-as-store";
 import { getSelectedLocation } from "@/lib/location-store";
+import { logScreenCrash, setErrorContext } from "@/lib/error-log";
+import { useCurrentCycleName } from "@/lib/current-cycle";
 import { getSelectedCycleType, useSelectedCycleType } from "@/lib/cycle-type-store";
 import { useCurrencyConfig } from "@/lib/currency-format";
 import { getSelectedEmpId } from "@/lib/selected-employee";
@@ -124,6 +126,7 @@ class ScreenErrorBoundary extends Component {
 
   componentDidCatch(error, info) {
     console.error("Screen crashed:", error, info?.componentStack);
+    logScreenCrash(error, info?.componentStack);
   }
 
   render() {
@@ -234,6 +237,12 @@ function AppRoutes() {
       : path;
   const effectivePath = targetPath === null ? path : targetPath.split("?")[0];
   const [selectedCycleType] = useSelectedCycleType();
+
+  // Error Screen: who/what the app was showing when an error is reported.
+  const errorCycleName = useCurrentCycleName();
+  useEffect(() => {
+    setErrorContext({ viewAs: roleLabelOf(effectiveId), cycle: errorCycleName });
+  }, [effectiveId, errorCycleName]);
 
   // Exceptional cycle selected -> Exceptional Appraisal Sheet / Detailed Screen
   // (components/exceptional); any other cycle type -> the Annual screens.

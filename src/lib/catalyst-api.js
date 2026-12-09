@@ -42,6 +42,24 @@ function notifyWrite() {
   });
 }
 
+// Error Screen: told about every failed call (HTTP 400+, or no answer at all). See error-log.js.
+const httpErrorListeners = new Set();
+
+export function onCatalystHttpError(listener) {
+  httpErrorListeners.add(listener);
+  return () => httpErrorListeners.delete(listener);
+}
+
+function notifyHttpError(info) {
+  httpErrorListeners.forEach((listener) => {
+    try {
+      listener(info);
+    } catch {
+      /* logging must never break a request */
+    }
+  });
+}
+
 function notifySessionExpired() {
   window.dispatchEvent(new Event(CATALYST_SESSION_EXPIRED_EVENT));
 }
@@ -104,7 +122,7 @@ export async function catalystFetch(input, options = {}) {
 
   const method = String(options.method || "GET").toUpperCase();
   const isWrite = method !== "GET" && method !== "HEAD";
-  if (isWrite) notifyWrite();
+  if (isWrite && !options.quiet) notifyWrite();
 
   const canRetryRead = !isWrite && !options.signal?.aborted;
   // A small read the user is waiting on (e.g. one employee's history) may skip
@@ -145,7 +163,12 @@ export async function catalystFetch(input, options = {}) {
           // (the first one may have landed), and a cancelled call stays cancelled.
           const aborted =
             error?.name === "AbortError" || options.signal?.aborted;
-          if (!canRetryRead || aborted || attempt >= 2) throw error;
+          if (!canRetryRead || aborted || attempt >= 2) {
+            if (!aborted) {
+              notifyHttpError({ url: String(input), method, status: 0, message: String(error?.message || "") });
+            }
+            throw error;
+          }
           console.warn(
             "Catalyst read got no response; retrying:",
             String(input),
@@ -176,10 +199,18 @@ export async function catalystFetch(input, options = {}) {
   } finally {
     // Clear again once the write has landed: a read that started during the
     // write must not be shared with callers that come after it.
-    if (isWrite) notifyWrite();
+    if (isWrite && !options.quiet) notifyWrite();
   }
 
   if (response.status === 401) notifySessionExpired();
+
+  if (!response.ok) {
+    try {
+      notifyHttpError({ url: String(input), method, status: response.status, response: response.clone() });
+    } catch {
+      /* ignore */
+    }
+  }
 
   return response;
 }

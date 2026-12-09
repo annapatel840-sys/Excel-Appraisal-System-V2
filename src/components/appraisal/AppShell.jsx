@@ -577,6 +577,7 @@ export function AppShell({ children, headerActions, notifications }) {
       "location-master",
       "designation-master",
       "historical-import",
+      "error-screen",
     ].some((tab) => access.canScreen(HR_TAB_SCREENS[tab]));
   // Tech-ED previewing Comp Manager must retain the Comp Manager's
   // Budget Distribution entry. The preview role changes the menu, not the
