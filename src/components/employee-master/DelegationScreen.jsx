@@ -3823,4 +3823,12 @@ const CSS = `
 .dg .aud td{white-space:normal;font-size:11.5px;vertical-align:top;padding:6px 8px;border-bottom:1px solid #eef1f4}
 .dg .aud th{position:static}
 @media(max-width:1100px){.dg-body{flex-direction:column}.dg-side{width:100%;flex:none}.dg-rail{flex-direction:row;justify-content:flex-end;min-height:0}.dg-ptab{writing-mode:horizontal-tb;padding:7px 14px}.dg-panel{width:100%}.dg-stats{grid-template-columns:1fr}}
+
+/* Inside the Employee Master tab (fixed-height scroll area) the card fills the height, so the grey gap
+   below the card equals the gap above it (the body padding) instead of being whatever 100vh-300px leaves. */
+.em-tab-content .dg{display:flex;flex-direction:column;height:100%;min-height:560px}
+.em-tab-content .dg-body{flex:1 1 auto;min-height:0;align-items:stretch}
+.em-tab-content .dg-main{display:flex;flex-direction:column;min-height:0}
+.em-tab-content .dg-main .dg-tw{flex:1 1 auto;min-height:220px;max-height:none}
+.em-tab-content .dg-side{align-self:flex-start}
 `;
