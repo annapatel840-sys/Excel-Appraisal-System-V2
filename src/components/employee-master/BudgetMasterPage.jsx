@@ -5868,6 +5868,8 @@ function ExceptionalBudgetPage() {
   });
   const totalAllocated = allocations.reduce((sum, row) => sum + numberValue(row.applied_budget), 0);
   const orgBudget = numberValue(orgAmount);
+  const savedOrgBudget = numberValue(master?.org_budget_base ?? master?.applied_budget);
+  const orgBudgetSaved = Boolean(master) && Math.abs(orgBudget - savedOrgBudget) < 0.5;
   const orgRemaining = orgBudget - totalAllocated;
 
   const saveOrgBudget = async () => {
@@ -5894,6 +5896,7 @@ function ExceptionalBudgetPage() {
     const techEdId = ownerValue(owner).split(/\s+-\s+/)[0].trim();
     const value = numberValue(newAmount);
     if (!techEdId) return setError("Select a Tech-Ed.");
+    if (!orgBudgetSaved || savedOrgBudget <= 0) return setError("Save the Org Budget Base Amount before adding a Tech-Ed allocation.");
     if (!newAmount.trim() || value <= 0) return setError("Enter a valid Tech-Ed allocation amount.");
     if (value > orgRemaining + 0.5) return setError("The allocation exceeds the remaining Org budget.");
     setSaving(true); setError(""); setSuccess("");
@@ -5914,8 +5917,9 @@ function ExceptionalBudgetPage() {
   const updateAllocation = async (row, raw) => {
     const value = numberValue(raw);
     const otherAllocated = totalAllocated - numberValue(row.applied_budget);
+    if (!orgBudgetSaved) return setError("Save the Org Budget Base Amount before changing Tech-Ed allocations.");
     if (!String(raw).trim() || value < 0) return setError("Enter a valid allocation amount.");
-    if (otherAllocated + value > orgBudget + 0.5) return setError("The allocation exceeds the Org budget.");
+    if (otherAllocated + value > savedOrgBudget + 0.5) return setError("The allocation exceeds the Org budget.");
     setSaving(true); setError(""); setSuccess("");
     try {
       await updateBudget(row.id, { budget_base: value, calculated_budget: value, applied_budget: value }, "distribution");
@@ -5965,7 +5969,7 @@ function ExceptionalBudgetPage() {
               {availableOwners.map((owner, index) => <option key={ownerValue(owner) || index} value={ownerValue(owner)}>{ownerLabel(owner)}</option>)}
             </select>
             <input type="number" min="0" value={newAmount} onChange={(e) => setNewAmount(e.target.value)} placeholder="Allocation amount" className="h-9 rounded-md border border-[#CBD5E1] px-2 text-[12px]" />
-            <button type="button" onClick={addTechEd} disabled={saving || !activeBudgetCycleId || orgRemaining <= 0} className="h-9 rounded-md bg-[#2F6FED] px-4 text-[12px] font-semibold text-white disabled:opacity-50">Add Employee</button>
+            <button type="button" onClick={addTechEd} disabled={saving || !activeBudgetCycleId || !orgBudgetSaved || orgRemaining <= 0} className="h-9 rounded-md bg-[#2F6FED] px-4 text-[12px] font-semibold text-white disabled:opacity-50">Add Employee</button>
           </div>
         </div>
       ) : null}
