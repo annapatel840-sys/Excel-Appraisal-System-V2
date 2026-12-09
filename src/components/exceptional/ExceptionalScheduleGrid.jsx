@@ -78,7 +78,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
                   </button>
                   <div className="text-[10px] text-slate-500">{employee.designation || "—"}</div>
                 </td>
-                <td className={CELL + " text-left"}>{employee.status || employee.employment_status || "—"}</td>
+                <td className={CELL + " text-left"}>{employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "—"}</td>
                 <td className={CELL + " text-left"}>{status}</td>
                 <td className={CELL}>{fmt(summary.committed)}</td>
                 <td className={CELL}>{committedMonth}</td>
