@@ -2769,7 +2769,9 @@ function ExceptionalBudgetPage() {
   const isHr = ["hr", "globalhr", "humanresources", "hroperation", "locationhr"].includes(
     String(currentUser.role || access.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, ""),
   ) || access.role === "locationHr";
-  const isLocationHr = access.role === "locationHr";
+  const isLocationHr =
+    access.role === "locationHr" ||
+    String(currentUser.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "") === "locationhr";
   const canEdit =
     isHr &&
     access.canScreen("budgetAllocation", "edit") &&
@@ -2845,6 +2847,7 @@ function ExceptionalBudgetPage() {
     const value = numberValue(orgAmount);
     if (!activeBudgetCycleId) return setError("Select an Exceptional appraisal cycle first.");
     if (!orgAmount.trim() || value <= 0) return setError("Enter a valid Org budget amount.");
+    if (value + 0.5 < totalAllocated) return setError("The Org budget cannot be lower than the amount already allocated to Tech-Eds.");
     setSaving(true); setError(""); setSuccess("");
     try {
       const payload = {
