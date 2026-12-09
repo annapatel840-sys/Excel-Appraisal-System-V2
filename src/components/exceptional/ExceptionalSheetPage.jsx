@@ -512,7 +512,7 @@ export function ExceptionalSheetPage() {
                 {name}
               </button>
             ))}
-            <div ref={notesRootRef} className="relative mb-1">
+            <div ref={notesRootRef} className="relative mb-1 ml-auto">
               <button
                 type="button"
                 aria-expanded={notesOpen}
