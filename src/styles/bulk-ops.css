@@ -945,3 +945,7 @@
 @keyframes bb-spin-rev{to{transform:rotate(-360deg)}}
 @keyframes bb-pulse{0%,100%{transform:scale(.7);opacity:.55}50%{transform:scale(1);opacity:1}}
 @media (prefers-reduced-motion:reduce){.bo-busy .bb-spin i,.bo-busy .bb-spin b{animation-duration:3s}}
+/* Exceptions: each flag row spans the full width (it was shrinking to its content inside the flex .fl),
+   and the count pill fills its fixed column, so the orange / grey pills line up in one column. */
+.bo .fl > .flr{flex:1 1 100%;width:100%;min-width:0;box-sizing:border-box}
+.bo .flr > .flc{justify-self:stretch;width:100%;box-sizing:border-box}
