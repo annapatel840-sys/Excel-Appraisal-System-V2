@@ -2769,7 +2769,11 @@ function ExceptionalBudgetPage() {
   const isHr = ["hr", "globalhr", "humanresources", "hroperation", "locationhr"].includes(
     String(currentUser.role || access.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, ""),
   ) || access.role === "locationHr";
-  const canEdit = isHr && access.canScreen("budgetAllocation", "edit");
+  const isLocationHr = access.role === "locationHr";
+  const canEdit =
+    isHr &&
+    access.canScreen("budgetAllocation", "edit") &&
+    (isLocationHr || access.canAction("changeBudgetConfig"));
   const master = budgetMasterRows.find(
     (row) => String(row.appraisal_cycle_id || "") === String(activeBudgetCycleId),
   ) || null;
@@ -2918,7 +2922,7 @@ function ExceptionalBudgetPage() {
       {success ? <div className="mb-3 rounded-md border border-green-200 bg-green-50 px-3 py-2 text-[12px] text-green-700">{success}</div> : null}
       <div className="mb-4 grid grid-cols-1 gap-3 md:grid-cols-3">
         <div className="rounded-lg border border-[#D5DFEB] bg-[#F8FAFC] p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Org Budget Amount</div>
+          <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Org Budget Base Amount</div>
           {canEdit ? (
             <div className="mt-2 flex gap-2">
               <input aria-label="Org budget amount" type="number" min="0" value={orgAmount} onChange={(e) => setOrgAmount(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border border-[#CBD5E1] bg-white px-2 text-[13px]" placeholder="Enter amount" />
@@ -2944,7 +2948,7 @@ function ExceptionalBudgetPage() {
               {availableOwners.map((owner, index) => <option key={ownerValue(owner) || index} value={ownerValue(owner)}>{ownerLabel(owner)}</option>)}
             </select>
             <input type="number" min="0" value={newAmount} onChange={(e) => setNewAmount(e.target.value)} placeholder="Allocation amount" className="h-9 rounded-md border border-[#CBD5E1] px-2 text-[12px]" />
-            <button type="button" onClick={addTechEd} disabled={saving || !activeBudgetCycleId || orgRemaining <= 0} className="h-9 rounded-md bg-[#2F6FED] px-4 text-[12px] font-semibold text-white disabled:opacity-50">Add Tech-Ed</button>
+            <button type="button" onClick={addTechEd} disabled={saving || !activeBudgetCycleId || orgRemaining <= 0} className="h-9 rounded-md bg-[#2F6FED] px-4 text-[12px] font-semibold text-white disabled:opacity-50">Add Employee</button>
           </div>
         </div>
       ) : null}
