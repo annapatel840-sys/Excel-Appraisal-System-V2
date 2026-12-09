@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { SheetPage } from "@/routes/sheet";
 import { NotesPopover } from "@/components/appraisal/AppraisalGrid";
@@ -48,6 +48,7 @@ export function ExceptionalSheetPage() {
 
   const [tab, setTab] = useState(TABS[0]);
   const [notesOpen, setNotesOpen] = useState(false);
+  const notesRootRef = useRef(null);
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [requests, setRequests] = useState([]);
   const [dataError, setDataError] = useState("");
@@ -141,6 +142,15 @@ export function ExceptionalSheetPage() {
   useEffect(() => {
     loadExceptionalData();
   }, [loadExceptionalData]);
+
+  useEffect(() => {
+    if (!notesOpen) return undefined;
+    const closeOutside = (event) => {
+      if (!notesRootRef.current?.contains(event.target)) setNotesOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [notesOpen]);
 
   useEffect(() => {
     const empId = selectedEmployee?.empId || selectedEmployee?.emp_id;
@@ -571,7 +581,7 @@ export function ExceptionalSheetPage() {
               }
             }}
           >
-            <DialogContent hideOverlay className="fixed right-2 top-[154px] left-auto flex h-[calc(100dvh-166px)] max-h-[calc(100dvh-166px)] w-[min(38vw,320px)] max-w-[320px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
+            <DialogContent hideOverlay onPointerDownOutside={(event) => { if (event.target?.closest?.("[data-history-toggle]")) event.preventDefault(); }} className="fixed right-2 top-[162px] left-auto flex h-[calc(100dvh-174px)] max-h-[calc(100dvh-174px)] w-[min(38vw,320px)] max-w-[320px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
               <DialogHeader className="shrink-0 border-b border-[#d9dee7] bg-white px-4 py-3 text-left">
                 <DialogTitle className="text-base font-bold text-[#12304F]">
                   {selectedEmployee?.name ||
