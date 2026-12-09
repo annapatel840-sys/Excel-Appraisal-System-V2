@@ -459,6 +459,14 @@ export function ExceptionalSheetPage() {
   return (
     <SheetPage
       disableImport
+      historyToggleAction={() => {
+        if (!selectedEmployee) {
+          showNotice("Select an employee to view their appraisal history.");
+          return;
+        }
+        setShowEmployeeHistory((open) => !open);
+      }}
+      historyToggleActive={showEmployeeHistory}
       gridProps={{ exceptionalMode: true }}
       renderBody={(grid, { rows }) => (
         <>
