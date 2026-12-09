@@ -5882,6 +5882,8 @@ module.exports = async function (req, res) {
       if (
         a.enforced &&
         !Boolean(a.scope && a.scope.all) &&
+        !isHR(a.user) &&
+        a.role !== "locationHr" &&
         !matchesTechEdOwner(techEdId, a, await readTechEdOwners(app))
       ) {
         throw new access.HttpError(
