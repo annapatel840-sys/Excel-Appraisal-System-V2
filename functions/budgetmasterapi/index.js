@@ -5533,6 +5533,50 @@ module.exports = async function (req, res) {
             ].some((value) => rosterTechEd.has(ownerKey(value))),
           );
         }
+      } else if (calculatedBundle.diagnostics?.cycleType === "Exceptional") {
+        // Global HR also sees only Tech-Eds belonging to the selected location.
+        const activeCycleForBundle = (sourceRows.cycleRows || []).find(
+          (cycle) => cycleIdOf(cycle) === String(calculatedBundle.active_appraisal_cycle_id || ""),
+        );
+        const selectedLocation =
+          requestedBudgetLocation ||
+          firstValue(activeCycleForBundle || {}, ["location", "cycle_location", "cycleLocation"]);
+        const normalizeLocation = (raw) =>
+          referenceText(raw).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+        if (selectedLocation && !["all", "all locations"].includes(String(selectedLocation).trim().toLowerCase())) {
+          const selectedLocationRow = (sourceRows.locationRows || []).find((location) =>
+            [
+              firstValue(location, ["location_name", "name", "location"]),
+              firstValue(location, ["location_code", "code", "short_code"]),
+              idOf(location),
+            ].some((candidate) => normalizeLocation(candidate) === normalizeLocation(selectedLocation)),
+          );
+          const allowedLocationAliases = new Set([
+            selectedLocation,
+            selectedLocationRow && firstValue(selectedLocationRow, ["location_name", "name", "location"]),
+            selectedLocationRow && firstValue(selectedLocationRow, ["location_code", "code", "short_code"]),
+            selectedLocationRow && idOf(selectedLocationRow),
+          ].map(normalizeLocation).filter(Boolean));
+          const masterRows = sourceRows.masterEmployeeRows || [];
+          responseTechEdOwners = techEdOwners.filter((owner) => {
+            const master = masterRows.find((employee) =>
+              [
+                firstValue(employee, ["emp_id", "employee_id"]),
+                idOf(employee),
+              ].filter(Boolean).some((identity) =>
+                [owner.employee_id, owner.row_id, owner.ROWID]
+                  .filter(Boolean)
+                  .some((alias) => normalizeLocation(identity) === normalizeLocation(alias)),
+              ),
+            );
+            if (!master) return false;
+            const ownerLocation = firstValue(master, [
+              "location", "work_location", "location_name", "location_code",
+              "location_id", "system_location", "emp_location",
+            ]);
+            return allowedLocationAliases.has(normalizeLocation(ownerLocation));
+          });
+        }
       }
       bundle.transferCompManager = (bundle.transferCompManager || []).map(
         (row) => {
