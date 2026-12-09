@@ -8,6 +8,8 @@ import { useAppraisal } from "@/lib/appraisal-store";
 import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useCurrentCycleName } from "@/lib/current-cycle";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
+import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
+import { ExceptionalTableTools } from "./ExceptionalTableTools";
 import { showNotice } from "@/lib/show-notice";
 import {
   Dialog,
@@ -45,7 +47,6 @@ export function ExceptionalSheetPage() {
   const readOnly = readOnlyCycle || !access.canScreen("appraisalSheet", "edit");
 
   const [tab, setTab] = useState(TABS[0]);
-  const [query, setQuery] = useState("");
   const [notesOpen, setNotesOpen] = useState(false);
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [requests, setRequests] = useState([]);
@@ -53,6 +54,10 @@ export function ExceptionalSheetPage() {
   const [dataError, setDataError] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [panelTab, setPanelTab] = useState("Info");
+  const [showEmployeeHistory, setShowEmployeeHistory] = useState(false);
+  const [employeeHistory, setEmployeeHistory] = useState([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
+  const [historyError, setHistoryError] = useState("");
   const [sending, setSending] = useState(false);
   const [withdrawingEmployeeKey, setWithdrawingEmployeeKey] = useState("");
   const [approvalConfirmOpen, setApprovalConfirmOpen] = useState(false);
@@ -139,6 +144,31 @@ export function ExceptionalSheetPage() {
   useEffect(() => {
     loadExceptionalData();
   }, [loadExceptionalData]);
+
+  useEffect(() => {
+    const empId = selectedEmployee?.empId || selectedEmployee?.emp_id;
+    if (!empId || !showEmployeeHistory) return undefined;
+    let cancelled = false;
+    setHistoryLoading(true);
+    setHistoryError("");
+    const params = new URLSearchParams({ emp_id: String(empId) });
+    if (currentCycleName) params.set("cycle_name", currentCycleName);
+    catalystFetch(catalystFunctionUrl("appraisalhistoryapi") + "?" + params.toString())
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Unable to load employee appraisal history (" + response.status + ").");
+        const result = await response.json();
+        if (!result?.success) throw new Error(result?.message || "Unable to load employee appraisal history.");
+        if (!cancelled) setEmployeeHistory(Array.isArray(result.data) ? result.data : []);
+      })
+      .catch((error) => {
+        if (!cancelled) {
+          setEmployeeHistory([]);
+          setHistoryError(error?.message || "Unable to load employee appraisal history.");
+        }
+      })
+      .finally(() => { if (!cancelled) setHistoryLoading(false); });
+    return () => { cancelled = true; };
+  }, [selectedEmployee?.empId, selectedEmployee?.emp_id, showEmployeeHistory, currentCycleName]);
 
   const saveExceptionalRecord = useCallback(
     async (recordType, record) => {
@@ -473,18 +503,10 @@ export function ExceptionalSheetPage() {
               </button>
             ))}
             {canAddEmployees && (
-              <button type="button" onClick={openAddEmployee} className="mb-1 h-9 rounded-lg bg-[#12304F] px-4 text-xs font-semibold text-white hover:bg-[#1b466e]">
+              <button type="button" onClick={openAddEmployee} className="ml-auto mb-1 h-9 rounded-lg bg-[#12304F] px-4 text-xs font-semibold text-white hover:bg-[#1b466e]">
                 + Add Employee
               </button>
             )}
-            <input
-              type="search"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-              placeholder="Search employee (name / ID)"
-              aria-label="Search employee"
-              className="mb-1 ml-auto h-9 w-60 rounded-lg border border-[#cbd5e1] bg-white px-3 text-xs"
-            />
             <div className="relative mb-1">
               <button
                 type="button"
@@ -497,12 +519,9 @@ export function ExceptionalSheetPage() {
               {notesOpen && <NotesPopover contextLabel={currentCycleName} />}
             </div>
           </div>
+          <ExceptionalTableTools tableKey={tab}>
           <ExceptionalBonusView
-            rows={rows.filter((row) =>
-              `${row.empId || row.emp_id} ${row.name || row.employee_name}`
-                .toLowerCase()
-                .includes(query.trim().toLowerCase()),
-            )}
+            rows={rows}
             tab={tab}
             data={{ ...data, requests }}
             cycleName={currentCycleName}
@@ -511,6 +530,7 @@ export function ExceptionalSheetPage() {
             onEmployeeInfo={(row) => {
               setSelectedEmployee(row);
               setPanelTab("Info");
+              setShowEmployeeHistory(false);
             }}
             onSendForApproval={
               isTechEd && !readOnly ? openApprovalForEmployee : undefined
@@ -518,6 +538,7 @@ export function ExceptionalSheetPage() {
             onWithdraw={isTechEd && !readOnly ? withdrawForEmployee : undefined}
             withdrawingKey={withdrawingEmployeeKey}
           />
+          </ExceptionalTableTools>
         </>
       )}
       overlays={
@@ -548,13 +569,14 @@ export function ExceptionalSheetPage() {
             </DialogContent>
           </Dialog>
           <Dialog
+            modal={false}
             open={Boolean(selectedEmployee)}
             onOpenChange={(open) => {
               if (!open) setSelectedEmployee(null);
             }}
           >
-            <DialogContent className="fixed right-0 top-0 left-auto flex h-[100dvh] max-h-[100dvh] w-[min(94vw,520px)] max-w-[520px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none border-l border-[#d9dee7] p-0 sm:rounded-none">
-              <DialogHeader className="shrink-0 border-b border-[#d9dee7] bg-white px-5 py-4 text-left">
+            <DialogContent className="fixed right-0 top-[56px] left-auto flex h-[calc(100dvh-70px)] max-h-[calc(100dvh-70px)] w-[min(34vw,425px)] max-w-[425px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
+              <DialogHeader className="shrink-0 border-b border-[#d9dee7] bg-white px-4 py-3 text-left">
                 <DialogTitle className="text-base font-bold text-[#12304F]">
                   {selectedEmployee?.name ||
                     selectedEmployee?.employee_name ||
@@ -563,28 +585,61 @@ export function ExceptionalSheetPage() {
                     {selectedEmployee?.empId || selectedEmployee?.emp_id}
                   </span>
                 </DialogTitle>
-                <p className="text-xs text-slate-500">
-                  {selectedEmployee?.designation || "—"}
-                </p>
-              </DialogHeader>
-              <div className="flex shrink-0 gap-1 border-b border-[#d9dee7] bg-white px-3 py-2">
-                {PANEL_TABS.map((name) => (
-                  <button
-                    key={name}
-                    type="button"
-                    onClick={() => setPanelTab(name)}
-                    className={cn(
-                      "border-b-2 px-3 py-2 text-xs font-semibold",
-                      panelTab === name
-                        ? "border-[#12304F] text-[#12304F]"
-                        : "border-transparent text-slate-500",
-                    )}
-                  >
-                    {name}
+                <div className="flex items-center justify-between gap-2">
+                  <p className="min-w-0 truncate text-xs text-slate-500">
+                    {selectedEmployee?.designation || "—"}
+                  </p>
+                  <button type="button" onClick={() => setShowEmployeeHistory((open) => !open)} aria-pressed={showEmployeeHistory} className="shrink-0 rounded-md border border-[#cbd5e1] px-2.5 py-1.5 text-[11px] font-semibold text-[#12304F] hover:bg-[#eef4fb]">
+                    {showEmployeeHistory ? "Details" : "History"}
                   </button>
-                ))}
-              </div>
-              <div className="min-h-0 flex-1 grid grid-cols-2 content-start gap-2 overflow-y-auto bg-white p-4 text-sm [&>:not([data-card])]:col-span-2">
+                </div>
+              </DialogHeader>
+              {!showEmployeeHistory && (
+                <div className="flex shrink-0 gap-1 border-b border-[#d9dee7] bg-white px-2 py-2">
+                  {PANEL_TABS.map((name) => (
+                    <button
+                      key={name}
+                      type="button"
+                      onClick={() => setPanelTab(name)}
+                      className={cn(
+                        "border-b-2 px-2.5 py-2 text-xs font-semibold",
+                        panelTab === name ? "border-[#12304F] text-[#12304F]" : "border-transparent text-slate-500",
+                      )}
+                    >
+                      {name}
+                    </button>
+                  ))}
+                </div>
+              )}
+              {showEmployeeHistory ? (
+                <div className="min-h-0 flex-1 overflow-y-auto bg-white p-3 text-xs">
+                  <h3 className="mb-3 font-semibold text-[#12304F]">Appraisal history · {selectedEmployee?.empId || selectedEmployee?.emp_id}</h3>
+                  {historyLoading ? <p className="py-6 text-center text-slate-500">Loading appraisal history…</p> :
+                    historyError ? <p role="alert" className="rounded-md bg-rose-50 p-3 text-rose-700">{historyError}</p> :
+                    employeeHistory.length ? (
+                      <div className="space-y-2">
+                        {employeeHistory.map((item, index) => (
+                          <div key={item.ROWID || item.rowid || index} className="rounded-lg border border-[#e2e8f0] p-3">
+                            <div className="flex items-start justify-between gap-2">
+                              <b className="text-[#12304F]">{item.cycleName || item.cycle_name || item.appraisal_cycle || item.appraisal_year || "Previous appraisal"}</b>
+                              <span className="text-[10px] text-slate-500">{item.year || item.appraisal_year || ""}</span>
+                            </div>
+                            <div className="mt-2 grid grid-cols-2 gap-2">
+                              <InfoRow label="Designation" value={item.designation || item.new_title} />
+                              <InfoRow label="Base Pay" value={item.basePay || item.base_pay || item.current_base_pay} />
+                              <InfoRow label="New Base Pay" value={item.newBasePay || item.new_base_pay || item.new_ctc} />
+                              <InfoRow label="Hike Amount" value={item.hikeAmount || item.hike_amount} />
+                              <InfoRow label="Target PB" value={item.targetPB || item.target_pb} />
+                              <InfoRow label="Status" value={item.status || item.appraisal_status} />
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    ) : <p className="py-6 text-center text-slate-500">No previous appraisal history is available for this employee.</p>}
+                </div>
+              ) : (
+                <>
+                  <div className="min-h-0 flex-1 grid grid-cols-2 content-start gap-2 overflow-y-auto bg-white p-3 text-sm [&>:not([data-card])]:col-span-2">
                 {panelTab === "Info" && (
                   <>
                     <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
@@ -928,7 +983,9 @@ export function ExceptionalSheetPage() {
                     </p>
                   </>
                 )}
-              </div>
+                  </div>
+                </>
+              )}
               <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#d9dee7] bg-white px-4 py-3">
                 <span className="text-[11px] text-slate-500">
                   {selectedRequest.request_status || "Request not submitted"}
