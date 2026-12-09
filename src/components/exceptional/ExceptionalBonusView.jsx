@@ -676,6 +676,7 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
             </tr>
           </thead>
           <tbody>
+            {filteredEmployees.length === 0 && employees.length > 0 && <tr><td colSpan={8} className="px-4 py-8 text-center text-xs text-slate-500">No employees match the current filters.</td></tr>}
             {filteredEmployees.map((employee, rowIndex) => {
               const record = employee.appraisalRecord || {};
               const pb = getSummary(employee, "PB");
