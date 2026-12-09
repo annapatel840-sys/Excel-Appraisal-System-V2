@@ -627,7 +627,7 @@ export function ExceptionalSheetPage() {
                             </div>
                             <div className="mt-2 grid grid-cols-2 gap-2">
                               <InfoRow label="Designation" value={item.designation || item.new_title} />
-                              <InfoRow label="Base Pay" value={item.basePay || item.base_pay || item.current_base_pay} />
+                              <InfoRow label="Base Pay" value={item.basePay || item.currentBasePay || item.base_pay || item.current_base_pay} />
                               <InfoRow label="New Base Pay" value={item.newBasePay || item.new_base_pay || item.new_ctc} />
                               <InfoRow label="Hike Amount" value={item.hikeAmount || item.hike_amount} />
                               <InfoRow label="Target PB" value={item.targetPB || item.target_pb} />
