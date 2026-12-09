@@ -50,7 +50,6 @@ export function ExceptionalSheetPage() {
   const [notesOpen, setNotesOpen] = useState(false);
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [requests, setRequests] = useState([]);
-  const [loadingData, setLoadingData] = useState(false);
   const [dataError, setDataError] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [panelTab, setPanelTab] = useState("Info");
@@ -94,7 +93,6 @@ export function ExceptionalSheetPage() {
       setRequests([]);
       return;
     }
-    setLoadingData(true);
     setDataError("");
     try {
       const [result, requestRows] = await Promise.all([
@@ -118,7 +116,6 @@ export function ExceptionalSheetPage() {
           "Unable to load Exceptional appraisal and bonus data.",
       );
     } finally {
-      setLoadingData(false);
     }
   }, [cycleId]);
 
@@ -491,7 +488,7 @@ export function ExceptionalSheetPage() {
               </button>
             ))}
             {canAddEmployees && (
-              <button type="button" onClick={openAddEmployee} className="ml-auto mb-1 flex h-9 w-[158px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#12304F] px-3 text-xs font-semibold text-white hover:bg-[#1b466e]">
+              <button type="button" onClick={openAddEmployee} className="ml-auto mb-1 flex h-9 w-[172px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#12304F] px-3 text-[11px] font-semibold text-white hover:bg-[#1b466e]">
                 + Add employee (name or ID)
               </button>
             )}
