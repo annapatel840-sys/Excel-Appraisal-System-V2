@@ -15,7 +15,7 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
     tables.forEach((table) => {
       const header = table.tHead?.rows?.[table.tHead.rows.length - 1];
       if (!header) return;
-      [...header.cells].forEach((cell, index) => {
+      const bodyRows = [...table.tBodies].flatMap((body) => [...body.rows]);\n      [...header.cells].forEach((cell, index) => {
         cell.style.position = "sticky";
         const handle = document.createElement("span");
         handle.className = "absolute top-0 right-[-4px] z-[90] h-full w-[9px] cursor-col-resize touch-none";
