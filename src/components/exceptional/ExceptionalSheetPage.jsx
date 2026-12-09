@@ -520,7 +520,7 @@ export function ExceptionalSheetPage() {
               {notesOpen && <NotesPopover contextLabel={currentCycleName} />}
             </div>
           </div>
-          <ExceptionalTableTools tableKey={tab} style={selectedEmployee ? { marginRight: "min(34vw, 440px)" } : undefined}>
+          <ExceptionalTableTools tableKey={`${tab}-${rows.length}`} style={selectedEmployee ? { marginRight: "min(34vw, 440px)" } : undefined}>
           <ExceptionalBonusView
             rows={rows}
             tab={tab}
