@@ -142,6 +142,7 @@ export function SheetPage({
   gridProps,
   overlays = null,
   disableImport = false,
+  hideHistoryToggle = false,
 } = {}) {
   const {
     rows,
@@ -460,31 +461,33 @@ export function SheetPage({
 
             <div className="flex shrink-0 items-center gap-2">
               {toolbarActions}
-              <button
-                type="button"
-                onClick={() => setShowHistory((previous) => !previous)}
-                aria-pressed={showHistory}
-                aria-label="History"
-                className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-[#17365d] bg-white px-3 text-[12px] font-medium text-[#17365d] hover:bg-[#f1f5f9]"
-              >
-                <History className="size-3.5" />
-                <span>History</span>
-                <span
-                  className={cn(
-                    "relative block h-[16px] w-[30px] rounded-full transition-colors duration-200",
-                    showHistory ? "bg-[#3fae6a]" : "bg-[#5c7396]",
-                  )}
+              {!hideHistoryToggle && (
+                <button
+                  type="button"
+                  onClick={() => setShowHistory((previous) => !previous)}
+                  aria-pressed={showHistory}
+                  aria-label="History"
+                  className="flex h-9 shrink-0 items-center gap-1.5 rounded-md border border-[#17365d] bg-white px-3 text-[12px] font-medium text-[#17365d] hover:bg-[#f1f5f9]"
                 >
+                  <History className="size-3.5" />
+                  <span>History</span>
                   <span
-                    className="absolute top-[2px] left-[2px] h-[12px] w-[12px] rounded-full bg-white shadow-sm transition-transform duration-200"
-                    style={{
-                      transform: showHistory
-                        ? "translateX(14px)"
-                        : "translateX(0)",
-                    }}
-                  />
-                </span>
-              </button>
+                    className={cn(
+                      "relative block h-[16px] w-[30px] rounded-full transition-colors duration-200",
+                      showHistory ? "bg-[#3fae6a]" : "bg-[#5c7396]",
+                    )}
+                  >
+                    <span
+                      className="absolute top-[2px] left-[2px] h-[12px] w-[12px] rounded-full bg-white shadow-sm transition-transform duration-200"
+                      style={{
+                        transform: showHistory
+                          ? "translateX(14px)"
+                          : "translateX(0)",
+                      }}
+                    />
+                  </span>
+                </button>
+              )}
 
               <button
                 type="button"
