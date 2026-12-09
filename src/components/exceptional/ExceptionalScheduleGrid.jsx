@@ -89,8 +89,8 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
             </tr>
           </thead>
           <tbody>
-            {rows.map(({ employee, summary, status, schedule, committedMonth }) => (
-              <tr key={employee.empId}>
+            {filteredRows.map(({ employee, summary, status, schedule, committedMonth }, rowIndex) => (
+              <tr key={employee.empId} className={rowIndex % 2 ? "bg-[#e8edf4]" : "bg-white"}>
                 <td className={CELL + " sticky left-0 z-10 min-w-[230px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
                   <button type="button" onClick={() => onEmployeeInfo?.(employee)} className="font-bold text-[#1559a6] hover:underline">
                     {employee.empId} - {employee.name}
