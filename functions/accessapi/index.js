@@ -1009,10 +1009,12 @@ app.get(
       selectAll(zcql, T.log),
     ]);
     const shown = listDeleg || deleg;
-    const locationAssignmentRows = await selectAll(
-      zcql,
-      "Location_HR_DetailsTable",
-    ).catch(() => []);
+    const locationAssignmentRows = await locationHrTable(ap.admin)
+      .then((t) => selectAll(zcql, t.name))
+      .catch((e) => {
+        console.error("Location HR table read failed", e);
+        return [];
+      });
     const locationByEmployeeRowId = new Map();
     locationAssignmentRows.forEach((row) => {
       const value = row.employee_id;
@@ -3031,6 +3033,41 @@ app.post(
    only on Apply: resolveLocationHrAssignment() validates and writes nothing,
    commitLocationHrAssignment() does the writes + audit row. */
 const LOCATION_HR_TABLE = "Location_HR_DetailsTable";
+const LOCATION_HR_TABLE_ID_FALLBACK = "74008000000568347";
+
+// Find the real Location HR table in THIS Catalyst environment. Table names/ids
+// differ per environment, so list the datastore's tables and match, instead of
+// trusting one hard-coded name or id. Returns { name, id } or throws with the
+// list of tables that do exist.
+let locationHrTableCache = null;
+async function locationHrTable(adm) {
+  if (locationHrTableCache) return locationHrTableCache;
+  const compact = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  let tables = [];
+  try {
+    tables = (await adm.datastore().getAllTables()) || [];
+  } catch (e) {
+    console.error("getAllTables failed", e);
+  }
+  const info = (t) => ({
+    name: String(t.table_name || t.tableName || t.name || ""),
+    id: String(t.table_id || t.tableId || t.id || ""),
+  });
+  const list = tables.map(info);
+  const want = compact(process.env.LOCATION_HR_TABLE || LOCATION_HR_TABLE);
+  const hit =
+    list.find((t) => compact(t.name) === want) ||
+    list.find((t) => t.id === (process.env.LOCATION_HR_TABLE_ID || LOCATION_HR_TABLE_ID_FALLBACK)) ||
+    list.find((t) => /location/.test(compact(t.name)) && /hr/.test(compact(t.name)));
+  if (hit) return (locationHrTableCache = hit);
+  if (!list.length)
+    return { name: LOCATION_HR_TABLE, id: LOCATION_HR_TABLE_ID_FALLBACK };
+  throw new HttpError(
+    500,
+    "Could not find the Location HR table. Tables in this environment: " +
+      list.map((t) => t.name).join(", "),
+  );
+}
 
 async function resolveLocationHrAssignmentRaw(ap, emailInput, locationInput) {
   const email = String(emailInput || "")
@@ -3115,8 +3152,9 @@ async function commitLocationHrAssignmentRaw(ap, me, plan, reason, batchId) {
   const { email, location, employeeRowId } = plan;
   // Open the table by NAME. A hard-coded numeric table id only exists in one
   // Catalyst environment and made this endpoint fail with HTTP 500 elsewhere.
-  const table = ap.admin.datastore().table(LOCATION_HR_TABLE);
-  const rows = await selectAll(ap.admin.zcql(), LOCATION_HR_TABLE);
+  const found = await locationHrTable(ap.admin);
+  const table = ap.admin.datastore().table(found.id || found.name);
+  const rows = await selectAll(ap.admin.zcql(), found.name);
   const matchingAssignments = rows
     .filter((row) => {
       const value = row.employee_id;
