@@ -645,7 +645,7 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
                   {label}{sub && <div className="text-[10px] font-normal text-slate-500">{sub}</div>}
                 </th>
               ))}
-              <th className={H + " min-w-[150px]"}>Status</th>
+              <th className={H + " sticky right-0 z-30 min-w-[150px]"}>Status</th>
             </tr>
           </thead>
           <tbody>
@@ -656,7 +656,8 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
               const status = record.appraisal_status || "Draft";
               const offer = record.offer_ctc ?? record.offerCTC ?? "";
               const reason = record.reason || "";
-              const hikePercent = record.hike_percentage ?? record.hike_percent ?? "";
+              const basePay = Number(employee.currentAnnualBasePay || employee.current_annual_base_pay || employee.current_base_pay) || 0;
+              const hikePercent = record.hike_percentage ?? record.hike_percent ?? (basePay ? ((Number(record.hike_amount) || 0) / basePay * 100).toFixed(2) : "");
               const effective = record.effective_date || record.effectiveDate || "";
               return (
                 <tr key={employee.empId}>
@@ -684,7 +685,7 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
                   </td>
                   <td className={C + " text-right tabular-nums"}>{record.target_pb_next_year == null || record.target_pb_next_year === "" ? "—" : money(record.target_pb_next_year)}</td>
                   <td className={C}>{record.new_title || "—"}</td>
-                  <td className={C + " whitespace-nowrap"}>
+                  <td className={C + " sticky right-0 z-10 whitespace-nowrap bg-white"}>
                     <span className={"inline-flex rounded-full px-2 py-1 font-semibold " + statusClass(status)}>{status}</span>
                     <button type="button" aria-label={"Status details for " + employee.empId} title="Open employee details" onClick={() => onEmployeeInfo?.(employee)} className="ml-2 inline-flex size-7 items-center justify-center rounded-full border border-[#cbd5e1] bg-white font-bold text-[#12304F] hover:bg-[#eef4fb]">i</button>
                   </td>
@@ -697,7 +698,7 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
               <td className={H + " text-right"}>{money(employees.reduce((sum, employee) => sum + (Number(employee.appraisalRecord?.hike_amount) || 0), 0))}</td>
               <td className={H + " text-right"}>{money(total("PB", "newAmount"))}</td>
               <td className={H + " text-right"}>{money(total("RB", "newAmount"))}</td>
-              <td className={H} /><td className={H} /><td className={H} />
+              <td className={H} /><td className={H} /><td className={H + " sticky right-0 z-10 bg-[#dfe8f3]"} />
             </tr>
           </tbody>
         </table>
