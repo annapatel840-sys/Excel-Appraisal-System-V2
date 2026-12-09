@@ -664,7 +664,7 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, onEmployeeOpen, g
         <table className="w-full min-w-[1450px] table-fixed border-separate border-spacing-0">
           <thead className="sticky top-0 z-20">
             <tr>
-              <th className={H + " sticky top-0 left-0 z-40 min-w-[220px]"}>
+              <th className={H + " sticky top-0 left-0 z-40 w-[300px] min-w-[300px] max-w-[300px]"}>
                 Employee <ExceptionalFilterHeader filterKey="employee" label="Employee" /><div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
               </th>
               {columns.map(([label, sub]) => (
@@ -694,7 +694,7 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, onEmployeeOpen, g
               const effective = record.effective_date || record.effectiveDate || "";
               return (
                 <tr key={employee.empId} className={rowIndex % 2 ? "bg-[#e8edf4]" : "bg-white"}>
-                  <td className={C + " sticky left-0 z-10 min-w-[220px]"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
+                  <td className={C + " sticky left-0 z-10 w-[300px] min-w-[300px] max-w-[300px]"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
                     <button type="button" onClick={() => onEmployeeOpen?.(employee)} className="text-left font-bold text-[#1559a6] hover:underline">
                       {employee.empId} - {employee.name}
                     </button>
