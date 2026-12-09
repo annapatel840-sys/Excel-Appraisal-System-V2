@@ -19,7 +19,7 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
       [...header.cells].forEach((cell, index) => {
         cell.style.position = "sticky";
         const handle = document.createElement("span");
-        handle.className = "absolute top-0 right-[-4px] z-[90] h-full w-[9px] cursor-col-resize touch-none";
+        handle.className = "absolute top-0 right-[-4px] z-[90] h-full w-[9px] cursor-col-resize touch-none bg-[linear-gradient(90deg,transparent_4px,#8ca3bf_4px,#8ca3bf_5px,transparent_5px)] hover:bg-[linear-gradient(90deg,transparent_2px,#2f6fed_2px,#2f6fed_7px,transparent_7px)]";
         handle.title = "Drag to resize column";
         handle.setAttribute("role", "separator");
         handle.setAttribute("aria-label", "Resize column " + (index + 1));
