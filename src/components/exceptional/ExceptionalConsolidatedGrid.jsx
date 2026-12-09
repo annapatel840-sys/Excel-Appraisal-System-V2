@@ -1,3 +1,4 @@
+import { ExceptionalFilterHeader, useExceptionalTableFilters } from "./ExceptionalTableTools";
 const fmt = (value) =>
   new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
 const HEAD = "border-b border-r border-[#cbd8e8] bg-[#dfe8f3] px-3 py-2 text-right align-middle text-xs font-bold text-[#12304F]";
@@ -23,7 +24,20 @@ const BUDGET = [
 ];
 
 export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSummary, onEmployeeInfo }) {
-  const lines = employees.map((employee) => {
+  const filteredEmployees = useExceptionalTableFilters(employees, (employee, key) => {
+    const pb = getSummary(employee, "PB");
+    const rb = getSummary(employee, "RB");
+    const hike = Number(employee.appraisalRecord?.hike_amount) || 0;
+    const values = {
+      employee: [employee.empId, employee.name, employee.designation].join(" "),
+      employment: employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "",
+      requestStatus: employee.requestRecord?.request_status || "Not submitted",
+      ...Object.fromEntries(PB.map(([, , field], index) => [["pb" + index, pb[field]], ["rb" + index, rb[field]]]).flat()),
+      ...Object.fromEntries(ALL.map(([, , field], index) => [["all" + index, field === "committed" ? pb.committed + rb.committed : field === "paid" ? pb.paid + rb.paid : field === "newAmount" ? pb.newAmount + rb.newAmount : pb.delta + rb.delta], ["budget" + index, field === "hike" ? hike : hike + pb.delta + rb.delta]]).flat()),
+    };
+    return values[key];
+  });
+  const lines = filteredEmployees.map((employee) => {
     const pb = getSummary(employee, "PB");
     const rb = getSummary(employee, "RB");
     const hike = Number(employee.appraisalRecord?.hike_amount) || 0;
@@ -54,18 +68,18 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
           <thead className="sticky top-0 z-20">
             <tr>
               <th className={HEAD + " sticky left-0 z-30"} />
-              <th className={GROUP + " text-center"} colSpan={2} />
-              <th className={GROUP + " border-[#2f6fed]"} colSpan={6}>Performance Bonus (PB)</th>
+              <th className={GROUP + " sticky top-0 z-40 text-center"} colSpan={2} />
+              <th className={GROUP + " sticky top-0 z-40 border-[#2f6fed]"} colSpan={6}>Performance Bonus (PB)</th>
               <th className={GROUP + " border-[#2f6fed]"} colSpan={6}>Retention Bonus (RB)</th>
-              <th className={GROUP + " border-[#64748b]"} colSpan={4}>All bonus types</th>
-              <th className={GROUP + " border-[#d97706] bg-[#fdf0dc]"} colSpan={2}>Budget</th>
+              <th className={GROUP + " sticky top-0 z-40 border-[#64748b]"} colSpan={4}>All bonus types</th>
+              <th className={GROUP + " sticky top-0 z-40 border-[#d97706] bg-[#fdf0dc]"} colSpan={2}>Budget</th>
             </tr>
             <tr>
               <th className={HEAD + " sticky left-0 z-30 min-w-[240px] text-left"}>
                 Employee<div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
               </th>
-              <th className={HEAD}>Status<div className="text-[10px] font-normal text-slate-500">employment</div></th>
-              <th className={HEAD}>Request status</th>
+              <th className={HEAD}>Status <ExceptionalFilterHeader filterKey="employment" label="Status" /><div className="text-[10px] font-normal text-slate-500">employment</div></th>
+              <th className={HEAD}>Request status <ExceptionalFilterHeader filterKey="requestStatus" label="Request status" /></th>
               {headings.map(([label, sub], index) => (
                 <th key={index} className={HEAD}>
                   {label}<div className="text-[10px] font-normal text-slate-500">{sub}</div>
