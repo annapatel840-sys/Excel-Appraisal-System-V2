@@ -915,6 +915,7 @@ export function ExceptionalBonusView({
       kind={tab === "PB" ? "PB" : "RB"}
       cycleName={cycleName}
       getSummary={getExceptionalBonusSummary}
+      onEmployeeInfo={onEmployeeInfo}
     />
   );
 }
