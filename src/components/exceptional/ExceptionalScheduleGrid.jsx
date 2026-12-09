@@ -27,7 +27,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
   const rows = employees.map((employee) => {
     const summary = getSummary(employee, kind);
     const status = employee.requestRecord?.request_status || "Not submitted";
-    const schedule = summary.requestRecords.length ? summary.requestRecords : summary.annualRecords;
+    const schedule = summary.requestRecords;
     return {
       employee,
       summary,
