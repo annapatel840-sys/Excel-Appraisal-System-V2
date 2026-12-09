@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 
 import { ExceptionalConsolidatedGrid } from "./ExceptionalConsolidatedGrid";
 import { ExceptionalScheduleGrid } from "./ExceptionalScheduleGrid";
+import { ExceptionalFilterHeader, useExceptionalTableFilters } from "./ExceptionalTableTools";
 
 const MONTHS = [
   "Apr",
@@ -627,14 +628,35 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
     if (["Rejected", "Withdrawn", "Cancelled"].includes(status)) return "bg-rose-100 text-rose-800";
     return "bg-slate-100 text-slate-700";
   };
-  const total = (kind, key) => employees.reduce((sum, employee) => sum + (Number(getSummary(employee, kind)[key]) || 0), 0);
+  const filteredEmployees = useExceptionalTableFilters(employees, (employee, key) => {
+    const record = employee.appraisalRecord || {};
+    const pb = getSummary(employee, "PB");
+    const rb = getSummary(employee, "RB");
+    const status = record.appraisal_status || "Draft";
+    const offer = record.offer_ctc ?? record.offerCTC ?? "";
+    const reason = record.reason || "";
+    const basePay = Number(employee.currentAnnualBasePay || employee.current_annual_base_pay || employee.current_base_pay) || 0;
+    const hikePercent = record.hike_percentage ?? record.hike_percent ?? (basePay ? ((Number(record.hike_amount) || 0) / basePay * 100).toFixed(2) : "");
+    const effective = record.effective_date || record.effectiveDate || "";
+    return ({
+      employee: [employee.empId, employee.name, employee.designation].join(" "),
+      reason: [reason, offer].join(" "),
+      hike: [record.hike_amount, hikePercent, effective].join(" "),
+      pb: [pb.newAmount, pb.installmentCount, pb.paid, pb.due].join(" "),
+      rb: [rb.newAmount, rb.installmentCount, rb.paid, rb.due].join(" "),
+      targetPB: record.target_pb_next_year,
+      newTitle: record.new_title,
+      status,
+    })[key];
+  });
+  const total = (kind, key) => filteredEmployees.reduce((sum, employee) => sum + (Number(getSummary(employee, kind)[key]) || 0), 0);
   const H = "border-b border-r border-[#cbd8e8] bg-[#dfe8f3] px-3 py-2 text-left align-middle text-xs font-bold text-[#12304F]";
   const C = "border-b border-r border-[#dce3ec] px-3 py-2 align-top text-xs";
 
   return (
     <div className="rounded-lg border border-[#d9dee7] bg-white">
       <div className="max-h-[calc(100dvh-160px)] min-h-[320px] overflow-auto">
-        <table className="w-full min-w-[1450px] border-separate border-spacing-0">
+        <table className="w-full min-w-[1450px] table-fixed border-separate border-spacing-0">
           <thead className="sticky top-0 z-20">
             <tr>
               <th className={H + " sticky left-0 z-30 min-w-[230px]"}>
@@ -645,11 +667,11 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
                   {label}{sub && <div className="text-[10px] font-normal text-slate-500">{sub}</div>}
                 </th>
               ))}
-              <th className={H + " sticky right-0 z-30 min-w-[150px]"}>Status</th>
+              <th className={H + " sticky top-0 right-0 z-40 min-w-[150px]"}>Status <ExceptionalFilterHeader filterKey="status" label="Status" /></th>
             </tr>
           </thead>
           <tbody>
-            {employees.map((employee) => {
+            {filteredEmployees.map((employee, rowIndex) => {
               const record = employee.appraisalRecord || {};
               const pb = getSummary(employee, "PB");
               const rb = getSummary(employee, "RB");
@@ -665,8 +687,8 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
               const hikePercent = record.hike_percentage ?? record.hike_percent ?? (basePay ? ((Number(record.hike_amount) || 0) / basePay * 100).toFixed(2) : "");
               const effective = record.effective_date || record.effectiveDate || "";
               return (
-                <tr key={employee.empId}>
-                  <td className={C + " sticky left-0 z-10 min-w-[230px]"}>
+                <tr key={employee.empId} className={rowIndex % 2 ? "bg-[#e8edf4]" : "bg-white"}>
+                  <td className={C + " sticky left-0 z-10 min-w-[230px]"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
                     <button type="button" onClick={() => onEmployeeInfo?.(employee)} className="text-left font-bold text-[#1559a6] hover:underline">
                       {employee.empId} - {employee.name}
                     </button>
@@ -690,7 +712,7 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
                   </td>
                   <td className={C + " text-right tabular-nums"}>{record.target_pb_next_year == null || record.target_pb_next_year === "" ? "—" : money(record.target_pb_next_year)}</td>
                   <td className={C}>{record.new_title || "—"}</td>
-                  <td className={C + " sticky right-0 z-10 whitespace-nowrap bg-white"}>
+                  <td className={C + " sticky right-0 z-10 whitespace-nowrap"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
                     <span className={"inline-flex rounded-full px-2 py-1 font-semibold " + statusClass(status)}>{status}</span>
                     <button type="button" aria-label={"Status details for " + employee.empId} title="Open employee details" onClick={() => onEmployeeInfo?.(employee)} className="ml-2 inline-flex size-7 items-center justify-center rounded-full border border-[#cbd5e1] bg-white font-bold text-[#12304F] hover:bg-[#eef4fb]">i</button>
                   </td>
@@ -698,9 +720,9 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
               );
             })}
             <tr className="font-bold text-[#12304F]">
-              <td className={H + " sticky left-0 z-10"}>Total · {employees.length}</td>
+              <td className={H + " sticky left-0 z-10"}>Total · {filteredEmployees.length}</td>
               <td className={H} />
-              <td className={H + " text-right"}>{money(employees.reduce((sum, employee) => sum + (Number(employee.appraisalRecord?.hike_amount) || 0), 0))}</td>
+              <td className={H + " text-right"}>{money(filteredEmployees.reduce((sum, employee) => sum + (Number(employee.appraisalRecord?.hike_amount) || 0), 0))}</td>
               <td className={H + " text-right"}>{money(total("PB", "newAmount"))}</td>
               <td className={H + " text-right"}>{money(total("RB", "newAmount"))}</td>
               <td className={H} /><td className={H} /><td className={H + " sticky right-0 z-10 bg-[#dfe8f3]"} />
@@ -709,7 +731,7 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
         </table>
         {!employees.length && <p className="p-8 text-center text-xs text-slate-500">No active eligible employees are available in this Exceptional cycle.</p>}
       </div>
-      <p className="border-t border-[#e3e8ef] px-4 py-2 text-xs text-slate-600">Showing {employees.length} employees · {cycleName}</p>
+      <p className="border-t border-[#e3e8ef] px-4 py-2 text-xs text-slate-600">Showing {filteredEmployees.length} of {employees.length} employees · {cycleName}</p>
     </div>
   );
 }
