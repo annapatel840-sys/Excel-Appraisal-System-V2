@@ -14,6 +14,7 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
     const cleanups = [];
     const style = document.createElement("style");
     style.textContent = `
+      .exceptional-grid-filter[hidden] { display:none; }
       .exceptional-grid-filter { display:block; width:100%; min-width:54px; height:22px; margin-top:5px; padding:2px 5px; border:1px solid #b8c7d9; border-radius:4px; background:#fff; color:#12304f; font-size:10px; font-weight:400; }
       .exceptional-grid-filter-button { display:inline-flex; align-items:center; justify-content:center; width:19px; height:19px; margin-left:5px; border:1px solid #c4d1df; border-radius:4px; background:#fff; color:#12304f; font-size:12px; vertical-align:middle; cursor:pointer; }
       .exceptional-grid-resizer { position:absolute; top:0; right:-2px; z-index:5; width:7px; height:100%; cursor:col-resize; touch-action:none; }
@@ -33,6 +34,7 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
       const applyFilters = () => {
         [...table.tBodies].forEach((body) => {
           [...body.rows].forEach((row) => {
+            if (row.textContent.trim().toLowerCase().startsWith("total")) { row.style.display = ""; return; }
             const matches = [...filters.entries()].every(([index, value]) => {
               if (!value) return true;
               const cell = row.cells[index];
@@ -51,7 +53,7 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
           button.className = "exceptional-grid-filter-button";
           button.title = "Filter this column";
           button.setAttribute("aria-label", "Filter column " + (cell.textContent.trim() || index + 1));
-          button.textContent = "⌕";
+          button.textContent = "⏷";
           const input = document.createElement("input");
           input.type = "search";
           input.className = "exceptional-grid-filter";
