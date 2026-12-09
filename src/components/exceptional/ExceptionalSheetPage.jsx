@@ -504,8 +504,8 @@ export function ExceptionalSheetPage() {
               </button>
             ))}
             {canAddEmployees && (
-              <button type="button" onClick={openAddEmployee} className="ml-auto mb-1 h-9 rounded-lg bg-[#12304F] px-4 text-xs font-semibold text-white hover:bg-[#1b466e]">
-                + Add Employee
+              <button type="button" onClick={openAddEmployee} className="ml-auto mb-1 flex h-9 w-[300px] items-center justify-start rounded-lg bg-[#12304F] px-4 text-xs font-semibold text-white hover:bg-[#1b466e]">
+                + Add employee (name or ID)
               </button>
             )}
             <div className="relative mb-1">
