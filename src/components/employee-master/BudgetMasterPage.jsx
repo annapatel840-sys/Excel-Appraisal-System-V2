@@ -5859,13 +5859,23 @@ function ExceptionalBudgetPage() {
     const name = String(owner?.name || "").trim();
     return id && name ? id + " - " + name : raw;
   };
-  const alreadyAdded = new Set(allocations.map((row) =>
-    String(row.appraiser_tech_ed_id || row.tech_ed_id || "").split(/\s+-\s+/)[0].trim().toLowerCase(),
+  const ownerKey = (value) => String(value || "").trim().toLowerCase().split(/\s+-\s+/)[0];
+  const alreadyAdded = new Set(allocations.flatMap((row) =>
+    [
+      row.appraiser_tech_ed,
+      row.appraiser_tech_ed_id,
+      row.tech_ed_id,
+      row.tech_ed,
+    ].map(ownerKey).filter(Boolean),
   ));
-  const availableOwners = techEdOwners.filter((owner) => {
-    const id = ownerValue(owner).split(/\s+-\s+/)[0].trim().toLowerCase();
-    return id && !alreadyAdded.has(id);
-  });
+  const availableOwners = techEdOwners.filter((owner) =>
+    [
+      owner.employee_id,
+      owner.row_id,
+      owner.assignment,
+      owner.name,
+    ].map(ownerKey).filter(Boolean).every((identity) => !alreadyAdded.has(identity)),
+  );
   const totalAllocated = allocations.reduce((sum, row) => sum + numberValue(row.applied_budget), 0);
   const orgBudget = numberValue(orgAmount);
   const savedOrgBudget = numberValue(master?.org_budget_base ?? master?.applied_budget);
