@@ -1,4 +1,10 @@
 import { ExceptionalFilterHeader, useExceptionalTableFilters } from "./ExceptionalTableTools";
+
+const fmt = (value) =>
+  new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
+const HEAD = "border-b border-r border-[#cbd8e8] bg-[#dfe8f3] px-3 py-2 text-right align-middle text-xs font-bold text-[#12304F]";
+const CELL = "border-b border-r border-[#dce3ec] px-3 py-2 text-right text-xs tabular-nums";
+
 function ScheduleList({ records = [] }) {
   if (!records.length) return <span className="text-[11px] text-slate-400">No instalments</span>;
   return (
@@ -18,28 +24,25 @@ function ScheduleList({ records = [] }) {
   );
 }
 
-const fmt = (value) =>
-  new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
-const HEAD = "border-b border-r border-[#cbd8e8] bg-[#dfe8f3] px-3 py-2 text-right align-middle text-xs font-bold text-[#12304F]";
-const CELL = "border-b border-r border-[#dce3ec] px-3 py-2 text-right text-xs tabular-nums";
-
 export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSummary, onEmployeeInfo }) {
-  const title = kind === "PB" ? "Performance Bonus (PB)" : "Retention Bonus (RB)";
+  const isRB = kind === "RB";
+  const title = isRB ? "Retention Bonus (RB)" : "Performance Bonus (PB)";
   const rows = employees.map((employee) => {
     const summary = getSummary(employee, kind);
-    const status = employee.requestRecord?.request_status || "Not submitted";
-    const schedule = summary.requestRecords;
     return {
       employee,
       summary,
-      status,
-      schedule,
-      committedMonth: summary.committedMonth || employee[kind === "PB" ? "monthPB" : "monthRB"] || employee[kind === "PB" ? "month_pb" : "month_rb"] || "—",
+      status: employee.requestRecord?.request_status || "Not submitted",
+      schedule: summary.requestRecords,
+      committedMonth: summary.committedMonth || employee[isRB ? "monthRB" : "monthPB"] || employee[isRB ? "month_rb" : "month_pb"] || "—",
+      employment: employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "—",
+      repayLabel: summary.repay ? "Within " + (summary.retention || 0) + " months" : "No repayment",
     };
   });
+
   const filteredRows = useExceptionalTableFilters(rows, (row, key) => ({
     employee: [row.employee.empId, row.employee.name, row.employee.designation].join(" "),
-    employment: row.employee.status || row.employee.employmentStatus || row.employee.employeeStatus || row.employee.employment_status || row.employee.employee_status || "",
+    employment: row.employment,
     requestStatus: row.status,
     committed: row.summary.committed,
     committedMonth: row.committedMonth,
@@ -49,83 +52,85 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
     newAmount: row.summary.newAmount,
     installmentCount: row.summary.installmentCount || 1,
     requestSchedule: row.schedule.map((item) => [item.payment_month, item.installment_amount, item.payment_status].join(" ")).join(" "),
-    retention: row.summary.retention,
-    repay: row.summary.repay ? "Within " + row.summary.retention + " months" : "No repayment",
     thisYearRequest: row.summary.thisYearRequest,
+    repay: row.repayLabel,
     delta: row.summary.delta,
   })[key]);
+
   const total = (key) => filteredRows.reduce((sum, row) => sum + (Number(row.summary[key]) || 0), 0);
+  const groupCell = HEAD + " sticky top-0 z-40 text-center";
+  const subCell = HEAD + " sticky top-[34px] z-30";
 
   return (
     <div className="rounded-lg border border-[#d9dee7] bg-white">
       <div className="max-h-[calc(100dvh-160px)] min-h-[320px] overflow-auto">
-        <table className="w-full min-w-[1600px] border-separate border-spacing-0">
-          <thead className="sticky top-0 z-20">
+        <table className={"w-full border-separate border-spacing-0 " + (isRB ? "min-w-[1740px]" : "min-w-[1600px]")}>
+          <thead>
             <tr>
-              <th className={HEAD + " sticky top-0 left-0 z-40"} />
-              <th className={HEAD + " sticky top-0 z-40"} colSpan={2} />
-              <th className={HEAD + " sticky top-0 z-40 text-center"} colSpan={2}>Committed this FY</th>
-              <th className={HEAD + " sticky top-0 z-40 text-center"} colSpan={3}>{title} · Annual</th>
-              <th className={HEAD + " sticky top-0 z-40 text-center"} colSpan={kind === "RB" ? 5 : 4}>This request</th>
-              <th className={HEAD + " sticky top-0 z-40 text-center"}>Budget</th>
+              <th className={HEAD + " sticky top-0 left-0 z-50"} />
+              <th className={groupCell} colSpan={2} />
+              <th className={groupCell} colSpan={2}>Committed this FY</th>
+              <th className={groupCell} colSpan={3}>{title} · Annual</th>
+              <th className={groupCell} colSpan={4}>This request</th>
+              {isRB && <th className={groupCell}>This request · RB terms</th>}
+              <th className={groupCell}>Budget</th>
             </tr>
             <tr>
               <th className={HEAD + " sticky top-[34px] left-0 z-50 min-w-[230px] text-left"}>
-                Employee <ExceptionalFilterHeader filterKey="employee" label="Employee" /><div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
+                Employee <ExceptionalFilterHeader filterKey="employee" label="Employee" />
+                <div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
               </th>
-              <th className={HEAD + " sticky top-[34px] z-40"}>Status <ExceptionalFilterHeader filterKey="employment" label="Status" /><div className="text-[10px] font-normal text-slate-500">employment</div></th>
-              <th className={HEAD + " sticky top-[34px] z-40"}>Request status <ExceptionalFilterHeader filterKey="requestStatus" label="Request status" /></th>
-              <th className={HEAD}>To be paid this FY <ExceptionalFilterHeader filterKey="committed" label="To be paid this FY" /><div className="text-[10px] font-normal text-slate-500">new joiners, from offer</div></th>
-              <th className={HEAD}>Month ({kind}) <ExceptionalFilterHeader filterKey="committedMonth" label="Month" /></th>
-              <th className={HEAD}>For This Year <ExceptionalFilterHeader filterKey="annual" label="For This Year" /><div className="text-[10px] font-normal text-slate-500">Annual</div></th>
-              <th className={HEAD}>Paid <ExceptionalFilterHeader filterKey="paid" label="Paid" /><div className="text-[10px] font-normal text-slate-500">actual</div></th>
-              <th className={HEAD}>Instalments <ExceptionalFilterHeader filterKey="annualSchedule" label="Instalments" /><div className="text-[10px] font-normal text-slate-500">month · amount · status</div></th>
-              <th className={HEAD}>New {kind} <ExceptionalFilterHeader filterKey="newAmount" label="New amount" /><div className="text-[10px] font-normal text-slate-500">this request</div></th>
-              <th className={HEAD}>Instalment <ExceptionalFilterHeader filterKey="installmentCount" label="Instalment count" /><div className="text-[10px] font-normal text-slate-500">for New</div></th>
-              <th className={HEAD}>Payment months <ExceptionalFilterHeader filterKey="requestSchedule" label="Payment months" /><div className="text-[10px] font-normal text-slate-500">month · amount</div></th>
-              {kind === "RB" && <><th className={HEAD}>Retention period <ExceptionalFilterHeader filterKey="retention" label="Retention period" /><div className="text-[10px] font-normal text-slate-500">months</div></th><th className={HEAD}>Repay if leaves <ExceptionalFilterHeader filterKey="repay" label="Repay if leaves" /></th></>}
-              <th className={HEAD}>{kind} for This Year <ExceptionalFilterHeader filterKey="thisYearRequest" label="This Year request" /><div className="text-[10px] font-normal text-slate-500">this request</div></th>
-              {kind === "RB" && <th className={HEAD}>Repay if leaves <ExceptionalFilterHeader filterKey="repay" label="Repay if leaves" /><div className="text-[10px] font-normal text-slate-500">retention period</div></th>}\n              <th className={HEAD}>Delta <ExceptionalFilterHeader filterKey="delta" label="Delta" /><div className="text-[10px] font-normal text-slate-500">over what is budgeted</div></th>
+              <th className={subCell + " text-left"}>Status <ExceptionalFilterHeader filterKey="employment" label="Status" /><div className="text-[10px] font-normal text-slate-500">employment</div></th>
+              <th className={subCell + " text-left"}>Request status <ExceptionalFilterHeader filterKey="requestStatus" label="Request status" /></th>
+              <th className={subCell}>To be paid this FY <ExceptionalFilterHeader filterKey="committed" label="To be paid this FY" /><div className="text-[10px] font-normal text-slate-500">new joiners, from offer</div></th>
+              <th className={subCell}>Month ({kind}) <ExceptionalFilterHeader filterKey="committedMonth" label="Month" /></th>
+              <th className={subCell}>{kind} for This Year <ExceptionalFilterHeader filterKey="annual" label="For This Year" /><div className="text-[10px] font-normal text-slate-500">Annual</div></th>
+              <th className={subCell}>Paid <ExceptionalFilterHeader filterKey="paid" label="Paid" /><div className="text-[10px] font-normal text-slate-500">actual</div></th>
+              <th className={subCell}>Instalments <ExceptionalFilterHeader filterKey="annualSchedule" label="Instalments" /><div className="text-[10px] font-normal text-slate-500">month · amount · status</div></th>
+              <th className={subCell}>New {kind} <ExceptionalFilterHeader filterKey="newAmount" label="New amount" /><div className="text-[10px] font-normal text-slate-500">this request</div></th>
+              <th className={subCell}>Instalment <ExceptionalFilterHeader filterKey="installmentCount" label="Instalment" /><div className="text-[10px] font-normal text-slate-500">for New</div></th>
+              <th className={subCell}>Payment months <ExceptionalFilterHeader filterKey="requestSchedule" label="Payment months" /><div className="text-[10px] font-normal text-slate-500">month · amount</div></th>
+              <th className={subCell}>{kind} for This Year <ExceptionalFilterHeader filterKey="thisYearRequest" label="This Year request" /><div className="text-[10px] font-normal text-slate-500">this request</div></th>
+              {isRB && <th className={subCell}>Repay if leaves <ExceptionalFilterHeader filterKey="repay" label="Repay if leaves" /><div className="text-[10px] font-normal text-slate-500">retention period</div></th>}
+              <th className={subCell}>Delta <ExceptionalFilterHeader filterKey="delta" label="Delta" /><div className="text-[10px] font-normal text-slate-500">over what is budgeted</div></th>
             </tr>
           </thead>
           <tbody>
-            {filteredRows.map(({ employee, summary, status, schedule, committedMonth }, rowIndex) => (
-              <tr key={employee.empId} className={rowIndex % 2 ? "bg-[#e8edf4]" : "bg-white"}>
+            {filteredRows.map((row, rowIndex) => (
+              <tr key={row.employee.empId} className={rowIndex % 2 ? "bg-[#e8edf4]" : "bg-white"}>
                 <td className={CELL + " sticky left-0 z-10 min-w-[230px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
-                  <button type="button" onClick={() => onEmployeeInfo?.(employee)} className="font-bold text-[#1559a6] hover:underline">
-                    {employee.empId} - {employee.name}
+                  <button type="button" onClick={() => onEmployeeInfo?.(row.employee)} className="font-bold text-[#1559a6] hover:underline">
+                    {row.employee.empId} - {row.employee.name}
                   </button>
-                  <div className="text-[10px] text-slate-500">{employee.designation || "—"}</div>
+                  <div className="text-[10px] text-slate-500">{row.employee.designation || "—"}</div>
                 </td>
-                <td className={CELL + " text-left"}>{employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "—"}</td>
-                <td className={CELL + " text-left"}>{status}</td>
-                <td className={CELL}>{fmt(summary.committed)}</td>
-                <td className={CELL}>{committedMonth}</td>
-                <td className={CELL}>{fmt(summary.annual)}</td>
-                <td className={CELL}>{fmt(summary.paid)}</td>
-                <td className={CELL + " min-w-[220px] text-left"}><ScheduleList records={summary.annualRecords} /></td>
-                <td className={CELL}>{fmt(summary.newAmount)}</td>
-                <td className={CELL}>{summary.installmentCount || 1}</td>
-                <td className={CELL + " min-w-[220px] text-left"}><ScheduleList records={schedule} /></td>
-                {kind === "RB" && <><td className={CELL}>{summary.retention ? summary.retention + " months" : "—"}</td><td className={CELL}>{summary.repay ? "Yes" : "No"}</td></>}
-                <td className={CELL}>{fmt(summary.thisYearRequest)}</td>
-                <td className={CELL}>{fmt(summary.delta)}</td>
+                <td className={CELL + " text-left"}>{row.employment}</td>
+                <td className={CELL + " text-left"}>{row.status}</td>
+                <td className={CELL}>{fmt(row.summary.committed)}</td>
+                <td className={CELL}>{row.committedMonth}</td>
+                <td className={CELL}>{fmt(row.summary.annual)}</td>
+                <td className={CELL}>{fmt(row.summary.paid)}</td>
+                <td className={CELL + " min-w-[220px] text-left"}><ScheduleList records={row.summary.annualRecords} /></td>
+                <td className={CELL}>{fmt(row.summary.newAmount)}</td>
+                <td className={CELL}>{row.summary.installmentCount || 1}</td>
+                <td className={CELL + " min-w-[220px] text-left"}><ScheduleList records={row.schedule} /></td>
+                <td className={CELL}>{fmt(row.summary.thisYearRequest)}</td>
+                {isRB && <td className={CELL}>{row.repayLabel}</td>}
+                <td className={CELL}>{fmt(row.summary.delta)}</td>
               </tr>
             ))}
             <tr className="font-bold text-[#12304F]">
               <td className={HEAD + " sticky left-0 z-10 text-left"}>Total · {filteredRows.length}</td>
-              <td className={HEAD} />
-              <td className={HEAD} />
+              <td className={HEAD} /><td className={HEAD} />
               <td className={HEAD}>{fmt(total("committed"))}</td>
               <td className={HEAD} />
               <td className={HEAD}>{fmt(total("annual"))}</td>
               <td className={HEAD}>{fmt(total("paid"))}</td>
               <td className={HEAD} />
               <td className={HEAD}>{fmt(total("newAmount"))}</td>
-              <td className={HEAD} />
-              <td className={HEAD} />
-              {kind === "RB" && <><td className={HEAD} /><td className={HEAD} /></>}
+              <td className={HEAD} /><td className={HEAD} />
               <td className={HEAD}>{fmt(total("thisYearRequest"))}</td>
+              {isRB && <td className={HEAD} />}
               <td className={HEAD}>{fmt(total("delta"))}</td>
             </tr>
           </tbody>
