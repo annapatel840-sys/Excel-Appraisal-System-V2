@@ -582,9 +582,7 @@ export function ExceptionalSheetPage() {
                   <p className="min-w-0 truncate text-xs text-slate-500">
                     {selectedEmployee?.designation || "—"}
                   </p>
-                  <button type="button" onClick={() => setShowEmployeeHistory((open) => !open)} aria-pressed={showEmployeeHistory} className="shrink-0 rounded-md border border-[#cbd5e1] px-2.5 py-1.5 text-[11px] font-semibold text-[#12304F] hover:bg-[#eef4fb]">
-                    {showEmployeeHistory ? "Details" : "History"}
-                  </button>
+tton>
                 </div>
               </DialogHeader>
               {!showEmployeeHistory && (
