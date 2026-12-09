@@ -3032,7 +3032,7 @@ app.post(
    commitLocationHrAssignment() does the writes + audit row. */
 const LOCATION_HR_TABLE = "Location_HR_DetailsTable";
 
-async function resolveLocationHrAssignment(ap, emailInput, locationInput) {
+async function resolveLocationHrAssignmentRaw(ap, emailInput, locationInput) {
   const email = String(emailInput || "")
     .trim()
     .toLowerCase();
@@ -3111,7 +3111,7 @@ async function resolveLocationHrAssignment(ap, emailInput, locationInput) {
   return { email, location, employeeRowId };
 }
 
-async function commitLocationHrAssignment(ap, me, plan, reason, batchId) {
+async function commitLocationHrAssignmentRaw(ap, me, plan, reason, batchId) {
   const { email, location, employeeRowId } = plan;
   // Open the table by NAME. A hard-coded numeric table id only exists in one
   // Catalyst environment and made this endpoint fail with HTTP 500 elsewhere.
@@ -3176,6 +3176,33 @@ async function commitLocationHrAssignment(ap, me, plan, reason, batchId) {
     });
   return { email, location, changed: true };
 }
+
+// Unexpected failures (a missing column, a bad value, a Catalyst error) used to
+// surface only as "Server error". Log them and return the real reason instead.
+async function withLocationHrError(step, fn) {
+  try {
+    return await fn();
+  } catch (err) {
+    if (err instanceof HttpError) throw err;
+    console.error("Location HR assignment (" + step + ") failed", err);
+    const detail = String(
+      (err && (err.message || err.description || err.code)) ||
+        (typeof err === "string" ? err : JSON.stringify(err || "")),
+    ).slice(0, 300);
+    throw new HttpError(
+      500,
+      "Location HR assignment failed while " + step + ": " + detail,
+    );
+  }
+}
+const resolveLocationHrAssignment = (ap, email, location) =>
+  withLocationHrError("checking the user and location", () =>
+    resolveLocationHrAssignmentRaw(ap, email, location),
+  );
+const commitLocationHrAssignment = (ap, me, plan, reason, batchId) =>
+  withLocationHrError("saving to " + LOCATION_HR_TABLE, () =>
+    commitLocationHrAssignmentRaw(ap, me, plan, reason, batchId),
+  );
 
 // Direct endpoint (kept for API callers). The Access screen itself now sends
 // "locAssign" changes through POST /apply so a reason is required first.
