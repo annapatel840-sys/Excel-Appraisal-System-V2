@@ -659,12 +659,12 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
         <table className="w-full min-w-[1450px] table-fixed border-separate border-spacing-0">
           <thead className="sticky top-0 z-20">
             <tr>
-              <th className={H + " sticky left-0 z-30 min-w-[230px]"}>
-                Employee<div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
+              <th className={H + " sticky top-0 left-0 z-40 min-w-[230px]"}>
+                Employee <ExceptionalFilterHeader filterKey="employee" label="Employee" /><div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
               </th>
               {columns.map(([label, sub]) => (
-                <th key={label} className={H}>
-                  {label}{sub && <div className="text-[10px] font-normal text-slate-500">{sub}</div>}
+                <th key={label} className={H + " sticky top-0 z-30"}>
+                  {label} <ExceptionalFilterHeader filterKey={["reason","hike","pb","rb","targetPB","newTitle"][columns.findIndex((column) => column[0] === label)]} label={label} />{sub && <div className="text-[10px] font-normal text-slate-500">{sub}</div>}
                 </th>
               ))}
               <th className={H + " sticky top-0 right-0 z-40 min-w-[150px]"}>Status <ExceptionalFilterHeader filterKey="status" label="Status" /></th>
