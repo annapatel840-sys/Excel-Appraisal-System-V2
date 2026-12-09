@@ -143,6 +143,7 @@ export function SheetPage({
   overlays = null,
   disableImport = false,
   hideHistoryToggle = false,
+  hideLastEditedToggle = false,
   historyToggleAction,
   historyToggleActive,
 } = {}) {
@@ -494,31 +495,34 @@ export function SheetPage({
                 </button>
               )}
 
-              <button
-                type="button"
-                onClick={async () => {
-                  // Read the latest first (a Tech-Ed's copy in the account too).
-                  const fresh = await resolveLastEdit().catch(() => null);
-                  const target = newestLastEdit(fresh, lastEdit);
-                  if (!target || !target.empIds.length) {
-                    return;
+              {!hideLastEditedToggle && (
+                <button
+                  type="button"
+                  onClick={async () => {
+                    // Read the latest first (a Tech-Ed's copy in the account too).
+                    const fresh = await resolveLastEdit().catch(() => null);
+                    const target = newestLastEdit(fresh, lastEdit);
+                    if (!target || !target.empIds.length) {
+                      return;
+                    }
+                    setLastEdit(target);
+                    setFilters({});
+                    setSearch("");
+                    setLastEditedTargets(target.empIds);
+                  }}
+                  className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#17365d] bg-white px-3 text-[12px] font-medium text-[#17365d] hover:bg-[#f1f5f9]"
+                  title={
+                    !lastEdit
+                      ? "No edits recorded"
+                      : lastEdit.empIds.length > 1
+                        ? `Highlight the ${lastEdit.empIds.length} employees from the last edit`
+                        : "Go to the last edited employee"
                   }
-                  setLastEdit(target);
-                  setFilters({});
-                  setSearch("");
-                  setLastEditedTargets(target.empIds);
-                }}
-                className="flex h-9 shrink-0 items-center gap-1.5 whitespace-nowrap rounded-md border border-[#17365d] bg-white px-3 text-[12px] font-medium text-[#17365d] hover:bg-[#f1f5f9]"
-                title={
-                  !lastEdit
-                    ? "No edits recorded"
-                    : lastEdit.empIds.length > 1
-                      ? `Highlight the ${lastEdit.empIds.length} employees from the last edit`
-                      : "Go to the last edited employee"
-                }
-              >
-                <span>↪ Last Edited</span>
-              </button>
+                >
+                  <span>↪ Last Edited</span>
+                </button>
+              )}
+
               <div ref={menuRef} className="relative">
                 <button
                   type="button"
