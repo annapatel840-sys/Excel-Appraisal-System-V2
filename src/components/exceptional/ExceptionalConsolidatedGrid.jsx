@@ -97,6 +97,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
             </tr>
           </thead>
           <tbody>
+            {lines.length === 0 && employees.length > 0 && <tr><td colSpan={21} className="px-4 py-8 text-center text-xs text-slate-500">No employees match the current filters.</td></tr>}
             {lines.map(({ employee, values }, rowIndex) => (
               <tr key={employee.empId} className={rowIndex % 2 ? "bg-[#e8edf4]" : "bg-white"}>
                 <td className={CELL + " sticky left-0 z-10 min-w-[240px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
