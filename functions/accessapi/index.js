@@ -1227,10 +1227,20 @@ app.post(
       at = nowDT(),
       batch = "B" + Date.now();
     const lvl = (k, v) => (k === "action" ? (v ? "Yes" : "No") : String(v));
+    const locAssigns = []; // Location HR user -> System Location, written after validation
 
     changes.forEach((c, i) => {
       c = c || {};
       const where = "Change " + (i + 1) + ": ";
+      if (c.kind === "locAssign") {
+        if (isLocationHr)
+          throw new HttpError(
+            403,
+            where + "Location HR can change only role permission settings.",
+          );
+        locAssigns.push({ email: c.email, location: c.location });
+        return;
+      }
       if (isLocationHr) {
         if (!["screen", "action", "field"].includes(c.kind))
           throw new HttpError(
@@ -1644,6 +1654,11 @@ app.post(
       throw new HttpError(422, where + "unknown change.");
     });
 
+    // Validate every Location HR assignment before anything is written.
+    const locPlans = [];
+    for (const la of locAssigns)
+      locPlans.push(await resolveLocationHrAssignment(ap, la.email, la.location));
+
     // write, undoing this batch if a write fails
     const ds = ap.admin.datastore(),
       done = [];
@@ -1676,6 +1691,11 @@ app.post(
         "Saving failed; nothing was changed. Please try again.",
       );
     }
+    let locApplied = 0;
+    for (const plan of locPlans) {
+      const r = await commitLocationHrAssignment(ap, me, plan, reason, batch);
+      if (r.changed) locApplied++;
+    }
     const logT = ds.table(T.log);
     await insertMany(
       logT,
@@ -1696,7 +1716,7 @@ app.post(
       me.user.email,
       "Access screen: " + reason,
     );
-    send(res, { applied: ops.length, batch, version });
+    send(res, { applied: ops.length + locApplied, batch, version });
   }),
 );
 
@@ -3006,139 +3026,120 @@ app.post(
 );
 
 /* Global HR assigns system locations to Catalyst Location HR users.
-   employee_id is a lookup to Employee_Master and must contain that row's ROWID. */
-app.post(
-  "/location-hr/assignment",
-  asyncRoute(async (req, res) => {
-    const ap = apps(req);
-    const me = await requireHR(ap);
-    const body = req.body || {};
-    const email = String(body.email || "")
+   employee_id is a lookup to Employee_Master and must contain that row's ROWID.
+   Split in two so the Access screen can queue the change as "pending" and write it
+   only on Apply: resolveLocationHrAssignment() validates and writes nothing,
+   commitLocationHrAssignment() does the writes + audit row. */
+const LOCATION_HR_TABLE = "Location_HR_DetailsTable";
+
+async function resolveLocationHrAssignment(ap, emailInput, locationInput) {
+  const email = String(emailInput || "")
+    .trim()
+    .toLowerCase();
+  let location = String(locationInput || "").trim();
+  if (!email || email.length > 254)
+    throw new HttpError(422, "Choose a Location HR user.");
+  const users = await catalystUsers(ap.admin);
+  const catalystUser = (users || []).find(
+    (u) => String(u.email || "").toLowerCase() === email,
+  );
+  if (
+    !catalystUser ||
+    String(catalystUser.role || "")
       .trim()
-      .toLowerCase();
-    let location = String(body.location || "").trim();
-    if (!email || email.length > 254)
-      throw new HttpError(422, "Choose a Location HR user.");
-    const users = await catalystUsers(ap.admin);
-    const catalystUser = (users || []).find(
-      (u) => String(u.email || "").toLowerCase() === email,
+      .toLowerCase() !== "location hr"
+  )
+    throw new HttpError(
+      403,
+      "Only Catalyst users with the Location HR role can be assigned.",
     );
-    if (
-      !catalystUser ||
-      String(catalystUser.role || "")
+  const masters = await selectAll(
+    ap.admin.zcql(),
+    SETTINGS.employeeMaster.table,
+  );
+  const employee = masters.find(
+    (row) =>
+      String(row[SETTINGS.employeeMaster.email] || "")
         .trim()
-        .toLowerCase() !== "location hr"
-    )
-      throw new HttpError(
-        403,
-        "Only Catalyst users with the Location HR role can be assigned.",
-      );
-    const masters = await selectAll(
-      ap.admin.zcql(),
-      SETTINGS.employeeMaster.table,
-    );
-    const employee = masters.find(
+        .toLowerCase() === email,
+  );
+  const employeeRowId = String(
+    (employee && (employee.ROWID || employee.rowid)) || "",
+  ).trim();
+  if (location) {
+    const locations = await selectAll(ap.admin.zcql(), "Location_Master");
+    const matchedLocation = locations.find(
       (row) =>
-        String(row[SETTINGS.employeeMaster.email] || "")
+        String(row.location_name || "")
           .trim()
-          .toLowerCase() === email,
+          .toLowerCase() === location.toLowerCase() ||
+        String(row.location_code || "")
+          .trim()
+          .toLowerCase() === location.toLowerCase(),
     );
-    const employeeRowId = String(
-      (employee && (employee.ROWID || employee.rowid)) || "",
-    ).trim();
-    if (location) {
-      const locations = await selectAll(ap.admin.zcql(), "Location_Master");
-      const matchedLocation = locations.find(
-        (row) =>
-          String(row.location_name || "")
-            .trim()
-            .toLowerCase() === location.toLowerCase() ||
-          String(row.location_code || "")
-            .trim()
-            .toLowerCase() === location.toLowerCase(),
-      );
-      if (
-        !matchedLocation ||
-        String(matchedLocation.status || "Active")
-          .trim()
-          .toLowerCase() === "inactive"
-      )
-        throw new HttpError(
-          422,
-          "Choose an active location from Location Master.",
-        );
-      location = String(
-        matchedLocation.location_name || matchedLocation.location_code || "",
-      ).trim();
-    }
-    if (!employeeRowId)
-      throw new HttpError(
-        422,
-        "This Location HR login must match an Employee Master record before a location can be assigned.",
-      );
     if (
-      String(employee[SETTINGS.employeeMaster.status] || "")
+      !matchedLocation ||
+      String(matchedLocation.status || "Active")
         .trim()
-        .toLowerCase() !==
-      String(SETTINGS.employeeMaster.activeValue || "Active")
-        .trim()
-        .toLowerCase()
+        .toLowerCase() === "inactive"
     )
       throw new HttpError(
         422,
-        "Only an active Employee Master user can be assigned as Location HR.",
+        "Choose an active location from Location Master.",
       );
-    const table = ap.admin.datastore().table("74008000000568347");
-    const rows = await selectAll(ap.admin.zcql(), "Location_HR_DetailsTable");
-    const matchingAssignments = rows
-      .filter((row) => {
-        const value = row.employee_id;
-        const rowId =
-          value && typeof value === "object"
-            ? value.ROWID || value.rowid || value.id || value.value
-            : value;
-        return String(rowId || "").trim() === employeeRowId;
-      })
-      .sort(
-        (left, right) =>
-          Number(right.ROWID || right.rowid || 0) -
-          Number(left.ROWID || left.rowid || 0),
-      );
-    const existing = matchingAssignments[0] || null;
-    const previousLocation = String(
-      (existing && existing.assigned_location) || "",
+    location = String(
+      matchedLocation.location_name || matchedLocation.location_code || "",
     ).trim();
-    const writeAssignmentAudit = async (nextLocation) => {
-      await ap.admin
-        .datastore()
-        .table(T.log)
-        .insertRow({
-          changed_at: nowDT(),
-          changed_by: me.user.email || "",
-          kind: "locationHrAssignment",
-          target: email,
-          role: "Location HR",
-          old_value: previousLocation,
-          new_value: nextLocation,
-          reason: nextLocation
-            ? "Global HR assigned Location HR location"
-            : "Global HR removed Location HR location",
-          batch_id: "LHR" + Date.now(),
-        });
-    };
-    if (!location) {
-      for (const row of matchingAssignments)
-        if (row.ROWID || row.rowid)
-          await table.deleteRow(row.ROWID || row.rowid);
-      await writeAssignmentAudit("");
-      await A.bumpVersion(
-        ap.admin,
-        me.user.email,
-        "Location HR assignment removed",
-      );
-      send(res, { email, location: "" });
-      return;
-    }
+  }
+  if (!employeeRowId)
+    throw new HttpError(
+      422,
+      "This Location HR login must match an Employee Master record before a location can be assigned.",
+    );
+  if (
+    String(employee[SETTINGS.employeeMaster.status] || "")
+      .trim()
+      .toLowerCase() !==
+    String(SETTINGS.employeeMaster.activeValue || "Active")
+      .trim()
+      .toLowerCase()
+  )
+    throw new HttpError(
+      422,
+      "Only an active Employee Master user can be assigned as Location HR.",
+    );
+  return { email, location, employeeRowId };
+}
+
+async function commitLocationHrAssignment(ap, me, plan, reason, batchId) {
+  const { email, location, employeeRowId } = plan;
+  // Open the table by NAME. A hard-coded numeric table id only exists in one
+  // Catalyst environment and made this endpoint fail with HTTP 500 elsewhere.
+  const table = ap.admin.datastore().table(LOCATION_HR_TABLE);
+  const rows = await selectAll(ap.admin.zcql(), LOCATION_HR_TABLE);
+  const matchingAssignments = rows
+    .filter((row) => {
+      const value = row.employee_id;
+      const rowId =
+        value && typeof value === "object"
+          ? value.ROWID || value.rowid || value.id || value.value
+          : value;
+      return String(rowId || "").trim() === employeeRowId;
+    })
+    .sort(
+      (left, right) =>
+        Number(right.ROWID || right.rowid || 0) -
+        Number(left.ROWID || left.rowid || 0),
+    );
+  const existing = matchingAssignments[0] || null;
+  const previousLocation = String(
+    (existing && existing.assigned_location) || "",
+  ).trim();
+  if (previousLocation === location) return { email, location, changed: false };
+  if (!location) {
+    for (const row of matchingAssignments)
+      if (row.ROWID || row.rowid) await table.deleteRow(row.ROWID || row.rowid);
+  } else {
     const record = {
       employee_id: employeeRowId,
       assigned_location: location,
@@ -3154,13 +3155,56 @@ app.post(
     } else {
       await table.insertRow(record);
     }
-    await writeAssignmentAudit(location);
-    await A.bumpVersion(
-      ap.admin,
-      me.user.email,
-      "Location HR assigned to " + location,
+  }
+  await ap.admin
+    .datastore()
+    .table(T.log)
+    .insertRow({
+      changed_at: nowDT(),
+      changed_by: me.user.email || "",
+      kind: "locationHrAssignment",
+      target: email,
+      role: "Location HR",
+      old_value: previousLocation,
+      new_value: location,
+      reason:
+        reason ||
+        (location
+          ? "Global HR assigned Location HR location"
+          : "Global HR removed Location HR location"),
+      batch_id: batchId || "LHR" + Date.now(),
+    });
+  return { email, location, changed: true };
+}
+
+// Direct endpoint (kept for API callers). The Access screen itself now sends
+// "locAssign" changes through POST /apply so a reason is required first.
+app.post(
+  "/location-hr/assignment",
+  asyncRoute(async (req, res) => {
+    const ap = apps(req);
+    const me = await requireHR(ap);
+    const body = req.body || {};
+    const plan = await resolveLocationHrAssignment(
+      ap,
+      body.email,
+      body.location,
     );
-    send(res, { email, location });
+    const result = await commitLocationHrAssignment(
+      ap,
+      me,
+      plan,
+      String(body.reason || "").trim().slice(0, 500),
+    );
+    if (result.changed)
+      await A.bumpVersion(
+        ap.admin,
+        me.user.email,
+        plan.location
+          ? "Location HR assigned to " + plan.location
+          : "Location HR assignment removed",
+      );
+    send(res, { email: plan.email, location: plan.location });
   }),
 );
 

@@ -12,7 +12,6 @@ import {
   getCycles,
   getDelegation,
   getVersion,
-  saveLocationHrAssignment,
   addAppUser,
   setUserActive,
   deleteAppUser,
@@ -334,11 +333,12 @@ function buildModel(data, pending, today, cycleName, location) {
 
 /* changes in the shape accessapi /apply expects (new roles first, so settings for them can follow) */
 function changeList(pending) {
-  const order = { roleAdd: 0, roleRetire: 1, screen: 2, action: 2, field: 2, ovAdd: 3, ovRemove: 3 };
+  const order = { roleAdd: 0, roleRetire: 1, screen: 2, action: 2, field: 2, ovAdd: 3, ovRemove: 3, locAssign: 4 };
   return Object.values(pending).sort((a, b) => order[a.kind] - order[b.kind]).map((p) => {
     if (p.kind === "screen" || p.kind === "action" || p.kind === "field") return { kind: p.kind, role: p.role, key: p.key, to: p.to, ...(p.location ? { location: p.location } : {}) };
     if (p.kind === "roleAdd") return { kind: "roleAdd", role: { key: p.role.key, label: p.role.label, catalystRole: p.role.catalystRole, seesAll: p.role.seesAll } };
     if (p.kind === "roleRetire") return { kind: "roleRetire", key: p.key };
+    if (p.kind === "locAssign") return { kind: "locAssign", email: p.email, location: p.to };
     if (p.kind === "ovAdd") return { kind: "ovAdd", ov: { empId: p.ov.empId, type: p.ov.type, key: p.ov.key, value: p.ov.value, to: p.ov.to, reason: p.ov.reason } };
     return { kind: "ovRemove", id: p.id };
   });
@@ -586,7 +586,7 @@ function FieldsTab({ M, setVal, onRetire, filt, setFilt, location, readOnly = fa
 
 const titleCase = (t) => String(t || "").replace(/(^|[\s/(-])([a-z])/g, (m, a, b) => a + b.toUpperCase());
 
-function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, onToggleActive, onDeleteUser, onChangeRole, actionBusy, delegationHelper, usersLoaded, onAssignLocation, assigningEmail, readOnly = false }) {
+function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, onToggleActive, onDeleteUser, onChangeRole, actionBusy, delegationHelper, usersLoaded, onAssignLocation, pendingLoc, readOnly = false }) {
   const rs = M.roles();
   const [editActions, setEditActions] = useState(false);
   const q = filt.peopleSearch.toLowerCase();
@@ -632,7 +632,12 @@ function PeopleTab({ M, filt, setFilt, onPick, onExport, onAddUser, onToggleActi
                 </td>
                 <td style={{ fontSize: 12 }}>{er.from}</td>
                 <td style={{ fontSize: 12 }}>{t.txt}{t.extra && t.extra.length ? " · + " + t.extra.join(", ") : ""}</td>
-                <td onClick={(e) => e.stopPropagation()}>{String(p.catalystRole || "").trim().toLowerCase() === "location hr" ? (readOnly ? (p.assignedLocation || "—") : <><LocationMasterControl value={p.assignedLocation || ""} onChange={(location) => onAssignLocation(p.email, location)} showAllLocations={false} allowEmpty ariaLabel={"Assigned location for " + p.email} /><button type="button" className="btn sm" disabled={!p.assignedLocation || Boolean(assigningEmail)} onClick={() => onAssignLocation(p.email, "")}>Unassign</button></>) : "—"}{assigningEmail === p.email && <span className="note">Saving…</span>}</td>
+                <td onClick={(e) => e.stopPropagation()}>{String(p.catalystRole || "").trim().toLowerCase() === "location hr" ? (() => {
+                  // Shows the pending choice (if any) until Apply; the saved value is untouched till then.
+                  const pend = pendingLoc && pendingLoc["locAssign|" + String(p.email || "").toLowerCase()];
+                  const shown = pend ? pend.to : (p.assignedLocation || "");
+                  return readOnly ? (p.assignedLocation || "—") : <span className={pend ? "cell chg" : undefined}><LocationMasterControl value={shown} onChange={(location) => onAssignLocation(p, location)} showAllLocations={false} allowEmpty ariaLabel={"Assigned location for " + p.email} /><button type="button" className="btn sm" disabled={!shown} onClick={() => onAssignLocation(p, "")}>Unassign</button></span>;
+                })() : "—"}</td>
                 <td>{n || ""}</td>
                 <td>{fl.map((x) => <span key={x[0]}><Flag f={x} /> </span>)}</td>
                 {!readOnly && (
@@ -1408,7 +1413,6 @@ export default function AccessPage() {
   const catalystUser = useCatalystUser();
   const accessCacheId = [catalystUser?.email || catalystUser?.email_id || "", catalystUser?.role || "", catalystUser?.role_details?.role_name || "", catalystUser?.location || ""].map((value) => String(value || "").trim().toLowerCase()).join("|");
   const [data, setData] = useState(null);
-  const [assigningEmail, setAssigningEmail] = useState("");
   const [loading, setLoading] = useState(true);
   const [dataVer, setDataVer] = useState({ version: 0, from: "" });
   const [enforced, setEnforced] = useState(null);
@@ -1592,18 +1596,19 @@ export default function AccessPage() {
     }
   };
 
-  const assignLocation = async (email, location) => {
-    if (!email || assigningEmail) return;
-    setAssigningEmail(email);
-    try {
-      await saveLocationHrAssignment(email, location);
-      showMsg("Location assignment saved for " + email + ".", true);
-      await loadData(true);
-    } catch (err) {
-      showMsg(err?.message || "Could not save Location HR assignment.");
-    } finally {
-      setAssigningEmail("");
-    }
+  // Location HR -> System Location: queued as a pending change. Nothing is written
+  // until a reason is given and Apply is pressed (same as every other Access change).
+  const assignLocation = (person, location) => {
+    const email = String(person?.email || "").trim().toLowerCase();
+    if (!email) return;
+    const saved = String(person.assignedLocation || "").trim();
+    const to = String(location || "").trim();
+    setPending((prev) => {
+      const next = { ...prev }, k = "locAssign|" + email;
+      if (saved.toLowerCase() === to.toLowerCase()) delete next[k];
+      else next[k] = { kind: "locAssign", email, to, from: saved };
+      return next;
+    });
   };
 
   const [actionBusy, setActionBusy] = useState("");
@@ -1690,7 +1695,7 @@ export default function AccessPage() {
   else if (tab === "people") {
     body = (
       <PeopleTab
-        M={M} filt={filt} setFilt={setFilt} onPick={onPick} onExport={exportPeople} onAddUser={() => setModal({ type: "addUser" })} onToggleActive={onToggleActive} onDeleteUser={onDeleteUser} onChangeRole={onChangeRole} actionBusy={actionBusy} usersLoaded={data.usersLoaded} onAssignLocation={assignLocation} assigningEmail={assigningEmail} readOnly={isLocationHr}
+        M={M} filt={filt} setFilt={setFilt} onPick={onPick} onExport={exportPeople} onAddUser={() => setModal({ type: "addUser" })} onToggleActive={onToggleActive} onDeleteUser={onDeleteUser} onChangeRole={onChangeRole} actionBusy={actionBusy} usersLoaded={data.usersLoaded} onAssignLocation={assignLocation} pendingLoc={pending} readOnly={isLocationHr}
         delegationHelper={
           <DelegationHelper
             cyc={cyc}
