@@ -633,7 +633,7 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
 
   return (
     <div className="rounded-lg border border-[#d9dee7] bg-white">
-      <div className="max-h-[calc(100vh-245px)] min-h-[320px] overflow-auto">
+      <div className="max-h-[calc(100dvh-160px)] min-h-[320px] overflow-auto">
         <table className="w-full min-w-[1450px] border-separate border-spacing-0">
           <thead className="sticky top-0 z-20">
             <tr>
