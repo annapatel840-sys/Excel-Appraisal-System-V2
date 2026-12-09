@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-import logo from "@/assets/wissen-logo.png";
+// LOGO (kept for later): uncomment this import and the <img> below to bring the logo back.
+// import logo from "@/assets/wissen-logo.png";
 
 /**
- * Full-screen loading screen: logo, a percentage bar and a wait message.
+ * Full-screen loading screen: a loading animation, a percentage bar and a wait message.
  *   open      show / hide
  *   progress  0-100 when the real progress is known; leave null and the bar
  *             climbs on its own (never past 95%) until the work finishes and
@@ -53,7 +54,49 @@ export function ProcessingOverlay({
         textAlign: "center",
       }}
     >
+      {/* LOGO (kept for later): uncomment to show the logo again instead of the animation.
       <img src={logo} alt="Wissen" style={{ height: 56, width: "auto" }} />
+      */}
+      <style>{`
+        @keyframes pov-spin { to { transform: rotate(360deg); } }
+        @keyframes pov-spin-rev { to { transform: rotate(-360deg); } }
+        @keyframes pov-pulse { 0%, 100% { transform: scale(0.7); opacity: 0.55; } 50% { transform: scale(1); opacity: 1; } }
+        @media (prefers-reduced-motion: reduce) {
+          .pov-ring, .pov-ring-inner, .pov-dot { animation-duration: 3s !important; }
+        }
+      `}</style>
+      <div
+        aria-hidden="true"
+        style={{ position: "relative", width: 72, height: 72, display: "flex", alignItems: "center", justifyContent: "center" }}
+      >
+        <div
+          className="pov-ring"
+          style={{
+            position: "absolute",
+            inset: 0,
+            borderRadius: "50%",
+            border: "5px solid #DBEAFE",
+            borderTopColor: "#1D4ED8",
+            animation: "pov-spin 0.9s linear infinite",
+          }}
+        />
+        <div
+          className="pov-ring-inner"
+          style={{
+            position: "absolute",
+            inset: 12,
+            borderRadius: "50%",
+            border: "4px solid #E2E8F0",
+            borderBottomColor: "#38BDF8",
+            animation: "pov-spin-rev 1.3s linear infinite",
+          }}
+        />
+        <div
+          className="pov-dot"
+          style={{ width: 12, height: 12, borderRadius: "50%", background: "#1D4ED8", animation: "pov-pulse 1.2s ease-in-out infinite" }}
+        />
+      </div>
+      <div style={{ fontSize: 18, fontWeight: 700, color: "#0F172A", letterSpacing: 0.3 }}>Processing…</div>
       <div style={{ width: "min(360px, 80vw)" }}>
         <div
           role="progressbar"
