@@ -71,8 +71,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
               <th className={groupCell} colSpan={2} />
               <th className={groupCell} colSpan={2}>Committed this FY</th>
               <th className={groupCell} colSpan={3}>{title} · Annual</th>
-              <th className={groupCell} colSpan={4}>This request</th>
-              {isRB && <th className={groupCell}>This request · RB terms</th>}
+              <th className={groupCell} colSpan={isRB ? 5 : 4}>This request</th>
               <th className={groupCell}>Budget</th>
             </tr>
             <tr>
