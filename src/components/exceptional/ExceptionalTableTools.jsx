@@ -1,26 +1,36 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Filter, Search, X } from "lucide-react";
+import { Filter, Search, X, ArrowDownAZ, ArrowUpAZ, Check } from "lucide-react";
 
 const ExceptionalTableContext = createContext(null);
 
 export function ExceptionalTableTools({ children, tableKey, style, className = "" }) {
   const [filters, setFilters] = useState({});
+  const [sort, setSort] = useState(null);
   const rootRef = useRef(null);
-  useEffect(() => setFilters({}), [tableKey]);
+
+  useEffect(() => {
+    setFilters({});
+    setSort(null);
+  }, [tableKey]);
+
   useEffect(() => {
     const root = rootRef.current;
     if (!root) return undefined;
     const tables = [...root.querySelectorAll("table")];
     const listeners = [];
     tables.forEach((table) => {
+      table.style.tableLayout = "fixed";
       const header = table.tHead?.rows?.[table.tHead.rows.length - 1];
       if (!header) return;
       [...header.cells].forEach((cell, index) => {
         cell.style.position = "sticky";
+        cell.style.boxSizing = "border-box";
+        cell.style.position = cell.classList.contains("sticky") ? "sticky" : "relative";
         const handle = document.createElement("span");
-        handle.className = "absolute top-0 right-[-4px] z-[90] h-full w-[9px] cursor-col-resize touch-none bg-[linear-gradient(90deg,transparent_4px,#8ca3bf_4px,#8ca3bf_5px,transparent_5px)] hover:bg-[linear-gradient(90deg,transparent_2px,#2f6fed_2px,#2f6fed_7px,transparent_7px)]";
-        handle.title = "Drag to resize column";
+        handle.className = "absolute top-0 right-0 z-[95] block h-full w-[6px] cursor-col-resize touch-none select-none bg-transparent hover:bg-[#2f6fed]/40 active:bg-[#2f6fed]/60";
+        handle.title = "Drag horizontally to resize this column";
         handle.setAttribute("role", "separator");
+        handle.setAttribute("aria-orientation", "vertical");
         handle.setAttribute("aria-label", "Resize column " + (index + 1));
         const down = (event) => {
           event.preventDefault();
@@ -28,23 +38,27 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
           const startX = event.clientX;
           const startWidth = cell.getBoundingClientRect().width;
           const move = (moveEvent) => {
-            const width = Math.max(72, Math.min(520, startWidth + moveEvent.clientX - startX));
-            [header, ...[...table.tBodies].flatMap((body) => [...body.rows])].forEach((row) => {
+            const delta = moveEvent.clientX - startX;
+            const width = Math.max(80, Math.min(560, startWidth + delta));
+            const rows = [header, ...[...table.tBodies].flatMap((body) => [...body.rows])];
+            rows.forEach((row) => {
               const target = row.cells[index];
-              if (target) {
-                target.style.width = width + "px";
-                target.style.minWidth = width + "px";
-                target.style.maxWidth = width + "px";
-              }
+              if (!target || target.colSpan > 1) return;
+              target.style.width = width + "px";
+              target.style.minWidth = width + "px";
+              target.style.maxWidth = width + "px";
+              target.style.boxSizing = "border-box";
             });
           };
           const up = () => {
             window.removeEventListener("pointermove", move);
             window.removeEventListener("pointerup", up);
+            window.removeEventListener("pointercancel", up);
           };
           window.addEventListener("pointermove", move);
           window.addEventListener("pointerup", up, { once: true });
-          listeners.push(() => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); });
+          window.addEventListener("pointercancel", up, { once: true });
+          listeners.push(up);
         };
         handle.addEventListener("pointerdown", down);
         cell.appendChild(handle);
@@ -56,13 +70,20 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
 
   const context = useMemo(() => ({
     filters,
-    setFilter: (key, value) => setFilters((current) => {
+    sort,
+    setFilter: (key, values) => setFilters((current) => {
       const next = { ...current };
-      if (value) next[key] = value;
-      else delete next[key];
+      if (!values || !values.length) delete next[key];
+      else next[key] = values;
       return next;
     }),
-  }), [filters]);
+    setSort,
+    clearFilter: (key) => setFilters((current) => {
+      const next = { ...current };
+      delete next[key];
+      return next;
+    }),
+  }), [filters, sort]);
 
   return (
     <ExceptionalTableContext.Provider value={context}>
@@ -76,32 +97,113 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
 export function useExceptionalTableFilters(rows, getValue) {
   const context = useContext(ExceptionalTableContext);
   const filters = context?.filters || {};
-  return rows.filter((row) => Object.entries(filters).every(([key, query]) =>
-    String(getValue(row, key) ?? "").toLowerCase().includes(query.toLowerCase())
-  ));
+  const sort = context?.sort;
+  const filtered = rows.filter((row) => Object.entries(filters).every(([key, selected]) => {
+    const value = String(getValue(row, key) ?? "").trim().toLowerCase();
+    return selected.includes(value);
+  }));
+  if (!sort) return filtered;
+  return [...filtered].sort((a, b) => {
+    const left = String(getValue(a, sort.key) ?? "").toLocaleLowerCase();
+    const right = String(getValue(b, sort.key) ?? "").toLocaleLowerCase();
+    return left.localeCompare(right, undefined, { numeric: true }) * sort.direction;
+  });
 }
 
-export function ExceptionalFilterHeader({ filterKey, label }) {
+export function ExceptionalFilterHeader({ filterKey, label, options = [] }) {
   const context = useContext(ExceptionalTableContext);
-  const value = context?.filters?.[filterKey] || "";
+  const selected = context?.filters?.[filterKey] || [];
   const [open, setOpen] = useState(false);
+  const [search, setSearch] = useState("");
+  const [draft, setDraft] = useState([]);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const buttonRef = useRef(null);
+  const menuRef = useRef(null);
+  const uniqueOptions = [...new Set((options || []).map((item) => String(item ?? "").trim()).filter(Boolean))].sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+  const visibleOptions = uniqueOptions.filter((item) => item.toLocaleLowerCase().includes(search.toLocaleLowerCase()));
+  const allSelected = uniqueOptions.length > 0 && draft.length === uniqueOptions.length;
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const outside = (event) => {
+      if (menuRef.current?.contains(event.target) || buttonRef.current?.contains(event.target)) return;
+      setOpen(false);
+      setSearch("");
+    };
+    const keydown = (event) => {
+      if (event.key === "Escape") {
+        setOpen(false);
+        setSearch("");
+      }
+    };
+    document.addEventListener("pointerdown", outside);
+    document.addEventListener("keydown", keydown);
+    return () => {
+      document.removeEventListener("pointerdown", outside);
+      document.removeEventListener("keydown", keydown);
+    };
+  }, [open]);
+
+  const toggleOpen = (event) => {
+    event.stopPropagation();
+    if (open) {
+      setOpen(false);
+      return;
+    }
+    const rect = buttonRef.current?.getBoundingClientRect();
+    if (rect) {
+      const width = 290;
+      setPosition({
+        top: Math.min(rect.bottom + 4, window.innerHeight - 420),
+        left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
+      });
+    }
+    setDraft(selected.length ? [...selected] : [...uniqueOptions].map((value) => value.toLocaleLowerCase()));
+    setSearch("");
+    setOpen(true);
+  };
+
+  const toggleValue = (value) => {
+    const normalized = value.toLocaleLowerCase();
+    setDraft((current) => current.includes(normalized) ? current.filter((item) => item !== normalized) : [...current, normalized]);
+  };
+
   return (
     <span className="relative ml-1 inline-flex shrink-0 align-middle">
-      <button type="button" aria-label={"Filter " + label} aria-expanded={open} title={"Filter " + label}
-        onClick={(event) => { event.stopPropagation(); setOpen((current) => !current); }}
-        className={"inline-flex size-6 items-center justify-center rounded border " + (value ? "border-[#2f6fed] bg-[#e7f0ff] text-[#1559a6]" : "border-[#c4d1df] bg-white text-[#43536b] hover:bg-[#eef4fb]")}>
+      <button ref={buttonRef} type="button" aria-label={"Filter " + label} aria-expanded={open} title={"Filter " + label}
+        onClick={toggleOpen}
+        className={"inline-flex size-6 items-center justify-center rounded border " + (selected.length && selected.length !== uniqueOptions.length ? "border-[#2f6fed] bg-[#e7f0ff] text-[#1559a6]" : "border-[#c4d1df] bg-white text-[#43536b] hover:bg-[#eef4fb]")}>
         <Filter size={13} strokeWidth={2.2} />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-[120] mt-1 w-52 rounded-md border border-[#cbd5e1] bg-white p-2 text-left shadow-xl" onClick={(event) => event.stopPropagation()}>
-          <label className="mb-1 block text-[10px] font-semibold text-slate-600">{label}</label>
-          <div className="relative">
-            <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
-            <input autoFocus type="search" value={value} onChange={(event) => context?.setFilter(filterKey, event.target.value)} placeholder="Type to filter…" className="h-8 w-full rounded border border-[#cbd5e1] pl-7 pr-2 text-[11px] font-normal text-slate-800 outline-none focus:border-[#2f6fed]" />
+        <div ref={menuRef} style={{ position: "fixed", top: position.top, left: position.left, width: 290, maxHeight: 410 }}
+          className="z-[9999] flex flex-col overflow-hidden rounded-md border border-[#cbd5e1] bg-white text-left text-xs shadow-2xl"
+          onClick={(event) => event.stopPropagation()}>
+          <button type="button" onClick={() => { context?.setSort({key: filterKey, direction: 1}); setOpen(false); }} className="flex items-center gap-2 border-b border-slate-100 px-3 py-2 text-left hover:bg-slate-50"><ArrowDownAZ size={15}/> Sort A to Z</button>
+          <button type="button" onClick={() => { context?.setSort({key: filterKey, direction: -1}); setOpen(false); }} className="flex items-center gap-2 border-b border-slate-100 px-3 py-2 text-left hover:bg-slate-50"><ArrowUpAZ size={15}/> Sort Z to A</button>
+          <button type="button" onClick={() => { context?.clearFilter(filterKey); setDraft([...uniqueOptions].map((value) => value.toLocaleLowerCase())); setOpen(false); }} disabled={!selected.length} className="border-b border-slate-100 px-3 py-2 text-left text-slate-600 enabled:hover:bg-slate-50 disabled:opacity-40">Clear Filter From "{label}"</button>
+          <div className="border-b border-slate-100 px-3 py-2 text-[11px] font-semibold text-slate-600">Select values</div>
+          <div className="relative border-b border-slate-200 p-2">
+            <Search size={13} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"/>
+            <input autoFocus type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search" className="h-8 w-full rounded border border-[#cbd5e1] pl-7 pr-2 text-xs outline-none focus:border-[#2f6fed]"/>
           </div>
-          <div className="mt-2 flex items-center justify-between">
-            <button type="button" onClick={() => context?.setFilter(filterKey, "")} className="text-[10px] font-semibold text-[#1559a6]">Clear</button>
-            <button type="button" onClick={() => setOpen(false)} className="inline-flex items-center gap-1 rounded bg-[#12304F] px-2 py-1 text-[10px] font-semibold text-white">Done <X size={11}/></button>
+          <div className="max-h-[220px] overflow-y-auto p-2">
+            <label className="flex cursor-pointer items-center gap-2 border-b border-slate-100 pb-2 font-semibold">
+              <input type="checkbox" checked={allSelected} onChange={(event) => setDraft(event.target.checked ? [...uniqueOptions].map((value) => value.toLocaleLowerCase()) : [])}/>
+              (Select All)
+            </label>
+            {visibleOptions.map((value) => {
+              const normalized = value.toLocaleLowerCase();
+              return <label key={normalized} className="flex cursor-pointer items-center gap-2 py-1.5 hover:bg-slate-50">
+                <input type="checkbox" checked={draft.includes(normalized)} onChange={() => toggleValue(value)}/>
+                <span className="min-w-0 break-words">{value}</span>
+              </label>;
+            })}
+            {!visibleOptions.length && <p className="py-4 text-center text-slate-400">No matching values</p>}
+          </div>
+          <div className="flex justify-end gap-2 border-t border-slate-200 p-2">
+            <button type="button" onClick={() => { setOpen(false); setSearch(""); }} className="rounded border border-slate-300 px-3 py-1.5 hover:bg-slate-50">Cancel</button>
+            <button type="button" onClick={() => { context?.setFilter(filterKey, draft); setOpen(false); setSearch(""); }} className="rounded bg-[#12304F] px-3 py-1.5 font-semibold text-white hover:bg-[#1d456d]">OK</button>
           </div>
         </div>
       )}
