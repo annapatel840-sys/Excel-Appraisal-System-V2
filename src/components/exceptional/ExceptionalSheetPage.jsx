@@ -575,7 +575,7 @@ export function ExceptionalSheetPage() {
               if (!open) setSelectedEmployee(null);
             }}
           >
-            <DialogContent className="fixed right-0 top-[56px] left-auto flex h-[calc(100dvh-70px)] max-h-[calc(100dvh-70px)] w-[min(34vw,425px)] max-w-[425px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
+            <DialogContent hideOverlay className="fixed right-0 top-[56px] left-auto flex h-[calc(100dvh-70px)] max-h-[calc(100dvh-70px)] w-[min(34vw,425px)] max-w-[425px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
               <DialogHeader className="shrink-0 border-b border-[#d9dee7] bg-white px-4 py-3 text-left">
                 <DialogTitle className="text-base font-bold text-[#12304F]">
                   {selectedEmployee?.name ||
