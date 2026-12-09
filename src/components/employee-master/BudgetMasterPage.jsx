@@ -2766,7 +2766,7 @@ import { money as formatMoney } from "@/lib/currency-format";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useAccess, useScreenFields } from "@/lib/access-store";
-import { useBudget } from "@/lib/budget-store";
+import { useBudget, techEdOwnerForLogin } from "@/lib/budget-store";
 import { useAppraisal } from "@/lib/appraisal-store";
 import { TechEdBudgetMasterPage } from "./TechEdBudgetMasterPage";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
