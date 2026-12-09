@@ -68,18 +68,18 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
               <th className={HEAD + " sticky top-0 z-40 text-center"}>Budget</th>
             </tr>
             <tr>
-              <th className={HEAD + " sticky left-0 z-30 min-w-[230px] text-left"}>
-                Employee<div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
+              <th className={HEAD + " sticky top-[34px] left-0 z-50 min-w-[230px] text-left"}>
+                Employee <ExceptionalFilterHeader filterKey="employee" label="Employee" /><div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
               </th>
-              <th className={HEAD}>Status <ExceptionalFilterHeader filterKey="employment" label="Status" /><div className="text-[10px] font-normal text-slate-500">employment</div></th>
-              <th className={HEAD}>Request status <ExceptionalFilterHeader filterKey="requestStatus" label="Request status" /></th>
+              <th className={HEAD + " sticky top-[34px] z-40"}>Status <ExceptionalFilterHeader filterKey="employment" label="Status" /><div className="text-[10px] font-normal text-slate-500">employment</div></th>
+              <th className={HEAD + " sticky top-[34px] z-40"}>Request status <ExceptionalFilterHeader filterKey="requestStatus" label="Request status" /></th>
               <th className={HEAD}>To be paid this FY <ExceptionalFilterHeader filterKey="committed" label="To be paid this FY" /><div className="text-[10px] font-normal text-slate-500">new joiners, from offer</div></th>
               <th className={HEAD}>Month ({kind}) <ExceptionalFilterHeader filterKey="committedMonth" label="Month" /></th>
               <th className={HEAD}>For This Year <ExceptionalFilterHeader filterKey="annual" label="For This Year" /><div className="text-[10px] font-normal text-slate-500">Annual</div></th>
               <th className={HEAD}>Paid <ExceptionalFilterHeader filterKey="paid" label="Paid" /><div className="text-[10px] font-normal text-slate-500">actual</div></th>
-              <th className={HEAD}>Instalment <ExceptionalFilterHeader filterKey="installmentCount" label="Instalment" />s <ExceptionalFilterHeader filterKey="annualSchedule" label="Instalments" /><div className="text-[10px] font-normal text-slate-500">month · amount · status</div></th>
+              <th className={HEAD}>Instalments <ExceptionalFilterHeader filterKey="annualSchedule" label="Instalments" /><div className="text-[10px] font-normal text-slate-500">month · amount · status</div></th>
               <th className={HEAD}>New {kind} <ExceptionalFilterHeader filterKey="newAmount" label="New amount" /><div className="text-[10px] font-normal text-slate-500">this request</div></th>
-              <th className={HEAD}>Instalment<div className="text-[10px] font-normal text-slate-500">for New</div></th>
+              <th className={HEAD}>Instalment <ExceptionalFilterHeader filterKey="installmentCount" label="Instalment count" /><div className="text-[10px] font-normal text-slate-500">for New</div></th>
               <th className={HEAD}>Payment months <ExceptionalFilterHeader filterKey="requestSchedule" label="Payment months" /><div className="text-[10px] font-normal text-slate-500">month · amount</div></th>
               <th className={HEAD}>{kind} for This Year <ExceptionalFilterHeader filterKey="thisYearRequest" label="This Year request" /><div className="text-[10px] font-normal text-slate-500">this request</div></th>
               <th className={HEAD}>Delta <ExceptionalFilterHeader filterKey="delta" label="Delta" /><div className="text-[10px] font-normal text-slate-500">over what is budgeted</div></th>
