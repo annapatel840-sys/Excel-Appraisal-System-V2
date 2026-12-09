@@ -98,9 +98,18 @@ export function useExceptionalTableFilters(rows, getValue) {
   const context = useContext(ExceptionalTableContext);
   const filters = context?.filters || {};
   const sort = context?.sort;
+  const normalize = (input) => String(input ?? "")
+    .toLocaleLowerCase()
+    .replace(/,/g, "")
+    .replace(/[^a-z0-9.]+/g, " ")
+    .split(/\s+/)
+    .filter((token) => token && !["months", "month", "paid", "pending", "actual", "annual", "this", "request", "offer", "ctc", "effective", "next", "year", "due", "over", "budgeted"].includes(token));
   const filtered = rows.filter((row) => Object.entries(filters).every(([key, selected]) => {
-    const value = String(getValue(row, key) ?? "").trim().toLowerCase();
-    return selected.includes(value);
+    const valueTokens = normalize(getValue(row, key));
+    return selected.some((item) => {
+      const selectedTokens = normalize(item);
+      return selectedTokens.length > 0 && selectedTokens.every((token) => valueTokens.includes(token));
+    });
   }));
   if (!sort) return filtered;
   return [...filtered].sort((a, b) => {
