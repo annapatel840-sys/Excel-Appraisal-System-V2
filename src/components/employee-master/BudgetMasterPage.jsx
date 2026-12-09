@@ -5587,7 +5587,9 @@ function HRAuditTrail() {
     techEdOwners = [],
     employeeRows = [],
     activeBudgetCycleId = "",
+    budgetAuditLog = [],
   } = useBudget();
+  const [selectedCycleType] = useSelectedCycleType();
   // The Tech-Ed filter must come from the budget roster. The old screen
   // referenced an undefined local variable named "rows" and crashed on mount.
   const rows = useMemo(() => {
@@ -5611,10 +5613,21 @@ function HRAuditTrail() {
   const [orgDates, setOrgDates] = useState({ from: "", to: "" });
   const [tedDates, setTedDates] = useState({ from: "", to: "" });
   const [filter, setFilter] = useState("all");
-  const [auditState, setAuditState] = useState(() => readBudgetAudit());
+  const [legacyAuditState, setLegacyAuditState] = useState(() => readBudgetAudit());
+  const exceptionalAuditState = useMemo(() => ({
+    org: budgetAuditLog
+      .filter((entry) => entry.level === "org")
+      .map((entry) => ({ ...entry, owner: "Org", cycleId: activeBudgetCycleId })),
+    techEd: budgetAuditLog
+      .filter((entry) => entry.level === "techEd")
+      .map((entry) => ({ ...entry, owner: entry.name, cycleId: activeBudgetCycleId })),
+  }), [budgetAuditLog, activeBudgetCycleId]);
+  const auditState = String(selectedCycleType || "").toLowerCase() === "exceptional"
+    ? exceptionalAuditState
+    : legacyAuditState;
 
   useEffect(() => {
-    const refreshAudit = () => setAuditState(readBudgetAudit());
+    const refreshAudit = () => setLegacyAuditState(readBudgetAudit());
     refreshAudit();
     if (typeof window !== "undefined") {
       window.addEventListener("appraisal:budget-audit-updated", refreshAudit);
