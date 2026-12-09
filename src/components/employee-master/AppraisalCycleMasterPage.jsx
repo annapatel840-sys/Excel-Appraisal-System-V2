@@ -2893,7 +2893,18 @@ export function AppraisalCycleMasterPage({
                     setPage(1);
                   }}
                 />
-                <span style={{ flex: 1 }} />
+                <span
+                  className="acx-seln"
+                  title={
+                    current
+                      ? `${current.name} · ${shownStatus(current)}`
+                      : "No cycle selected"
+                  }
+                >
+                  {current
+                    ? `${current.name} · ${shownStatus(current)}`
+                    : "No cycle selected"}
+                </span>
                 {canManageCycles && (
                   <span
                     style={{
@@ -2930,11 +2941,6 @@ export function AppraisalCycleMasterPage({
                 >
                   <span className="sw" />
                   <span>Show Cancelled / Deleted</span>
-                </span>
-                <span className="acx-seln">
-                  {current
-                    ? `${current.name} · ${shownStatus(current)}`
-                    : "No cycle selected"}
                 </span>
               </div>
 
@@ -3527,7 +3533,7 @@ font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12.5px;color:var(--ink);
 .acx-work{background:var(--gutter);border-radius:14px;padding:12px;display:flex;gap:12px;align-items:stretch}
 .acx-pane{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0;container-type:inline-size}
 /* Narrow screen (left menu open): tighter tabs and buttons so the tab row and its buttons stay on one line */
-@container (max-width:1150px){.acx-ttrow{gap:8px}.acx-ttabs .ty{padding:9px var(--typn,8px);gap:4px;font-size:12.5px}.acx-ttabs .ty .cnt{padding:1px 5px}.acx-ttbtns .acx-btn.cta{padding:6px 10px;font-size:11.5px;letter-spacing:.01em}.acx-ttbtns{gap:6px}.acx-srch{width:150px}}
+@container (max-width:1150px){.acx-ttrow{gap:8px}.acx-ttabs .ty{padding:9px var(--typn,8px);gap:4px;font-size:12.5px}.acx-ttabs .ty .cnt{padding:1px 5px}.acx-ttbtns .acx-btn.cta{padding:6px 10px;font-size:11.5px;letter-spacing:.01em}.acx-ttbtns{gap:6px}.acx-srch{width:130px}}
 .acx-ph{background:var(--navy);color:#fff;padding:11px 16px;display:flex;align-items:center;gap:10px}
 .acx-ph .tt{font-size:16px;font-weight:800}.acx-ph .nt{margin-left:auto;color:#AAB4C0;font-size:11.5px;font-weight:600}
 .acx-pb{padding:14px 16px}
@@ -3546,7 +3552,7 @@ font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12.5px;color:var(--ink);
 .acx-swt .sw{width:30px;height:16px;border-radius:9px;background:#D1D5DB;position:relative;display:inline-block;transition:background .15s}
 .acx-swt .sw:after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .15s}
 .acx-swt.on .sw{background:#22A06B}.acx-swt.on .sw:after{left:16px}
-.acx-seln{color:var(--muted);font-weight:600;font-size:11.5px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.acx-seln{color:var(--muted);font-weight:600;font-size:11.5px;flex:1 1 0;min-width:90px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* System Location menu: light hover instead of the dark --muted colour used by this screen */
 .acx .em-location-menu button:hover,.acx .em-location-menu button:focus-visible{background:#EEF4FB;color:#102A43;outline:none}
 .acx-ttrow{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);margin:0 0 10px;flex-wrap:wrap}.acx-ttbtns{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:4px}
