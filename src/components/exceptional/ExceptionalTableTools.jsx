@@ -153,6 +153,15 @@ export function ExceptionalFilterHeader({ filterKey, label, options = [] }) {
       return;
     }
     const rect = buttonRef.current?.getBoundingClientRect();
+    const headerCell = buttonRef.current?.closest("th");
+    const table = buttonRef.current?.closest("table");
+    let popupOptions = uniqueOptions;
+    if (!options.length && headerCell && table) {
+      const columnIndex = headerCell.cellIndex;
+      const values = [...table.tBodies].flatMap((body) => [...body.rows]).map((row) => row.cells[columnIndex]?.innerText?.trim() || "").filter(Boolean);
+      popupOptions = [...new Set(values)].sort((a,b) => a.localeCompare(b, undefined, {numeric:true}));
+      setDomOptions(popupOptions);
+    }
     if (rect) {
       const width = 290;
       setPosition({
@@ -160,7 +169,7 @@ export function ExceptionalFilterHeader({ filterKey, label, options = [] }) {
         left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
       });
     }
-    setDraft(selected.length ? [...selected] : [...uniqueOptions].map((value) => value.toLocaleLowerCase()));
+    setDraft(selected.length ? [...selected] : [...popupOptions].map((value) => value.toLocaleLowerCase()));
     setSearch("");
     setOpen(true);
   };
