@@ -638,6 +638,11 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
     const basePay = Number(employee.currentAnnualBasePay || employee.current_annual_base_pay || employee.current_base_pay) || 0;
     const hikePercent = record.hike_percentage ?? record.hike_percent ?? (basePay ? ((Number(record.hike_amount) || 0) / basePay * 100).toFixed(2) : "");
     const effective = record.effective_date || record.effectiveDate || "";
+    const requestPaid = (summary) => summary.requestRecords.reduce((sum, item) => sum + paidAmountOf(item), 0);
+    const requestPending = (summary) => {
+      const requested = summary.requestRecords.reduce((sum, item) => sum + (Number(item.installment_amount) || Number(item.new_request_amount) || 0), 0) || summary.newAmount;
+      return Math.max(0, requested - requestPaid(summary));
+    };
     return ({
       employee: [employee.empId, employee.name, employee.designation].join(" "),
       reason: [reason, offer].join(" "),
