@@ -423,8 +423,9 @@
 //   );
 // }
 
-import wissenLogo from "@/assets/wissen-logo.png";
-import wissenMark from "@/assets/wissen-mark.png";
+// LOGO (kept for later): uncomment these two imports with the <img> block in projectHeading.
+// import wissenLogo from "@/assets/wissen-logo.png";
+// import wissenMark from "@/assets/wissen-mark.png";
 import {
   LayoutDashboard,
   Table2,
@@ -682,6 +683,7 @@ export function AppShell({ children, headerActions, notifications }) {
           isCollapsed && "size-8 group-hover/nav:size-9",
         )}
       >
+        {/* LOGO (kept for later): replace the "A" below with these images.
         <img
           src={wissenLogo}
           alt="Wissen"
@@ -697,6 +699,10 @@ export function AppShell({ children, headerActions, notifications }) {
             className="h-3.5 w-auto group-hover/nav:hidden"
           />
         )}
+        */}
+        <span aria-label="Appraisal" className="text-base font-extrabold leading-none text-slate-900">
+          A
+        </span>
       </span>
       <div
         className={cn(
