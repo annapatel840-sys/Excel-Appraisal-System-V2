@@ -8796,7 +8796,7 @@ export function createBulkOps(root, cfg) {
           '">Delete this flag</button>'
         : "") +
       "</div>" +
-      '<div class="fllim">' +
+      '<div class="flrt"><div class="fllim">' +
       f.pm
         .map(function (q) {
           return (
@@ -8822,7 +8822,7 @@ export function createBulkOps(root, cfg) {
         .join("") +
       "</div>" +
       cnt +
-      "</div>" +
+      "</div></div>" +
       (open ? xDrill(f, L, p) : "") +
       "</div>"
     );
