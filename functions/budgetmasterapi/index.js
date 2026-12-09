@@ -5377,17 +5377,64 @@ module.exports = async function (req, res) {
             ])
             .filter(Boolean),
         );
-        responseTechEdOwners = techEdOwners.filter((owner) =>
-          [
-            owner.employee_id,
-            owner.row_id,
-            owner.ROWID,
-            owner.assignment,
-            owner.name,
-            owner.email,
-            owner.email_id,
-          ].some((value) => rosterTechEd.has(ownerKey(value))),
-        );
+        if (calculatedBundle.diagnostics?.cycleType === "Exceptional") {
+          // Exceptional has no Annual Appraisal_Sheet roster. Resolve the Tech-Ed
+          // directory against Employee_Master and keep only owners in the assigned
+          // Location HR location instead of returning an empty or global list.
+          const normalizeLocation = (raw) =>
+            referenceText(raw).trim().toLowerCase().replace(/[^a-z0-9]/g, "");
+          const selectedLocationRow = (sourceRows.locationRows || []).find((location) =>
+            [
+              firstValue(location, ["location_name", "name", "location"]),
+              firstValue(location, ["location_code", "code", "short_code"]),
+              idOf(location),
+            ].some((candidate) => normalizeLocation(candidate) === normalizeLocation(requestedBudgetLocation)),
+          );
+          const allowedLocationAliases = new Set([
+            requestedBudgetLocation,
+            selectedLocationRow && firstValue(selectedLocationRow, ["location_name", "name", "location"]),
+            selectedLocationRow && firstValue(selectedLocationRow, ["location_code", "code", "short_code"]),
+            selectedLocationRow && idOf(selectedLocationRow),
+          ].map(normalizeLocation).filter(Boolean));
+          const masterRows = sourceRows.masterEmployeeRows || [];
+          responseTechEdOwners = techEdOwners.filter((owner) => {
+            const master = masterRows.find((employee) =>
+              [
+                firstValue(employee, ["emp_id", "employee_id"]),
+                idOf(employee),
+              ].filter(Boolean).some((identity) =>
+                [
+                  owner.employee_id,
+                  owner.row_id,
+                  owner.ROWID,
+                ].filter(Boolean).some((alias) => normalizeLocation(identity) === normalizeLocation(alias)),
+              ),
+            );
+            if (!master) return false;
+            const ownerLocation = firstValue(master, [
+              "location",
+              "work_location",
+              "location_name",
+              "location_code",
+              "location_id",
+              "system_location",
+              "emp_location",
+            ]);
+            return allowedLocationAliases.has(normalizeLocation(ownerLocation));
+          });
+        } else {
+          responseTechEdOwners = techEdOwners.filter((owner) =>
+            [
+              owner.employee_id,
+              owner.row_id,
+              owner.ROWID,
+              owner.assignment,
+              owner.name,
+              owner.email,
+              owner.email_id,
+            ].some((value) => rosterTechEd.has(ownerKey(value))),
+          );
+        }
       }
       bundle.transferCompManager = (bundle.transferCompManager || []).map(
         (row) => {
