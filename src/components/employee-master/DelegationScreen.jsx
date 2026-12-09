@@ -3830,5 +3830,6 @@ const CSS = `
 .em-tab-content .dg-body{flex:1 1 auto;min-height:0;align-items:stretch}
 .em-tab-content .dg-main{display:flex;flex-direction:column;min-height:0}
 .em-tab-content .dg-main .dg-tw{flex:1 1 auto;min-height:220px;max-height:none}
-.em-tab-content .dg-side{align-self:flex-start}
+.em-tab-content .dg-side{align-self:stretch}
+.em-tab-content .dg-rail{height:100%;justify-content:center}
 `;
