@@ -408,6 +408,8 @@ export function SheetPage({
     });
   }
 
+  const historyIsActive = historyToggleActive ?? showHistory;
+
   return (
     <>
       <AppShell notifications={<NotificationBell items={notificationItems} />}>
@@ -482,7 +484,7 @@ export function SheetPage({
                     <span
                       className="absolute top-[2px] left-[2px] h-[12px] w-[12px] rounded-full bg-white shadow-sm transition-transform duration-200"
                       style={{
-                        transform: showHistory
+                        transform: historyIsActive
                           ? "translateX(14px)"
                           : "translateX(0)",
                       }}
