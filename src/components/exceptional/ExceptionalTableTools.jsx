@@ -174,7 +174,7 @@ export function ExceptionalFilterHeader({ filterKey, label, options = [] }) {
     if (rect) {
       const width = 290;
       setPosition({
-        top: Math.min(rect.bottom + 4, window.innerHeight - 420),
+        top: Math.max(8, Math.min(rect.bottom + 4, window.innerHeight - 420)),
         left: Math.max(8, Math.min(rect.right - width, window.innerWidth - width - 8)),
       });
     }
