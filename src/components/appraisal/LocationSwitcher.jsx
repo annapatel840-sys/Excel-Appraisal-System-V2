@@ -2,7 +2,7 @@ import { useEffect } from "react";
 import { LocationMasterControl } from "@/components/employee-master/LocationMasterControl";
 import { useSelectedLocation } from "@/lib/location-store";
 import { useAccess } from "@/lib/access-store";
-import { CYCLE_TYPES, DEFAULT_CYCLE_TYPE, useSelectedCycleType } from "@/lib/cycle-type-store";
+import { CYCLE_TYPES, useSelectedCycleType } from "@/lib/cycle-type-store";
 import { cn } from "@/lib/utils";
 
 /**
@@ -21,9 +21,8 @@ export function LocationSwitcher({ isVertical }) {
   useEffect(() => {
     if (isLocationHr && assignedLocation && String(selectedLocation || "").trim().toLowerCase() !== assignedLocation.toLowerCase()) {
       setSelectedLocation(assignedLocation);
-      setSelectedCycleType(DEFAULT_CYCLE_TYPE);
     }
-  }, [isLocationHr, assignedLocation, selectedLocation, setSelectedLocation, setSelectedCycleType]);
+  }, [isLocationHr, assignedLocation, selectedLocation, setSelectedLocation]);
 
   return (
     <div
@@ -59,14 +58,9 @@ export function LocationSwitcher({ isVertical }) {
         ) : (
           <LocationMasterControl
             value={selectedLocation}
-            onChange={(next) => {
-              // A different location starts at the default Annual, like the home location on sign-in.
-              const same =
-                String(next || "").trim().toLowerCase() ===
-                String(selectedLocation || "").trim().toLowerCase();
-              if (!same) setSelectedCycleType(DEFAULT_CYCLE_TYPE);
-              setSelectedLocation(next);
-            }}
+            // The Cycle Type is chosen by hand and stays the same for every location:
+            // changing the location does not change it.
+            onChange={(next) => setSelectedLocation(next)}
             ariaLabel="Location and Cycle Type shown on every screen"
             showAllLocations={false}
             triggerClassName="app-header-location-trigger"

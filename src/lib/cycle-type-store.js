@@ -8,8 +8,9 @@
 
    Every mounted component is notified when it changes. The choice is kept per
    signed-in account in localStorage, so a refresh lands on the same cycle type
-   until it is changed by hand. Picking another location resets it to Annual, and
-   so does a change of the employee's home location (see location-store).
+   until it is changed by hand. Picking another location does NOT change it: the
+   chosen Cycle Type applies to every location. It starts at Annual on a new
+   sign-in and when the employee's home location changes (see location-store).
    ============================================================ */
 import { useSyncExternalStore } from "react";
 import { cycleNameWithoutLocation } from "./cycle-name";
