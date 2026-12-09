@@ -53,6 +53,12 @@ const PROCESSES = [
   ["None", "No process"],
 ];
 // A location can have only one unarchived Annual-process cycle at a time.
+// Right panel width (px): default, limits, and the step used by the + / - buttons.
+const PANEL_DEFAULT = 320;
+const PANEL_MIN = 260;
+const PANEL_MAX = 720;
+const PANEL_STEP = 60;
+
 // Closing is not enough; the previous cycle must be archived first.
 // Cancelled cycles are terminal and cannot be archived, so they do not block.
 // Exceptional and New Joiner cycles have no such limit.
@@ -422,7 +428,6 @@ export function AppraisalCycleMasterPage({
       return "";
     }
   });
-  const [wide, setWide] = useState(false);
   const [fold, setFold] = useState(() => {
     try {
       return localStorage.getItem("cycle_panel_fold") === "1";
@@ -432,9 +437,9 @@ export function AppraisalCycleMasterPage({
   });
   const [panelW, setPanelW] = useState(() => {
     try {
-      return Number(localStorage.getItem("cycle_panel_w")) || 360;
+      return Number(localStorage.getItem("cycle_panel_w_v2")) || PANEL_DEFAULT;
     } catch {
-      return 360;
+      return PANEL_DEFAULT;
     }
   });
   const dragRef = useRef(null);
@@ -1826,14 +1831,30 @@ export function AppraisalCycleMasterPage({
 
   /* ---------------- panel helpers ---------------- */
 
-  const setPW = (w) => setPanelW(Math.max(300, Math.min(720, w)));
+  const setPW = (w) => setPanelW(Math.max(PANEL_MIN, Math.min(PANEL_MAX, w)));
+  const savePW = (w) => {
+    try {
+      localStorage.setItem("cycle_panel_w_v2", String(w));
+    } catch {
+      /* ignore */
+    }
+  };
+  const widenPanel = () => {
+    const w = Math.min(PANEL_MAX, panelW + PANEL_STEP);
+    setPanelW(w);
+    savePW(w);
+  };
+  const narrowPanel = () => {
+    const w = Math.max(PANEL_MIN, panelW - PANEL_STEP);
+    setPanelW(w);
+    savePW(w);
+  };
 
   const startResize = (e) => {
     e.preventDefault();
-    dragRef.current = { x: e.clientX, w: wide ? 640 : panelW };
+    dragRef.current = { x: e.clientX, w: panelW };
     const move = (ev) => {
       if (!dragRef.current) return;
-      setWide(false);
       setPW(dragRef.current.w + (dragRef.current.x - ev.clientX));
     };
     const up = () => {
@@ -1841,11 +1862,7 @@ export function AppraisalCycleMasterPage({
       window.removeEventListener("mousemove", move);
       window.removeEventListener("mouseup", up);
       setPanelW((w) => {
-        try {
-          localStorage.setItem("cycle_panel_w", String(w));
-        } catch {
-          /* ignore */
-        }
+        savePW(w);
         return w;
       });
     };
@@ -2538,7 +2555,7 @@ export function AppraisalCycleMasterPage({
     return (
       <div
         className={`acx-pane acx-panel${tab === "aud" && !notes ? " aud" : ""}`}
-        style={{ width: wide ? 640 : panelW }}
+        style={{ width: panelW }}
       >
         <div
           className="acx-grip"
@@ -2552,21 +2569,22 @@ export function AppraisalCycleMasterPage({
           <button
             type="button"
             className="acx-ic2"
-            title="Notes"
-            aria-label="Notes"
-            style={{ background: notes ? "var(--tt)" : "" }}
-            onClick={() => setNotes((v) => !v)}
+            title="Wider"
+            aria-label="Make the panel wider"
+            disabled={panelW >= PANEL_MAX}
+            onClick={widenPanel}
           >
-            ⓘ
+            +
           </button>
           <button
             type="button"
             className="acx-ic2"
-            aria-label="Expand"
-            title={wide ? "Normal width" : "Expand"}
-            onClick={() => setWide((v) => !v)}
+            title="Narrower"
+            aria-label="Make the panel narrower"
+            disabled={panelW <= PANEL_MIN}
+            onClick={narrowPanel}
           >
-            {wide ? "⤡" : "⤢"}
+            &minus;
           </button>
           <button
             type="button"
@@ -2971,7 +2989,7 @@ export function AppraisalCycleMasterPage({
       )}
       {fold && (
         <div className="acx-foldtab" onClick={() => toggleFold(false)}>
-          Pending ›
+          Panel ›
         </div>
       )}
 
@@ -3497,7 +3515,7 @@ font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12.5px;color:var(--ink);
 .acx-work{background:var(--gutter);border-radius:14px;padding:12px;display:flex;gap:12px;align-items:stretch}
 .acx-pane{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0;container-type:inline-size}
 /* Narrow screen (left menu open): tighter tabs and buttons so the tab row and its buttons stay on one line */
-@container (max-width:1150px){.acx-ttabs .ty{padding:9px 10px;gap:5px;font-size:12.5px}.acx-ttabs .ty .cnt{padding:1px 6px}.acx-ttbtns .acx-btn.cta{padding:6px 12px;font-size:11.5px;letter-spacing:.01em}.acx-ttbtns{gap:6px}.acx-srch{width:150px}}
+@container (max-width:1150px){.acx-ttabs .ty{padding:9px 8px;gap:4px;font-size:12.5px}.acx-ttabs .ty .cnt{padding:1px 6px}.acx-ttbtns .acx-btn.cta{padding:6px 12px;font-size:11.5px;letter-spacing:.01em}.acx-ttbtns{gap:6px}.acx-srch{width:150px}}
 .acx-ph{background:var(--navy);color:#fff;padding:11px 16px;display:flex;align-items:center;gap:10px}
 .acx-ph .tt{font-size:16px;font-weight:800}.acx-ph .nt{margin-left:auto;color:#AAB4C0;font-size:11.5px;font-weight:600}
 .acx-pb{padding:14px 16px}
@@ -3521,7 +3539,7 @@ font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12.5px;color:var(--ink);
 .acx .em-location-menu button:hover,.acx .em-location-menu button:focus-visible{background:#EEF4FB;color:#102A43;outline:none}
 .acx-ttrow{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);margin:0 0 10px;flex-wrap:wrap}.acx-ttbtns{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:4px}
 .acx-ttabs{display:flex;margin:0;overflow:auto;flex:0 1 auto;min-width:0}
-.acx-ttabs .ty{--c:#2F6FED;--t:#E8F0FE;--x:#1D4FA8;border:none;background:none;padding:9px 16px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;display:flex;align-items:center;gap:7px;font-size:13px}
+.acx-ttabs .ty{--c:#2F6FED;--t:#E8F0FE;--x:#1D4FA8;border:none;background:none;padding:9px 12px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;display:flex;align-items:center;gap:7px;font-size:13px}
 .acx-ttabs .ty:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
 .acx-ttabs .ty .cnt{background:#EEF0F3;color:#4B5563;border-radius:9px;padding:1px 8px;font-size:11px;font-weight:800}
 .acx-ttabs .ty.on{color:var(--x);font-weight:800;border-bottom-color:var(--c);background:var(--t)}
@@ -3576,12 +3594,12 @@ font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12.5px;color:var(--ink);
 .acx .ck .tx{flex:1;min-width:0}.acx .ck .tx b{display:block}.acx .ck .tx span{color:var(--muted);font-size:11.5px;display:block}
 .acx .ck.lk .tx b,.acx .ck.lk .tx span{color:#9AA3B0}
 .acx .ck .ac{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.acx-panel{flex:0 0 auto;display:flex;flex-direction:column;position:relative;--tc:#2F6FED;--tt:#E8F0FE;--tx:#1D4FA8;min-width:300px;max-width:720px}
+.acx-panel{flex:0 0 auto;display:flex;flex-direction:column;position:relative;--tc:#2F6FED;--tt:#E8F0FE;--tx:#1D4FA8;min-width:260px;max-width:720px}
 .acx-panel.aud{--tc:#0E8A8A;--tt:#E3F5F4;--tx:#0B6B6B}
 .acx-phw{background:#fff;color:var(--navy);border-bottom:1px solid var(--line);padding:8px 10px 8px 16px;display:flex;align-items:center;gap:8px}
 .acx-phw .who{flex:1;min-width:0;font-size:12px;color:#374151;line-height:1.35}.acx-phw .who b{color:var(--navy);font-size:13px}
 .acx-ic2{flex:0 0 auto;border:1px solid #D1D5DB;background:#fff;border-radius:6px;height:26px;min-width:26px;padding:0 6px;font-size:13px;color:#374151;cursor:pointer}
-.acx-ic2:hover{border-color:var(--tc);color:var(--tx)}
+.acx-ic2:hover:not(:disabled){border-color:var(--tc);color:var(--tx)}.acx-ic2:disabled{opacity:.35;cursor:not-allowed}
 .acx-grip{position:absolute;left:0;top:0;bottom:0;width:8px;cursor:ew-resize;z-index:3}
 .acx-grip:after{content:"";position:absolute;left:2px;top:50%;width:4px;height:36px;margin-top:-18px;border-radius:3px;background:#D1D5DB}
 .acx-grip:hover:after{background:var(--tc)}
