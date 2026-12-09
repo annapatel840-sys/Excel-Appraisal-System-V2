@@ -462,6 +462,7 @@ export function ExceptionalSheetPage() {
   return (
     <SheetPage
       disableImport
+      hideHistoryToggle
       gridProps={{ exceptionalMode: true }}
       toolbarActions={
         <>
@@ -519,7 +520,7 @@ export function ExceptionalSheetPage() {
               {notesOpen && <NotesPopover contextLabel={currentCycleName} />}
             </div>
           </div>
-          <ExceptionalTableTools tableKey={tab}>
+          <ExceptionalTableTools tableKey={tab} style={selectedEmployee ? { marginRight: "min(34vw, 440px)" } : undefined}>
           <ExceptionalBonusView
             rows={rows}
             tab={tab}
