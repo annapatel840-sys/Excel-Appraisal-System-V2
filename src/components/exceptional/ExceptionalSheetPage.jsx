@@ -462,20 +462,7 @@ export function ExceptionalSheetPage() {
   return (
     <SheetPage
       disableImport
-      hideHistoryToggle
       gridProps={{ exceptionalMode: true }}
-      toolbarActions={
-        <>
-          <button
-            type="button"
-            onClick={() => loadExceptionalData()}
-            disabled={loadingData}
-            className="inline-flex h-9 items-center gap-1.5 rounded-md border border-[#cbd5e1] bg-white px-3 text-[12px] font-semibold text-[#12304F] hover:bg-[#f1f5f9] disabled:opacity-50"
-          >
-            {loadingData ? "Refreshing…" : "Refresh Exceptional Data"}
-          </button>
-        </>
-      }
       renderBody={(grid, { rows }) => (
         <>
           {dataError && (
@@ -504,7 +491,7 @@ export function ExceptionalSheetPage() {
               </button>
             ))}
             {canAddEmployees && (
-              <button type="button" onClick={openAddEmployee} className="ml-auto mb-1 flex h-9 w-[300px] items-center justify-start rounded-lg bg-[#12304F] px-4 text-xs font-semibold text-white hover:bg-[#1b466e]">
+              <button type="button" onClick={openAddEmployee} className="ml-auto mb-1 flex h-9 w-[158px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#12304F] px-3 text-xs font-semibold text-white hover:bg-[#1b466e]">
                 + Add employee (name or ID)
               </button>
             )}
@@ -576,7 +563,7 @@ export function ExceptionalSheetPage() {
               if (!open) setSelectedEmployee(null);
             }}
           >
-            <DialogContent hideOverlay className="fixed right-0 top-[56px] left-auto flex h-[calc(100dvh-70px)] max-h-[calc(100dvh-70px)] w-[min(34vw,425px)] max-w-[425px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
+            <DialogContent hideOverlay className="fixed right-2 top-[154px] left-auto flex h-[calc(100dvh-166px)] max-h-[calc(100dvh-166px)] w-[min(34vw,425px)] max-w-[425px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
               <DialogHeader className="shrink-0 border-b border-[#d9dee7] bg-white px-4 py-3 text-left">
                 <DialogTitle className="text-base font-bold text-[#12304F]">
                   {selectedEmployee?.name ||
