@@ -70,19 +70,19 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
               <th className={HEAD + " sticky left-0 z-30"} />
               <th className={GROUP + " sticky top-0 z-40 text-center"} colSpan={2} />
               <th className={GROUP + " sticky top-0 z-40 border-[#2f6fed]"} colSpan={6}>Performance Bonus (PB)</th>
-              <th className={GROUP + " border-[#2f6fed]"} colSpan={6}>Retention Bonus (RB)</th>
+              <th className={GROUP + " sticky top-0 z-40 border-[#2f6fed]"} colSpan={6}>Retention Bonus (RB)</th>
               <th className={GROUP + " sticky top-0 z-40 border-[#64748b]"} colSpan={4}>All bonus types</th>
               <th className={GROUP + " sticky top-0 z-40 border-[#d97706] bg-[#fdf0dc]"} colSpan={2}>Budget</th>
             </tr>
             <tr>
-              <th className={HEAD + " sticky left-0 z-30 min-w-[240px] text-left"}>
-                Employee<div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
+              <th className={HEAD + " sticky top-[34px] left-0 z-50 min-w-[240px] text-left"}>
+                Employee <ExceptionalFilterHeader filterKey="employee" label="Employee" /><div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
               </th>
-              <th className={HEAD}>Status <ExceptionalFilterHeader filterKey="employment" label="Status" /><div className="text-[10px] font-normal text-slate-500">employment</div></th>
-              <th className={HEAD}>Request status <ExceptionalFilterHeader filterKey="requestStatus" label="Request status" /></th>
+              <th className={HEAD + " sticky top-[34px] z-40"}>Status <ExceptionalFilterHeader filterKey="employment" label="Status" /><div className="text-[10px] font-normal text-slate-500">employment</div></th>
+              <th className={HEAD + " sticky top-[34px] z-40"}>Request status <ExceptionalFilterHeader filterKey="requestStatus" label="Request status" /></th>
               {headings.map(([label, sub], index) => (
-                <th key={index} className={HEAD}>
-                  {label}<div className="text-[10px] font-normal text-slate-500">{sub}</div>
+                <th key={index} className={HEAD + " sticky top-[34px] z-30"}>
+                  {label} <ExceptionalFilterHeader filterKey={index < 6 ? "pb" + index : index < 12 ? "rb" + (index - 6) : index < 16 ? "all" + (index - 12) : "budget" + (index - 16)} label={label} /><div className="text-[10px] font-normal text-slate-500">{sub}</div>
                 </th>
               ))}
             </tr>
@@ -90,7 +90,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
           <tbody>
             {lines.map(({ employee, values }) => (
               <tr key={employee.empId}>
-                <td className={CELL + " sticky left-0 z-10 min-w-[240px] text-left"}>
+                <td className={CELL + " sticky left-0 z-10 min-w-[240px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
                   <button type="button" onClick={() => onEmployeeInfo?.(employee)} className="font-bold text-[#1559a6] hover:underline">
                     {employee.empId} - {employee.name}
                   </button>
@@ -113,7 +113,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
         </table>
       </div>
       <p className="border-t border-[#e3e8ef] px-4 py-2 text-xs text-slate-600">
-        Showing {lines.length} employees · {cycleName} · Delta = Paid + New − (Committed this FY + For This Year), only when above zero
+        Showing {lines.length} of {employees.length} employees · {cycleName} · Delta = Paid + New − (Committed this FY + For This Year), only when above zero
       </p>
     </div>
   );
