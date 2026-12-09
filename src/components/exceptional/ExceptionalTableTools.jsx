@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { Filter, Search, X, ArrowDownAZ, ArrowUpAZ, Check } from "lucide-react";
+import { Filter, Search, X, ArrowDownAZ, ArrowUpAZ } from "lucide-react";
 
 const ExceptionalTableContext = createContext(null);
 
@@ -19,9 +19,18 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
     const tables = [...root.querySelectorAll("table")];
     const listeners = [];
     tables.forEach((table) => {
-      table.style.tableLayout = "fixed";
       const header = table.tHead?.rows?.[table.tHead.rows.length - 1];
       if (!header) return;
+      table.style.tableLayout = "fixed";
+      const columns = [...header.cells].map((cell) => {
+        const col = document.createElement("col");
+        col.style.width = cell.getBoundingClientRect().width + "px";
+        return col;
+      });
+      const colgroup = document.createElement("colgroup");
+      columns.forEach((col) => colgroup.appendChild(col));
+      table.insertBefore(colgroup, table.firstChild);
+      listeners.push(() => colgroup.remove());
       [...header.cells].forEach((cell, index) => {
         cell.style.position = "sticky";
         cell.style.boxSizing = "border-box";
@@ -40,6 +49,7 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
           const move = (moveEvent) => {
             const delta = moveEvent.clientX - startX;
             const width = Math.max(80, Math.min(560, startWidth + delta));
+            if (columns[index]) columns[index].style.width = width + "px";
             const rows = [header, ...[...table.tBodies].flatMap((body) => [...body.rows])];
             rows.forEach((row) => {
               const target = row.cells[index];
