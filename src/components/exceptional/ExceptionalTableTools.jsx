@@ -73,8 +73,7 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
     sort,
     setFilter: (key, values) => setFilters((current) => {
       const next = { ...current };
-      if (!values || !values.length) delete next[key];
-      else next[key] = values;
+      next[key] = values || [];
       return next;
     }),
     setSort,
@@ -122,6 +121,7 @@ export function useExceptionalTableFilters(rows, getValue) {
 export function ExceptionalFilterHeader({ filterKey, label, options = [] }) {
   const context = useContext(ExceptionalTableContext);
   const selected = context?.filters?.[filterKey] || [];
+  const hasFilter = Object.prototype.hasOwnProperty.call(context?.filters || {}, filterKey);
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState("");
   const [draft, setDraft] = useState([]);
@@ -192,7 +192,7 @@ export function ExceptionalFilterHeader({ filterKey, label, options = [] }) {
     <span className="relative ml-1 inline-flex shrink-0 align-middle">
       <button ref={buttonRef} type="button" aria-label={"Filter " + label} aria-expanded={open} title={"Filter " + label}
         onClick={toggleOpen}
-        className={"inline-flex size-6 items-center justify-center rounded border " + (selected.length && selected.length !== uniqueOptions.length ? "border-[#2f6fed] bg-[#e7f0ff] text-[#1559a6]" : "border-[#c4d1df] bg-white text-[#43536b] hover:bg-[#eef4fb]")}>
+        className={"inline-flex size-6 items-center justify-center rounded border " + (hasFilter && selected.length !== uniqueOptions.length ? "border-[#2f6fed] bg-[#e7f0ff] text-[#1559a6]" : "border-[#c4d1df] bg-white text-[#43536b] hover:bg-[#eef4fb]")}>
         <Filter size={13} strokeWidth={2.2} />
       </button>
       {open && (
@@ -201,7 +201,7 @@ export function ExceptionalFilterHeader({ filterKey, label, options = [] }) {
           onClick={(event) => event.stopPropagation()}>
           <button type="button" onClick={() => { context?.setSort({key: filterKey, direction: 1}); setOpen(false); }} className="flex items-center gap-2 border-b border-slate-100 px-3 py-2 text-left hover:bg-slate-50"><ArrowDownAZ size={15}/> Sort A to Z</button>
           <button type="button" onClick={() => { context?.setSort({key: filterKey, direction: -1}); setOpen(false); }} className="flex items-center gap-2 border-b border-slate-100 px-3 py-2 text-left hover:bg-slate-50"><ArrowUpAZ size={15}/> Sort Z to A</button>
-          <button type="button" onClick={() => { context?.clearFilter(filterKey); setDraft([...uniqueOptions].map((value) => value.toLocaleLowerCase())); setOpen(false); }} disabled={!selected.length} className="border-b border-slate-100 px-3 py-2 text-left text-slate-600 enabled:hover:bg-slate-50 disabled:opacity-40">Clear Filter From "{label}"</button>
+          <button type="button" onClick={() => { context?.clearFilter(filterKey); setDraft([...uniqueOptions].map((value) => value.toLocaleLowerCase())); setOpen(false); }} disabled={!hasFilter} className="border-b border-slate-100 px-3 py-2 text-left text-slate-600 enabled:hover:bg-slate-50 disabled:opacity-40">Clear Filter From "{label}"</button>
           <div className="border-b border-slate-100 px-3 py-2 text-[11px] font-semibold text-slate-600">Select values</div>
           <div className="relative border-b border-slate-200 p-2">
             <Search size={13} className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"/>
