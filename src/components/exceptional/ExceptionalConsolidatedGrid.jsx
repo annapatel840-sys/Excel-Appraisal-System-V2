@@ -28,12 +28,21 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
     const pb = getSummary(employee, "PB");
     const rb = getSummary(employee, "RB");
     const hike = Number(employee.appraisalRecord?.hike_amount) || 0;
+    const bonusDelta = pb.delta + rb.delta;
+    const allValues = [
+      pb.committed + rb.committed,
+      pb.paid + rb.paid,
+      pb.newAmount + rb.newAmount,
+      bonusDelta,
+    ];
     const values = {
       employee: [employee.empId, employee.name, employee.designation].join(" "),
       employment: employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "",
       requestStatus: employee.requestRecord?.request_status || "Not submitted",
       ...Object.fromEntries(PB.map(([, , field], index) => [["pb" + index, pb[field]], ["rb" + index, rb[field]]]).flat()),
-      ...Object.fromEntries(ALL.map(([, , field], index) => [["all" + index, field === "committed" ? pb.committed + rb.committed : field === "paid" ? pb.paid + rb.paid : field === "newAmount" ? pb.newAmount + rb.newAmount : pb.delta + rb.delta], ["budget" + index, field === "hike" ? hike : hike + pb.delta + rb.delta]]).flat()),
+      ...Object.fromEntries(ALL.map(([, , field], index) => [["all" + index, allValues[index]]]).flat()),
+      budget0: hike,
+      budget1: hike + bonusDelta,
     };
     return values[key];
   });
