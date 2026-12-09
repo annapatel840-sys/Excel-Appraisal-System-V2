@@ -2189,7 +2189,10 @@ async function calculateBudgetBases(
     eligibilityRows,
     locationRows = [],
   } = sourceRows;
-  if (!appraisalRows.length) {
+  if (
+    !appraisalRows.length &&
+    String(selectedCycleType || "").trim().toLowerCase() !== "exceptional"
+  ) {
     throw new Error(
       "Appraisal_Sheet returned no rows; cannot calculate budget bases.",
     );
