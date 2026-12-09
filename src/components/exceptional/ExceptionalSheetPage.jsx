@@ -493,12 +493,12 @@ export function ExceptionalSheetPage() {
                 )}
               >
                 {name}
-              </bu
+              </button>
             ))}
             {canAddEmployees && (
               <button type="button" onClick={openAddEmployee} className="ml-auto mb-1 flex h-9 w-[172px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#12304F] px-3 text-[11px] font-semibold text-white hover:bg-[#1b466e]">
                 + Add employee (name or ID)
-              </bu
+              </button>
             )}
             <div className="relative mb-1">
               <button
@@ -508,7 +508,7 @@ export function ExceptionalSheetPage() {
                 className="h-9 rounded-lg border border-[#d9dee7] bg-[#eef2f7] px-4 text-xs font-semibold text-[#12304F]"
               >
                 My Notes
-              </bu
+              </button>
               {notesOpen && <NotesPopover contextLabel={currentCycleName} />}
             </div>
           </div>
@@ -557,7 +557,7 @@ export function ExceptionalSheetPage() {
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="text-xs text-slate-500">{selectedEmployeeIds.length} selected</span>
-                <button type="button" disabled={!selectedEmployeeIds.length || addingEmployees || loadingEmployees} onClick={addSelectedEmployees} className="h-9 rounded-md bg-[#12304F] px-4 text-xs font-semibold text-white disabled:opacity-50">{addingEmployees ? "Adding…" : "Add Selected Employees"}</bu
+                <button type="button" disabled={!selectedEmployeeIds.length || addingEmployees || loadingEmployees} onClick={addSelectedEmployees} className="h-9 rounded-md bg-[#12304F] px-4 text-xs font-semibold text-white disabled:opacity-50">{addingEmployees ? "Adding…" : "Add Selected Employees"}</button>
               </div>
             </DialogContent>
           </Dialog>
@@ -601,7 +601,7 @@ export function ExceptionalSheetPage() {
                       )}
                     >
                       {name}
-                    </bu
+                    </button>
                   ))}
                 </div>
               )}
@@ -1000,7 +1000,7 @@ export function ExceptionalSheetPage() {
                     className="rounded-md bg-[#14A3A3] px-4 py-2 text-xs font-semibold text-white hover:bg-[#108b8b] disabled:opacity-50"
                   >
                     {sending ? "Sending…" : "Send for Approval"}
-                  </bu
+                  </button>
                 )}
               </div>
             </DialogContent>
@@ -1056,7 +1056,7 @@ export function ExceptionalSheetPage() {
                   className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
                 >
                   Cancel
-                </bu
+                </button>
                 <button
                   type="button"
                   disabled={sending}
@@ -1064,7 +1064,7 @@ export function ExceptionalSheetPage() {
                   className="rounded-md bg-[#14A3A3] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
                 >
                   {sending ? "Sending…" : "Confirm & Send"}
-                </bu
+                </button>
               </div>
             </DialogContent>
           </Dialog>
