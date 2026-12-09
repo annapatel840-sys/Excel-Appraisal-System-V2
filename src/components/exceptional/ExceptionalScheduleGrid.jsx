@@ -33,7 +33,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
       summary,
       status,
       schedule,
-      committedMonth: summary.committedMonth || employee[kind === "PB" ? "monthPB" : "monthRB"] || "—",
+      committedMonth: summary.committedMonth || employee[kind === "PB" ? "monthPB" : "monthRB"] || employee[kind === "PB" ? "month_pb" : "month_rb"] || "—",
     };
   });
   const total = (key) => rows.reduce((sum, row) => sum + (Number(row.summary[key]) || 0), 0);
