@@ -2547,7 +2547,7 @@ export function AppraisalCycleMasterPage({
         />
         <div className="acx-phw">
           <div className="who">
-            <b>{c.name}</b> · {c.id} · {statusOf(c)} · {procLabel(c.process)}
+            <b>{c.name}</b> · {statusOf(c)} · {procLabel(c.process)}
           </div>
           <button
             type="button"
@@ -2837,38 +2837,6 @@ export function AppraisalCycleMasterPage({
       {!loading && !loadError && (
         <div className="acx-work">
           <div className="acx-pane" style={{ flex: 1 }}>
-            <div className="acx-ph">
-              <span className="tt">Appraisal Cycle</span>
-              {canManageCycles && (
-                <span
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: 8,
-                    marginLeft: 12,
-                  }}
-                >
-                  <span
-                    style={{
-                      color: "#AAB4C0",
-                      fontSize: 11.5,
-                      fontWeight: 700,
-                    }}
-                  >
-                    System Location
-                  </span>
-                  <LocationMasterControl
-                    value={selectedCycleLocation}
-                    onChange={setSelectedCycleLocation}
-                    showAllLocations={true}
-                    ariaLabel="Filter appraisal cycles by location"
-                  />
-                </span>
-              )}
-              <span className="nt">
-                Cycle ID is stamped on every row of the cycle
-              </span>
-            </div>
             <div className="acx-pb">
               <div className="acx-tbar">
                 {canManageCycles && (
@@ -2896,6 +2864,31 @@ export function AppraisalCycleMasterPage({
                   }}
                 />
                 <span style={{ flex: 1 }} />
+                {canManageCycles && (
+                  <span
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: 8,
+                    }}
+                  >
+                    <span
+                      style={{
+                        color: "var(--muted)",
+                        fontSize: 11.5,
+                        fontWeight: 700,
+                      }}
+                    >
+                      System Location
+                    </span>
+                    <LocationMasterControl
+                      value={selectedCycleLocation}
+                      onChange={setSelectedCycleLocation}
+                      showAllLocations={true}
+                      ariaLabel="Filter appraisal cycles by location"
+                    />
+                  </span>
+                )}
                 <span
                   className={`acx-swt${showHidden ? " on" : ""}`}
                   role="switch"
@@ -2910,51 +2903,56 @@ export function AppraisalCycleMasterPage({
                 </span>
                 <span className="acx-seln">
                   {current
-                    ? `${current.name} (${current.id}) · ${shownStatus(current)}`
+                    ? `${current.name} · ${shownStatus(current)}`
                     : "No cycle selected"}
                 </span>
-                {canManageCycles &&
-                  nextBtns(current).map((b, i) => (
-                    <button
-                      key={b.k}
-                      type="button"
-                      className={`acx-btn${i === 0 || b.k === "close" ? " cta" : ""}`}
-                      disabled={saving || (b.k === "activate" && !nextOk)}
-                      title={
-                        b.k === "activate" && !nextOk
-                          ? "Checks not met — see the Status card"
-                          : BDESC[b.k === "reopen" ? "reopencycle" : b.k]
-                      }
-                      onClick={() => onNextClick(b)}
-                    >
-                      {b.name}
-                    </button>
-                  ))}
               </div>
 
-              <div className="acx-ttabs" role="tablist">
-                {TYPES.map((t) => {
-                  const n = typeCount(t);
-                  return (
-                    <button
-                      key={t}
-                      type="button"
-                      role="tab"
-                      data-ty={t}
-                      className={`ty${type === t ? " on" : ""}`}
-                      title={`${n.open} open of ${n.total} total`}
-                      onClick={() => {
-                        setType(t);
-                        setPage(1);
-                      }}
-                    >
-                      {t}
-                      <span className="cnt">
-                        {n.open} / {n.total}
-                      </span>
-                    </button>
-                  );
-                })}
+              <div className="acx-ttrow">
+                <div className="acx-ttabs" role="tablist">
+                  {TYPES.map((t) => {
+                    const n = typeCount(t);
+                    return (
+                      <button
+                        key={t}
+                        type="button"
+                        role="tab"
+                        data-ty={t}
+                        className={`ty${type === t ? " on" : ""}`}
+                        title={`${n.open} open of ${n.total} total`}
+                        onClick={() => {
+                          setType(t);
+                          setPage(1);
+                        }}
+                      >
+                        {t}
+                        <span className="cnt">
+                          {n.open} / {n.total}
+                        </span>
+                      </button>
+                    );
+                  })}
+                </div>
+                {canManageCycles && (
+                  <div className="acx-ttbtns">
+                    {nextBtns(current).map((b, i) => (
+                      <button
+                        key={b.k}
+                        type="button"
+                        className={`acx-btn${i === 0 || b.k === "close" ? " cta" : ""}`}
+                        disabled={saving || (b.k === "activate" && !nextOk)}
+                        title={
+                          b.k === "activate" && !nextOk
+                            ? "Checks not met — see the Status card"
+                            : BDESC[b.k === "reopen" ? "reopencycle" : b.k]
+                        }
+                        onClick={() => onNextClick(b)}
+                      >
+                        {b.name}
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {renderGrid()}
@@ -3511,7 +3509,7 @@ font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12.5px;color:var(--ink);
 .acx-btn.link{border:none;background:none;color:var(--link);padding:0;font-weight:700}
 .acx-btn.link:disabled{background:none;color:#B6BCC6}
 .acx-tbar{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}
-.acx-srch{width:230px}
+.acx-srch{width:180px}
 .acx-swt{display:inline-flex;align-items:center;gap:7px;color:var(--muted);font-weight:600;cursor:pointer;user-select:none}
 .acx-swt .sw{width:30px;height:16px;border-radius:9px;background:#D1D5DB;position:relative;display:inline-block;transition:background .15s}
 .acx-swt .sw:after{content:"";position:absolute;left:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#fff;transition:left .15s}
@@ -3519,7 +3517,8 @@ font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12.5px;color:var(--ink);
 .acx-seln{color:var(--muted);font-weight:600;font-size:11.5px;max-width:260px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* System Location menu: light hover instead of the dark --muted colour used by this screen */
 .acx .em-location-menu button:hover,.acx .em-location-menu button:focus-visible{background:#EEF4FB;color:#102A43;outline:none}
-.acx-ttabs{display:flex;border-bottom:1px solid var(--line);margin:0 0 10px;overflow:auto}
+.acx-ttrow{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);margin:0 0 10px;flex-wrap:wrap}.acx-ttbtns{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:4px}
+.acx-ttabs{display:flex;margin:0;overflow:auto;flex:0 1 auto;min-width:0}
 .acx-ttabs .ty{--c:#2F6FED;--t:#E8F0FE;--x:#1D4FA8;border:none;background:none;padding:9px 16px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;display:flex;align-items:center;gap:7px;font-size:13px}
 .acx-ttabs .ty:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
 .acx-ttabs .ty .cnt{background:#EEF0F3;color:#4B5563;border-radius:9px;padding:1px 8px;font-size:11px;font-weight:800}
