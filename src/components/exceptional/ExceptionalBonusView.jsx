@@ -611,6 +611,103 @@ function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
   );
 }
 
+function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycleName }) {
+  const columns = [
+    ["Reason", "offer CTC"],
+    ["Hike Amount", "% · effective"],
+    ["New PB", "months · paid · pending"],
+    ["New RB", "months · paid · pending"],
+    ["Target PB", "next year"],
+    ["New Title", ""],
+  ];
+  const statusClass = (status) => {
+    if (status === "Approved") return "bg-emerald-100 text-emerald-800";
+    if (["Pending Approval", "In approval"].includes(status)) return "bg-amber-100 text-amber-800";
+    if (status === "Sent back") return "bg-orange-100 text-orange-800";
+    if (["Rejected", "Withdrawn", "Cancelled"].includes(status)) return "bg-rose-100 text-rose-800";
+    return "bg-slate-100 text-slate-700";
+  };
+  const total = (kind, key) => employees.reduce((sum, employee) => sum + (Number(getSummary(employee, kind)[key]) || 0), 0);
+  const H = "border-b border-r border-[#cbd8e8] bg-[#dfe8f3] px-3 py-2 text-left align-middle text-xs font-bold text-[#12304F]";
+  const C = "border-b border-r border-[#dce3ec] px-3 py-2 align-top text-xs";
+
+  return (
+    <div className="rounded-lg border border-[#d9dee7] bg-white">
+      <div className="max-h-[calc(100vh-245px)] min-h-[320px] overflow-auto">
+        <table className="w-full min-w-[1450px] border-separate border-spacing-0">
+          <thead className="sticky top-0 z-20">
+            <tr>
+              <th className={H + " sticky left-0 z-30 min-w-[230px]"}>
+                Employee<div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
+              </th>
+              {columns.map(([label, sub]) => (
+                <th key={label} className={H}>
+                  {label}{sub && <div className="text-[10px] font-normal text-slate-500">{sub}</div>}
+                </th>
+              ))}
+              <th className={H + " min-w-[150px]"}>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {employees.map((employee) => {
+              const record = employee.appraisalRecord || {};
+              const pb = getSummary(employee, "PB");
+              const rb = getSummary(employee, "RB");
+              const status = record.appraisal_status || "Draft";
+              const offer = record.offer_ctc ?? record.offerCTC ?? "";
+              const reason = record.reason || "";
+              const hikePercent = record.hike_percentage ?? record.hike_percent ?? "";
+              const effective = record.effective_date || record.effectiveDate || "";
+              return (
+                <tr key={employee.empId}>
+                  <td className={C + " sticky left-0 z-10 min-w-[230px]"}>
+                    <button type="button" onClick={() => onEmployeeInfo?.(employee)} className="text-left font-bold text-[#1559a6] hover:underline">
+                      {employee.empId} - {employee.name}
+                    </button>
+                    <div className="text-[10px] text-slate-500">{employee.designation || "—"}</div>
+                  </td>
+                  <td className={C}>
+                    <div className="font-semibold text-slate-800">{reason || "—"}</div>
+                    <div className="mt-1 text-[10px] text-slate-500">{offer ? "Offer CTC · " + money(offer) : "Offer CTC · —"}</div>
+                  </td>
+                  <td className={C + " text-right tabular-nums"}>
+                    <div className="font-semibold">{money(record.hike_amount)}</div>
+                    <div className="mt-1 text-[10px] text-slate-500">{hikePercent !== "" ? hikePercent + "%" : "—"} · {effective || "—"}</div>
+                  </td>
+                  <td className={C + " text-right tabular-nums"}>
+                    <div className="font-semibold">{money(pb.newAmount)}</div>
+                    <div className="mt-1 text-[10px] text-slate-500">{pb.installmentCount || 1} months · Paid {money(pb.paid)} · Pending {money(pb.due)}</div>
+                  </td>
+                  <td className={C + " text-right tabular-nums"}>
+                    <div className="font-semibold">{money(rb.newAmount)}</div>
+                    <div className="mt-1 text-[10px] text-slate-500">{rb.installmentCount || 1} months · Paid {money(rb.paid)} · Pending {money(rb.due)}</div>
+                  </td>
+                  <td className={C + " text-right tabular-nums"}>{record.target_pb_next_year == null || record.target_pb_next_year === "" ? "—" : money(record.target_pb_next_year)}</td>
+                  <td className={C}>{record.new_title || "—"}</td>
+                  <td className={C + " whitespace-nowrap"}>
+                    <span className={"inline-flex rounded-full px-2 py-1 font-semibold " + statusClass(status)}>{status}</span>
+                    <button type="button" aria-label={"Status details for " + employee.empId} title="Open employee details" onClick={() => onEmployeeInfo?.(employee)} className="ml-2 inline-flex size-7 items-center justify-center rounded-full border border-[#cbd5e1] bg-white font-bold text-[#12304F] hover:bg-[#eef4fb]">i</button>
+                  </td>
+                </tr>
+              );
+            })}
+            <tr className="font-bold text-[#12304F]">
+              <td className={H + " sticky left-0 z-10"}>Total · {employees.length}</td>
+              <td className={H} />
+              <td className={H + " text-right"}>{money(employees.reduce((sum, employee) => sum + (Number(employee.appraisalRecord?.hike_amount) || 0), 0))}</td>
+              <td className={H + " text-right"}>{money(total("PB", "newAmount"))}</td>
+              <td className={H + " text-right"}>{money(total("RB", "newAmount"))}</td>
+              <td className={H} /><td className={H} /><td className={H} />
+            </tr>
+          </tbody>
+        </table>
+        {!employees.length && <p className="p-8 text-center text-xs text-slate-500">No active eligible employees are available in this Exceptional cycle.</p>}
+      </div>
+      <p className="border-t border-[#e3e8ef] px-4 py-2 text-xs text-slate-600">Showing {employees.length} employees · {cycleName}</p>
+    </div>
+  );
+}
+
 export function ExceptionalBonusView({
   rows = [],
   tab,
@@ -791,350 +888,13 @@ export function ExceptionalBonusView({
   };
 
   if (tab === "Appraisal Sheet") {
-    const columns = [
-      ["Reason", "reason", "text"],
-      ["Hike Amount", "hike_amount", "number"],
-      ["New PB", "pb_new", "newBonus"],
-      ["New RB", "rb_new", "newBonus"],
-      ["Total New Bonus", "total_bonus", "summary"],
-    ];
     return (
-      <div className="space-y-2">
-        <div className="overflow-auto rounded-md border border-[#d9dee7] bg-white">
-          <table className="min-w-[1120px] w-full border-collapse">
-            <thead className="sticky top-0 z-20 bg-[#dfe8f3] text-[#12304F]">
-              <tr>
-                <th className="sticky left-0 z-10 bg-[#dfe8f3] px-3 py-3 text-left text-xs">
-                  Employee
-                </th>
-                {columns.map(([label]) => (
-                  <th key={label} className="px-3 py-3 text-left text-xs">
-                    {label}
-                  </th>
-                ))}
-                <th className="sticky right-0 bg-[#dfe8f3] px-4 py-3 text-left text-xs">
-                  Status
-                </th>
-              </tr>
-            </thead>
-            <tbody>
-              {employees.map((row) => {
-                const record = row.appraisalRecord;
-                const pb = getExceptionalBonusSummary(row, "PB");
-                const rb = getExceptionalBonusSummary(row, "RB");
-                return (
-                  <tr key={row.empId} className="hover:bg-[#f5f8fc]">
-                    <EmployeeCell row={row} onEmployeeInfo={onEmployeeInfo} />
-                    {columns.map(([, field, type]) => {
-                      if (type === "summary") {
-                        const value =
-                          field === "pb_paid"
-                            ? pb.annualPaidForThisYear
-                            : field === "rb_paid"
-                              ? rb.annualPaidForThisYear
-                              : field === "pb_this_year"
-                                ? pb.thisYearRequest
-                                : field === "rb_this_year"
-                                  ? rb.thisYearRequest
-                                  : field === "total_bonus"
-                                    ? pb.thisYearRequest + rb.thisYearRequest
-                                    : field === "budget_delta"
-                                      ? (Number(record.hike_amount) || 0) +
-                                        pb.delta +
-                                        rb.delta
-                                      : 0;
-                        return (
-                          <td
-                            key={field}
-                            className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs tabular-nums"
-                          >
-                            {money(value)}
-                          </td>
-                        );
-                      }
-                      if (type === "request")
-                        return (
-                          <td
-                            key={field}
-                            className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs"
-                          >
-                            {row.requestRecord.request_status ||
-                              "Not submitted"}
-                          </td>
-                        );
-                      if (type === "approver")
-                        return (
-                          <td
-                            key={field}
-                            className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs"
-                          >
-                            {row.requestRecord.approval_assignee_name ||
-                              (String(
-                                row.requestRecord.approval_chain || "",
-                              ).toUpperCase() === "GLOBAL_HR"
-                                ? "Global HR"
-                                : row.requestRecord.approval_chain
-                                  ? "Assigned Location HR"
-                                  : "—")}
-                          </td>
-                        );
-                      if (type === "justification")
-                        return (
-                          <td
-                            key={field}
-                            className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs"
-                          >
-                            {row.requestRecord.justification ||
-                              record.reason ||
-                              "—"}
-                          </td>
-                        );
-                      if (type === "rowText")
-                        return (
-                          <td
-                            key={field}
-                            className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs"
-                          >
-                            {rowValue(row, field) ?? "—"}
-                          </td>
-                        );
-                      if (type === "rowMoney") {
-                        const raw = rowValue(row, field);
-                        return (
-                          <td
-                            key={field}
-                            className="border-b border-r border-[#e1e7ef] px-2 py-2 text-right text-xs tabular-nums"
-                          >
-                            {raw === undefined || raw === null || raw === ""
-                              ? "—"
-                              : money(raw)}
-                          </td>
-                        );
-                      }
-                      if (type === "annualSchedule")
-                        return (
-                          <td
-                            key={field}
-                            className="border-b border-r border-[#e1e7ef] px-2 py-2"
-                          >
-                            <ScheduleList
-                              records={
-                                field === "pb_instalments"
-                                  ? pb.annualRecords
-                                  : rb.annualRecords
-                              }
-                            />
-                          </td>
-                        );
-                      if (type === "newBonus")
-                        return (
-                          <td
-                            key={field}
-                            className="border-b border-r border-[#e1e7ef] px-2 py-2"
-                          >
-                            <EditableNumber
-                              value={
-                                field === "pb_new" ? pb.newAmount : rb.newAmount
-                              }
-                              readOnly={readOnly}
-                              onSave={(value) =>
-                                saveNewAmount(
-                                  row,
-                                  field === "pb_new" ? "PB" : "RB",
-                                  value,
-                                )
-                              }
-                            />
-                          </td>
-                        );
-                      if (type === "count") {
-                        const summary = field === "pb_count" ? pb : rb;
-                        const kind = field === "pb_count" ? "PB" : "RB";
-                        return (
-                          <td
-                            key={field}
-                            className="border-b border-r border-[#e1e7ef] px-2 py-2"
-                          >
-                            <select
-                              disabled={readOnly}
-                              value={String(summary.installmentCount)}
-                              onChange={(event) =>
-                                saveInstallmentCount(
-                                  row,
-                                  kind,
-                                  Number(event.target.value),
-                                )
-                              }
-                              className="h-8 w-16 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50"
-                            >
-                              {[1, 2, 3, 4].map((count) => (
-                                <option key={count} value={count}>
-                                  {count}
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                        );
-                      }
-                      if (type === "newSchedule")
-                        return (
-                          <td
-                            key={field}
-                            className="border-b border-r border-[#e1e7ef] px-2 py-2"
-                          >
-                            <NewScheduleCell
-                              row={row}
-                              kind={field === "pb_months" ? "PB" : "RB"}
-                              summary={field === "pb_months" ? pb : rb}
-                              readOnly={readOnly}
-                              onSave={onSave}
-                            />
-                          </td>
-                        );
-                      if (type === "repay")
-                        return (
-                          <td
-                            key={field}
-                            className="border-b border-r border-[#e1e7ef] px-2 py-2"
-                          >
-                            <select
-                              disabled={readOnly}
-                              value={
-                                rb.repay
-                                  ? String(rb.retention || 12)
-                                  : "No repayment"
-                              }
-                              onChange={(event) =>
-                                saveRepay(row, event.target.value)
-                              }
-                              className="h-8 min-w-28 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50"
-                            >
-                              <option value="No repayment">No repayment</option>
-                              {[6, 12, 18, 24].map((months) => (
-                                <option key={months} value={months}>
-                                  Within {months} months
-                                </option>
-                              ))}
-                            </select>
-                          </td>
-                        );
-                      const value = record[field];
-                      return (
-                        <td
-                          key={field}
-                          className="border-b border-r border-[#e1e7ef] px-2 py-2 text-xs"
-                        >
-                          {type === "number" ? (
-                            <EditableNumber
-                              value={value}
-                              readOnly={readOnly}
-                              onSave={(next) => saveAppraisal(row, field, next)}
-                            />
-                          ) : (
-                            <input
-                              key={String(value ?? "")}
-                              type={type === "date" ? "date" : "text"}
-                              disabled={readOnly}
-                              defaultValue={
-                                type === "date" && value
-                                  ? String(value).slice(0, 10)
-                                  : value || ""
-                              }
-                              onBlur={(event) => {
-                                const currentValue =
-                                  type === "date" && value
-                                    ? String(value).slice(0, 10)
-                                    : value || "";
-                                if (event.target.value !== currentValue)
-                                  saveAppraisal(row, field, event.target.value);
-                              }}
-                              className="h-8 min-w-28 rounded border border-slate-300 bg-white px-2 text-xs disabled:bg-slate-50"
-                            />
-                          )}
-                        </td>
-                      );
-                    })}
-                    <td className="sticky right-0 whitespace-nowrap border-b border-l border-[#e1e7ef] bg-white px-3 py-2 text-xs shadow-[-6px_0_8px_-6px_rgba(0,0,0,0.2)]">
-                      <span
-                        className={
-                          "inline-flex rounded-full px-2 py-1 font-semibold " +
-                          (record.appraisal_status === "Approved"
-                            ? "bg-emerald-50 text-emerald-700"
-                            : ["Pending Approval", "In approval"].includes(
-                                  record.appraisal_status,
-                                )
-                              ? "bg-amber-50 text-amber-700"
-                              : ["Rejected", "Withdrawn", "Cancelled"].includes(
-                                    record.appraisal_status,
-                                  )
-                                ? "bg-rose-50 text-rose-700"
-                                : record.appraisal_status === "Sent back"
-                                  ? "bg-orange-50 text-orange-700"
-                                  : "bg-slate-100 text-slate-700")
-                        }
-                      >
-                        {record.appraisal_status || "Draft"}
-                      </span>
-                      <button
-                        type="button"
-                        aria-label={"Status details for " + row.empId}
-                        onClick={() => onEmployeeInfo?.(row)}
-                        className="ml-2 inline-flex size-7 items-center justify-center rounded-full border border-[#d9dee7] font-bold text-[#12304F]"
-                      >
-                        i
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-              <tr className="bg-[#dfe8f3] text-xs font-bold text-[#12304F]">
-                <td className="sticky left-0 bg-[#dfe8f3] px-3 py-2">
-                  Total · {employees.length}
-                </td>
-                {columns.map(([, field]) => {
-                  const kind = field.startsWith("rb") ? "RB" : "PB";
-                  const sum =
-                    field === "hike_amount"
-                      ? employees.reduce(
-                          (n, e) =>
-                            n + (Number(e.appraisalRecord.hike_amount) || 0),
-                          0,
-                        )
-                      : field === "pb_new" || field === "rb_new"
-                        ? employees.reduce(
-                            (n, e) =>
-                              n + getExceptionalBonusSummary(e, kind).newAmount,
-                            0,
-                          )
-                        : field === "total_bonus"
-                          ? employees.reduce((n, e) =>
-                              n + getExceptionalBonusSummary(e, "PB").newAmount +
-                                getExceptionalBonusSummary(e, "RB").newAmount, 0)
-                          : null;
-                  return (
-                    <td
-                      key={field}
-                      className="px-3 py-2 text-right tabular-nums"
-                    >
-                      {sum === null ? "" : money(sum)}
-                    </td>
-                  );
-                })}
-                <td className="sticky right-0 bg-[#dfe8f3]" />
-              </tr>
-            </tbody>
-          </table>
-          {!employees.length && (
-            <p className="p-8 text-center text-xs text-slate-500">
-              No active eligible employees are available in this Exceptional
-              cycle.
-            </p>
-          )}
-        </div>
-        <p className="px-2 text-xs text-slate-600">
-          Showing {employees.length} employees · {cycleName}
-        </p>
-      </div>
+      <ExceptionalAppraisalGrid
+        employees={employees}
+        onEmployeeInfo={onEmployeeInfo}
+        getSummary={getExceptionalBonusSummary}
+        cycleName={cycleName}
+      />
     );
   }
 
