@@ -67,7 +67,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
         <table className="w-full min-w-[2050px] border-separate border-spacing-0">
           <thead className="sticky top-0 z-20">
             <tr>
-              <th className={HEAD + " sticky left-0 z-30"} />
+              <th className={HEAD + " sticky top-0 left-0 z-50"} />
               <th className={GROUP + " sticky top-0 z-40 text-center"} colSpan={2} />
               <th className={GROUP + " sticky top-0 z-40 border-[#2f6fed]"} colSpan={6}>Performance Bonus (PB)</th>
               <th className={GROUP + " sticky top-0 z-40 border-[#2f6fed]"} colSpan={6}>Retention Bonus (RB)</th>
