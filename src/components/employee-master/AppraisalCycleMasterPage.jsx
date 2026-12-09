@@ -56,7 +56,7 @@ const PROCESSES = [
 // Right panel width (px): default, limits, and the step used by the + / - buttons.
 const PANEL_DEFAULT = 320;
 const PANEL_MIN = 260;
-const PANEL_MAX = 720;
+const PANEL_MAX = 380;
 const PANEL_STEP = 60;
 
 // Closing is not enough; the previous cycle must be archived first.
@@ -437,7 +437,10 @@ export function AppraisalCycleMasterPage({
   });
   const [panelW, setPanelW] = useState(() => {
     try {
-      return Number(localStorage.getItem("cycle_panel_w_v2")) || PANEL_DEFAULT;
+      return Math.max(
+        PANEL_MIN,
+        Math.min(PANEL_MAX, Number(localStorage.getItem("cycle_panel_w_v2")) || PANEL_DEFAULT),
+      );
     } catch {
       return PANEL_DEFAULT;
     }
@@ -2854,7 +2857,16 @@ export function AppraisalCycleMasterPage({
 
       {!loading && !loadError && (
         <div className="acx-work">
-          <div className="acx-pane" style={{ flex: 1 }}>
+          <div
+            className="acx-pane"
+            style={{
+              flex: 1,
+              // The wider the right panel, the tighter the cycle tabs, so the two
+              // action buttons always stay on the same row as the 4 tabs.
+              "--typ": `${Math.round(14 - 6 * Math.min(1, Math.max(0, (panelW - PANEL_MIN) / (PANEL_MAX - PANEL_MIN))))}px`,
+              "--typn": `${Math.round(10 - 5 * Math.min(1, Math.max(0, (panelW - PANEL_MIN) / (PANEL_MAX - PANEL_MIN))))}px`,
+            }}
+          >
             <div className="acx-pb">
               <div className="acx-tbar">
                 {canManageCycles && (
@@ -3515,7 +3527,7 @@ font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12.5px;color:var(--ink);
 .acx-work{background:var(--gutter);border-radius:14px;padding:12px;display:flex;gap:12px;align-items:stretch}
 .acx-pane{background:#fff;border:1px solid var(--line);border-radius:12px;overflow:hidden;min-width:0;container-type:inline-size}
 /* Narrow screen (left menu open): tighter tabs and buttons so the tab row and its buttons stay on one line */
-@container (max-width:1150px){.acx-ttabs .ty{padding:9px 8px;gap:4px;font-size:12.5px}.acx-ttabs .ty .cnt{padding:1px 6px}.acx-ttbtns .acx-btn.cta{padding:6px 12px;font-size:11.5px;letter-spacing:.01em}.acx-ttbtns{gap:6px}.acx-srch{width:150px}}
+@container (max-width:1150px){.acx-ttrow{gap:8px}.acx-ttabs .ty{padding:9px var(--typn,8px);gap:4px;font-size:12.5px}.acx-ttabs .ty .cnt{padding:1px 5px}.acx-ttbtns .acx-btn.cta{padding:6px 10px;font-size:11.5px;letter-spacing:.01em}.acx-ttbtns{gap:6px}.acx-srch{width:150px}}
 .acx-ph{background:var(--navy);color:#fff;padding:11px 16px;display:flex;align-items:center;gap:10px}
 .acx-ph .tt{font-size:16px;font-weight:800}.acx-ph .nt{margin-left:auto;color:#AAB4C0;font-size:11.5px;font-weight:600}
 .acx-pb{padding:14px 16px}
@@ -3539,7 +3551,7 @@ font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12.5px;color:var(--ink);
 .acx .em-location-menu button:hover,.acx .em-location-menu button:focus-visible{background:#EEF4FB;color:#102A43;outline:none}
 .acx-ttrow{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line);margin:0 0 10px;flex-wrap:wrap}.acx-ttbtns{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding-bottom:4px}
 .acx-ttabs{display:flex;margin:0;overflow:auto;flex:0 1 auto;min-width:0}
-.acx-ttabs .ty{--c:#2F6FED;--t:#E8F0FE;--x:#1D4FA8;border:none;background:none;padding:9px 12px;font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;display:flex;align-items:center;gap:7px;font-size:13px}
+.acx-ttabs .ty{--c:#2F6FED;--t:#E8F0FE;--x:#1D4FA8;border:none;background:none;padding:9px var(--typ,12px);font-weight:600;color:var(--muted);cursor:pointer;border-bottom:2px solid transparent;white-space:nowrap;display:flex;align-items:center;gap:7px;font-size:13px}
 .acx-ttabs .ty:before{content:"";width:8px;height:8px;border-radius:50%;background:var(--c)}
 .acx-ttabs .ty .cnt{background:#EEF0F3;color:#4B5563;border-radius:9px;padding:1px 8px;font-size:11px;font-weight:800}
 .acx-ttabs .ty.on{color:var(--x);font-weight:800;border-bottom-color:var(--c);background:var(--t)}
@@ -3594,7 +3606,7 @@ font-family:Inter,"Segoe UI",Arial,sans-serif;font-size:12.5px;color:var(--ink);
 .acx .ck .tx{flex:1;min-width:0}.acx .ck .tx b{display:block}.acx .ck .tx span{color:var(--muted);font-size:11.5px;display:block}
 .acx .ck.lk .tx b,.acx .ck.lk .tx span{color:#9AA3B0}
 .acx .ck .ac{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
-.acx-panel{flex:0 0 auto;display:flex;flex-direction:column;position:relative;--tc:#2F6FED;--tt:#E8F0FE;--tx:#1D4FA8;min-width:260px;max-width:720px}
+.acx-panel{flex:0 0 auto;display:flex;flex-direction:column;position:relative;--tc:#2F6FED;--tt:#E8F0FE;--tx:#1D4FA8;min-width:260px;max-width:380px}
 .acx-panel.aud{--tc:#0E8A8A;--tt:#E3F5F4;--tx:#0B6B6B}
 .acx-phw{background:#fff;color:var(--navy);border-bottom:1px solid var(--line);padding:8px 10px 8px 16px;display:flex;align-items:center;gap:8px}
 .acx-phw .who{flex:1;min-width:0;font-size:12px;color:#374151;line-height:1.35}.acx-phw .who b{color:var(--navy);font-size:13px}
