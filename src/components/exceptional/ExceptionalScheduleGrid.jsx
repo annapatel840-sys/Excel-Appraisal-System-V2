@@ -75,7 +75,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
               <th className={groupCell}>Budget</th>
             </tr>
             <tr>
-              <th className={HEAD + " sticky top-[34px] left-0 z-50 w-[300px] min-w-[300px] max-w-[300px] text-left"}>
+              <th className={HEAD + " sticky top-[34px] left-0 z-50 w-[360px] min-w-[360px] max-w-[360px] text-left"}>
                 Employee <ExceptionalFilterHeader filterKey="employee" label="Employee" />
                 <div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
               </th>
@@ -85,10 +85,10 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
               <th className={subCell}>Month ({kind}) <ExceptionalFilterHeader filterKey="committedMonth" label="Month" /></th>
               <th className={subCell}>{kind} for This Year <ExceptionalFilterHeader filterKey="annual" label="For This Year" /><div className="text-[10px] font-normal text-slate-500">Annual</div></th>
               <th className={subCell}>Paid <ExceptionalFilterHeader filterKey="paid" label="Paid" /><div className="text-[10px] font-normal text-slate-500">actual</div></th>
-              <th className={subCell}>Instalments <ExceptionalFilterHeader filterKey="annualSchedule" label="Instalments" /><div className="text-[10px] font-normal text-slate-500">month · amount · status</div></th>
+              <th className={subCell + " w-[280px] min-w-[280px] max-w-[280px] text-left"}>Instalments <ExceptionalFilterHeader filterKey="annualSchedule" label="Instalments" /><div className="text-[10px] font-normal text-slate-500">month · amount · status</div></th>
               <th className={subCell}>New {kind} <ExceptionalFilterHeader filterKey="newAmount" label="New amount" /><div className="text-[10px] font-normal text-slate-500">this request</div></th>
               <th className={subCell}>Instalment <ExceptionalFilterHeader filterKey="installmentCount" label="Instalment" /><div className="text-[10px] font-normal text-slate-500">for New</div></th>
-              <th className={subCell}>Payment months <ExceptionalFilterHeader filterKey="requestSchedule" label="Payment months" /><div className="text-[10px] font-normal text-slate-500">month · amount</div></th>
+              <th className={subCell + " w-[280px] min-w-[280px] max-w-[280px] text-left"}>Payment months <ExceptionalFilterHeader filterKey="requestSchedule" label="Payment months" /><div className="text-[10px] font-normal text-slate-500">month · amount</div></th>
               <th className={subCell}>{kind} for This Year <ExceptionalFilterHeader filterKey="thisYearRequest" label="This Year request" /><div className="text-[10px] font-normal text-slate-500">this request</div></th>
               {isRB && <th className={subCell}>Repay if leaves <ExceptionalFilterHeader filterKey="repay" label="Repay if leaves" /><div className="text-[10px] font-normal text-slate-500">retention period</div></th>}
               <th className={subCell}>Delta <ExceptionalFilterHeader filterKey="delta" label="Delta" /><div className="text-[10px] font-normal text-slate-500">over what is budgeted</div></th>
@@ -98,7 +98,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
             {filteredRows.length === 0 && employees.length > 0 && <tr><td colSpan={isRB ? 14 : 13} className="px-4 py-8 text-center text-xs text-slate-500">No employees match the current filters.</td></tr>}
             {filteredRows.map((row, rowIndex) => (
               <tr key={row.employee.empId} className={rowIndex % 2 ? "bg-[#e8edf4]" : "bg-white"}>
-                <td className={CELL + " sticky left-0 z-10 w-[300px] min-w-[300px] max-w-[300px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
+                <td className={CELL + " sticky left-0 z-10 w-[360px] min-w-[360px] max-w-[360px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
                   <button type="button" onClick={() => onEmployeeInfo?.(row.employee)} className="text-left font-bold text-[#1559a6] hover:underline">
                     {row.employee.empId} - {row.employee.name}
                   </button>
@@ -110,10 +110,10 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
                 <td className={CELL}>{row.committedMonth}</td>
                 <td className={CELL}>{fmt(row.summary.annual)}</td>
                 <td className={CELL}>{fmt(row.summary.paid)}</td>
-                <td className={CELL + " min-w-[220px] text-left"}><ScheduleList records={row.summary.annualRecords} /></td>
+                <td className={CELL + " w-[280px] min-w-[280px] max-w-[280px] text-left"}><ScheduleList records={row.summary.annualRecords} /></td>
                 <td className={CELL}>{fmt(row.summary.newAmount)}</td>
                 <td className={CELL}>{row.summary.installmentCount || 1}</td>
-                <td className={CELL + " min-w-[220px] text-left"}><ScheduleList records={row.schedule} /></td>
+                <td className={CELL + " w-[280px] min-w-[280px] max-w-[280px] text-left"}><ScheduleList records={row.schedule} /></td>
                 <td className={CELL}>{fmt(row.summary.thisYearRequest)}</td>
                 {isRB && <td className={CELL}>{row.repayLabel}</td>}
                 <td className={CELL}>{fmt(row.summary.delta)}</td>
