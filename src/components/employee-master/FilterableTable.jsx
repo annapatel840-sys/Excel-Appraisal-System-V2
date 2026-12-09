@@ -280,6 +280,8 @@ ${root} .ft-head .ft-label { flex: 1; min-width: 0; text-align: left; white-spac
 ${root} ${table} th .ft-head > button { flex-shrink: 0; }
 ${root} ${table} td { overflow-wrap: break-word; }
 ${root} .ft-rz { position: absolute; top: 0; right: -3px; z-index: 5; width: 7px; height: 100%; cursor: col-resize; touch-action: none; }
+/* The last column's handle must stay inside the table: at right:-3px it stuck out and made the wrapper scroll sideways by a few px (white strip + shaking). */
+${root} ${table} th.ft-th:last-child .ft-rz { right: 0; width: 4px; }
 ${root} .ft-rz:hover { background: linear-gradient(90deg, transparent 2px, #2f6fed 2px, #2f6fed 5px, transparent 5px); }
 ${root} .ft-status { display: flex; align-items: center; gap: 12px; padding: 5px 14px; background: #eef4fc; border-bottom: 1px solid #c9d8ec; font-size: 11.5px; color: #334155; }
 ${root} .ft-status { flex-wrap: wrap; }
