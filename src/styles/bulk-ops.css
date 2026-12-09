@@ -934,10 +934,14 @@
 .bo #imp .sm>.wi:nth-child(even){background:#F3F5F9!important}
 .bo #imp .sm>.wi:nth-child(even)::before{background:#102A43!important}
 .bo #imp .sm>.wi .fith{margin-bottom:8px}
-/* Exceptions > Config: the count dropdown sits right next to the limit fields, on the same
-   line as their inputs (bottom-aligned with "Above Average by", "Experience Gap at Least", ...).
-   The group is pinned to the right of the row, so the dropdowns line up in one column. */
-.bo .fl:not(.nocfg) .flr{grid-template-columns:34px minmax(0,1fr) auto}
-.bo .fl:not(.nocfg) .flrt{display:flex;align-items:flex-end;justify-content:flex-end;gap:14px}
-.bo .fl:not(.nocfg) .flrt .fllim{flex-wrap:nowrap}
-.bo .fl:not(.nocfg) .flrt .flc{flex:0 0 auto;min-width:62px;height:30px;align-items:center;box-sizing:border-box}
+/* Loading animation shown instead of the logo (logo code is kept commented in bulkOpsEngine.js) */
+.bo-busy .bb-spin{position:relative;width:72px;height:72px;display:flex;align-items:center;justify-content:center}
+.bo-busy .bb-spin i{position:absolute;border-radius:50%}
+.bo-busy .bb-spin .r1{inset:0;border:5px solid #DBEAFE;border-top-color:#1D4ED8;animation:bb-spin .9s linear infinite}
+.bo-busy .bb-spin .r2{inset:12px;border:4px solid #E2E8F0;border-bottom-color:#38BDF8;animation:bb-spin-rev 1.3s linear infinite}
+.bo-busy .bb-spin b{width:12px;height:12px;border-radius:50%;background:#1D4ED8;animation:bb-pulse 1.2s ease-in-out infinite}
+.bo-busy .bb-title{font-size:18px;font-weight:700;color:#0F172A;letter-spacing:.3px}
+@keyframes bb-spin{to{transform:rotate(360deg)}}
+@keyframes bb-spin-rev{to{transform:rotate(-360deg)}}
+@keyframes bb-pulse{0%,100%{transform:scale(.7);opacity:.55}50%{transform:scale(1);opacity:1}}
+@media (prefers-reduced-motion:reduce){.bo-busy .bb-spin i,.bo-busy .bb-spin b{animation-duration:3s}}

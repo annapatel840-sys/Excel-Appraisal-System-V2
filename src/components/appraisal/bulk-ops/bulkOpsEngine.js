@@ -1767,9 +1767,13 @@ export function createBulkOps(root, cfg) {
       busyEl.setAttribute("role", "alertdialog");
       busyEl.setAttribute("aria-busy", "true");
       busyEl.innerHTML =
-        (cfg.logoUrl
-          ? '<img src="' + esc(cfg.logoUrl) + '" alt="Wissen">'
-          : "") +
+        // LOGO (kept for later): to bring the logo back, uncomment the next 3 lines
+        // and remove the bb-spin / bb-title elements below.
+        // (cfg.logoUrl
+        //   ? '<img src="' + esc(cfg.logoUrl) + '" alt="Wissen">'
+        //   : "") +
+        '<div class="bb-spin" aria-hidden="true"><i class="r1"></i><i class="r2"></i><b></b></div>' +
+        '<div class="bb-title">Processing…</div>' +
         '<div class="bb-bar"><i></i></div><div class="bb-pct"></div><div class="bb-msg">Please wait while this is under process</div>';
       root.appendChild(busyEl);
     }
@@ -8796,7 +8800,7 @@ export function createBulkOps(root, cfg) {
           '">Delete this flag</button>'
         : "") +
       "</div>" +
-      '<div class="flrt"><div class="fllim">' +
+      '<div class="fllim">' +
       f.pm
         .map(function (q) {
           return (
@@ -8822,7 +8826,7 @@ export function createBulkOps(root, cfg) {
         .join("") +
       "</div>" +
       cnt +
-      "</div></div>" +
+      "</div>" +
       (open ? xDrill(f, L, p) : "") +
       "</div>"
     );
