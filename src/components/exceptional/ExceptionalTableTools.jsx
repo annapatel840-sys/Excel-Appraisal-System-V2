@@ -130,7 +130,7 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
       cleanups.forEach((cleanup) => cleanup());
       style.remove();
     };
-  }, [children, tableKey]);
+  }, [tableKey]);
 
   return <div ref={rootRef} style={style} className={"min-w-0 " + className}>{children}</div>;
 }
