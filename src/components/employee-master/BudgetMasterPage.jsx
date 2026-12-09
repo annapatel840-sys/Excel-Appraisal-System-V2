@@ -3201,19 +3201,25 @@ function AuditTable({
   showOwner = true,
   ownerLabel = "Owner",
   budgetLabel = "Budget",
+  amountMode = false,
 }) {
-  const cols = AUDIT_COLS.filter(([h]) => showOwner || h !== "Owner").map(
-    ([h, r]) => [
-      h === "Owner"
-        ? ownerLabel
-        : h === "Budget Before"
-          ? budgetLabel + " Before"
-          : h === "Budget After"
-            ? budgetLabel + " After"
-            : h,
-      r,
-    ],
-  );
+  const cols = AUDIT_COLS.filter(([h]) =>
+    (showOwner || h !== "Owner") &&
+    (!amountMode || (h !== "Budget Before" && h !== "Budget After")),
+  ).map(([h, r]) => [
+    h === "Owner"
+      ? ownerLabel
+      : amountMode && h === "Old %"
+        ? "Old Amount"
+        : amountMode && h === "New %"
+          ? "New Amount"
+          : h === "Budget Before"
+            ? budgetLabel + " Before"
+            : h === "Budget After"
+              ? budgetLabel + " After"
+              : h,
+    r,
+  ]);
   const td = "border-b border-[#edf0f4] px-4 py-2 align-middle ";
   return (
     <div className="w-full overflow-x-auto">
@@ -3253,13 +3259,19 @@ function AuditTable({
                   <td className={td + "font-bold"}>{r.owner}</td>
                 ) : null}
                 <td className={td + "text-right"}>
-                  {r.from == null ? "—" : pct2(r.from)}
+                  {r.from == null ? "—" : amountMode ? money(r.from) : pct2(r.from)}
                 </td>
-                <td className={td + "text-right font-bold"}>{pct2(r.to)}</td>
-                <td className={td + "text-right"}>
-                  {r.before == null ? "—" : money(r.before)}
+                <td className={td + "text-right font-bold"}>
+                  {amountMode ? money(r.to) : pct2(r.to)}
                 </td>
-                <td className={td + "text-right"}>{money(r.after)}</td>
+                {!amountMode ? (
+                  <>
+                    <td className={td + "text-right"}>
+                      {r.before == null ? "—" : money(r.before)}
+                    </td>
+                    <td className={td + "text-right"}>{money(r.after)}</td>
+                  </>
+                ) : null}
                 <td className={td}>{r.by}</td>
                 <td className={td}>{r.reason || "—"}</td>
               </tr>
@@ -5617,10 +5629,10 @@ function HRAuditTrail() {
   const exceptionalAuditState = useMemo(() => ({
     org: budgetAuditLog
       .filter((entry) => entry.level === "org")
-      .map((entry) => ({ ...entry, owner: "Org", cycleId: activeBudgetCycleId })),
+      .map((entry) => ({ ...entry, owner: "Org", from: entry.before, to: entry.after, before: null, after: null, cycleId: activeBudgetCycleId })),
     techEd: budgetAuditLog
       .filter((entry) => entry.level === "techEd")
-      .map((entry) => ({ ...entry, owner: entry.name, cycleId: activeBudgetCycleId })),
+      .map((entry) => ({ ...entry, owner: ownerName(entry.name, employeeRows), from: entry.before, to: entry.after, before: null, after: null, cycleId: activeBudgetCycleId })),
   }), [budgetAuditLog, activeBudgetCycleId]);
   const auditState = String(selectedCycleType || "").toLowerCase() === "exceptional"
     ? exceptionalAuditState
@@ -5675,7 +5687,7 @@ function HRAuditTrail() {
           className="px-3 py-1.5 text-left text-[12.5px] font-semibold text-white"
           style={{ background: NAVY }}
         >
-          Org % — Audit Trail
+          {String(selectedCycleType || '').toLowerCase() === 'exceptional' ? 'Org Amount — Audit Trail' : 'Org % — Audit Trail'}
         </div>
         <div className="p-3.5">
           <AuditTable
@@ -5684,6 +5696,7 @@ function HRAuditTrail() {
             onDateFilter={setOrgDates}
             showOwner={false}
             budgetLabel="Org Budget"
+            amountMode={String(selectedCycleType || "").toLowerCase() === "exceptional"}
           />
         </div>
       </section>
@@ -5695,7 +5708,7 @@ function HRAuditTrail() {
           className="px-3 py-1.5 text-left text-[12.5px] font-semibold text-white"
           style={{ background: NAVY }}
         >
-          Tech-ED % — Audit Trail
+          {String(selectedCycleType || '').toLowerCase() === 'exceptional' ? 'Tech-ED Amount — Audit Trail' : 'Tech-ED % — Audit Trail'}
         </div>
         <div className="flex items-center gap-2 border-b border-[#e1e5eb] px-3.5 py-2 text-[12px]">
           <label>
@@ -5720,6 +5733,7 @@ function HRAuditTrail() {
             dateFilter={tedDates}
             onDateFilter={setTedDates}
             ownerLabel="Tech-ED"
+            amountMode={String(selectedCycleType || "").toLowerCase() === "exceptional"}
           />
         </div>
       </section>
