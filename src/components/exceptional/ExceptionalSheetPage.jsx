@@ -10,6 +10,7 @@ import { useCurrentCycleName } from "@/lib/current-cycle";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { ExceptionalTableTools } from "./ExceptionalTableTools";
+import { openExceptionalDetail } from "./exceptional-routes";
 import { showNotice } from "@/lib/show-notice";
 import {
   Dialog,
@@ -531,6 +532,7 @@ export function ExceptionalSheetPage() {
             cycleName={currentCycleName}
             onSave={saveExceptionalRecord}
             readOnly={true}
+            onEmployeeOpen={openExceptionalDetail}
             onEmployeeInfo={(row) => {
               setSelectedEmployee(row);
               setPanelTab("Info");
