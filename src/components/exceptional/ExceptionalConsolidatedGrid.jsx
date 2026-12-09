@@ -84,7 +84,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
               <th className={GROUP + " sticky top-0 z-40 border-[#d97706] bg-[#fdf0dc]"} colSpan={2}>Budget</th>
             </tr>
             <tr>
-              <th className={HEAD + " sticky top-[34px] left-0 z-50 min-w-[240px] text-left"}>
+              <th className={HEAD + " sticky top-[34px] left-0 z-50 min-w-[290px] text-left"}>
                 Employee <ExceptionalFilterHeader filterKey="employee" label="Employee" /><div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
               </th>
               <th className={HEAD + " sticky top-[34px] z-40"}>Status <ExceptionalFilterHeader filterKey="employment" label="Status" /><div className="text-[10px] font-normal text-slate-500">employment</div></th>
@@ -100,10 +100,10 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
             {lines.length === 0 && employees.length > 0 && <tr><td colSpan={21} className="px-4 py-8 text-center text-xs text-slate-500">No employees match the current filters.</td></tr>}
             {lines.map(({ employee, values }, rowIndex) => (
               <tr key={employee.empId} className={rowIndex % 2 ? "bg-[#e8edf4]" : "bg-white"}>
-                <td className={CELL + " sticky left-0 z-10 min-w-[240px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
-                  <button type="button" onClick={() => onEmployeeInfo?.(employee)} className="text-left font-bold text-[#1559a6] hover:underline">
+                <td className={CELL + " sticky left-0 z-10 min-w-[290px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
+                  <span className="text-left font-bold text-[#1559a6]">
                     {employee.empId} - {employee.name}
-                  </button>
+                  </span>
                   <div className="text-[10px] text-slate-500">{employee.designation || "—"}</div>
                 </td>
                 {values.map((value, index) => (
