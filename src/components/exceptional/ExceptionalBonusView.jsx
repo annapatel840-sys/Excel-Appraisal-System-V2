@@ -653,6 +653,11 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
               const record = employee.appraisalRecord || {};
               const pb = getSummary(employee, "PB");
               const rb = getSummary(employee, "RB");
+              const requestPaid = (summary) => summary.requestRecords.reduce((sum, item) => sum + paidAmountOf(item), 0);
+              const requestPending = (summary) => {
+                const requested = summary.requestRecords.reduce((sum, item) => sum + (Number(item.installment_amount) || Number(item.new_request_amount) || 0), 0) || summary.newAmount;
+                return Math.max(0, requested - requestPaid(summary));
+              };
               const status = record.appraisal_status || "Draft";
               const offer = record.offer_ctc ?? record.offerCTC ?? "";
               const reason = record.reason || "";
@@ -677,11 +682,11 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
                   </td>
                   <td className={C + " text-right tabular-nums"}>
                     <div className="font-semibold">{money(pb.newAmount)}</div>
-                    <div className="mt-1 text-[10px] text-slate-500">{pb.installmentCount || 1} months · Paid {money(pb.paid)} · Pending {money(pb.due)}</div>
+                    <div className="mt-1 text-[10px] text-slate-500">{pb.installmentCount || 1} months · Paid {money(requestPaid(pb))} · Pending {money(requestPending(pb))}</div>
                   </td>
                   <td className={C + " text-right tabular-nums"}>
                     <div className="font-semibold">{money(rb.newAmount)}</div>
-                    <div className="mt-1 text-[10px] text-slate-500">{rb.installmentCount || 1} months · Paid {money(rb.paid)} · Pending {money(rb.due)}</div>
+                    <div className="mt-1 text-[10px] text-slate-500">{rb.installmentCount || 1} months · Paid {money(requestPaid(rb))} · Pending {money(requestPending(rb))}</div>
                   </td>
                   <td className={C + " text-right tabular-nums"}>{record.target_pb_next_year == null || record.target_pb_next_year === "" ? "—" : money(record.target_pb_next_year)}</td>
                   <td className={C}>{record.new_title || "—"}</td>
