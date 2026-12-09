@@ -1,138 +1,61 @@
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useMemo, useState } from "react";
+import { Filter, Search, X } from "lucide-react";
 
-/**
- * Adds the same lightweight per-column filter and drag-resize affordances to
- * the four Exceptional grids without changing their data or save behaviour.
- */
+const ExceptionalTableContext = createContext(null);
+
 export function ExceptionalTableTools({ children, tableKey, style, className = "" }) {
-  const rootRef = useRef(null);
+  const [filters, setFilters] = useState({});
+  const context = useMemo(() => ({
+    filters,
+    setFilter: (key, value) => setFilters((current) => {
+      const next = { ...current };
+      if (value) next[key] = value;
+      else delete next[key];
+      return next;
+    }),
+  }), [filters]);
 
-  useEffect(() => {
-    const root = rootRef.current;
-    if (!root) return undefined;
-    const tables = [...root.querySelectorAll("table")];
-    const cleanups = [];
-    const style = document.createElement("style");
-    style.textContent = `
-      .exceptional-grid-filter[hidden] { display:none; }
-      .exceptional-grid-filter { display:block; width:100%; min-width:54px; height:22px; margin-top:5px; padding:2px 5px; border:1px solid #b8c7d9; border-radius:4px; background:#fff; color:#12304f; font-size:10px; font-weight:400; }
-      .exceptional-grid-filter-button { display:inline-flex; align-items:center; justify-content:center; width:19px; height:19px; margin-left:5px; border:1px solid #c4d1df; border-radius:4px; background:#fff; color:#12304f; font-size:12px; vertical-align:middle; cursor:pointer; }
-      .exceptional-grid-resizer { position:absolute; top:0; right:-2px; z-index:5; width:7px; height:100%; cursor:col-resize; touch-action:none; }
-      .exceptional-grid-resizer:hover { background:rgba(47,111,237,.18); }
-    `;
-    root.appendChild(style);
+  return (
+    <ExceptionalTableContext.Provider value={context}>
+      <div key={tableKey} style={style} className={"min-w-0 " + className}>
+        {children}
+      </div>
+    </ExceptionalTableContext.Provider>
+  );
+}
 
-    tables.forEach((table) => {
-      table.style.borderCollapse = "separate";
-      table.style.borderSpacing = "0";
-      const headRows = table.tHead?.rows;
-      const header = headRows?.[headRows.length - 1];
-      if (!header) return;
-      const filters = new Map();
-      const headerCells = [...header.cells];
+export function useExceptionalTableFilters(rows, getValue) {
+  const context = useContext(ExceptionalTableContext);
+  const filters = context?.filters || {};
+  return rows.filter((row) => Object.entries(filters).every(([key, query]) =>
+    String(getValue(row, key) ?? "").toLowerCase().includes(query.toLowerCase())
+  ));
+}
 
-      const applyFilters = () => {
-        [...table.tBodies].forEach((body) => {
-          [...body.rows].forEach((row) => {
-            if (row.textContent.trim().toLowerCase().startsWith("total")) { row.style.display = ""; return; }
-            const matches = [...filters.entries()].every(([index, value]) => {
-              if (!value) return true;
-              const cell = row.cells[index];
-              return !cell || cell.textContent.toLowerCase().includes(value);
-            });
-            row.style.display = matches ? "" : "none";
-          });
-        });
-      };
-
-      headerCells.forEach((cell, index) => {
-        cell.style.position = "relative";
-        if (!cell.querySelector(".exceptional-grid-filter-button")) {
-          const button = document.createElement("button");
-          button.type = "button";
-          button.className = "exceptional-grid-filter-button";
-          button.title = "Filter this column";
-          button.setAttribute("aria-label", "Filter column " + (cell.textContent.trim() || index + 1));
-          button.textContent = "⏷";
-          const input = document.createElement("input");
-          input.type = "search";
-          input.className = "exceptional-grid-filter";
-          input.placeholder = "Filter…";
-          input.hidden = true;
-          input.addEventListener("input", () => {
-            const value = input.value.trim().toLowerCase();
-            if (value) filters.set(index, value);
-            else filters.delete(index);
-            button.style.background = value ? "#dceaff" : "#fff";
-            applyFilters();
-          });
-          button.addEventListener("click", () => {
-            input.hidden = !input.hidden;
-            if (!input.hidden) input.focus();
-            else if (!input.value) filters.delete(index);
-          });
-          cell.append(button, input);
-        }
-
-        if (!cell.querySelector(".exceptional-grid-resizer")) {
-          const handle = document.createElement("span");
-          handle.className = "exceptional-grid-resizer";
-          handle.title = "Drag to resize column";
-          handle.addEventListener("pointerdown", (event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            const startX = event.clientX;
-            const startWidth = cell.getBoundingClientRect().width;
-            const move = (moveEvent) => {
-              const width = Math.max(70, Math.min(520, startWidth + moveEvent.clientX - startX));
-              [...table.tBodies].flatMap((body) => [...body.rows]).concat([header]).forEach((row) => {
-                const target = row.cells[index];
-                if (target) {
-                  target.style.width = width + "px";
-                  target.style.minWidth = width + "px";
-                  target.style.maxWidth = width + "px";
-                }
-              });
-            };
-            const up = () => {
-              window.removeEventListener("pointermove", move);
-              window.removeEventListener("pointerup", up);
-            };
-            window.addEventListener("pointermove", move);
-            window.addEventListener("pointerup", up, { once: true });
-          });
-          cell.appendChild(handle);
-        }
-      });
-
-      // Banded rows match the Annual sheet. Preserve explicit total/footer rows.
-      let bandIndex = 0;
-      [...table.tBodies].forEach((body) => {
-        [...body.rows].forEach((row) => {
-          const label = row.textContent.trim().toLowerCase();
-          if (label.startsWith("total") || label.includes("employee total")) return;
-          const background = bandIndex++ % 2 === 0 ? "#ffffff" : "#e8edf4";
-          [...row.cells].forEach((cell) => {
-            if (!cell.classList.contains("bg-[#dfe8f3]")) cell.style.backgroundColor = background;
-          });
-        });
-      });
-      cleanups.push(() => {
-        [...table.querySelectorAll(".exceptional-grid-filter-button,.exceptional-grid-filter,.exceptional-grid-resizer")].forEach((node) => node.remove());
-        [...table.rows].forEach((row) => [...row.cells].forEach((cell) => {
-          cell.style.width = "";
-          cell.style.minWidth = "";
-          cell.style.maxWidth = "";
-          cell.style.backgroundColor = "";
-        }));
-      });
-    });
-
-    return () => {
-      cleanups.forEach((cleanup) => cleanup());
-      style.remove();
-    };
-  }, [tableKey]);
-
-  return <div ref={rootRef} style={style} className={"min-w-0 " + className}>{children}</div>;
+export function ExceptionalFilterHeader({ filterKey, label }) {
+  const context = useContext(ExceptionalTableContext);
+  const value = context?.filters?.[filterKey] || "";
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="relative ml-1 inline-flex shrink-0 align-middle">
+      <button type="button" aria-label={"Filter " + label} aria-expanded={open} title={"Filter " + label}
+        onClick={(event) => { event.stopPropagation(); setOpen((current) => !current); }}
+        className={"inline-flex size-6 items-center justify-center rounded border " + (value ? "border-[#2f6fed] bg-[#e7f0ff] text-[#1559a6]" : "border-[#c4d1df] bg-white text-[#43536b] hover:bg-[#eef4fb]")}>
+        <Filter size={13} strokeWidth={2.2} />
+      </button>
+      {open && (
+        <div className="absolute right-0 top-full z-[120] mt-1 w-52 rounded-md border border-[#cbd5e1] bg-white p-2 text-left shadow-xl" onClick={(event) => event.stopPropagation()}>
+          <label className="mb-1 block text-[10px] font-semibold text-slate-600">{label}</label>
+          <div className="relative">
+            <Search size={12} className="absolute left-2 top-1/2 -translate-y-1/2 text-slate-400" />
+            <input autoFocus type="search" value={value} onChange={(event) => context?.setFilter(filterKey, event.target.value)} placeholder="Type to filter…" className="h-8 w-full rounded border border-[#cbd5e1] pl-7 pr-2 text-[11px] font-normal text-slate-800 outline-none focus:border-[#2f6fed]" />
+          </div>
+          <div className="mt-2 flex items-center justify-between">
+            <button type="button" onClick={() => context?.setFilter(filterKey, "")} className="text-[10px] font-semibold text-[#1559a6]">Clear</button>
+            <button type="button" onClick={() => setOpen(false)} className="inline-flex items-center gap-1 rounded bg-[#12304F] px-2 py-1 text-[10px] font-semibold text-white">Done <X size={11}/></button>
+          </div>
+        </div>
+      )}
+    </span>
+  );
 }
