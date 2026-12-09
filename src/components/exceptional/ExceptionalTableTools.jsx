@@ -30,9 +30,9 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
           const startWidth = cell.getBoundingClientRect().width;
           const move = (moveEvent) => {
             const width = Math.max(72, Math.min(520, startWidth + moveEvent.clientX - startX));
-            [...table.rows].forEach((row) => {
+            [header, ...bodyRows].forEach((row) => {
               const target = row.cells[index];
-              if (target && row.parentElement !== table.tHead?.rows[0]?.parentElement || target) {
+              if (target) {
                 target.style.width = width + "px";
                 target.style.minWidth = width + "px";
                 target.style.maxWidth = width + "px";
