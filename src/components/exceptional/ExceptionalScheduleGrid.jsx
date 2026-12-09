@@ -1,3 +1,4 @@
+import { ExceptionalFilterHeader, useExceptionalTableFilters } from "./ExceptionalTableTools";
 function ScheduleList({ records = [] }) {
   if (!records.length) return <span className="text-[11px] text-slate-400">No instalments</span>;
   return (
@@ -36,7 +37,22 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
       committedMonth: summary.committedMonth || employee[kind === "PB" ? "monthPB" : "monthRB"] || employee[kind === "PB" ? "month_pb" : "month_rb"] || "—",
     };
   });
-  const total = (key) => rows.reduce((sum, row) => sum + (Number(row.summary[key]) || 0), 0);
+  const filteredRows = useExceptionalTableFilters(rows, (row, key) => ({
+    employee: [row.employee.empId, row.employee.name, row.employee.designation].join(" "),
+    employment: row.employee.status || row.employee.employmentStatus || row.employee.employeeStatus || row.employee.employment_status || row.employee.employee_status || "",
+    requestStatus: row.status,
+    committed: row.summary.committed,
+    committedMonth: row.committedMonth,
+    annual: row.summary.annual,
+    paid: row.summary.paid,
+    annualSchedule: row.summary.annualRecords.map((item) => [item.payment_month, item.installment_amount, item.payment_status].join(" ")).join(" "),
+    newAmount: row.summary.newAmount,
+    installmentCount: row.summary.installmentCount || 1,
+    requestSchedule: row.schedule.map((item) => [item.payment_month, item.installment_amount, item.payment_status].join(" ")).join(" "),
+    thisYearRequest: row.summary.thisYearRequest,
+    delta: row.summary.delta,
+  })[key]);
+  const total = (key) => filteredRows.reduce((sum, row) => sum + (Number(row.summary[key]) || 0), 0);
 
   return (
     <div className="rounded-lg border border-[#d9dee7] bg-white">
@@ -44,35 +60,35 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
         <table className="w-full min-w-[1600px] border-separate border-spacing-0">
           <thead className="sticky top-0 z-20">
             <tr>
-              <th className={HEAD + " sticky left-0 z-30"} />
-              <th className={HEAD} colSpan={2} />
-              <th className={HEAD + " text-center"} colSpan={2}>Committed this FY</th>
-              <th className={HEAD + " text-center"} colSpan={3}>{title} · Annual</th>
-              <th className={HEAD + " text-center"} colSpan={4}>This request</th>
-              <th className={HEAD + " text-center"}>Budget</th>
+              <th className={HEAD + " sticky top-0 left-0 z-40"} />
+              <th className={HEAD + " sticky top-0 z-40"} colSpan={2} />
+              <th className={HEAD + " sticky top-0 z-40 text-center"} colSpan={2}>Committed this FY</th>
+              <th className={HEAD + " sticky top-0 z-40 text-center"} colSpan={3}>{title} · Annual</th>
+              <th className={HEAD + " sticky top-0 z-40 text-center"} colSpan={4}>This request</th>
+              <th className={HEAD + " sticky top-0 z-40 text-center"}>Budget</th>
             </tr>
             <tr>
               <th className={HEAD + " sticky left-0 z-30 min-w-[230px] text-left"}>
                 Employee<div className="text-[10px] font-normal text-slate-500">Emp ID - Name · Designation</div>
               </th>
-              <th className={HEAD}>Status<div className="text-[10px] font-normal text-slate-500">employment</div></th>
-              <th className={HEAD}>Request status</th>
-              <th className={HEAD}>To be paid this FY<div className="text-[10px] font-normal text-slate-500">new joiners, from offer</div></th>
-              <th className={HEAD}>Month ({kind})</th>
-              <th className={HEAD}>For This Year<div className="text-[10px] font-normal text-slate-500">Annual</div></th>
-              <th className={HEAD}>Paid<div className="text-[10px] font-normal text-slate-500">actual</div></th>
-              <th className={HEAD}>Instalments<div className="text-[10px] font-normal text-slate-500">month · amount · status</div></th>
-              <th className={HEAD}>New {kind}<div className="text-[10px] font-normal text-slate-500">this request</div></th>
+              <th className={HEAD}>Status <ExceptionalFilterHeader filterKey="employment" label="Status" /><div className="text-[10px] font-normal text-slate-500">employment</div></th>
+              <th className={HEAD}>Request status <ExceptionalFilterHeader filterKey="requestStatus" label="Request status" /></th>
+              <th className={HEAD}>To be paid this FY <ExceptionalFilterHeader filterKey="committed" label="To be paid this FY" /><div className="text-[10px] font-normal text-slate-500">new joiners, from offer</div></th>
+              <th className={HEAD}>Month ({kind}) <ExceptionalFilterHeader filterKey="committedMonth" label="Month" /></th>
+              <th className={HEAD}>For This Year <ExceptionalFilterHeader filterKey="annual" label="For This Year" /><div className="text-[10px] font-normal text-slate-500">Annual</div></th>
+              <th className={HEAD}>Paid <ExceptionalFilterHeader filterKey="paid" label="Paid" /><div className="text-[10px] font-normal text-slate-500">actual</div></th>
+              <th className={HEAD}>Instalment <ExceptionalFilterHeader filterKey="installmentCount" label="Instalment" />s <ExceptionalFilterHeader filterKey="annualSchedule" label="Instalments" /><div className="text-[10px] font-normal text-slate-500">month · amount · status</div></th>
+              <th className={HEAD}>New {kind} <ExceptionalFilterHeader filterKey="newAmount" label="New amount" /><div className="text-[10px] font-normal text-slate-500">this request</div></th>
               <th className={HEAD}>Instalment<div className="text-[10px] font-normal text-slate-500">for New</div></th>
-              <th className={HEAD}>Payment months<div className="text-[10px] font-normal text-slate-500">month · amount</div></th>
-              <th className={HEAD}>{kind} for This Year<div className="text-[10px] font-normal text-slate-500">this request</div></th>
-              <th className={HEAD}>Delta<div className="text-[10px] font-normal text-slate-500">over what is budgeted</div></th>
+              <th className={HEAD}>Payment months <ExceptionalFilterHeader filterKey="requestSchedule" label="Payment months" /><div className="text-[10px] font-normal text-slate-500">month · amount</div></th>
+              <th className={HEAD}>{kind} for This Year <ExceptionalFilterHeader filterKey="thisYearRequest" label="This Year request" /><div className="text-[10px] font-normal text-slate-500">this request</div></th>
+              <th className={HEAD}>Delta <ExceptionalFilterHeader filterKey="delta" label="Delta" /><div className="text-[10px] font-normal text-slate-500">over what is budgeted</div></th>
             </tr>
           </thead>
           <tbody>
             {rows.map(({ employee, summary, status, schedule, committedMonth }) => (
               <tr key={employee.empId}>
-                <td className={CELL + " sticky left-0 z-10 min-w-[230px] text-left"}>
+                <td className={CELL + " sticky left-0 z-10 min-w-[230px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
                   <button type="button" onClick={() => onEmployeeInfo?.(employee)} className="font-bold text-[#1559a6] hover:underline">
                     {employee.empId} - {employee.name}
                   </button>
@@ -93,7 +109,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
               </tr>
             ))}
             <tr className="font-bold text-[#12304F]">
-              <td className={HEAD + " sticky left-0 z-10 text-left"}>Total · {rows.length}</td>
+              <td className={HEAD + " sticky left-0 z-10 text-left"}>Total · {filteredRows.length}</td>
               <td className={HEAD} />
               <td className={HEAD} />
               <td className={HEAD}>{fmt(total("committed"))}</td>
@@ -111,7 +127,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
         </table>
       </div>
       <p className="border-t border-[#e3e8ef] px-4 py-2 text-xs text-slate-600">
-        Showing {rows.length} employees · {cycleName}
+        Showing {filteredRows.length} of {rows.length} employees · {cycleName}
       </p>
     </div>
   );
