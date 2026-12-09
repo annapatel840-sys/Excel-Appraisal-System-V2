@@ -107,6 +107,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
                 <td className={CELL}>{fmt(summary.newAmount)}</td>
                 <td className={CELL}>{summary.installmentCount || 1}</td>
                 <td className={CELL + " min-w-[220px] text-left"}><ScheduleList records={schedule} /></td>
+                {kind === "RB" && <><td className={CELL}>{summary.retention ? summary.retention + " months" : "—"}</td><td className={CELL}>{summary.repay ? "Yes" : "No"}</td></>}
                 <td className={CELL}>{fmt(summary.thisYearRequest)}</td>
                 <td className={CELL}>{fmt(summary.delta)}</td>
               </tr>
@@ -123,6 +124,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
               <td className={HEAD}>{fmt(total("newAmount"))}</td>
               <td className={HEAD} />
               <td className={HEAD} />
+              {kind === "RB" && <><td className={HEAD} /><td className={HEAD} /></>}
               <td className={HEAD}>{fmt(total("thisYearRequest"))}</td>
               <td className={HEAD}>{fmt(total("delta"))}</td>
             </tr>
