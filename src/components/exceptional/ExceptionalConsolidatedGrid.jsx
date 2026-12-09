@@ -97,8 +97,8 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
             </tr>
           </thead>
           <tbody>
-            {lines.map(({ employee, values }) => (
-              <tr key={employee.empId}>
+            {lines.map(({ employee, values }, rowIndex) => (
+              <tr key={employee.empId} className={rowIndex % 2 ? "bg-[#e8edf4]" : "bg-white"}>
                 <td className={CELL + " sticky left-0 z-10 min-w-[240px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
                   <button type="button" onClick={() => onEmployeeInfo?.(employee)} className="font-bold text-[#1559a6] hover:underline">
                     {employee.empId} - {employee.name}
