@@ -5632,8 +5632,21 @@ function HRAuditTrail() {
       .map((entry) => ({ ...entry, owner: "Org", from: entry.before, to: entry.after, before: null, after: null, cycleId: activeBudgetCycleId })),
     techEd: budgetAuditLog
       .filter((entry) => entry.level === "techEd")
-      .map((entry) => ({ ...entry, owner: ownerName(entry.name, employeeRows), from: entry.before, to: entry.after, before: null, after: null, cycleId: activeBudgetCycleId })),
-  }), [budgetAuditLog, activeBudgetCycleId]);
+      .map((entry) => {
+        const owner = techEdOwners.find((item) =>
+          normalizeOwnerKey(item.employee_id || item.assignment || item.name) === normalizeOwnerKey(entry.name),
+        );
+        return {
+          ...entry,
+          owner: owner?.assignment || ownerName(entry.name, employeeRows),
+          from: entry.before,
+          to: entry.after,
+          before: null,
+          after: null,
+          cycleId: activeBudgetCycleId,
+        };
+      }),
+  }), [budgetAuditLog, activeBudgetCycleId, employeeRows, techEdOwners]);
   const auditState = String(selectedCycleType || "").toLowerCase() === "exceptional"
     ? exceptionalAuditState
     : legacyAuditState;
