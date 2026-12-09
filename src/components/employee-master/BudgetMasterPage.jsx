@@ -2719,7 +2719,7 @@ function ExceptionalTechEdBudgetView() {
   const row = budgetDistributionRows.find((item) => {
     if (String(item.appraisal_cycle_id || "") !== String(activeBudgetCycleId)) return false;
     const raw = String(item.appraiser_tech_ed_id || item.tech_ed_id || "").trim().toLowerCase();
-    const aliases = raw.split(/\\s+-\\s+/);
+    const aliases = raw.split(/\s+-\s+/);
     return identities.some((identity) => aliases.includes(identity) || identity === raw);
   }) || null;
   const allocated = Number(row?.applied_budget ?? row?.calculated_budget) || 0;
