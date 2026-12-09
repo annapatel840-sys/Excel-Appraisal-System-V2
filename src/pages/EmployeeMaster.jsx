@@ -3262,6 +3262,11 @@ import { BudgetDistributionPage } from "@/components/employee-master/BudgetDistr
 import DelegationScreen from "@/components/employee-master/DelegationScreen";
 import { LettersPage } from "@/components/employee-master/LettersPage";
 import AccessPage from "@/components/employee-master/AccessPage";
+import ExceptionalConfigPage from "@/components/employee-master/ExceptionalConfigPage";
+import ExceptionalApprovalMatrixPage from "@/components/employee-master/ExceptionalApprovalMatrixPage";
+import ExceptionalAlertsPage from "@/components/employee-master/ExceptionalAlertsPage";
+import ExceptionalPopulationPage from "@/components/employee-master/ExceptionalPopulationPage";
+import ExceptionalAnnualPage from "@/components/employee-master/ExceptionalAnnualPage";
 import { HrDashboardPage } from "@/components/employee-master/HrDashboardPage";
 import { HrOperationsNav } from "@/components/employee-master/HrOperationsNav";
 import { ErrorScreenPage } from "@/components/employee-master/ErrorScreenPage";
@@ -4034,6 +4039,8 @@ export function EmployeeMaster() {
     // permission. Always expose it to Global HR and Location HR; AccessPage
     // enforces Location HR's restricted Tech-ED/Comp Manager edit scope.
     if (tab === "access") return isRoleHR;
+    // Exceptional › Configuration: HR only (edit rights are narrowed in the render).
+    if (String(tab).startsWith("exceptional-")) return isRoleHR;
     // Tech-Ed may open the existing Delegation screen without exposing the
     // other HR Operations tabs. DelegationScreen still applies action-level
     // permissions and routes Tech-Ed changes through HR approval.
@@ -4111,6 +4118,11 @@ export function EmployeeMaster() {
       "letters",
       "historical-import",
       "access",
+      "exceptional-matrix",
+      "exceptional-config",
+      "exceptional-alerts",
+      "exceptional-population",
+      "exceptional-annual",
       "designation-master",
       "error-screen",
     ].filter(isTabVisible),
@@ -7193,6 +7205,38 @@ export function EmployeeMaster() {
         {isTabVisible("access") && activeTab === "access" && (
           <div className="em-tab-content">
             <AccessPage />
+          </div>
+        )}
+        {isTabVisible("exceptional-matrix") && activeTab === "exceptional-matrix" && (
+          <div className="em-tab-content">
+            <ExceptionalApprovalMatrixPage readOnly={!isGlobalHR} actor={role || "HR"} />
+          </div>
+        )}
+        {isTabVisible("exceptional-config") && activeTab === "exceptional-config" && (
+          <div className="em-tab-content">
+            <ExceptionalConfigPage
+              readOnly={!isGlobalHR}
+              actor={role || "HR"}
+              onOpenRoute={() => goToTab("exceptional-matrix")}
+            />
+          </div>
+        )}
+        {isTabVisible("exceptional-alerts") && activeTab === "exceptional-alerts" && (
+          <div className="em-tab-content">
+            <ExceptionalAlertsPage readOnly={!isGlobalHR} actor={role || "HR"} />
+          </div>
+        )}
+        {isTabVisible("exceptional-population") && activeTab === "exceptional-population" && (
+          <div className="em-tab-content">
+            <ExceptionalPopulationPage
+              readOnly={!isGlobalHR}
+              employees={eligibilityMasterEmployees.length ? eligibilityMasterEmployees : allEmployees}
+            />
+          </div>
+        )}
+        {isTabVisible("exceptional-annual") && activeTab === "exceptional-annual" && (
+          <div className="em-tab-content">
+            <ExceptionalAnnualPage />
           </div>
         )}
         {isTabVisible("designation-master") &&
