@@ -612,7 +612,7 @@ function NewScheduleCell({ row, kind, summary, readOnly, onSave }) {
   );
 }
 
-function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycleName }) {
+function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, onEmployeeOpen, getSummary, cycleName }) {
   const columns = [
     ["Reason", "offer CTC"],
     ["Hike Amount", "% · effective"],
@@ -695,7 +695,7 @@ function ExceptionalAppraisalGrid({ employees, onEmployeeInfo, getSummary, cycle
               return (
                 <tr key={employee.empId} className={rowIndex % 2 ? "bg-[#e8edf4]" : "bg-white"}>
                   <td className={C + " sticky left-0 z-10 min-w-[220px]"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
-                    <button type="button" onClick={() => onEmployeeInfo?.(employee)} className="text-left font-bold text-[#1559a6] hover:underline">
+                    <button type="button" onClick={() => onEmployeeOpen?.(employee)} className="text-left font-bold text-[#1559a6] hover:underline">
                       {employee.empId} - {employee.name}
                     </button>
                     <div className="text-[10px] text-slate-500">{employee.designation || "—"}</div>
@@ -749,6 +749,7 @@ export function ExceptionalBonusView({
   onSave,
   readOnly = false,
   onEmployeeInfo,
+  onEmployeeOpen,
   onSendForApproval,
   onWithdraw,
   withdrawingKey = "",
@@ -926,6 +927,7 @@ export function ExceptionalBonusView({
       <ExceptionalAppraisalGrid
         employees={employees}
         onEmployeeInfo={onEmployeeInfo}
+        onEmployeeOpen={onEmployeeOpen}
         getSummary={getExceptionalBonusSummary}
         cycleName={cycleName}
       />
