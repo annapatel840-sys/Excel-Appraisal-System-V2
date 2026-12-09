@@ -469,6 +469,12 @@ export function ExceptionalSheetPage() {
   return (
     <SheetPage
       disableImport
+      hideLastEditedToggle
+      toolbarActions={canAddEmployees ? (
+        <button type="button" onClick={openAddEmployee} className="flex h-9 w-[112px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#12304F] px-3 text-[11px] font-semibold text-white hover:bg-[#1b466e]">
+          + Add employee
+        </button>
+      ) : null}
       historyToggleAction={() => {
         if (!selectedEmployee) {
           showNotice("Select an employee to view their appraisal history.");
@@ -505,11 +511,6 @@ export function ExceptionalSheetPage() {
                 {name}
               </button>
             ))}
-            {canAddEmployees && (
-              <button type="button" onClick={openAddEmployee} className="ml-auto mb-1 flex h-9 w-[172px] shrink-0 items-center justify-center whitespace-nowrap rounded-lg bg-[#12304F] px-3 text-[11px] font-semibold text-white hover:bg-[#1b466e]">
-                + Add employee (name or ID)
-              </button>
-            )}
             <div ref={notesRootRef} className="relative mb-1">
               <button
                 type="button"
