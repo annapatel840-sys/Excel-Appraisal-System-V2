@@ -2515,6 +2515,105 @@ async function calculateBudgetBases(
         cycleReference(row.appraisal_cycle_id).trim().toLowerCase(),
       ),
     );
+
+    // Exceptional utilisation comes from the Exceptional appraisal and
+    // consolidated PB/RB records, never from the Annual Appraisal_Sheet.
+    const [exceptionalAppraisals, exceptionalBonuses] = await Promise.all([
+      getAllRows(app, "Exceptional_Appraisal_Sheet"),
+      getAllRows(app, "Exceptional_Bonus_Details"),
+    ]);
+    const masterByEmployeeId = new Map();
+    const masterByRowId = new Map();
+    masterEmployeeRows.forEach((employee) => {
+      const empId = String(firstValue(employee, ["emp_id", "employee_id", "empId"]) || "").trim().toLowerCase();
+      const rowId = idOf(employee);
+      if (empId) masterByEmployeeId.set(empId, employee);
+      if (rowId) masterByRowId.set(rowId, employee);
+    });
+    const employeeIdOf = (row) =>
+      String(firstValue(row, ["emp_id", "employee_id", "employeeId", "empId"]) || "").trim();
+    const masterForExceptionalEmployee = (row) => {
+      const raw = referenceText(firstValue(row, ["employee_id", "employee_master_id", "emp_id"]));
+      const empId = employeeIdOf(row).toLowerCase();
+      return masterByEmployeeId.get(empId) || masterByEmployeeId.get(raw.toLowerCase()) || masterByRowId.get(raw) || null;
+    };
+    const techEdIdForEmployee = (row) => {
+      const master = masterForExceptionalEmployee(row);
+      const raw = referenceText(
+        firstValue(row, ["appraiser_tech_ed", "appraiser_tech_ed_id", "tech_ed_id", "tech_ed"]) ||
+        firstValue(master, ["appraiser_tech_ed", "appraiser_tech_ed_id", "appraiser_teched", "tech_ed_id", "tech_ed"]),
+      );
+      if (!raw) return "";
+      const parts = raw.split(/\s+-\s+/);
+      const linked = masterByRowId.get(raw) ||
+        masterByEmployeeId.get(parts[0].toLowerCase()) ||
+        masterEmployeeRows.find((employee) =>
+          String(firstValue(employee, ["emp_name", "employee_name", "name"]) || "").trim().toLowerCase() ===
+          (parts.length > 1 ? parts.slice(1).join(" - ") : raw).toLowerCase(),
+        );
+      return String(firstValue(linked, ["emp_id", "employee_id", "empId"]) || parts[0] || raw).trim();
+    };
+    const utilizationByEmployee = new Map();
+    exceptionalBonuses.forEach((row) => {
+      const cycleRef = cycleReference(row.appraisal_cycle_id).trim().toLowerCase();
+      if (!exceptionalAliases.has(cycleRef)) return;
+      if (String(row.record_type || "").trim().toUpperCase() !== "CONSOLIDATED") return;
+      const employeeId = employeeIdOf(row).toLowerCase();
+      if (!employeeId) return;
+      utilizationByEmployee.set(employeeId, n(row.budget_delta));
+    });
+    // If a consolidated bonus row has not been saved yet, retain the appraisal
+    // hike amount as the minimum known Exceptional utilisation.
+    exceptionalAppraisals.forEach((row) => {
+      const cycleRef = cycleReference(row.appraisal_cycle_id).trim().toLowerCase();
+      if (!exceptionalAliases.has(cycleRef)) return;
+      const employeeId = employeeIdOf(row).toLowerCase();
+      if (!employeeId || utilizationByEmployee.has(employeeId)) return;
+      utilizationByEmployee.set(employeeId, n(row.hike_amount));
+    });
+    const utilizedByTechEd = new Map();
+    for (const [employeeId, utilized] of utilizationByEmployee) {
+      const source = exceptionalAppraisals.find((row) =>
+        exceptionalAliases.has(cycleReference(row.appraisal_cycle_id).trim().toLowerCase()) &&
+        employeeIdOf(row).toLowerCase() === employeeId,
+      ) || exceptionalBonuses.find((row) =>
+        exceptionalAliases.has(cycleReference(row.appraisal_cycle_id).trim().toLowerCase()) &&
+        employeeIdOf(row).toLowerCase() === employeeId &&
+        String(row.record_type || "").trim().toUpperCase() === "CONSOLIDATED",
+      );
+      if (!source) continue;
+      const techEdId = techEdIdForEmployee(source);
+      if (!techEdId) continue;
+      const key = ownerKey(techEdId);
+      utilizedByTechEd.set(key, (utilizedByTechEd.get(key) || 0) + utilized);
+    }
+    const distributionTable = app.datastore().table(TABLES.distribution);
+    let orgUtilized = 0;
+    for (const row of bundle.techEd) {
+      const techKey = ownerKey(row.appraiser_tech_ed_id);
+      const utilized = utilizedByTechEd.get(techKey) || 0;
+      orgUtilized += utilized;
+      if (Math.abs(n(row.total_utilization) - utilized) > 0.01) {
+        await distributionTable.updateRow({
+          ROWID: row.id,
+          total_utilization: utilized,
+        });
+      }
+      row.total_utilization = utilized;
+    }
+    const master = bundle.master.find((row) =>
+      exceptionalAliases.has(cycleReference(row.appraisal_cycle_id).trim().toLowerCase()),
+    );
+    if (master) {
+      if (Math.abs(n(master.budget_utilized) - orgUtilized) > 0.01) {
+        await app.datastore().table(TABLES.master).updateRow({
+          ROWID: master.id,
+          budget_utilized: orgUtilized,
+        });
+      }
+      master.budget_utilized = orgUtilized;
+    }
+
     // Comp Manager distribution is intentionally not part of Exceptional Budget.
     bundle.compManager = [];
     bundle.employeeRoster = [];
@@ -2524,6 +2623,7 @@ async function calculateBudgetBases(
       allocationModel: "fixed-amount",
       orgBudgetRows: bundle.master.length,
       techEdAllocations: bundle.techEd.length,
+      exceptionalEmployeesWithUtilization: utilizationByEmployee.size,
     };
     return bundle;
   }
