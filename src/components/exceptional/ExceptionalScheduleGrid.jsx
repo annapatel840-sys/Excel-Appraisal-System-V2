@@ -99,7 +99,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
             {filteredRows.map((row, rowIndex) => (
               <tr key={row.employee.empId} className={rowIndex % 2 ? "bg-[#e8edf4]" : "bg-white"}>
                 <td className={CELL + " sticky left-0 z-10 min-w-[230px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
-                  <button type="button" onClick={() => onEmployeeInfo?.(row.employee)} className="font-bold text-[#1559a6] hover:underline">
+                  <button type="button" onClick={() => onEmployeeInfo?.(row.employee)} className="text-left font-bold text-[#1559a6] hover:underline">
                     {row.employee.empId} - {row.employee.name}
                   </button>
                   <div className="text-[10px] text-slate-500">{row.employee.designation || "—"}</div>
