@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
  * Adds the same lightweight per-column filter and drag-resize affordances to
  * the four Exceptional grids without changing their data or save behaviour.
  */
-export function ExceptionalTableTools({ children, tableKey }) {
+export function ExceptionalTableTools({ children, tableKey, style, className = "" }) {
   const rootRef = useRef(null);
 
   useEffect(() => {
@@ -132,5 +132,5 @@ export function ExceptionalTableTools({ children, tableKey }) {
     };
   }, [children, tableKey]);
 
-  return <div ref={rootRef} className="min-w-0">{children}</div>;
+  return <div ref={rootRef} style={style} className={"min-w-0 " + className}>{children}</div>;
 }
