@@ -934,3 +934,13 @@
 .bo #imp .sm>.wi:nth-child(even){background:#F3F5F9!important}
 .bo #imp .sm>.wi:nth-child(even)::before{background:#102A43!important}
 .bo #imp .sm>.wi .fith{margin-bottom:8px}
+/* Exceptions > Config: every flag row uses the same column slots, so the limit inputs
+   ("Above Average by", "Experience Gap at Least", ...) and the count dropdown pills
+   line up at the same x position in all rows. */
+.bo .fl:not(.nocfg) .flr{grid-template-columns:34px minmax(0,1fr) 300px 72px}
+.bo .fl:not(.nocfg) .fllim{display:grid;grid-template-columns:165px 135px;gap:10px;justify-content:start;justify-items:start;align-items:end}
+.bo .fl:not(.nocfg) .flr>.flc{justify-self:start}
+@media (max-width:1100px){
+  .bo .fl:not(.nocfg) .flr{grid-template-columns:34px minmax(0,1fr) auto 72px}
+  .bo .fl:not(.nocfg) .fllim{display:flex;justify-content:flex-end}
+}
