@@ -512,7 +512,7 @@ export function ExceptionalSheetPage() {
               {notesOpen && <NotesPopover contextLabel={currentCycleName} />}
             </div>
           </div>
-          <ExceptionalTableTools tableKey={`${tab}-${rows.length}`} style={selectedEmployee ? { marginRight: "min(34vw, 440px)" } : undefined}>
+          <ExceptionalTableTools tableKey={`${tab}-${rows.length}`} style={selectedEmployee ? { marginRight: "min(38vw, 336px)" } : undefined}>
           <ExceptionalBonusView
             rows={rows}
             tab={tab}
@@ -571,7 +571,7 @@ export function ExceptionalSheetPage() {
               }
             }}
           >
-            <DialogContent hideOverlay className="fixed right-2 top-[154px] left-auto flex h-[calc(100dvh-166px)] max-h-[calc(100dvh-166px)] w-[min(34vw,425px)] max-w-[425px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
+            <DialogContent hideOverlay className="fixed right-2 top-[154px] left-auto flex h-[calc(100dvh-166px)] max-h-[calc(100dvh-166px)] w-[min(38vw,320px)] max-w-[320px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
               <DialogHeader className="shrink-0 border-b border-[#d9dee7] bg-white px-4 py-3 text-left">
                 <DialogTitle className="text-base font-bold text-[#12304F]">
                   {selectedEmployee?.name ||
