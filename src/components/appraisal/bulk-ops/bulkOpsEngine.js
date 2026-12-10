@@ -3245,6 +3245,9 @@ export function createBulkOps(root, cfg) {
       })[0] || "hikePct";
     S.rules = [newRule(f, f === "hikePct")];
     S.filt = {};
+    S.active = []; // remove the "For Whom" filter chips too
+    saveMine(); // so they do not come back after a page refresh
+    S.checkF = "";
     S.off = {};
     S.pv = null;
     S.ov = {};
@@ -3256,6 +3259,7 @@ export function createBulkOps(root, cfg) {
     var q = $("flt_q");
     if (q) q.value = "";
     closePop();
+    renderFilters();
     renderRules();
     render();
   }
