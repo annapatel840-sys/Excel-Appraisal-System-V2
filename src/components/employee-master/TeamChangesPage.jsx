@@ -35,17 +35,18 @@ const formatTeamChangeDate = (value) => {
 
 // Column order: Employee (frozen left) ... Date & Time (frozen right).
 const TC_W = {
-  name: 200,
-  empId: 120,
+  name: 260,
   change: 150,
   from: 190,
   to: 190,
   source: 280,
   date: 210,
 };
+// "id - name" in one column, as on the Appraisal Sheet.
+const employeeLabel = (c) => [c.empId, c.name].filter(Boolean).join(" - ");
+
 const TC_COLS = [
-  { key: "name", label: "Employee", kind: "text", get: (c) => c.name },
-  { key: "empId", label: "Emp ID", kind: "text", get: (c) => c.empId },
+  { key: "name", label: "Employee", kind: "text", get: employeeLabel },
   {
     key: "change",
     label: "Change",
@@ -318,7 +319,7 @@ export function TeamChangesPage() {
             <tbody>
               {tf.rows.length === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-4 text-slate-500">
+                  <td colSpan={6} className="px-4 py-4 text-slate-500">
                     {changesLoading
                       ? "Loading team changes…"
                       : changesError
@@ -334,12 +335,9 @@ export function TeamChangesPage() {
                 <tr key={i}>
                   <td
                     style={tdFreeze("name")}
-                    className="whitespace-nowrap border-b border-r border-[#d7dce3] px-2.5 py-1.5 font-bold"
+                    className="whitespace-nowrap border-b border-r border-[#d7dce3] px-2.5 py-1.5 font-bold text-[#1559a6]"
                   >
-                    {c.name}
-                  </td>
-                  <td className="whitespace-nowrap border-b border-r border-[#d7dce3] px-2.5 py-1.5 text-[#1859a8]">
-                    {c.empId}
+                    {employeeLabel(c)}
                   </td>
                   <td className="whitespace-nowrap border-b border-r border-[#d7dce3] px-2.5 py-1.5">
                     <span
