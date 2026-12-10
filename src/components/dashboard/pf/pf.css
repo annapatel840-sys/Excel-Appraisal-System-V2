@@ -409,3 +409,8 @@
 .pfx #ckDrawer .cks .ckpm .ckpm-addf input[type=number]{width:100%!important}
 .pfx #ckDrawer .cks .ckpm .ckplus{font-size:12px!important;width:auto!important;height:36px!important;padding:0 12px!important;border:1.5px dashed #9DB8EE!important;border-radius:10px!important;background:#fff!important;color:#1D4ED8!important}
 .pfx #ckDrawer .cks .ckpm .ckpm-rm{height:30px!important}
+/* "Single number rules / Range rules" switch in Rule condition */
+.pfx .ckseg { display: inline-flex; border: 1.5px solid #9db8ee; border-radius: 12px; overflow: hidden; margin: 8px 0 4px; }
+.pfx .ckseg button { border: 0; background: #fff; color: #1d4ed8; font-weight: 700; padding: 8px 16px; cursor: pointer; font-family: inherit; }
+.pfx .ckseg button + button { border-left: 1.5px solid #9db8ee; }
+.pfx .ckseg button.on { background: #1d3b5e; color: #fff; }
