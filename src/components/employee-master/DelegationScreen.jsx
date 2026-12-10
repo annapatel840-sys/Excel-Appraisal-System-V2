@@ -3681,9 +3681,10 @@ const CSS = `
 .dg-pv select{border:1px solid #b9dcc4;border-radius:4px;padding:3px 6px;font-weight:600}
 .dg-mq{background:#fff7e8;border-bottom:1px solid #f1d9a8;color:#8a5a06;padding:7px 12px;font-size:12px;font-weight:600}
 .dg-mq.lock{background:#eef1f5;border-color:#d6dce4;color:#374151}
-.dg-body{display:flex;gap:14px;padding:14px 12px;align-items:flex-start}
+.dg-body{display:flex;gap:8px;padding:14px 8px;align-items:stretch;width:100%;min-width:0}
 .dg-card{background:#fff;border:1px solid #dfe4ea;border-radius:10px;overflow:hidden}
-.dg-main{flex:1;min-width:0}
+.dg-main{flex:1 1 0%;width:0;min-width:0}
+.dg-side{flex:0 0 auto;min-width:0}
 .dg-ch{position:relative;background:#15365a;color:#fff;text-align:center;font-weight:800;font-size:15.5px;padding:10px}
 .dg .dg-dflt{display:flex;align-items:center;gap:8px;font-size:12px;font-weight:700;color:#15365a;white-space:nowrap}
 .dg-menu{position:relative;z-index:40}
@@ -3722,7 +3723,7 @@ const CSS = `
 .dg .btn.r{color:#b42318}
 .dg .btn:disabled{opacity:.5;cursor:not-allowed}
 .dg .btn.sm{padding:5px 12px;font-size:12px}
-.dg-tw{overflow:auto;max-height:calc(100vh - 300px);min-height:220px;border-top:1px solid #cbd5e1}
+.dg-tw{width:100%;min-width:0;overflow:auto;max-height:calc(100vh - 300px);min-height:220px;border-top:1px solid #cbd5e1}
 .dg table{border-collapse:separate;border-spacing:0}
 .dg table.dg-grid{font-family:Arial,Helvetica,sans-serif}
 .dg .dg-grid th{position:sticky;background:#e9eef5;color:#24364d;font-size:11px;font-weight:700;text-align:left;padding:0;height:46px;border-right:1px solid #cbd5e1;border-bottom:1px solid #cbd5e1;overflow:visible;z-index:3}
