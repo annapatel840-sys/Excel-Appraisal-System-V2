@@ -921,7 +921,12 @@ async function readNewestMatchingAuditRows(req, filters, matches, limit) {
       Array.from({ length: parallel }, (_, index) =>
         runAuditZcql(
           zcql,
-          base + (offset + index * ZCQL_CHUNK_ROWS) + "," + ZCQL_CHUNK_ROWS,
+          // ZCQL's LIMIT start is 1-based (LIMIT 0,n and LIMIT 1,n are the
+          // same rows), so the row after `offset` rows is offset + 1.
+          base +
+            (offset + index * ZCQL_CHUNK_ROWS + 1) +
+            "," +
+            ZCQL_CHUNK_ROWS,
         ),
       ),
     );
