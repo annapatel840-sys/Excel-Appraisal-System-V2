@@ -32,7 +32,7 @@ module.exports = async (req, res) => {
     const userApp = catalyst.initialize(req);
     const adminApp = catalyst.initialize(req, { scope: "admin" });
     const a = await access.check(userApp, adminApp);
-    access.guard(a, () => access.requireScreen(a, "employeeMaster", req.method === "GET" ? "View" : "Edit"));
+    access.guard(a, () => access.requireScreen(a, "employeeMaster", req.method === "GET" ? "view" : "edit"));
     if (req.method === "POST") {
       const { steps } = await readBody(req);
       if (!Array.isArray(steps) || !steps.length || steps.length > 50) return send(res, 400, { success: false, message: "No steps to save." });
