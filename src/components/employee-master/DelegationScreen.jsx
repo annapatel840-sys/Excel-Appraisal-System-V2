@@ -2673,8 +2673,14 @@ export default function DelegationScreen({
                 className="dg-grid"
                 style={{
                   tableLayout: "fixed",
-                  width: "max-content",
-                  minWidth: "100%",
+                  width: "100%",
+                  minWidth:
+                    SELECT_W +
+                    COLS.reduce(
+                      (total, column) =>
+                        total + (colWidths[column.key] || column.w),
+                      0,
+                    ),
                 }}
               >
                 <colgroup>
