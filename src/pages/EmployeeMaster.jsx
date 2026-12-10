@@ -3264,9 +3264,7 @@ import { LettersPage } from "@/components/employee-master/LettersPage";
 import AccessPage from "@/components/employee-master/AccessPage";
 import ExceptionalConfigPage from "@/components/employee-master/ExceptionalConfigPage";
 import ExceptionalApprovalMatrixPage from "@/components/employee-master/ExceptionalApprovalMatrixPage";
-import ExceptionalAlertsPage from "@/components/employee-master/ExceptionalAlertsPage";
 // import ExceptionalPopulationPage from "@/components/employee-master/ExceptionalPopulationPage";
-import ExceptionalAnnualPage from "@/components/employee-master/ExceptionalAnnualPage";
 import { HrDashboardPage } from "@/components/employee-master/HrDashboardPage";
 import { HrOperationsNav } from "@/components/employee-master/HrOperationsNav";
 import { ErrorScreenPage } from "@/components/employee-master/ErrorScreenPage";
@@ -4120,9 +4118,7 @@ export function EmployeeMaster() {
       "access",
       "exceptional-matrix",
       "exceptional-config",
-      "exceptional-alerts",
       // "exceptional-population",
-      "exceptional-annual",
       "designation-master",
       "error-screen",
     ].filter(isTabVisible),
@@ -7221,11 +7217,6 @@ export function EmployeeMaster() {
             />
           </div>
         )}
-        {isTabVisible("exceptional-alerts") && activeTab === "exceptional-alerts" && (
-          <div className="em-tab-content">
-            <ExceptionalAlertsPage readOnly={!isGlobalHR} actor={role || "HR"} />
-          </div>
-        )}
         {/* Who Is Counted: commented out for now
         {isTabVisible("exceptional-population") && activeTab === "exceptional-population" && (
           <div className="em-tab-content">
@@ -7236,11 +7227,6 @@ export function EmployeeMaster() {
           </div>
         )}
         */}
-        {isTabVisible("exceptional-annual") && activeTab === "exceptional-annual" && (
-          <div className="em-tab-content">
-            <ExceptionalAnnualPage />
-          </div>
-        )}
         {isTabVisible("designation-master") &&
           activeTab === "designation-master" && (
             <div className="em-tab-content">

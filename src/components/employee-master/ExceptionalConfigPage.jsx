@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { STORE_KEYS, isRemovedRequestType, levelsFor, titleCase, writeStore } from "./exceptionalConfigStore";
+import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 
 /*
  * HR Operations › Exceptional › Configuration
@@ -36,15 +37,17 @@ const DEFAULT_CONFIG = {
     pipeline: "Draft (not reserved)",
   },
   over: "warn",
-  sts: {
-    Draft: { name: "Draft", color: "#CBD2DC", bucket: "pipeline", edit: true, help: "Saved, not sent" },
-    "In approval": { name: "With {level}", color: "#7DA0CC", bucket: "reserved", edit: false, help: "Waiting at an approval level" },
-    "Sent back": { name: "Sent Back", color: "#F0B37E", bucket: "reserved", edit: true, help: "Returned to the Tech-ED" },
-    Approved: { name: "Approved", color: "#102a43", bucket: "approved", edit: false, help: "All levels approved" },
-    Rejected: { name: "Rejected", color: "#B42318", bucket: "released", edit: false, help: "Stopped by an approver" },
-    Withdrawn: { name: "Withdrawn", color: "#9CA3AF", bucket: "released", edit: true, help: "Pulled back by the Tech-ED or System" },
-    Cancelled: { name: "Cancelled", color: "#6B7280", bucket: "released", edit: false, help: "An approved request cancelled after approval" },
-  },
+  // Built-in steps, commented out for now: steps come from the Exceptional_Statuses table.
+  // sts: {
+  //   Draft: { name: "Draft", color: "#CBD2DC", bucket: "pipeline", edit: true, help: "Saved, not sent" },
+  //   "In approval": { name: "With {level}", color: "#7DA0CC", bucket: "reserved", edit: false, help: "Waiting at an approval level" },
+  //   "Sent back": { name: "Sent Back", color: "#F0B37E", bucket: "reserved", edit: true, help: "Returned to the Tech-ED" },
+  //   Approved: { name: "Approved", color: "#102a43", bucket: "approved", edit: false, help: "All levels approved" },
+  //   Rejected: { name: "Rejected", color: "#B42318", bucket: "released", edit: false, help: "Stopped by an approver" },
+  //   Withdrawn: { name: "Withdrawn", color: "#9CA3AF", bucket: "released", edit: true, help: "Pulled back by the Tech-ED or System" },
+  //   Cancelled: { name: "Cancelled", color: "#6B7280", bucket: "released", edit: false, help: "An approved request cancelled after approval" },
+  // },
+  sts: {},
   rtypes: [
     { name: "Counter Offer", on: true, levels: 3, locked: true },
     { name: "Delegation", on: true, levels: 1 },
@@ -67,7 +70,7 @@ function loadConfig() {
         ...DEFAULT_CONFIG,
         ...raw,
         bkt: { ...DEFAULT_CONFIG.bkt, ...(raw.bkt || {}) },
-        sts: { ...DEFAULT_CONFIG.sts, ...(raw.sts || {}) },
+        sts: {},
         rtypes: (Array.isArray(raw.rtypes) ? raw.rtypes : DEFAULT_CONFIG.rtypes).filter((t) => !isRemovedRequestType(t.name)),
       };
     }
@@ -84,6 +87,26 @@ function saveConfig(config) {
     /* storage blocked: the screen still works for this visit */
   }
 }
+
+async function statusRequest(steps) {
+  const response = await catalystFetch(new URL(catalystFunctionUrl("statusapi")), steps
+    ? { method: "POST", signal: AbortSignal.timeout(20000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ steps }) }
+    : { method: "GET", signal: AbortSignal.timeout(20000) });
+  const payload = await response.json().catch(() => null);
+  if (!response.ok || !payload?.success) throw new Error(payload?.message || `statusapi failed (HTTP ${response.status})`);
+  return payload;
+}
+
+const toRow = (key, x, i) => ({
+  step_name: key, description: x.help, shown_as: x.name,
+  colour: x.color, budget_bucket: x.bucket, can_edit: !!x.edit, sort_order: i + 1,
+  is_system: false, is_active: !x.removed,
+});
+
+const fromRows = (rows) => Object.fromEntries(rows.map((r) => [r.step_name, {
+  help: r.description || "", name: r.shown_as || r.step_name, color: r.colour || "#CBD2DC",
+  bucket: r.budget_bucket || "pipeline", edit: r.can_edit, removed: !r.is_active,
+}]));
 
 const isDark = (hex) => {
   const n = parseInt(hex.slice(1), 16);
@@ -118,6 +141,72 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
   useEffect(() => {
     saveConfig(config);
   }, [config]);
+
+  // Statuses live in the Catalyst table; load once, then save whatever changes.
+  const [adding, setAdding] = useState(null);
+  const [ready, setReady] = useState(false);
+  const [error, setError] = useState("");
+  const saved = useRef({}); // step_name -> JSON of the row last stored
+  const ids = useRef({}); // step_name -> ROWID
+  const queue = useRef(Promise.resolve()); // one save at a time, so a step is never inserted twice
+
+  useEffect(() => {
+    statusRequest()
+      .then(({ data: rows }) => {
+        const stored = fromRows(rows);
+        rows.forEach((r) => { ids.current[r.step_name] = String(r.ROWID); });
+        Object.keys(stored).forEach((k, i) => { saved.current[k] = JSON.stringify(toRow(k, stored[k], i)); });
+        setConfig((prev) => ({ ...prev, sts: stored }));
+        setReady(true);
+      })
+      .catch((e) => setError(e.message));
+  }, []);
+
+  useEffect(() => {
+    if (!ready || readOnly) return undefined;
+    const timer = setTimeout(() => {
+      const changed = Object.entries(config.sts)
+        .map(([k, x], i) => toRow(k, x, i))
+        .filter((r) => saved.current[r.step_name] !== JSON.stringify(r));
+      if (!changed.length) return;
+      changed.forEach((r) => { saved.current[r.step_name] = JSON.stringify(r); });
+      queue.current = queue.current
+        .then(() => statusRequest(changed.map((r) => ({ ...r, ROWID: ids.current[r.step_name] }))))
+        .then((result) => {
+          Object.assign(ids.current, result.ids);
+          setError("");
+        })
+        .catch((e) => {
+          changed.forEach((r) => { delete saved.current[r.step_name]; });
+          setError(e.message);
+        });
+    }, 800);
+    return () => clearTimeout(timer);
+  }, [config.sts, ready, readOnly]);
+
+  const addStep = async () => {
+    const title = adding.title.trim();
+    if (!title) return setAdding({ ...adding, error: "Enter a step name." });
+    if (adding.busy) return;
+    const taken = Object.entries(config.sts).some(
+      ([k, x]) => !x.removed && k.toLowerCase() === title.toLowerCase(),
+    );
+    if (taken) return setAdding({ ...adding, error: "A step with this name already exists." });
+    const key = title.slice(0, 50);
+    const existing = Object.keys(config.sts).find((k) => k.toLowerCase() === key.toLowerCase()) || key;
+    const step = { help: adding.help.trim(), name: adding.name.trim() || title, color: adding.color, bucket: adding.bucket, edit: adding.edit };
+    const row = toRow(existing, step, Object.keys({ ...config.sts, [existing]: step }).indexOf(existing));
+    setAdding({ ...adding, busy: true, error: "" });
+    try {
+      const result = await statusRequest([{ ...row, ROWID: ids.current[existing] }]);
+      Object.assign(ids.current, result.ids);
+      saved.current[existing] = JSON.stringify(row);
+      change(`Step added: ${title}`, (c) => ({ ...c, sts: { ...c.sts, [existing]: step } }));
+      setAdding(null);
+    } catch (e) {
+      setAdding({ ...adding, busy: false, error: `Not saved: ${e.message}` });
+    }
+  };
 
   // Apply a change and record it in the change log (consecutive duplicates skipped).
   const change = useCallback(
@@ -209,10 +298,49 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
       {/* ───────── 1. Statuses ───────── */}
       {sub === "statuses" && (
       <section>
+        <div className="flex items-start justify-between gap-4">
         <SectionHead
           title="Statuses"
-          description="Each status decides what it is called, its colour, whether its amount counts against the budget, and whether the Tech-ED can still edit. The steps of the process stay the same; how each step is shown and counted is yours."
+          description="Each status decides what it is called, its colour, whether its amount counts against the budget, and whether the Tech-ED can still edit. Add your own steps, and set how each one is shown and counted."
         />
+        {!readOnly && (
+          <button
+            type="button"
+            onClick={() => setAdding({ title: "", help: "", name: "", color: SWATCHES[0], bucket: "pipeline", edit: false })}
+            className="shrink-0 rounded-md border border-dashed border-teal-500 px-3 py-1.5 text-sm font-bold text-teal-600 hover:bg-teal-50"
+          >
+            + Add Steps
+          </button>
+        )}
+        </div>
+        {error && <p className="mb-2 text-xs font-semibold text-red-700">Statuses table: {error}</p>}
+        {adding && (
+          <div className="mb-3 flex flex-wrap items-center gap-2 rounded-md border border-slate-200 bg-slate-50 p-3">
+            <input autoFocus maxLength={50} className={`${inputCls} w-56`} placeholder="Step name" value={adding.title}
+              onChange={(e) => setAdding({ ...adding, title: e.target.value, error: "" })} />
+            <input maxLength={255} className={`${inputCls} min-w-64 flex-1`} placeholder="Short description" value={adding.help}
+              onChange={(e) => setAdding({ ...adding, help: e.target.value })} />
+            <input maxLength={50} className={`${inputCls} w-44`} placeholder="Shown as" value={adding.name}
+              onChange={(e) => setAdding({ ...adding, name: e.target.value })} />
+            <div className="flex gap-1">
+              {SWATCHES.map((c) => (
+                <button key={c} type="button" aria-label={`Colour ${c}`} onClick={() => setAdding({ ...adding, color: c })}
+                  className={`size-5 rounded-md border-2 ${adding.color === c ? "border-amber-500" : "border-transparent"}`}
+                  style={{ background: c }} />
+              ))}
+            </div>
+            <select className={`${inputCls} w-56`} value={adding.bucket} onChange={(e) => setAdding({ ...adding, bucket: e.target.value })}>
+              {BUCKETS.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+            </select>
+            <label className="flex items-center gap-1 text-sm">
+              <input type="checkbox" checked={adding.edit} onChange={(e) => setAdding({ ...adding, edit: e.target.checked })} />
+              Tech-ED can edit
+            </label>
+            <button type="button" onClick={addStep} className="h-9 rounded-md bg-teal-600 px-4 text-sm font-bold text-white">{adding.busy ? "Saving…" : "Add"}</button>
+            <button type="button" onClick={() => setAdding(null)} className="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm">Cancel</button>
+            {adding.error && <span className="text-xs text-red-700">{adding.error}</span>}
+          </div>
+        )}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
           {[
             ["approved", "Counted as Used – Final"],
@@ -245,13 +373,24 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
               </tr>
             </thead>
             <tbody>
-              {Object.entries(config.sts).map(([step, x]) => {
+              {!Object.values(config.sts).some((x) => !x.removed) && (
+                <tr>
+                  <td colSpan={6} className={`${tdCls} text-center text-slate-500`}>
+                    {ready ? "No steps yet. Use + Add Steps." : error ? "Steps could not be loaded." : "Loading steps…"}
+                  </td>
+                </tr>
+              )}
+              {Object.entries(config.sts).filter(([, x]) => !x.removed).map(([step, x]) => {
                 const label = x.name.replace("{level}", "HR");
                 return (
                   <tr key={step} className="even:bg-slate-50/60">
                     <td className={tdCls}>
-                      <b className="text-[#12304F]">{titleCase(step)}</b>
+                      <b className="text-[#12304F]">{step}</b>
                       <span className={`block ${hint}`}>{x.help}</span>
+                      {!readOnly && (
+                        <button type="button" className="text-xs font-bold text-teal-600"
+                          onClick={() => setSts(step, "removed", true, "removed")}>Remove</button>
+                      )}
                     </td>
                     <td className={tdCls}>
                       <input
@@ -291,6 +430,7 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
                       </select>
                     </td>
                     <td className={tdCls}>
+                      {/* Locked steps, commented out for now
                       {step === "In approval" ? (
                         <span className={hint}>No – locked while with an approver; Edit brings it back to Draft</span>
                       ) : step === "Approved" || step === "Rejected" ? (
@@ -306,6 +446,14 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
                           }
                         />
                       )}
+                      */}
+                      <input
+                        type="checkbox"
+                        className="size-4"
+                        checked={!!x.edit}
+                        disabled={readOnly}
+                        onChange={(e) => setSts(step, "edit", e.target.checked, e.target.checked ? "editable" : "not editable")}
+                      />
                     </td>
                     <td className={tdCls}>
                       <span

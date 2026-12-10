@@ -822,7 +822,7 @@
 //     // is observed, and the table stays at 100% (looks zoomed) forever.
 //     const box = boxRef.current;
 //     const fit = fitRef.current;
-//     if (!ready || !box || !fit) return undefined;
+//     if (!ready || !enabled || !box || !fit) return undefined;
 //     const calc = () => {
 //       const needH = fit.offsetHeight || 1; // layout height ignores transforms
 //       const availH = box.clientHeight;
@@ -1722,6 +1722,8 @@
 //   const histGridRef = useRef(null);
 
 //   // Measure + scale the compensation table so it fits one screen.
+//   // Exceptional detail content is allowed to keep its natural height and scroll;
+//   // the Annual fit-to-viewport observer remains unchanged.
 //   const { boxRef, fitRef, scale, scrolls } = useFitScale(Boolean(employee));
 
 //   // Remember each employee's values when first shown, so edits can be highlighted.
@@ -3996,6 +3998,10 @@ const DS_CSS = `
 .ds-left{height:100%}
 .ds-panel-scroll{position:relative;flex:1 1 0;min-width:0;min-height:0;overflow:hidden}
 .ds-fit{position:absolute;top:0;left:0;transform-origin:top left}
+/* Exceptional detail has additional fields and must scroll instead of being
+   compressed into the Annual one-viewport layout. */
+.ds-root.ds-exceptional .ds-panel-scroll{overflow:auto!important}
+.ds-root.ds-exceptional .ds-fit{position:relative;top:auto;left:auto;transform-origin:top left}
 .ds-foot{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;padding:4px 12px;border-top:1px solid #E3E9EC;background:#fff}
 .ds-side,.ds-side *{font-family:"Inter","Segoe UI",system-ui,Arial,sans-serif}
 .ds-side{position:relative;min-width:0;min-height:0;overflow:hidden}
@@ -4426,7 +4432,7 @@ const toNum = (v) => {
 const FIT_BASE_WIDTH = 700;
 const FIT_MAX = 1.3; // table may grow past 100% to use spare height
 const FIT_MIN = 0.55; // below this the table scrolls instead of shrinking
-function useFitScale(ready = true) {
+function useFitScale(ready = true, enabled = true) {
   const boxRef = useRef(null);
   const fitRef = useRef(null);
   const [scale, setScale] = useState(1);
@@ -4472,7 +4478,7 @@ function useFitScale(ready = true) {
       ro.disconnect();
       window.removeEventListener("resize", calc);
     };
-  }, [ready]);
+  }, [ready, enabled]);
 
   return { boxRef, fitRef, scale, scrolls };
 }
@@ -5341,7 +5347,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   const histGridRef = useRef(null);
 
   // Measure + scale the compensation table so it fits one screen.
-  const { boxRef, fitRef, scale, scrolls } = useFitScale(Boolean(employee));
+  const { boxRef, fitRef, scale, scrolls } = useFitScale(Boolean(employee), !exceptionalMode);
 
   // Remember each employee's values when first shown, so edits can be highlighted.
   if (employee && !baselineRef.current[employee.id]) {
@@ -5971,7 +5977,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
 
   return (
     <div
-      className="ds-root"
+      className={"ds-root" + (exceptionalMode ? " ds-exceptional" : "")}
       style={{
         fontFamily: FONT,
         background: "#F4F7F7",
@@ -6124,15 +6130,17 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                 ref={boxRef}
                 style={{
                   overflow:
-                    scrolls || scale <= FIT_MIN + 0.001 ? "auto" : "hidden",
+                    exceptionalMode || scrolls || scale <= FIT_MIN + 0.001
+                      ? "auto"
+                      : "hidden",
                 }}
               >
                 <div
                   className="ds-fit"
                   ref={fitRef}
                   style={{
-                    transform: `scale(${scale})`,
-                    width: `${100 / scale}%`,
+                    transform: exceptionalMode ? "none" : `scale(${scale})`,
+                    width: exceptionalMode ? "100%" : `${100 / scale}%`,
                   }}
                 >
                   {(() => {
