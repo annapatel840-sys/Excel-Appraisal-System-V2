@@ -1,7 +1,6 @@
 import {
   cycleCountText,
   isExceptionRecord,
-  olderNormal,
 } from "@/lib/history-exceptions";
 import {
   hikeAmountFromPct,
@@ -5766,9 +5765,9 @@ export function AppraisalGrid({
                       // A normal cycle is compared with the previous NORMAL cycle (skips
                       // exceptions). An exception is compared with the cycle right before
                       // it, so it shows its own up / down change like every other row.
-                      const previous = exc
-                        ? historyData[index + 1]
-                        : olderNormal(historyData, index);
+                      // Every row (exceptions included) is compared with the row right
+                      // below it, so an exception cycle is not skipped.
+                      const previous = historyData[index + 1];
                       const isLatest = index === 0;
 
                       return (

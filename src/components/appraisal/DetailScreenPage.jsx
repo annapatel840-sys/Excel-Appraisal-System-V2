@@ -3629,7 +3629,6 @@ import {
   EXCEPTION_TEXT,
   cycleCountText,
   isExceptionRecord,
-  olderNormal,
 } from "@/lib/history-exceptions";
 import {
   hikeAmountFromPct,
@@ -7240,9 +7239,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                 // The next normal cycle continues from the previous NORMAL cycle (skips exceptions).
                 // An exception is compared with the cycle right before it, so it
                 // shows its own change line like every other row.
-                const olderRec = exc
-                  ? priorCycles[i + 1] || null
-                  : olderNormal(priorCycles, i);
+                // Every row (exceptions included) is compared with the row right
+                // below it, so an exception cycle is not skipped.
+                const olderRec = priorCycles[i + 1] || null;
                 const older = olderRec ? priorVals(olderRec) : null;
                 return (
                   <div
