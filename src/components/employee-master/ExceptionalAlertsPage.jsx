@@ -9,14 +9,17 @@ import { DEFAULT_ALERTS, STORE_KEYS, loadMatrix, readStore, stamp, writeStore } 
 
 const inputCls = "h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-800 disabled:bg-slate-50 disabled:text-slate-500";
 const hint = "text-xs text-slate-500";
-const thCls = "px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-slate-500";
+const thCls = "px-3 py-2 text-left text-xs font-bold text-slate-500";
 
 function load() {
   const saved = readStore(STORE_KEYS.alerts, null);
   const list = Array.isArray(saved?.alerts) ? saved.alerts : [];
   return {
     // keep the standard alerts, overlaying what HR saved
-    alerts: DEFAULT_ALERTS.map((a) => ({ ...a, ...(list.find((x) => x.key === a.key) || {}) })),
+    alerts: DEFAULT_ALERTS.map((a) => {
+      const s = list.find((x) => x.key === a.key) || {};
+      return { ...a, on: s.on ?? a.on, to: s.to ?? a.to, param: s.param ?? a.param };
+    }),
     log: Array.isArray(saved?.log) ? saved.log : [],
   };
 }
@@ -37,20 +40,20 @@ export function ExceptionalAlertsPage({ readOnly = false, actor = "HR" }) {
     }));
 
   return (
-    <div className="space-y-3 p-1">
+    <div className="space-y-3 p-1 font-sans">
       <div>
         <h3 className="text-base font-bold text-[#12304F]">Alerts on the Dashboard</h3>
         <p className={hint}>Shown in the Actions tab of the person they go to. An alert clears once it is acted on or dismissed.</p>
       </div>
       {readOnly && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           View only. Only HR can change these settings.
         </div>
       )}
       <div className="overflow-x-auto rounded-lg border border-slate-200">
         <table className="w-full min-w-[640px] border-collapse text-sm">
           <thead className="bg-slate-50">
-            <tr>{["On", "Alert", "Goes to", "Threshold"].map((h) => <th key={h} className={thCls}>{h}</th>)}</tr>
+            <tr>{["On", "Alert", "Goes To", "Threshold"].map((h) => <th key={h} className={thCls}>{h}</th>)}</tr>
           </thead>
           <tbody>
             {state.alerts.map((a, i) => {
@@ -91,7 +94,7 @@ export function ExceptionalAlertsPage({ readOnly = false, actor = "HR" }) {
       </div>
       {state.log.length > 0 && (
         <div className="border-t border-slate-200 pt-3">
-          <h4 className="mb-1 text-sm font-bold text-[#12304F]">Change log</h4>
+          <h4 className="mb-1 text-sm font-bold text-[#12304F]">Change Log</h4>
           {state.log.slice(-12).reverse().map((x, i) => <div key={i} className={`py-0.5 ${hint}`}>{x.at} · {x.by} · {x.what}</div>)}
         </div>
       )}

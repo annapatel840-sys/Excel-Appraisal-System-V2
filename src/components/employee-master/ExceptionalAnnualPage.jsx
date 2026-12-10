@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { titleCase } from "./exceptionalConfigStore";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { matchesCycleLocation, useSelectedLocation } from "@/lib/location-store";
 
@@ -46,21 +47,21 @@ export function ExceptionalAnnualPage() {
   const { loading, error, annual, exceptional, open } = state;
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 p-1 font-sans">
       <div>
-        <h3 className="text-base font-bold text-[#12304F]">Annual cycle and auto-withdraw</h3>
+        <h3 className="text-base font-bold text-[#12304F]">Annual Cycle and Auto-Withdraw</h3>
         <p className="text-xs text-slate-500">The next Annual cycle comes from the Appraisal Cycle Master.</p>
       </div>
       {loading && <p className="text-sm text-slate-500">Loading cycles…</p>}
-      {error && <p className="text-sm font-semibold text-red-600">{error}</p>}
+      {error && <p className="text-sm text-red-600">{error}</p>}
 
       {!loading && !error && (
         <>
           <dl className="grid max-w-xl grid-cols-[180px_1fr] gap-y-1 text-sm">
             <dt className="text-slate-500">Next Annual cycle</dt>
-            <dd className="font-bold text-[#12304F]">{annual ? first(annual, ["name", "cycle_name", "cycleName"]) || "—" : "None set up"}</dd>
+            <dd className="font-bold text-[#12304F]">{annual ? first(annual, ["name", "cycle_name", "cycleName"]) || "—" : "None Set Up"}</dd>
             <dt className="text-slate-500">Status</dt>
-            <dd className="font-bold text-[#12304F]">{annual ? first(annual, ["status"]) || "—" : "—"}</dd>
+            <dd className="font-bold text-[#12304F]">{annual ? titleCase(first(annual, ["status"])) || "—" : "—"}</dd>
             <dt className="text-slate-500">Starts</dt>
             <dd className="font-bold text-[#12304F]">{annual ? dateText(first(annual, ["start_date", "startDate", "from", "start", "opens"])) : "—"}</dd>
           </dl>
@@ -72,7 +73,7 @@ export function ExceptionalAnnualPage() {
 
           <dl className="grid max-w-xl grid-cols-[180px_1fr] gap-y-1 text-sm">
             <dt className="text-slate-500">Exceptional cycle</dt>
-            <dd className="font-bold text-[#12304F]">{exceptional ? first(exceptional, ["name", "cycle_name", "cycleName"]) || "Active" : "No active Exceptional cycle"}</dd>
+            <dd className="font-bold text-[#12304F]">{exceptional ? first(exceptional, ["name", "cycle_name", "cycleName"]) || "Active" : "No Active Exceptional Cycle"}</dd>
             <dt className="text-slate-500">Open requests now</dt>
             <dd className="font-bold text-[#12304F]">{open.length}</dd>
           </dl>

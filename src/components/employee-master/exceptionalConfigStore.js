@@ -36,6 +36,18 @@ export const stamp = () =>
     day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit",
   });
 
+// Title Case for display (small words stay lower-case unless first).
+const SMALL = new Set(["a", "an", "and", "as", "at", "but", "by", "for", "in", "of", "on", "or", "the", "to", "vs"]);
+export const titleCase = (text) =>
+  String(text ?? "")
+    .split(/(\s+|\/|-)/)
+    .map((part, i) => {
+      if (!/[a-z]/i.test(part) || /^\s+$/.test(part)) return part;
+      const w = part.toLowerCase();
+      return i > 0 && SMALL.has(w) ? w : part.charAt(0).toUpperCase() + part.slice(1);
+    })
+    .join("");
+
 export const clone = (value) => JSON.parse(JSON.stringify(value));
 
 export const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
@@ -59,9 +71,9 @@ export const TRIGGERS = {
 };
 
 export const TX_NAMES = {
-  send: "Send for approval",
+  send: "Send for Approval",
   approve: "Approve",
-  back: "Send back",
+  back: "Send Back",
   resend: "Resend",
   reject: "Reject",
   withdraw: "Withdraw",
@@ -103,7 +115,7 @@ export const DEFAULT_MATRIX = {
     { role: "HR Head", name: "Sunita R", email: "hr.head@company.com" },
   ],
   flows: {
-    "Counter offer": {
+    "Counter Offer": {
       trigger: "send",
       levels: [
         makeLevel("HR", "HR Partner"),
@@ -129,7 +141,7 @@ export function loadMatrix() {
 
 /* ---------------- Request types (Configuration tab) ---------------- */
 
-export const DEFAULT_RTYPES = ["Counter offer", "Screen access", "Delegation", "Other"];
+export const DEFAULT_RTYPES = ["Counter Offer", "Screen Access", "Delegation", "Other"];
 
 export function requestTypeNames() {
   const cfg = readStore(STORE_KEYS.config, null);
@@ -140,20 +152,20 @@ export function requestTypeNames() {
 // How many approval levels a request type has (for the Configuration tab).
 export function levelsFor(name) {
   const matrix = loadMatrix();
-  return (matrix.flows[name] || (name === "Counter offer" ? DEFAULT_MATRIX.flows[name] : defaultFlow())).levels.length;
+  return (matrix.flows[name] || (name === "Counter Offer" ? DEFAULT_MATRIX.flows[name] : defaultFlow())).levels.length;
 }
 
 /* ---------------- Alerts defaults ---------------- */
 
 export const DEFAULT_ALERTS = [
-  { key: "wait", label: "Request waiting at my level", to: "Current approver", on: true },
-  { key: "back", label: "Request sent back", to: "Tech-ED", on: true },
-  { key: "rejected", label: "Request rejected", to: "Tech-ED", on: true },
-  { key: "approved", label: "Request approved (final)", to: "Tech-ED", on: true },
-  { key: "draft", label: "Draft not sent", to: "Tech-ED", on: true },
-  { key: "budget", label: "Pool used above (%)", to: "HR Partner", on: true, param: 70 },
-  { key: "over", label: "Tech-ED over allocation", to: "HR Partner", on: true },
-  { key: "closing", label: "Cycle closes within (days)", to: "HR Partner", on: true, param: 120 },
+  { key: "wait", label: "Request Waiting at My Level", to: "Current approver", on: true },
+  { key: "back", label: "Request Sent Back", to: "Tech-ED", on: true },
+  { key: "rejected", label: "Request Rejected", to: "Tech-ED", on: true },
+  { key: "approved", label: "Request Approved (Final)", to: "Tech-ED", on: true },
+  { key: "draft", label: "Draft Not Sent", to: "Tech-ED", on: true },
+  { key: "budget", label: "Pool Used Above (%)", to: "HR Partner", on: true, param: 70 },
+  { key: "over", label: "Tech-ED Over Allocation", to: "HR Partner", on: true },
+  { key: "closing", label: "Cycle Closes Within (Days)", to: "HR Partner", on: true, param: 120 },
 ];
 
 /* ---------------- Population defaults ---------------- */

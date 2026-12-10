@@ -14,7 +14,7 @@ import {
 const inr = (n) => Number(n || 0).toLocaleString("en-IN");
 const inputCls = "h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-800 disabled:bg-slate-50 disabled:text-slate-500";
 const hint = "text-xs text-slate-500";
-const thCls = "px-3 py-2 text-left text-xs font-bold uppercase tracking-wide text-slate-500";
+const thCls = "px-3 py-2 text-left text-xs font-bold text-slate-500";
 
 function Seg({ value, options, onChange, disabled }) {
   return (
@@ -141,9 +141,9 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
   const last = (saved.log || []).slice(-1)[0];
 
   return (
-    <div className="space-y-4 p-1">
+    <div className="space-y-4 p-1 font-sans">
       <div className="flex flex-wrap items-center gap-4">
-        <h3 className="text-base font-bold text-[#12304F]">Approval matrix · Blueprint</h3>
+        <h3 className="text-base font-bold text-[#12304F]">Approval Matrix · Blueprint</h3>
         <label className="flex items-center gap-2 text-sm font-semibold text-slate-600">
           Process
           <select className={inputCls} value={process} onChange={(e) => setProcess(e.target.value)}>
@@ -165,7 +165,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
       </div>
 
       {readOnly && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           View only. Only HR can change this.
         </div>
       )}
@@ -179,7 +179,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
         <table className="w-full min-w-[1000px] border-collapse text-sm">
           <thead className="bg-slate-50">
             <tr>
-              {["#", "Level", "Approver", "Who / email", "Threshold", "Actions allowed", ""].map((h) => <th key={h} className={thCls}>{h}</th>)}
+              {["#", "Level", "Approver", "Who / Email", "Threshold", "Actions Allowed", ""].map((h) => <th key={h} className={thCls}>{h}</th>)}
             </tr>
           </thead>
           <tbody>
@@ -229,7 +229,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
                         />
                         <div className={`w-full ${hint}`}>
                           {thText(v)}
-                          {v.type === "pct" && +v.val > 100 && <b className="text-red-600"> · check: over 100%</b>}
+                          {v.type === "pct" && +v.val > 100 && <span className="text-red-600"> · Check: Over 100%</span>}
                         </div>
                       </>
                     ) : (
@@ -266,7 +266,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
       </div>
       {!readOnly && (
         <button type="button" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-[#12304F] hover:bg-slate-50" onClick={() => patchFlow((f) => { f.levels.push(makeLevel("", "")); })}>
-          + Add level
+          + Add Level
         </button>
       )}
 
@@ -283,14 +283,14 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
             <div key={k} className="rounded-lg border border-slate-200 p-3">
               <div className="mb-2 text-sm font-bold text-[#12304F]">{TX_NAMES[k]}</div>
               <div className={hint}>Who: {t.who}</div>
-              <div className="mt-2 text-xs font-bold text-slate-600">Must enter</div>
+              <div className="mt-2 text-xs font-bold text-slate-600">Must Enter</div>
               {t.during.map(([f, label]) => (
                 <label key={f} className="flex items-center gap-1.5 text-xs">
                   <input type="checkbox" disabled={readOnly} checked={!!flow.tx?.[k]?.[f]} onChange={(e) => patchFlow((fl) => { fl.tx[k][f] = e.target.checked; })} />
                   {label}
                 </label>
               ))}
-              <div className="mt-2 text-xs font-bold text-slate-600">After · status becomes: <span className="font-normal">{t.to}</span></div>
+              <div className="mt-2 text-xs font-bold text-slate-600">After · Status Becomes: <span className="font-normal">{t.to}</span></div>
               {t.after.map(([f, label, lock]) => (
                 <label key={f} className="flex items-center gap-1.5 text-xs">
                   <input type="checkbox" disabled={readOnly || lock} checked={lock ? true : !!flow.tx?.[k]?.[f]} onChange={(e) => patchFlow((fl) => { fl.tx[k][f] = e.target.checked; })} />
@@ -332,13 +332,13 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
         </div>
         {!readOnly && (
           <button type="button" className="mt-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-[#12304F] hover:bg-slate-50" onClick={() => setDraft((d) => { const n = clone(d); n.roles.push({ role: "", name: "", email: "" }); return n; })}>
-            + Add role
+            + Add Role
           </button>
         )}
       </div>
 
       <details className="rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-600">
-        <summary className="cursor-pointer font-bold text-[#12304F]">Change log · {(saved.log || []).length}</summary>
+        <summary className="cursor-pointer font-bold text-[#12304F]">Change Log · {(saved.log || []).length}</summary>
         {(saved.log || []).slice().reverse().map((x, i) => (
           <div key={i} className="py-0.5"><b>{x.at}</b> · {x.by} · {x.what}</div>
         ))}
@@ -346,8 +346,8 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
 
       {!readOnly && (
         <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
-          {error && <span className="mr-auto text-sm font-semibold text-red-600">{error}</span>}
-          <button type="button" disabled={!dirty} onClick={discard} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-[#12304F] disabled:opacity-50">Discard changes</button>
+          {error && <span className="mr-auto text-sm text-red-600">{error}</span>}
+          <button type="button" disabled={!dirty} onClick={discard} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-[#12304F] disabled:opacity-50">Discard Changes</button>
           <button type="button" disabled={!dirty} onClick={save} className="rounded-md bg-[#14A3A3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Save</button>
         </div>
       )}

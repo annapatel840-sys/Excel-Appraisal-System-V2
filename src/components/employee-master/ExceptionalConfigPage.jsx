@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { STORE_KEYS, levelsFor, writeStore } from "./exceptionalConfigStore";
+import { STORE_KEYS, levelsFor, titleCase, writeStore } from "./exceptionalConfigStore";
 
 /*
  * HR Operations › Exceptional › Configuration
@@ -39,15 +39,15 @@ const DEFAULT_CONFIG = {
   sts: {
     Draft: { name: "Draft", color: "#CBD2DC", bucket: "pipeline", edit: true, help: "Saved, not sent" },
     "In approval": { name: "With {level}", color: "#7DA0CC", bucket: "reserved", edit: false, help: "Waiting at an approval level" },
-    "Sent back": { name: "Sent back", color: "#F0B37E", bucket: "reserved", edit: true, help: "Returned to the Tech-ED" },
+    "Sent back": { name: "Sent Back", color: "#F0B37E", bucket: "reserved", edit: true, help: "Returned to the Tech-ED" },
     Approved: { name: "Approved", color: "#102a43", bucket: "approved", edit: false, help: "All levels approved" },
     Rejected: { name: "Rejected", color: "#B42318", bucket: "released", edit: false, help: "Stopped by an approver" },
     Withdrawn: { name: "Withdrawn", color: "#9CA3AF", bucket: "released", edit: true, help: "Pulled back by the Tech-ED or System" },
     Cancelled: { name: "Cancelled", color: "#6B7280", bucket: "released", edit: false, help: "An approved request cancelled after approval" },
   },
   rtypes: [
-    { name: "Counter offer", on: true, levels: 3, locked: true },
-    { name: "Screen access", on: true, levels: 1 },
+    { name: "Counter Offer", on: true, levels: 3, locked: true },
+    { name: "Screen Access", on: true, levels: 1 },
     { name: "Delegation", on: true, levels: 1 },
     { name: "Other", on: true, levels: 1 },
   ],
@@ -178,9 +178,9 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
   );
 
   return (
-    <div className="space-y-8 p-1">
+    <div className="space-y-8 p-1 font-sans">
       {readOnly && (
-        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-800">
+        <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           View only. Only HR can change these settings.
         </div>
       )}
@@ -188,14 +188,14 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
       {/* ───────── 1. Statuses and budget rules ───────── */}
       <section>
         <SectionHead
-          title="Statuses and budget rules"
+          title="Statuses and Budget Rules"
           description="Each status decides what it is called, its colour, whether its amount counts against the budget, and whether the Tech-ED can still edit. The steps of the process stay the same; how each step is shown and counted is yours."
         />
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
           {[
-            ["approved", "Counted as used – final"],
-            ["reserved", "Counted as used – held while in approval"],
-            ["pipeline", "Shown, not counted"],
+            ["approved", "Counted as Used – Final"],
+            ["reserved", "Counted as Used – Held While in Approval"],
+            ["pipeline", "Shown, Not Counted"],
           ].map(([key, label]) => (
             <label key={key} className="block text-xs font-bold text-[#12304F]">
               {label}
@@ -208,7 +208,7 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
             </label>
           ))}
           <label className="block text-xs font-bold text-[#12304F]">
-            When a Tech-ED goes over their budget
+            When a Tech-ED Goes Over Their Budget
             <div className="mt-1 [&>select]:w-full">{overSelect}</div>
           </label>
         </div>
@@ -217,7 +217,7 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
           <table className="w-full min-w-[980px] border-collapse">
             <thead>
               <tr>
-                {["Step in the process", "Shown as", "Colour", "Counts against budget as", "Tech-ED can edit", "Preview"].map((h) => (
+                {["Step in the Process", "Shown As", "Colour", "Counts Against Budget As", "Tech-ED Can Edit", "Preview"].map((h) => (
                   <th key={h} className={thCls}>{h}</th>
                 ))}
               </tr>
@@ -228,7 +228,7 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
                 return (
                   <tr key={step} className="even:bg-slate-50/60">
                     <td className={tdCls}>
-                      <b className="text-[#12304F]">{step}</b>
+                      <b className="text-[#12304F]">{titleCase(step)}</b>
                       <span className={`block ${hint}`}>{x.help}</span>
                     </td>
                     <td className={tdCls}>
@@ -307,18 +307,18 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
       {/* ───────── 2. Request types and reasons ───────── */}
       <section className="border-t border-slate-200 pt-6">
         <SectionHead
-          title="Request types and reasons"
+          title="Request Types and Reasons"
           description="Types switched off are hidden from the Request tab. Reasons are the list a Tech-ED picks from on the sheet and in the panel, and the bars on the Overview."
         />
         <div className="grid grid-cols-1 gap-8 xl:grid-cols-2">
           <div>
-            <h4 className="mb-2 text-sm font-bold text-[#12304F]">Request types</h4>
+            <h4 className="mb-2 text-sm font-bold text-[#12304F]">Request Types</h4>
             <table className="w-full border-collapse">
               <thead>
                 <tr>
                   <th className={thCls}>On</th>
                   <th className={thCls}>Name</th>
-                  <th className={thCls}>Approval levels</th>
+                  <th className={thCls}>Approval Levels</th>
                 </tr>
               </thead>
               <tbody>
@@ -342,7 +342,7 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
                     <td className={tdCls}>
                       {t.locked ? (
                         <>
-                          <b className="text-[#12304F]">{t.name}</b>
+                          <b className="text-[#12304F]">{titleCase(t.name)}</b>
                           <span className={`block ${hint}`}>Employees added with + Add employee</span>
                         </>
                       ) : (
@@ -382,7 +382,7 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
                 onClick={addRtype}
                 className="mt-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-[#12304F] hover:bg-slate-50"
               >
-                + Add request type
+                + Add Request Type
               </button>
             )}
           </div>
@@ -431,7 +431,7 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
                 onClick={addReason}
                 className="mt-2 rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-[#12304F] hover:bg-slate-50"
               >
-                + Add reason
+                + Add Reason
               </button>
             )}
           </div>
@@ -441,7 +441,7 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
       {/* ───────── Change log ───────── */}
       {config.log.length > 0 && (
         <section className="border-t border-slate-200 pt-4">
-          <h4 className="mb-1 text-sm font-bold text-[#12304F]">Change log</h4>
+          <h4 className="mb-1 text-sm font-bold text-[#12304F]">Change Log</h4>
           {config.log.slice(-12).reverse().map((x, i) => (
             <div key={i} className={`py-0.5 ${hint}`}>
               {x.at} · {x.by} · {x.what}
