@@ -858,6 +858,86 @@ async function readAuditPage(table, options) {
 }
 
 /* ============================================================
+   NEWEST-FIRST AUDIT READ (ZCQL)
+   The GET used to download the whole Appraisal_Audit table (~18,000 rows,
+   ~90 sequential pages, ~2.4 s) and then keep the newest 500. ZCQL now sorts
+   by changed_at and applies the emp_id / source / appraisal_year filters, and
+   reading stops as soon as enough rows pass the same filters as before.
+   ============================================================ */
+
+const AUDIT_TABLE_NAME = "Appraisal_Audit";
+const ZCQL_CHUNK_ROWS = 300; // ZCQL returns at most 300 rows per query.
+
+function zcqlText(value) {
+  const text = String(value);
+  // Unusual characters: let the caller fall back to the full read.
+  if (/['\\]/.test(text)) throw new Error("Unsupported audit filter value");
+  return "'" + text + "'";
+}
+
+async function runAuditZcql(zcql, query) {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const result = await zcql.executeZCQLQuery(query);
+      return (Array.isArray(result) ? result : []).map(
+        (item) => (item && item[AUDIT_TABLE_NAME]) || item,
+      );
+    } catch (error) {
+      const message = String((error && error.message) || "").toLowerCase();
+      const transient =
+        /concurrency limit|too many requests|temporarily unavailable|timed out|429|502|503|504/.test(
+          message,
+        );
+      if (!transient || attempt >= 3) throw error;
+      await new Promise((resolve) =>
+        setTimeout(resolve, 300 * 2 ** attempt + Math.floor(Math.random() * 200)),
+      );
+    }
+  }
+}
+
+async function readNewestMatchingAuditRows(req, filters, matches, limit) {
+  const zcql = catalyst.initialize(req, { scope: "admin" }).zcql();
+  const where = [];
+  if (filters.empId) where.push("emp_id = " + zcqlText(filters.empId));
+  if (filters.source) where.push("source = " + zcqlText(filters.source));
+  if (filters.appraisalYear)
+    where.push("appraisal_year = " + zcqlText(filters.appraisalYear));
+  const base =
+    "SELECT * FROM " +
+    AUDIT_TABLE_NAME +
+    (where.length ? " WHERE " + where.join(" AND ") : "") +
+    " ORDER BY changed_at DESC, ROWID DESC LIMIT ";
+
+  const rows = [];
+  let offset = 0;
+  // First round covers the usual 500-row request; later rounds read 4 chunks
+  // at a time (only needed when access scoping hides most rows).
+  for (let round = 0; round < 1000; round += 1) {
+    const parallel = round === 0 ? 2 : 4;
+    const pages = await Promise.all(
+      Array.from({ length: parallel }, (_, index) =>
+        runAuditZcql(
+          zcql,
+          base + (offset + index * ZCQL_CHUNK_ROWS) + "," + ZCQL_CHUNK_ROWS,
+        ),
+      ),
+    );
+    offset += parallel * ZCQL_CHUNK_ROWS;
+    let exhausted = false;
+    for (const page of pages) {
+      for (const row of page) if (matches(row)) rows.push(row);
+      if (page.length < ZCQL_CHUNK_ROWS) {
+        exhausted = true;
+        break;
+      }
+    }
+    if (exhausted || rows.length >= limit) break;
+  }
+  return rows;
+}
+
+/* ============================================================
    SEND JSON RESPONSE
    ============================================================ */
 
@@ -1444,14 +1524,12 @@ async function getAuditHistory(req, res, a) {
   console.log("LIMIT:", limit);
   console.log("==============================================");
 
-  const allRows = await getCachedAuditRows(table);
-  console.log("AUDIT TOTAL DATASTORE ROWS:", allRows.length);
 
   /* ==========================================================
      FILTER
      ========================================================== */
 
-  let filteredRows = allRows.filter(function (row) {
+  const matchesRequest = function (row) {
     if (a && a.enforced && !canSeeAuditEmp(a, row.emp_id, techEdOwnedEmpIds)) {
       return false;
     }
@@ -1480,7 +1558,23 @@ async function getAuditHistory(req, res, a) {
     }
 
     return true;
-  });
+  };
+
+  let filteredRows;
+  try {
+    filteredRows = await readNewestMatchingAuditRows(
+      req,
+      { empId, source: String(params.source || "").trim(), appraisalYear },
+      matchesRequest,
+      limit,
+    );
+  } catch (error) {
+    console.warn(
+      "Newest-first audit read failed; using the full read:",
+      (error && error.message) || error,
+    );
+    filteredRows = (await getCachedAuditRows(table)).filter(matchesRequest);
+  }
 
   /* ==========================================================
      SORT NEWEST FIRST
