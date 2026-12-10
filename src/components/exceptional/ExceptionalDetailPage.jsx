@@ -196,8 +196,7 @@
 //     </AppShell>
 //   );
 // }
-
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AppShell } from "@/components/appraisal/AppShell";
 import { DetailScreenPage } from "@/components/appraisal/DetailScreenPage";
 import { useAppraisal } from "@/lib/appraisal-store";
@@ -206,8 +205,12 @@ import { useCatalystUser } from "@/lib/catalyst-auth";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { showNotice } from "@/lib/show-notice";
 import { useExceptionalReview } from "@/components/exceptional/ExceptionalReview";
+import { useExceptionalSendFlow } from "@/components/exceptional/ExceptionalSendDialogs";
+import { computeExceptionalBudget, exceptionalDeltaOf } from "@/components/exceptional/exceptional-status";
+import { techEdOwnerForLogin, useBudget } from "@/lib/budget-store";
 import {
   buildExceptionalAggregateRecord,
+  buildExceptionalEmployees,
   getExceptionalBonusSummary,
   schedulePayload,
 } from "@/components/exceptional/ExceptionalBonusView";
@@ -279,7 +282,7 @@ export function ExceptionalDetailPage() {
     }
   }, [cycleId, readOnlyCycle, load]);
 
-  const sendForApproval = useCallback(async (activeEmployee) => {
+  const sendForApproval = useCallback(async (activeEmployee, details = {}) => {
     if (!activeEmployee || !cycleId) return;
     if (readOnlyCycle) {
       showNotice("This appraisal cycle is read-only.");
@@ -335,14 +338,37 @@ export function ExceptionalDetailPage() {
         method: "POST",
         body: { cycleId, recordType: "BONUS", records: [...scheduleRows, aggregate] },
       });
+      if (details.reason || details.effective || details.offer) {
+        await payrollCycleRequest("exceptional-data", {
+          method: "POST",
+          body: {
+            cycleId,
+            recordType: "APPRAISAL",
+            records: [{
+              emp_id: empId,
+              ...(details.reason ? { reason: details.reason } : {}),
+              ...(details.offer ? { offer_ctc: details.offer } : {}),
+              ...(details.effective ? { effective_date: details.effective } : {}),
+            }],
+          },
+        });
+      }
       await payrollCycleRequest("exceptional-requests", {
         method: "POST",
-        body: { action: "submit_appraisal", cycleId, empId },
+        body: {
+          action: "submit_appraisal",
+          cycleId,
+          empId,
+          request_reason: details.reason || undefined,
+          justification: details.justification || undefined,
+          effective_date: details.effective || undefined,
+        },
       });
       showNotice("Exceptional appraisal sent to the assigned HR approver.");
       await load();
     } catch (error) {
       showNotice(error?.message || "Unable to send this appraisal for approval.");
+      throw error;
     } finally {
       setSending(false);
     }
@@ -381,6 +407,72 @@ export function ExceptionalDetailPage() {
     }
   }, [cycleId, readOnlyCycle, requests, load]);
 
+  // Budget figures for the "Send for approval" pop-up.
+  const { budgetMasterRows = [], budgetDistributionRows = [], techEdOwners = [], activeBudgetCycleId = "" } = useBudget();
+  const allocatedBudget = useMemo(() => {
+    const cycleKey = String(activeBudgetCycleId || "");
+    const num = (v) => Number(String(v ?? "").replace(/[₹,\s]/g, "")) || 0;
+    if (isTechEd) {
+      const owner = techEdOwnerForLogin(techEdOwners, catalystUser, (item) =>
+        [item?.employee_id, item?.row_id, item?.ROWID, item?.assignment, item?.name, item?.email, item?.email_id]
+          .filter(Boolean)
+          .some((value) => String(value).trim().toLowerCase() === String(catalystUser?.empId || catalystUser?.emp_id || catalystUser?.email || catalystUser?.name || "").trim().toLowerCase()),
+      );
+      const ids = [
+        catalystUser?.empId, catalystUser?.emp_id, catalystUser?.employee_id, catalystUser?.employeeId,
+        owner?.employee_id, owner?.row_id, owner?.ROWID, owner?.assignment, owner?.name,
+      ].map((v) => String(v || "").trim().toLowerCase()).filter(Boolean);
+      const mine = budgetDistributionRows.find((item) => {
+        if (String(item.appraisal_cycle_id || "") !== cycleKey) return false;
+        const raw = String(item.appraiser_tech_ed_id || item.tech_ed_id || "").trim().toLowerCase();
+        return ids.some((id) => raw === id || raw.split(/\s+-\s+/).includes(id));
+      });
+      return num(mine?.applied_budget ?? mine?.calculated_budget);
+    }
+    const master = budgetMasterRows.find((item) => String(item.appraisal_cycle_id || "") === cycleKey);
+    return num(master?.org_budget_base ?? master?.applied_budget);
+  }, [activeBudgetCycleId, budgetDistributionRows, budgetMasterRows, catalystUser, isTechEd, techEdOwners]);
+  const budgetEmployees = useMemo(() => {
+    const ids = new Set();
+    [...data.appraisal, ...data.bonuses, ...requests].forEach((item) => {
+      const key = employeeKey(item);
+      if (key) ids.add(key);
+    });
+    const rows = [...ids].map((key) => ({ emp_id: key, empId: key }));
+    return buildExceptionalEmployees(rows, { appraisal: data.appraisal, bonuses: data.bonuses, requests });
+  }, [data, requests]);
+  const budgetFigures = useMemo(
+    () => computeExceptionalBudget(budgetEmployees, getExceptionalBonusSummary, allocatedBudget),
+    [budgetEmployees, allocatedBudget],
+  );
+
+  const sendFlow = useExceptionalSendFlow({
+    budget: budgetFigures,
+    onSend: (info, details) => sendForApproval(info.employee, { ...details, offer: info.offer }),
+  });
+  const requestSend = useCallback((activeEmployee, extra = {}) => {
+    if (!activeEmployee) return;
+    const key = employeeKey(activeEmployee);
+    const request = requests.find((item) => employeeKey(item) === key) || {};
+    if (!["approved", "sent back"].includes(String(request.request_status || "").toLowerCase())) {
+      showNotice("The Exceptional request must be approved or sent back before submitting the appraisal.");
+      return;
+    }
+    const appraisalRecord = data.appraisal.find((item) => employeeKey(item) === key) || {};
+    const bonusRecords = data.bonuses.filter((item) => employeeKey(item) === key);
+    const row = { ...activeEmployee, appraisalRecord, bonusRecords, requestRecord: request };
+    sendFlow.open({
+      employee: row,
+      delta: exceptionalDeltaOf(row, getExceptionalBonusSummary),
+      hike: Number(appraisalRecord.hike_amount) || 0,
+      offer: Number(extra.offer) || Number(appraisalRecord.offer_ctc) || 0,
+      lastYearCtc: Number(extra.lastYearCtc) || 0,
+      route: request.approval_assignee_name
+        ? "HR · " + request.approval_assignee_name
+        : String(request.approval_chain || "").toUpperCase() === "GLOBAL_HR" ? "Global HR" : "Assigned Location HR",
+    });
+  }, [requests, data, sendFlow]);
+
   const { askReview, reviewDialog, reviewing } = useExceptionalReview({ cycleId, onDone: load });
   const review = useCallback(
     (activeEmployee, action) => {
@@ -396,11 +488,12 @@ export function ExceptionalDetailPage() {
   return (
     <AppShell>
       {reviewDialog}
+      {sendFlow.dialog}
       <DetailScreenPage
         exceptionalMode
         exceptionalData={data}
         onExceptionalSave={save}
-        onExceptionalSendForApproval={isTechEd && !readOnlyCycle ? sendForApproval : undefined}
+        onExceptionalSendForApproval={isTechEd && !readOnlyCycle ? requestSend : undefined}
         onExceptionalWithdraw={isTechEd && !readOnlyCycle ? withdraw : undefined}
         onExceptionalReview={isHr && !readOnlyCycle ? review : undefined}
         exceptionalReviewing={reviewing}

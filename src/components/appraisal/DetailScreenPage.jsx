@@ -3616,7 +3616,6 @@
 // }
 
 // export default DetailScreenPage;
-
 import {
   money as formatMoney,
   plainNumberText,
@@ -3675,6 +3674,7 @@ import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { useCurrentCycleName } from "@/lib/current-cycle";
 import { useNotices, withPreviewBudgetNotice } from "@/lib/notices";
 import { cycleKey, useEmployeeFeedback } from "@/lib/employee-feedback";
+import { ExceptionalBonusCurrent, ExceptionalBonusProposed, ExceptionalBonusDiff } from "@/components/exceptional/ExceptionalBonusCells";
 import { useColumnResize } from "@/lib/use-column-resize";
 import { useSelectedLocation } from "@/lib/location-store";
 import { useIsTechEdLogin, useRemoteDetailNotes } from "@/lib/my-notes-api";
@@ -6358,8 +6358,43 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                           {naBox}
                         </FieldRow>
 
+                        {/* Exceptional: PB / RB rows laid out like the reference */}
+                        {exceptionalMode && !hid("allocatedPBAmount") && (
+                          <FieldRow
+                            label="Performance Bonus (PB) / Instalment"
+                            exc={excEach((rec) => (
+                              <ReadOnlyInput value={excVal(rec.performanceBonus)} />
+                            ))}
+                            prev={<ExceptionalBonusCurrent summary={exceptionalPBSummary} />}
+                            diff={<ExceptionalBonusDiff summary={exceptionalPBSummary} />}
+                          >
+                            <ExceptionalBonusProposed
+                              kind="PB"
+                              summary={exceptionalPBSummary}
+                              newAmount={Number(livePB) || 0}
+                              month={employee.monthPB || ""}
+                              canEdit={canEditF("allocatedPBAmount")}
+                              onMonth={(value) => saveExceptionalMonth("PB", value, livePB)}
+                              newInput={
+                                <EditInput
+                                  key={`${employee.id}-allocatedPBAmount-${payReset.pb}`}
+                                  defaultValue={fmt(proposedPB ?? 0)}
+                                  edited={isEdited("allocatedPBAmount")}
+                                  locked={!canEditF("allocatedPBAmount")}
+                                  invalid={pbLow}
+                                  onLive={(v) => setDraft({ pbStr: v })}
+                                  onCommit={(v) => {
+                                    commit("allocatedPBAmount", Number(String(v).replace(/[^0-9.]/g, "")) || 0);
+                                    clearDraft(["pbStr"]);
+                                  }}
+                                />
+                              }
+                            />
+                          </FieldRow>
+                        )}
+
                         {/* Performance Bonus / Instalment */}
-                        {!hid("allocatedPBAmount") && (
+                        {!exceptionalMode && !hid("allocatedPBAmount") && (
                           <FieldRow
                             label="Performance Bonus (PB) / Instalment"
                             exc={excEach((rec) => (
@@ -6510,8 +6545,44 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                           </FieldRow>
                         )}
 
+                        {exceptionalMode && !hid("newRB") && (
+                          <FieldRow
+                            label="Retention Bonus (RB)"
+                            exc={excEach((rec) => (
+                              <ReadOnlyInput value={excVal(rec.retentionBonus)} />
+                            ))}
+                            prev={<ExceptionalBonusCurrent summary={exceptionalRBSummary} />}
+                            diff={<ExceptionalBonusDiff summary={exceptionalRBSummary} />}
+                          >
+                            <ExceptionalBonusProposed
+                              kind="RB"
+                              summary={exceptionalRBSummary}
+                              newAmount={Number(liveRB) || 0}
+                              month={employee.monthRB || ""}
+                              canEdit={canEditF("newRB")}
+                              onMonth={(value) => saveExceptionalMonth("RB", value, liveRB)}
+                              repayMonths={Number(employee.retentionPeriodMonths) || 0}
+                              onRepay={(months) => saveExceptionalRepay(months)}
+                              newInput={
+                                <EditInput
+                                  key={`${employee.id}-newRB-${payReset.rb}`}
+                                  defaultValue={fmt(proposedRB ?? 0)}
+                                  edited={isEdited("newRB")}
+                                  locked={!canEditF("newRB")}
+                                  invalid={rbLow}
+                                  onLive={(v) => setDraft({ rbStr: v })}
+                                  onCommit={(v) => {
+                                    commit("newRB", Number(String(v).replace(/[^0-9.]/g, "")) || 0);
+                                    clearDraft(["rbStr"]);
+                                  }}
+                                />
+                              }
+                            />
+                          </FieldRow>
+                        )}
+
                         {/* Retention Bonus */}
-                        {!hid("newRB") && (
+                        {!exceptionalMode && !hid("newRB") && (
                           <FieldRow
                             label="Retention Bonus (RB)"
                             exc={excEach((rec) => (
@@ -6861,7 +6932,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                         <button
                           type="button"
                           onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => onExceptionalSendForApproval(employee)}
+                          onClick={() => onExceptionalSendForApproval(employee, { offer: liveCtc, lastYearCtc: ctcCompare.lastCtc })}
                           disabled={exceptionalSaving || exceptionalSending || exceptionalWithdrawing || readOnlyCycle || !detailEditable}
                           className="rounded px-3 py-[5px] text-[12px] font-bold disabled:opacity-50"
                           style={{ background: "#0B7A75", color: "#fff" }}
