@@ -9182,6 +9182,9 @@ async function routeRequest(req, res, identity, resource, a) {
       const requestedLocation = String(query.location || "")
         .trim()
         .toLowerCase();
+      const requestedCycleType = String(query.cycleType || "")
+        .trim()
+        .toLowerCase();
       const allLocationsSelected =
         !requestedLocation ||
         ["all", "all locations"].includes(requestedLocation);
@@ -9194,6 +9197,9 @@ async function routeRequest(req, res, identity, resource, a) {
           ) &&
           !item.archived &&
           !item.hidden &&
+          (!requestedCycleType ||
+            String(item.type || cycleTypeOf(item.name)).trim().toLowerCase() ===
+              requestedCycleType) &&
           (allLocationsSelected
             ? !cycleLocationKey(item)
             : locationAliases(item.location, locationRows).has(
