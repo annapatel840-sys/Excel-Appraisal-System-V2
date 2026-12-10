@@ -5,7 +5,7 @@ import { STORE_KEYS, levelsFor, titleCase, writeStore } from "./exceptionalConfi
  * HR Operations › Exceptional › Configuration
  *
  * One screen, two sections (previously two tabs):
- *   1. Statuses and budget rules   – name, colour, budget bucket and
+ *   1. Statuses                    – name, colour, budget bucket and
  *                                    Tech-ED edit rights of every step
  *   2. Request types and reasons   – request types HR switches on/off and the
  *                                    reasons a Tech-ED picks from
@@ -113,6 +113,7 @@ function SectionHead({ title, description }) {
 
 export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRoute }) {
   const [config, setConfig] = useState(loadConfig);
+  const [sub, setSub] = useState("statuses"); // statuses | requests
 
   useEffect(() => {
     saveConfig(config);
@@ -185,10 +186,31 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
         </div>
       )}
 
-      {/* ───────── 1. Statuses and budget rules ───────── */}
+      <div className="flex gap-6 border-b border-slate-200" role="tablist" aria-label="Configuration">
+        {[
+          ["statuses", "Statuses"],
+          ["requests", "Request Types and Reasons"],
+        ].map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            aria-selected={sub === key}
+            onClick={() => setSub(key)}
+            className={`-mb-px border-b-2 px-1 pb-2 text-sm font-semibold ${
+              sub === key ? "border-[#12304F] text-[#12304F]" : "border-transparent text-slate-500 hover:text-[#12304F]"
+            }`}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+
+      {/* ───────── 1. Statuses ───────── */}
+      {sub === "statuses" && (
       <section>
         <SectionHead
-          title="Statuses and Budget Rules"
+          title="Statuses"
           description="Each status decides what it is called, its colour, whether its amount counts against the budget, and whether the Tech-ED can still edit. The steps of the process stay the same; how each step is shown and counted is yours."
         />
         <div className="grid grid-cols-1 gap-3 md:grid-cols-4">
@@ -303,9 +325,11 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
           {"{level}"} in a name is replaced by the approval level the request is waiting at, e.g. “With Finance”.
         </p>
       </section>
+      )}
 
       {/* ───────── 2. Request types and reasons ───────── */}
-      <section className="border-t border-slate-200 pt-6">
+      {sub === "requests" && (
+      <section>
         <SectionHead
           title="Request Types and Reasons"
           description="Types switched off are hidden from the Request tab. Reasons are the list a Tech-ED picks from on the sheet and in the panel, and the bars on the Overview."
@@ -437,6 +461,7 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
           </div>
         </div>
       </section>
+      )}
 
       {/* ───────── Change log ───────── */}
       {config.log.length > 0 && (
