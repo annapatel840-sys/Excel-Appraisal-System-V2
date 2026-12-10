@@ -818,8 +818,6 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   const used = parts.total;
   const usedPct = allocated ? (used / allocated) * 100 : 0;
   const avgHike = avgHikePct(rows);
-  const tgt = targetPair(rows);
-  const gapPct = tgt.target ? ((tgt.paid - tgt.target) / tgt.target) * 100 : 0;
   const promos = rows.filter(isPromoted).length;
 
   // The levels this login may look at: HR sees Tech-ED then Comp Manager,
@@ -1104,7 +1102,10 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
 
   /* ---- compare with previous Annual cycles (same people only) ---- */
   const compareCycles = useCompareCycles();
-  const prev = usePreviousCycleData(rows, cmp.length > 0);
+  // History is always read here: last year's Target PB lives in each person's own history.
+  const prev = usePreviousCycleData(rows, true);
+  const tgt = targetPair(rows, prev.historyOf);
+  const gapPct = tgt.target ? ((tgt.paid - tgt.target) / tgt.target) * 100 : 0;
   const hikeLines = cmp
     .map((key) => {
       const c = compareCycles.find((x) => x.key === key);
@@ -1215,11 +1216,13 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
       </b>
       <div
         className="sub gap"
-        style={{ marginBottom: hikeLines.length || prev.loading ? 10 : 0 }}
+        style={{
+          marginBottom: hikeLines.length || (prev.loading && cmp.length) ? 10 : 0,
+        }}
       >
         Across {inr(n)} people · hike amount {fmMoney(parts.hike)}
       </div>
-      {prev.loading ? (
+      {prev.loading && cmp.length > 0 ? (
         <div className="dl mut">
           Loading previous cycles… {inr(prev.progress.done)} /{" "}
           {inr(prev.progress.total)}
@@ -1258,12 +1261,19 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
         last-year target
       </div>
       <div className="dl">
-        PB paid <b data-tip={money(tgt.paid)}>{fmMoney(tgt.paid)}</b>
+        PB paid (this year){" "}
+        <b data-tip={money(tgt.paid)}>{fmMoney(tgt.paid)}</b>
       </div>
       <div className="dl">
         Target PB (last year){" "}
         <b data-tip={money(tgt.target)}>{fmMoney(tgt.target)}</b>
       </div>
+      {prev.loading ? (
+        <div className="dl mut">
+          Reading last year&apos;s targets… {inr(prev.progress.done)} /{" "}
+          {inr(prev.progress.total)}
+        </div>
+      ) : null}
     </div>,
   );
   if (L0) {
