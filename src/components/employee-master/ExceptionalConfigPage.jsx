@@ -37,15 +37,17 @@ const DEFAULT_CONFIG = {
     pipeline: "Draft (not reserved)",
   },
   over: "warn",
-  sts: {
-    Draft: { name: "Draft", color: "#CBD2DC", bucket: "pipeline", edit: true, help: "Saved, not sent" },
-    "In approval": { name: "With {level}", color: "#7DA0CC", bucket: "reserved", edit: false, help: "Waiting at an approval level" },
-    "Sent back": { name: "Sent Back", color: "#F0B37E", bucket: "reserved", edit: true, help: "Returned to the Tech-ED" },
-    Approved: { name: "Approved", color: "#102a43", bucket: "approved", edit: false, help: "All levels approved" },
-    Rejected: { name: "Rejected", color: "#B42318", bucket: "released", edit: false, help: "Stopped by an approver" },
-    Withdrawn: { name: "Withdrawn", color: "#9CA3AF", bucket: "released", edit: true, help: "Pulled back by the Tech-ED or System" },
-    Cancelled: { name: "Cancelled", color: "#6B7280", bucket: "released", edit: false, help: "An approved request cancelled after approval" },
-  },
+  // Built-in steps, commented out for now: steps come from the Exceptional_Statuses table.
+  // sts: {
+  //   Draft: { name: "Draft", color: "#CBD2DC", bucket: "pipeline", edit: true, help: "Saved, not sent" },
+  //   "In approval": { name: "With {level}", color: "#7DA0CC", bucket: "reserved", edit: false, help: "Waiting at an approval level" },
+  //   "Sent back": { name: "Sent Back", color: "#F0B37E", bucket: "reserved", edit: true, help: "Returned to the Tech-ED" },
+  //   Approved: { name: "Approved", color: "#102a43", bucket: "approved", edit: false, help: "All levels approved" },
+  //   Rejected: { name: "Rejected", color: "#B42318", bucket: "released", edit: false, help: "Stopped by an approver" },
+  //   Withdrawn: { name: "Withdrawn", color: "#9CA3AF", bucket: "released", edit: true, help: "Pulled back by the Tech-ED or System" },
+  //   Cancelled: { name: "Cancelled", color: "#6B7280", bucket: "released", edit: false, help: "An approved request cancelled after approval" },
+  // },
+  sts: {},
   rtypes: [
     { name: "Counter Offer", on: true, levels: 3, locked: true },
     { name: "Delegation", on: true, levels: 1 },
@@ -68,7 +70,7 @@ function loadConfig() {
         ...DEFAULT_CONFIG,
         ...raw,
         bkt: { ...DEFAULT_CONFIG.bkt, ...(raw.bkt || {}) },
-        sts: { ...DEFAULT_CONFIG.sts, ...(raw.sts || {}) },
+        sts: {},
         rtypes: (Array.isArray(raw.rtypes) ? raw.rtypes : DEFAULT_CONFIG.rtypes).filter((t) => !isRemovedRequestType(t.name)),
       };
     }
@@ -88,8 +90,8 @@ function saveConfig(config) {
 
 async function statusRequest(steps) {
   const response = await catalystFetch(new URL(catalystFunctionUrl("statusapi")), steps
-    ? { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ steps }) }
-    : { method: "GET" });
+    ? { method: "POST", signal: AbortSignal.timeout(20000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ steps }) }
+    : { method: "GET", signal: AbortSignal.timeout(20000) });
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.success) throw new Error(payload?.message || `statusapi failed (HTTP ${response.status})`);
   return payload;
@@ -98,12 +100,12 @@ async function statusRequest(steps) {
 const toRow = (key, x, i) => ({
   step_name: key, description: x.help, shown_as: x.name,
   colour: x.color, budget_bucket: x.bucket, can_edit: !!x.edit, sort_order: i + 1,
-  is_system: !x.custom, is_active: !x.removed,
+  is_system: false, is_active: !x.removed,
 });
 
 const fromRows = (rows) => Object.fromEntries(rows.map((r) => [r.step_name, {
   help: r.description || "", name: r.shown_as || r.step_name, color: r.colour || "#CBD2DC",
-  bucket: r.budget_bucket || "pipeline", edit: r.can_edit, custom: !r.is_system, removed: !r.is_active,
+  bucket: r.budget_bucket || "pipeline", edit: r.can_edit, removed: !r.is_active,
 }]));
 
 const isDark = (hex) => {
@@ -153,14 +155,8 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
       .then(({ data: rows }) => {
         const stored = fromRows(rows);
         rows.forEach((r) => { ids.current[r.step_name] = String(r.ROWID); });
-        setConfig((prev) => {
-          // Empty table: keep this browser's settings, which the first save stores.
-          const sts = rows.length ? { ...DEFAULT_CONFIG.sts, ...stored } : prev.sts;
-          Object.keys(sts).forEach((k, i) => {
-            if (stored[k]) saved.current[k] = JSON.stringify(toRow(k, sts[k], i));
-          });
-          return { ...prev, sts };
-        });
+        Object.keys(stored).forEach((k, i) => { saved.current[k] = JSON.stringify(toRow(k, stored[k], i)); });
+        setConfig((prev) => ({ ...prev, sts: stored }));
         setReady(true);
       })
       .catch((e) => setError(e.message));
@@ -188,20 +184,28 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
     return () => clearTimeout(timer);
   }, [config.sts, ready, readOnly]);
 
-  const addStep = () => {
+  const addStep = async () => {
     const title = adding.title.trim();
-    if (!title) return;
+    if (!title) return setAdding({ ...adding, error: "Enter a step name." });
+    if (adding.busy) return;
     const taken = Object.entries(config.sts).some(
       ([k, x]) => !x.removed && k.toLowerCase() === title.toLowerCase(),
     );
     if (taken) return setAdding({ ...adding, error: "A step with this name already exists." });
     const key = title.slice(0, 50);
     const existing = Object.keys(config.sts).find((k) => k.toLowerCase() === key.toLowerCase()) || key;
-    change(`Step added: ${title}`, (c) => ({
-      ...c,
-      sts: { ...c.sts, [existing]: { help: adding.help.trim(), name: title, color: "#CBD2DC", bucket: "pipeline", edit: false, custom: true } },
-    }));
-    setAdding(null);
+    const step = { help: adding.help.trim(), name: adding.name.trim() || title, color: adding.color, bucket: adding.bucket, edit: adding.edit };
+    const row = toRow(existing, step, Object.keys({ ...config.sts, [existing]: step }).indexOf(existing));
+    setAdding({ ...adding, busy: true, error: "" });
+    try {
+      const result = await statusRequest([{ ...row, ROWID: ids.current[existing] }]);
+      Object.assign(ids.current, result.ids);
+      saved.current[existing] = JSON.stringify(row);
+      change(`Step added: ${title}`, (c) => ({ ...c, sts: { ...c.sts, [existing]: step } }));
+      setAdding(null);
+    } catch (e) {
+      setAdding({ ...adding, busy: false, error: `Not saved: ${e.message}` });
+    }
   };
 
   // Apply a change and record it in the change log (consecutive duplicates skipped).
@@ -302,9 +306,8 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
         {!readOnly && (
           <button
             type="button"
-            disabled={!ready}
-            onClick={() => setAdding({ title: "", help: "" })}
-            className="shrink-0 rounded-md border border-dashed border-teal-500 px-3 py-1.5 text-sm font-bold text-teal-600 hover:bg-teal-50 disabled:opacity-50"
+            onClick={() => setAdding({ title: "", help: "", name: "", color: SWATCHES[0], bucket: "pipeline", edit: false })}
+            className="shrink-0 rounded-md border border-dashed border-teal-500 px-3 py-1.5 text-sm font-bold text-teal-600 hover:bg-teal-50"
           >
             + Add Steps
           </button>
@@ -317,7 +320,23 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
               onChange={(e) => setAdding({ ...adding, title: e.target.value, error: "" })} />
             <input maxLength={255} className={`${inputCls} min-w-64 flex-1`} placeholder="Short description" value={adding.help}
               onChange={(e) => setAdding({ ...adding, help: e.target.value })} />
-            <button type="button" onClick={addStep} className="h-9 rounded-md bg-teal-600 px-4 text-sm font-bold text-white">Add</button>
+            <input maxLength={50} className={`${inputCls} w-44`} placeholder="Shown as" value={adding.name}
+              onChange={(e) => setAdding({ ...adding, name: e.target.value })} />
+            <div className="flex gap-1">
+              {SWATCHES.map((c) => (
+                <button key={c} type="button" aria-label={`Colour ${c}`} onClick={() => setAdding({ ...adding, color: c })}
+                  className={`size-5 rounded-md border-2 ${adding.color === c ? "border-amber-500" : "border-transparent"}`}
+                  style={{ background: c }} />
+              ))}
+            </div>
+            <select className={`${inputCls} w-56`} value={adding.bucket} onChange={(e) => setAdding({ ...adding, bucket: e.target.value })}>
+              {BUCKETS.map(([value, text]) => <option key={value} value={value}>{text}</option>)}
+            </select>
+            <label className="flex items-center gap-1 text-sm">
+              <input type="checkbox" checked={adding.edit} onChange={(e) => setAdding({ ...adding, edit: e.target.checked })} />
+              Tech-ED can edit
+            </label>
+            <button type="button" onClick={addStep} className="h-9 rounded-md bg-teal-600 px-4 text-sm font-bold text-white">{adding.busy ? "Saving…" : "Add"}</button>
             <button type="button" onClick={() => setAdding(null)} className="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm">Cancel</button>
             {adding.error && <span className="text-xs text-red-700">{adding.error}</span>}
           </div>
@@ -354,14 +373,21 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
               </tr>
             </thead>
             <tbody>
+              {!Object.values(config.sts).some((x) => !x.removed) && (
+                <tr>
+                  <td colSpan={6} className={`${tdCls} text-center text-slate-500`}>
+                    {ready ? "No steps yet. Use + Add Steps." : error ? "Steps could not be loaded." : "Loading steps…"}
+                  </td>
+                </tr>
+              )}
               {Object.entries(config.sts).filter(([, x]) => !x.removed).map(([step, x]) => {
                 const label = x.name.replace("{level}", "HR");
                 return (
                   <tr key={step} className="even:bg-slate-50/60">
                     <td className={tdCls}>
-                      <b className="text-[#12304F]">{x.custom ? step : titleCase(step)}</b>
+                      <b className="text-[#12304F]">{step}</b>
                       <span className={`block ${hint}`}>{x.help}</span>
-                      {x.custom && !readOnly && (
+                      {!readOnly && (
                         <button type="button" className="text-xs font-bold text-teal-600"
                           onClick={() => setSts(step, "removed", true, "removed")}>Remove</button>
                       )}
@@ -404,6 +430,7 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
                       </select>
                     </td>
                     <td className={tdCls}>
+                      {/* Locked steps, commented out for now
                       {step === "In approval" ? (
                         <span className={hint}>No – locked while with an approver; Edit brings it back to Draft</span>
                       ) : step === "Approved" || step === "Rejected" ? (
@@ -419,6 +446,14 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
                           }
                         />
                       )}
+                      */}
+                      <input
+                        type="checkbox"
+                        className="size-4"
+                        checked={!!x.edit}
+                        disabled={readOnly}
+                        onChange={(e) => setSts(step, "edit", e.target.checked, e.target.checked ? "editable" : "not editable")}
+                      />
                     </td>
                     <td className={tdCls}>
                       <span
