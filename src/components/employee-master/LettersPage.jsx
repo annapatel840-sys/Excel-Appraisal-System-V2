@@ -23,6 +23,7 @@ import {
 } from "@/lib/letters-core";
 import * as store from "@/lib/letters-store";
 import { isAllLocations, useSelectedLocation } from "@/lib/location-store";
+import { useSelectedCycleType } from "@/lib/cycle-type-store";
 import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useScreenFields } from "@/lib/access-store";
 import "./employee-master-ui.css";
@@ -49,7 +50,6 @@ const PANEL_MIN = 320;
 const PANEL_STEP = 80;
 const PANEL_MAX = 760;
 const NOTES_KEY = "letters_notes";
-const SECTIONS = ["Annual", "Exceptional"];
 const CONFIG_TABS = [
   ["rules", "Letter Rules"],
   ["fields", "Letter Fields"],
@@ -137,7 +137,8 @@ export function LettersPage({ canEdit = true, onNavigate }) {
   const { toast, el: toastEl } = useToast();
 
   const [tab, setTab] = useState("letters"); // letters | audit | rules | fields | tpl
-  const [sec, setSec] = useState("Annual");
+  // The letters shown follow the Cycle Type chosen in the top bar (Annual, Exceptional ...).
+  const [sec] = useSelectedCycleType();
   const [q, setQ] = useState("");
   const [sel, setSel] = useState(() => new Set());
   const [pv, setPv] = useState(null); // id of the letter open in Preview
@@ -403,10 +404,10 @@ export function LettersPage({ canEdit = true, onNavigate }) {
     replace: selected.length === 1 && hasAll(SENT_STATUSES),
   };
 
-  const changeSection = (s2) => {
-    setSec(s2);
+  // A new cycle type shows other letters: start with nothing selected.
+  useEffect(() => {
     setSel(new Set());
-  };
+  }, [sec]);
   const changeTab = (t) => {
     setTab(t);
     ui.close();
@@ -733,13 +734,6 @@ export function LettersPage({ canEdit = true, onNavigate }) {
     <>
       <div className="lt-toolbar">
         <input className="lt-txt search" placeholder="Search name, ID" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search letters" />
-        <span className="lt-seg">
-          {SECTIONS.map((s) => (
-            <button key={s} type="button" className={sec === s ? "on" : ""} onClick={() => changeSection(s)}>
-              {s}
-            </button>
-          ))}
-        </span>
         <span className="lt-sp" />
         {canEdit && (
           <span className="lt-pw" ref={moreRef}>
@@ -782,7 +776,9 @@ export function LettersPage({ canEdit = true, onNavigate }) {
               ? "No Letters Match The Current Filters."
               : sec === "Annual"
                 ? "No letters yet. Annual letters appear here when the cycle is closed, for the employees of the Appraisal Sheet."
-                : "No letters yet. Exceptional letters are generated from the Exceptional grid."
+                : sec === "Exceptional"
+                  ? "No letters yet. Exceptional letters are generated from the Exceptional grid."
+                  : `No ${sec} letters yet.`
           }
         />
         <ClientPager page={paged.page} pages={paged.pages} from={paged.from} to={paged.to} total={view.length} allTotal={secRows.length} onPage={paged.setPage} grid={grid} />

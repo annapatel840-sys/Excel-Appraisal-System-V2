@@ -80,7 +80,7 @@ const FIELDS = [
   { key: "doj", label: "Date of Joining", access: "Date of Joining", kind: "date", multi: false },
   { key: "location", label: "Location", access: "Location", multi: true },
   { key: "costCenter", label: "Cost Center", access: "Cost Center", multi: true },
-  { key: "orgExp", label: "Wissen Experience", access: "Organization Experience", multi: true },
+  { key: "orgExp", label: "Org. Experience", access: "Organization Experience", multi: true },
   { key: "totalExp", label: "Total Experience", access: "Total Experience", multi: true },
   { key: "currentSalary", label: "Current Salary", access: "Current Salary", multi: true },
   { key: "lastAppraisal", label: "Last Appraisal Month/Year", access: "Last Appraisal Month/Year", multi: true },

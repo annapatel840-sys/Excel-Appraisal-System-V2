@@ -173,7 +173,7 @@ export const DIMENSIONS = [
   },
   { k: "cr", g: 3, label: "Client Rating", cuts: [3, 4], unit: "", of: (r) => toNum(r.clientRating) },
   { k: "tx", g: 2, label: "Total Experience as on 1st Jan", cuts: [2, 5, 10], unit: "", of: (r) => toNum(r.totalExperience) },
-  { k: "wx", g: 2, label: "Wissen Experience as on 1st Jan", cuts: [2, 5, 10], unit: "", of: (r) => toNum(r.wissenExperience) },
+  { k: "wx", g: 2, label: "Org. Experience as on 1st Jan", cuts: [2, 5, 10], unit: "", of: (r) => toNum(r.wissenExperience) },
   { k: "yr", g: 2, label: "YoE Ratio", cuts: [0.25, 0.5, 0.75], unit: "", of: (r) => toNum(r.yoeRatio) },
   { k: "rr", g: 4, label: "RR%", cuts: [70, 85, 100], unit: "%", of: (r) => toNum(r.rrPercent) },
   { k: "gm", g: 4, label: "Gross Margin", cuts: [20, 35, 50], unit: "%", of: (r) => toNum(r.grossMargin) },

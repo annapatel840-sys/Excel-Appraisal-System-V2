@@ -126,7 +126,7 @@ const PLAIN = [
   ],
   [
     "orgExp",
-    "Wissen Experience",
+    "Org. Experience",
     120,
     "As on the cut-off date set in HR Config",
   ],

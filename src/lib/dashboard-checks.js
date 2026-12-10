@@ -20,13 +20,13 @@ export const CKDIMS = [
   ["te", "Tech ED"],
   ["rr", "RR %"],
   ["gm", "Gross margin"],
-  ["wex", "Wissen experience"],
+  ["wex", "Org. experience"],
   ["cr", "Client rating"],
 ];
 export const CKNUM = { exp: (p) => p.tot, wex: (p) => p.wex, cr: (p) => p.cr, rr: (p) => p.rr, gm: (p) => p.gm };
-export const CKRANGES = [["exp", "Overall experience"], ["wex", "Wissen experience"], ["cr", "Client rating"], ["rr", "RR %"], ["gm", "Gross margin"]];
+export const CKRANGES = [["exp", "Overall experience"], ["wex", "Org. experience"], ["cr", "Client rating"], ["rr", "RR %"], ["gm", "Gross margin"]];
 // Where each built-in numeric parameter comes from on the Appraisal Sheet.
-export const CKPSRC = { exp: "Total Experience as on 1st Jan", wex: "Wissen Experience as on 1st Jan", cr: "Client Rating", rr: "RR%", gm: "Gross Margin" };
+export const CKPSRC = { exp: "Total Experience as on 1st Jan", wex: "Org. Experience as on 1st Jan", cr: "Client Rating", rr: "RR%", gm: "Gross Margin" };
 export const UNITS = [["years", "years"], ["percentage", "%"], ["score", "score"], ["amount", "amount"], ["count", "count"]];
 
 // Guidelines a hike can be checked against.
@@ -42,7 +42,7 @@ export const CKROLES = [["hr", "HR"], ["teched", "Tech ED"], ["compmanager", "Co
 export const CKRF = [
   ["mr", "Manager Rating"],
   ["tot", "Overall experience (yrs)"],
-  ["wex", "Wissen experience (yrs)"],
+  ["wex", "Org. experience (yrs)"],
   ["rr", "RR %"],
   ["gm", "Gross margin"],
   ["cr", "Client rating"],
