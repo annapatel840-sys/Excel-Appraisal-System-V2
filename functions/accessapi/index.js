@@ -3032,7 +3032,7 @@ app.post(
    Split in two so the Access screen can queue the change as "pending" and write it
    only on Apply: resolveLocationHrAssignment() validates and writes nothing,
    commitLocationHrAssignment() does the writes + audit row. */
-const LOCATION_HR_TABLE = "Location_HR_DetailsTable";
+const LOCATION_HR_TABLE = "Location_HR_Details";
 const LOCATION_HR_TABLE_ID_FALLBACK = "74008000000568347";
 
 // Find the real Location HR table in THIS Catalyst environment. Table names/ids
