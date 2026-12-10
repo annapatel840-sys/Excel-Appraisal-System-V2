@@ -7170,9 +7170,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
               {/* current cycle row */}
               {liveHist
                 ? (() => {
-                    const last = normalPrior[0]
-                      ? priorVals(normalPrior[0])
-                      : null;
+                    // Compared with the row right below it (an exception is not skipped).
+                    const last = priorCycles[0] ? priorVals(priorCycles[0]) : null;
                     const cur = [
                       baseNow,
                       0,
