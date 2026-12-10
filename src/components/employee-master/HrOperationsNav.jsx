@@ -53,7 +53,7 @@ const MENU = [
   { id: "access", label: "Access", items: [["access", "Access"]] },
   { id: "exceptional", label: "Exceptional", items: [
       ["exceptional-alerts", "Alerts"],
-      ["exceptional-population", "Who Is Counted"],
+      // ["exceptional-population", "Who Is Counted"],
       ["exceptional-annual", "Annual Cycle & Auto-Withdraw"],
     ],
   },

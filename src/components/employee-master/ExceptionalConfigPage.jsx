@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { STORE_KEYS, levelsFor, titleCase, writeStore } from "./exceptionalConfigStore";
+import { STORE_KEYS, isRemovedRequestType, levelsFor, titleCase, writeStore } from "./exceptionalConfigStore";
 
 /*
  * HR Operations › Exceptional › Configuration
@@ -47,7 +47,6 @@ const DEFAULT_CONFIG = {
   },
   rtypes: [
     { name: "Counter Offer", on: true, levels: 3, locked: true },
-    { name: "Screen Access", on: true, levels: 1 },
     { name: "Delegation", on: true, levels: 1 },
     { name: "Other", on: true, levels: 1 },
   ],
@@ -69,6 +68,7 @@ function loadConfig() {
         ...raw,
         bkt: { ...DEFAULT_CONFIG.bkt, ...(raw.bkt || {}) },
         sts: { ...DEFAULT_CONFIG.sts, ...(raw.sts || {}) },
+        rtypes: (Array.isArray(raw.rtypes) ? raw.rtypes : DEFAULT_CONFIG.rtypes).filter((t) => !isRemovedRequestType(t.name)),
       };
     }
   } catch {

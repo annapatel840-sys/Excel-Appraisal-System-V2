@@ -141,11 +141,14 @@ export function loadMatrix() {
 
 /* ---------------- Request types (Configuration tab) ---------------- */
 
-export const DEFAULT_RTYPES = ["Counter Offer", "Screen Access", "Delegation", "Other"];
+export const DEFAULT_RTYPES = ["Counter Offer", "Delegation", "Other"];
+
+// "Screen Access" was removed as a request type; drop it from settings saved earlier.
+export const isRemovedRequestType = (name) => String(name ?? "").trim().toLowerCase() === "screen access";
 
 export function requestTypeNames() {
   const cfg = readStore(STORE_KEYS.config, null);
-  const names = Array.isArray(cfg?.rtypes) ? cfg.rtypes.map((t) => t.name) : DEFAULT_RTYPES;
+  const names = Array.isArray(cfg?.rtypes) ? cfg.rtypes.map((t) => t.name).filter((n) => !isRemovedRequestType(n)) : DEFAULT_RTYPES;
   return names.length ? names : DEFAULT_RTYPES;
 }
 
