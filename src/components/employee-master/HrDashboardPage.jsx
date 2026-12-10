@@ -1482,7 +1482,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
               <div className="in">
                 <input
                   value={question}
-                  placeholder="Type a name or a topic, e.g. budget, delegation"
+                  placeholder="Name or topic, e.g. budget"
                   autoComplete="off"
                   onChange={(e) => {
                     setQuestion(e.target.value);
