@@ -907,7 +907,9 @@ async function readNewestMatchingAuditRows(req, filters, matches, limit) {
     "SELECT * FROM " +
     AUDIT_TABLE_NAME +
     (where.length ? " WHERE " + where.join(" AND ") : "") +
-    " ORDER BY changed_at DESC, ROWID DESC LIMIT ";
+    // Same tie order as the old full read (rows with the same changed_at, e.g.
+    // one bulk edit, stay in insert order), so the same 500 rows are returned.
+    " ORDER BY changed_at DESC, ROWID ASC LIMIT ";
 
   const rows = [];
   let offset = 0;
