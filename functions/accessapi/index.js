@@ -3035,38 +3035,26 @@ app.post(
 const LOCATION_HR_TABLE = "Location_HR_Details";
 const LOCATION_HR_TABLE_ID_FALLBACK = "74008000000568347";
 
-// Find the real Location HR table in THIS Catalyst environment. Table names/ids
-// differ per environment, so list the datastore's tables and match, instead of
-// trusting one hard-coded name or id. Returns { name, id } or throws with the
-// list of tables that do exist.
+// Location HR assignment table. Do not discover it through getAllTables():
+// Catalyst environments can return table metadata in different shapes, which
+// made the old name matcher produce empty names and reject a valid table.
+// Keep the known table name and allow the deployed environment to override its ID.
 let locationHrTableCache = null;
-async function locationHrTable(adm) {
+async function locationHrTable() {
   if (locationHrTableCache) return locationHrTableCache;
-  const compact = (v) => String(v || "").toLowerCase().replace(/[^a-z0-9]/g, "");
-  let tables = [];
-  try {
-    tables = (await adm.datastore().getAllTables()) || [];
-  } catch (e) {
-    console.error("getAllTables failed", e);
+
+  const name = String(
+    process.env.LOCATION_HR_TABLE || LOCATION_HR_TABLE,
+  ).trim();
+  const id = String(
+    process.env.LOCATION_HR_TABLE_ID || LOCATION_HR_TABLE_ID_FALLBACK,
+  ).trim();
+
+  if (!name) {
+    throw new HttpError(500, "LOCATION_HR_TABLE is not configured.");
   }
-  const info = (t) => ({
-    name: String(t.table_name || t.tableName || t.name || ""),
-    id: String(t.table_id || t.tableId || t.id || ""),
-  });
-  const list = tables.map(info);
-  const want = compact(process.env.LOCATION_HR_TABLE || LOCATION_HR_TABLE);
-  const hit =
-    list.find((t) => compact(t.name) === want) ||
-    list.find((t) => t.id === (process.env.LOCATION_HR_TABLE_ID || LOCATION_HR_TABLE_ID_FALLBACK)) ||
-    list.find((t) => /location/.test(compact(t.name)) && /hr/.test(compact(t.name)));
-  if (hit) return (locationHrTableCache = hit);
-  if (!list.length)
-    return { name: LOCATION_HR_TABLE, id: LOCATION_HR_TABLE_ID_FALLBACK };
-  throw new HttpError(
-    500,
-    "Could not find the Location HR table. Tables in this environment: " +
-      list.map((t) => t.name).join(", "),
-  );
+
+  return (locationHrTableCache = { name, id });
 }
 
 async function resolveLocationHrAssignmentRaw(ap, emailInput, locationInput) {
