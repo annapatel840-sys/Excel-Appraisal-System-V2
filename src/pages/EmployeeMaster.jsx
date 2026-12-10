@@ -3349,10 +3349,10 @@ const ROSTER_IMPORT_COLUMNS = [
   },
   {
     key: "orgExp",
-    label: "Wissen Experience",
+    label: "Org. Experience",
     api: "wissen_experience",
     numeric: true,
-    aliases: ["Organization Experience", "Org Exp", "Org. Exp (as on 1 Jan)", "wissen_experience"],
+    aliases: ["Wissen Experience", "Organization Experience", "Org Exp", "Org. Exp (as on 1 Jan)", "wissen_experience"],
     mapped: "orgExp",
   },
   { key: "email", label: "Email ID", api: "email_id", aliases: ["Email", "Manager Email ID"], mapped: "managerMail" },
@@ -5786,7 +5786,7 @@ export function EmployeeMaster() {
       doj: { column: "date_of_join", label: "Date of Joining" },
       location: { column: "location", label: "Location" },
       costCenter: { column: "cost_center", label: "Cost Center" },
-      orgExp: { column: "wissen_experience", label: "Wissen Experience" },
+      orgExp: { column: "wissen_experience", label: "Org. Experience" },
       totalExp: { column: "total_experience", label: "Total Experience" },
       currentSalary: { column: "current_salary", label: "Current Salary" },
       lastAppraisal: {
