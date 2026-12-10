@@ -125,7 +125,8 @@
 .hrd-card-ask{overflow:visible}
 /* Keep the assistant in view while the long list on the left scrolls */
 .hrd-cols>.hrd-stack:last-child{position:sticky;top:8px;align-self:start}
-.hrd-ask input{min-width:0;text-overflow:ellipsis}
-.hrd-ask .in .hrd-btn{flex:0 0 auto}
+.hrd-ask .in{flex-wrap:wrap}
+.hrd-ask input{min-width:0;flex:1 1 100%;text-overflow:ellipsis}
+.hrd-ask .in .hrd-btn{flex:0 0 auto;margin-left:auto}
 .hrd-ans{max-height:60vh;overflow:auto}
 .hrd-card-ask .hrd-ch{border-radius:12px 12px 0 0}
