@@ -477,7 +477,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
       return Promise.all([
         run(
           "cycle",
-          () => payrollCycleRequest("cycles", { fresh: true, query: { payrollReadiness: 1, location } }),
+          () => payrollCycleRequest("cycles", { fresh: true, query: { payrollReadiness: 1, location, cycleType: selectedCycleType } }),
           (list) => setCycle(pickCycle(list, location, selectedCycleType) || { none: true }),
         ),
         run(
