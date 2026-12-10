@@ -1,0 +1,14 @@
+{
+  "deployment": {
+    "name": "statusapi",
+    "stack": "node24",
+    "type": "advancedio",
+    "env_variables": {
+      "ACCESS_ENFORCE": "true",
+      "ACCESS_SKIP_DELEGATION": "true"
+    }
+  },
+  "execution": {
+    "main": "index.js"
+  }
+}

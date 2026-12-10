@@ -12,7 +12,8 @@
       "historicalimportapi",
       "demo_seed",
       "designationmasterapi",
-      "lettersapi"
+      "lettersapi",
+      "statusapi"
     ],
     "ignore": [],
     "source": "functions"
