@@ -85,8 +85,12 @@ function MeasureChart({ card, S, cfg, flt, setFlt, setCfg }) {
   });
   const rows = order.filter((k) => G[k]).map((k) => {
     const xs = G[k].filter((x) => x !== null);
-    return { k, n: G[k].length, ok: xs.length >= MING, val: xs.length ? mean(xs) : null };
+    // Under MING people -> "Under 5 people". Big enough group but nobody has a value
+    // (e.g. no target set) -> say so. Otherwise average over the people who have a value.
+    const few = G[k].length < MING;
+    return { k, n: G[k].length, few, ok: !few && xs.length > 0, val: xs.length ? mean(xs) : null };
   });
+  const noValueMsg = v.m === "nx" || v.m === "pbt" ? "No targets set" : "No data";
   const mx = Math.max(1, ...rows.map((r) => (r.ok ? r.val : 0)));
   return (
     <div className="tw ck-box">
@@ -101,7 +105,7 @@ function MeasureChart({ card, S, cfg, flt, setFlt, setCfg }) {
       {rows.map((r) => (
         <div key={r.k} className={`ck-bar${flt === r.k ? " on" : ""}`} onClick={() => setFlt(flt === r.k ? null : r.k)} style={{ gridTemplateColumns: "170px 1fr 70px" }}>
           <span className="ck-nm">{r.k} <span className="mut">{r.n}</span></span>
-          {r.ok ? (<><Bar pct={Math.max(2, (r.val / mx) * 100)} /><b className="ck-val">{r.val.toFixed(1)}</b></>) : (<><span className="mut">Under {MING} people</span><span /></>)}
+          {r.ok ? (<><Bar pct={Math.max(2, (r.val / mx) * 100)} /><b className="ck-val">{r.val.toFixed(1)}</b></>) : (<><span className="mut">{r.few ? `Under ${MING} people` : noValueMsg}</span><span /></>)}
         </div>
       ))}
       <div className="mut ck-foot">Click a bar to list only those people below. Groups under {MING} people are not shown.</div>
