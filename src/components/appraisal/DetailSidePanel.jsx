@@ -158,7 +158,7 @@ export function buildInfo(e, history, live, rules) {
     L(
       "amber",
       "Part-year employee",
-      `Wissen exp as on 1st Jan is ${orgYrs} yrs, so pro rata ${Math.round(orgYrs * 100)}% of the year.`,
+      `Org. exp as on 1st Jan is ${orgYrs} yrs, so pro rata ${Math.round(orgYrs * 100)}% of the year.`,
     );
   }
 
@@ -189,7 +189,7 @@ export function buildInfo(e, history, live, rules) {
   const tpbSet = targetPB || (last ? num(last.targetPB) : 0);
   const items = [
     { label: "Effective Date", value: e.lastAppraisalDate || "" },
-    { label: "Wissen exp as on 1st Jan", value: e.wissenExperience ? String(e.wissenExperience) : "", lv: levelFor(rules, ctx, "orgExp") },
+    { label: "Org. exp as on 1st Jan", value: e.wissenExperience ? String(e.wissenExperience) : "", lv: levelFor(rules, ctx, "orgExp") },
     { label: "Total Experience as on 1st Jan", value: e.totalExperience ? String(e.totalExperience) : "", lv: levelFor(rules, ctx, "totalExp") },
     { label: "Date of Joining", value: ctx.doj, lv: levelFor(rules, ctx, "doj") },
     { label: "Source", value: e.sourceOfHire || "", lv: levelFor(rules, ctx, "source") },

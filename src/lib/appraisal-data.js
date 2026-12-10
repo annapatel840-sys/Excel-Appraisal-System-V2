@@ -331,7 +331,7 @@ export const COLUMNS = [
   },
   {
     key: "wissenExperience",
-    label: "Wissen Experience as on 1st Jan",
+    label: "Org. Experience as on 1st Jan",
     type: "decimal",
     editable: false,
     width: 145,

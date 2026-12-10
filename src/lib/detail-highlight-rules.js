@@ -18,7 +18,7 @@ const fromRow = (read) => (r) => (r.raw ? read(r.raw) : null);
 export const HL_FIELDS = [
   { key: "source", label: "Source", type: "text", raw: (e) => e.sourceOfHire },
   { key: "band", label: "Band", type: "text", raw: (e) => e.band },
-  { key: "orgExp", label: "Wissen exp as on 1st Jan", type: "num", raw: (e) => hlNum(e.wissenExperience) },
+  { key: "orgExp", label: "Org. exp as on 1st Jan", type: "num", raw: (e) => hlNum(e.wissenExperience) },
   { key: "totalExp", label: "Total Experience as on 1st Jan", type: "num", raw: (e) => hlNum(e.totalExperience) },
   { key: "doj", label: "Date of Joining", type: "text", get: (r) => r.doj },
   { key: "rating", label: "Manager Rating", type: "num", raw: (e) => hlNum(e.managerRating) },
