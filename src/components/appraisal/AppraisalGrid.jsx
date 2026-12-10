@@ -462,7 +462,10 @@ const formatHistoryNumber = (value) => {
   return formatMoney(Math.round(n));
 };
 
-const computeHistoryChange = (currentValue, previousValue) => {
+// "new" only means there is no earlier cycle to compare with (the oldest row).
+// With zeroBaseAsPct (history tables) an earlier value of 0 shows a percentage
+// (+100.00%) instead of "new".
+const computeHistoryChange = (currentValue, previousValue, zeroBaseAsPct = false) => {
   if (previousValue === undefined) {
     return { label: "new", tone: "neutral" };
   }
@@ -471,9 +474,13 @@ const computeHistoryChange = (currentValue, previousValue) => {
   const previous = Number(previousValue) || 0;
 
   if (previous === 0) {
-    return current === 0
-      ? { label: "0.00%", tone: "neutral" }
-      : { label: "new", tone: "neutral" };
+    if (current === 0) return { label: "0.00%", tone: "neutral" };
+    if (zeroBaseAsPct) {
+      return current > 0
+        ? { label: "+100.00%", tone: "up" }
+        : { label: "-100.00%", tone: "down" };
+    }
+    return { label: "new", tone: "neutral" };
   }
 
   const change = ((current - previous) / previous) * 100;
@@ -5807,6 +5814,7 @@ export function AppraisalGrid({
                             const change = computeHistoryChange(
                               item[col.key],
                               previous ? previous[col.key] : undefined,
+                              true,
                             );
 
                             const shouldFlash =

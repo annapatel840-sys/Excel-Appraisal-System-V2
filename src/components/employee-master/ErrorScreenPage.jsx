@@ -29,9 +29,10 @@ const COLUMNS = [
   { key: "location", label: "Location", kind: "text", get: (r) => r.location },
   { key: "viewAs", label: "View As", kind: "text", get: (r) => r.viewAs },
   { key: "cycle", label: "Cycle", kind: "text", get: (r) => r.cycle },
+  { key: "source", label: "Source", kind: "text", get: (r) => r.source },
 ];
 const COL_KEYS = COLUMNS.map((c) => c.key);
-const COL_W = { time: 150, screen: 170, how: 250, error: 320, login: 220, location: 100, viewAs: 110, cycle: 170 };
+const COL_W = { time: 150, screen: 170, how: 250, error: 320, login: 220, location: 100, viewAs: 110, cycle: 170, source: 200 };
 
 export function ErrorScreenPage() {
   const [rows, setRows] = useState([]);

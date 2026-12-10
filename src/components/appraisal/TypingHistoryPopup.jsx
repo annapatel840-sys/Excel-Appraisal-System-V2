@@ -29,7 +29,11 @@ const changeOf = (current, previous) => {
   if (previous === undefined) return { label: "new", color: "#6b7280" };
   const cur = Number(current) || 0;
   const prev = Number(previous) || 0;
-  if (!prev) return cur ? { label: "new", color: "#6b7280" } : { label: "0.00%", color: "#6b7280" };
+  // An earlier value of 0 is not "new": only the oldest row (no earlier cycle) is.
+  if (!prev) {
+    if (!cur) return { label: "0.00%", color: "#6b7280" };
+    return cur > 0 ? { label: "+100.00%", color: "#15803d" } : { label: "-100.00%", color: "#c0392b" };
+  }
   const pct = ((cur - prev) / prev) * 100;
   return {
     label: `${pct >= 0 ? "+" : ""}${pct.toFixed(2)}%`,

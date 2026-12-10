@@ -4996,7 +4996,17 @@ function FieldRow({ label, prev, children, diff, exc = [], hidePrev = false }) {
 
 function HistCell({ value, prev, exc = false }) {
   const hasPrev = prev !== undefined && prev !== null;
-  const pct = hasPrev ? (prev ? ((value - prev) / prev) * 100 : 0) : null;
+  // "new" = no earlier cycle (the oldest row). An earlier value of 0 shows a
+  // percentage (+100.00%) like every other row.
+  const pct = hasPrev
+    ? prev
+      ? ((value - prev) / prev) * 100
+      : Number(value) > 0
+        ? 100
+        : Number(value) < 0
+          ? -100
+          : 0
+    : null;
   const color = pct === null ? MUTED : pct > 0 ? GREEN : pct < 0 ? RED : MUTED;
   return (
     <div
@@ -5024,7 +5034,9 @@ function HistCell({ value, prev, exc = false }) {
           {pct >= 0 ? "+" : "−"}
           {Math.abs(pct).toFixed(2)}%
         </div>
-      ) : null}
+      ) : (
+        <div style={{ fontSize: 10.5, color: MUTED, fontWeight: 600 }}>new</div>
+      )}
     </div>
   );
 }
