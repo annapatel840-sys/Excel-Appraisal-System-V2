@@ -1724,7 +1724,7 @@
 //   // Measure + scale the compensation table so it fits one screen.
 //   // Exceptional detail content is allowed to keep its natural height and scroll;
 //   // the Annual fit-to-viewport observer remains unchanged.
-//   const { boxRef, fitRef, scale, scrolls } = useFitScale(Boolean(employee), !exceptionalMode);
+//   const { boxRef, fitRef, scale, scrolls } = useFitScale(Boolean(employee));
 
 //   // Remember each employee's values when first shown, so edits can be highlighted.
 //   if (employee && !baselineRef.current[employee.id]) {
@@ -5347,7 +5347,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   const histGridRef = useRef(null);
 
   // Measure + scale the compensation table so it fits one screen.
-  const { boxRef, fitRef, scale, scrolls } = useFitScale(Boolean(employee));
+  const { boxRef, fitRef, scale, scrolls } = useFitScale(Boolean(employee), !exceptionalMode);
 
   // Remember each employee's values when first shown, so edits can be highlighted.
   if (employee && !baselineRef.current[employee.id]) {
