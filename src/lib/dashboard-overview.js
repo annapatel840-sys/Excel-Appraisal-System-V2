@@ -265,11 +265,11 @@ export const ratingOf = (r) => {
 export const isPromoted = (r) => r.eligibleForPromotion === "Yes";
 export const hasAtRisk = (r) => String(r.atRisk ?? "").trim() !== "";
 
-// PB paid vs Target PB agreed LAST year, same people only.
+// PB paid (this year) vs Target PB agreed LAST year.
 //  - Target (last year): the newest earlier cycle's Target PB from the person's own
 //    history (same source as the Detailed Screen); falls back to the sheet's
 //    "Target PB Set Last Year" column while that history is not read yet.
-//  - Paid: the PB set for THIS year on the sheet ("PB for This Year").
+//  - Paid: the total of the sheet's "PB for This Year" column, all people in view.
 // rows are already limited to this login (HR, Tech-ED, Comp Manager, ...).
 export const lastYearTarget = (row, historyOf) => {
   const recs = historyOf ? historyOf(row.empId) : null;
@@ -282,7 +282,8 @@ export const targetPair = (rows, historyOf) => {
   return {
     n: withTarget.length,
     target: sumBy(withTarget, (r) => lastYearTarget(r, historyOf)),
-    paid: sumBy(withTarget, (r) => num(r.allocatedPBAmount)),
+    // PB paid = the whole "PB for This Year" column, for everyone in this login's view.
+    paid: sumBy(rows, (r) => num(r.allocatedPBAmount)),
   };
 };
 
