@@ -1744,8 +1744,11 @@ async function eligibilityCriteriaWasApplied(
   // The audit marker survives closing/archiving, when Eligibility_List rows
   // are intentionally cleared. The row-source check also locks cycles where
   // Apply Criteria was completed before this marker was introduced.
+  // Only the "eligibility_criteria" audit rows are read (filtered in ZCQL);
+  // reading the whole Appraisal_Audit table here made the Eligibility List
+  // take ~9 s once the audit trail reached ~18,000 rows.
   const [auditRows, rows] = await Promise.all([
-    getAllRows(tables.audit),
+    readAuditBySource(tables, "eligibility_criteria"),
     eligibilityRows
       ? Promise.resolve(eligibilityRows)
       : getAllRows(tables.eligibility),
@@ -1835,7 +1838,8 @@ function criteriaChanges(prev, next) {
 
 // Latest criteria and history for this exact appraisal cycle ID only.
 async function readEligibilityCriteriaMeta(tables, cycle, auditRows = null) {
-  const rows = auditRows || (await getAllRows(tables.audit));
+  const rows =
+    auditRows || (await readAuditBySource(tables, "eligibility_criteria"));
   const applies = rows
     .filter(
       (row) =>
@@ -9650,7 +9654,7 @@ async function routeRequest(req, res, identity, resource, a) {
         tables,
         cycleRows.map(rowId),
       );
-      const auditRows = await getAllRows(tables.audit);
+      const auditRows = await readAuditBySource(tables, "eligibility_criteria");
       const markerRows = auditRows.filter(
         (row) =>
           String(row.source || "")
