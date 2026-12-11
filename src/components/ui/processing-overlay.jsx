@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
-// LOGO (kept for later): uncomment this import and the <img> below to bring the logo back.
-// import logo from "@/assets/wissen-logo.png";
+import logo from "@/assets/wissen-logo.png";
 
 /**
  * Full-screen loading screen: a loading animation, a percentage bar and a wait message.
@@ -54,9 +53,7 @@ export function ProcessingOverlay({
         textAlign: "center",
       }}
     >
-      {/* LOGO (kept for later): uncomment to show the logo again instead of the animation.
       <img src={logo} alt="Wissen" style={{ height: 56, width: "auto" }} />
-      */}
       <style>{`
         @keyframes pov-spin { to { transform: rotate(360deg); } }
         @keyframes pov-spin-rev { to { transform: rotate(-360deg); } }

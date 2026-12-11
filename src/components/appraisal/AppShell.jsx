@@ -423,9 +423,8 @@
 //   );
 // }
 
-// LOGO (kept for later): uncomment these two imports with the <img> block in projectHeading.
-// import wissenLogo from "@/assets/wissen-logo.png";
-// import wissenMark from "@/assets/wissen-mark.png";
+import wissenLogo from "@/assets/wissen-logo.png";
+import wissenMark from "@/assets/wissen-mark.png";
 import {
   LayoutDashboard,
   Table2,
@@ -675,20 +674,19 @@ export function AppShell({ children, headerActions, notifications }) {
         isCollapsed && "group-hover/nav:justify-start",
       )}
     >
-      {/* Square white tile with the Wissen logo centred inside it, small.
+      {/* White tile with the Wissen logo centred inside it.
           Collapsed sidebar: just the W mark; otherwise the full logo. */}
       <span
         className={cn(
-          "flex size-9 shrink-0 items-center justify-center rounded-md bg-white",
-          isCollapsed && "size-8 group-hover/nav:size-9",
+          "flex h-9 shrink-0 items-center justify-center rounded-md bg-white px-2",
+          isCollapsed && "h-8 px-1 group-hover/nav:h-9 group-hover/nav:px-2",
         )}
       >
-        {/* LOGO (kept for later): replace the "A" below with these images.
         <img
           src={wissenLogo}
           alt="Wissen"
           className={cn(
-            "w-[26px] h-auto",
+            "h-auto w-[84px]",
             isCollapsed && "hidden group-hover/nav:block",
           )}
         />
@@ -696,13 +694,9 @@ export function AppShell({ children, headerActions, notifications }) {
           <img
             src={wissenMark}
             alt="Wissen"
-            className="h-3.5 w-auto group-hover/nav:hidden"
+            className="h-3 w-auto group-hover/nav:hidden"
           />
         )}
-        */}
-        <span aria-label="Appraisal" className="text-base font-extrabold leading-none text-slate-900">
-          A
-        </span>
       </span>
       <div
         className={cn(
