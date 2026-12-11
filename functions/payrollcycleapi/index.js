@@ -1,3 +1,30 @@
+// Every Data Store error says which query or table failed (Catalyst's message does not).
+(function nameFailingTable() {
+  const wrap = (proto, method, describe) => {
+    const original = proto && proto[method];
+    if (typeof original !== "function") return;
+    proto[method] = async function (...args) {
+      try {
+        return await original.apply(this, args);
+      } catch (error) {
+        const where = describe(this, args);
+        console.error("Data Store failure:", where, error && error.message);
+        if (error && !String(error.message).includes(" [at ")) error.message += " [at " + where + "]";
+        throw error;
+      }
+    };
+  };
+  try {
+    const { ZCQL } = require("zcatalyst-sdk-node/lib/zcql/zcql");
+    wrap(ZCQL.prototype, "executeZCQLQuery", (_, args) => "query: " + String(args[0]).slice(0, 120));
+    const { Table } = require("zcatalyst-sdk-node/lib/datastore/table");
+    ["getPagedRows", "getAllRows", "getRow", "insertRow", "updateRow", "getAllColumns"].forEach((method) =>
+      wrap(Table.prototype, method, (table) => "table " + table.identifier + " " + method));
+  } catch (error) {
+    console.warn("Table naming not available:", error.message);
+  }
+})();
+
 // "use strict";
 
 // /* ACCESS CONTROL: ./accessCore.js is a byte-for-byte copy of

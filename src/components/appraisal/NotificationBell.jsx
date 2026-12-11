@@ -18,9 +18,9 @@ function useApprovalItems() {
           const list = Array.isArray(result) ? result : result?.data || [];
           setRows(list.filter((row) => row.can_review));
         })
-        .catch(() => {});
-    load();
+        .catch(() => clearInterval(timer)); // stop asking once it fails
     const timer = setInterval(load, 60000);
+    load();
     return () => clearInterval(timer);
   }, []);
   return rows.map((row) => ({
