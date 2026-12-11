@@ -13019,7 +13019,37 @@ const APPRAISAL_STAGE_LABEL = {
 
 // Always Location HR -> Finance Controller -> HR. Any Location HR of the cycle's location
 // can act on the first stage; when no Location HR is assigned to the location, Global HR does.
-function newAppraisalApproval() {
+// Approval levels saved by HR Operations > Approval Matrix (table Approval_Matrix).
+async function matrixLevels(app) {
+  const rows = await app.datastore().table("Approval_Matrix").getAllRows();
+  const row = rows.find((r) => r.process === "Counter Offer");
+  return row ? JSON.parse(row.matrix_data || "[]") : [];
+}
+
+// True once the request has reached a level where this email is an approver.
+function reachedApprover(request, email) {
+  let approval;
+  try { approval = JSON.parse(request.request_data || "{}").approval; } catch (_) { return false; }
+  if (!approval?.approvers || !email) return false;
+  const upTo = approval.current ? approval.stages.indexOf(approval.current) : (approval.decisions || []).length - 1;
+  return approval.stages.slice(0, upTo + 1).some((key) => approval.approvers[key]?.includes(email));
+}
+
+const stageName = (approval, key) => approval?.labels?.[key] || APPRAISAL_STAGE_LABEL[key];
+
+function newAppraisalApproval(chain, levels = [], appraisal = {}) {
+  const num = (v) => Number(v) || 0;
+  const delta = num(appraisal.budget_delta) || num(appraisal.hike_amount) + num(appraisal.total_bonus_delta);
+  const applies = levels.filter((v) => !v.th ||
+    delta > (v.type === "pct" ? (num(appraisal.current_annual_base_pay) * num(v.val)) / 100 : num(v.val)));
+  if (levels.length && applies.length) {
+    const stages = applies.map((_, i) => "m" + (i + 1));
+    const by = (fn) => Object.fromEntries(applies.map((v, i) => [stages[i], fn(v)]));
+    const emails = by((v) => (v.emails || []).map((e) => String(e).trim().toLowerCase()).filter(Boolean));
+    const empty = stages.findIndex((key) => !emails[key].length);
+    if (empty >= 0) throw new ApiError("Approval level " + applies[empty].label + " has no approver email. Fix the Approval Matrix.", 409);
+    return { stages, current: stages[0], decisions: [], outcome: "pending", labels: by((v) => v.label), approvers: emails, acts: by((v) => v.acts) };
+  }
   const stages = ["location_hr", "finance", "hr"];
   return { stages, current: stages[0], decisions: [], outcome: "pending" };
 }
@@ -13030,8 +13060,11 @@ function appraisalApprovalOf(request, data) {
   const saved = data?.approval;
   if (saved && Array.isArray(saved.stages) && saved.stages.length) {
     return {
-      stages: saved.stages.filter((key) => APPRAISAL_STAGE_LABEL[key]),
-      current: APPRAISAL_STAGE_LABEL[saved.current] ? saved.current : "",
+      stages: saved.stages.filter((key) => stageName(saved, key)),
+      current: stageName(saved, saved.current) ? saved.current : "",
+      labels: saved.labels,
+      approvers: saved.approvers,
+      acts: saved.acts,
       decisions: Array.isArray(saved.decisions) ? [...saved.decisions] : [],
       outcome: saved.outcome || "pending",
     };
@@ -19892,6 +19925,7 @@ async function routeRequest(req, res, identity, resource, a) {
   if (
     !enforced &&
     !canAccessPayroll(identity.user) &&
+    resource !== "exceptional-data" && !resource.startsWith("exceptional-requests") &&
     !resource.startsWith("cycles") &&
     !isMetadataRead &&
     !resource.startsWith("exceptional-") &&
@@ -19963,7 +19997,8 @@ async function routeRequest(req, res, identity, resource, a) {
     const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
     const isTechEd = a?.role === "techEd" || techEdUser;
     const isFinance = !isGlobalHr && !isLocationHr && !isTechEd && isFinanceController(identity.user, a);
-    if (!isGlobalHr && !isLocationHr && !isTechEd && !isFinance) {
+    const approverRows = (await getAllRows(tables.exceptionalRequests)).filter((r) => reachedApprover(r, String(identity.email || "").trim().toLowerCase()));
+    if (!isGlobalHr && !isLocationHr && !isTechEd && !isFinance && !(approverRows.length && req.method === "GET")) {
       throw new access.HttpError(403, "Only Global HR, assigned Location HR, Finance Controller, or the assigned Tech-Ed can access Exceptional appraisal data.");
     }
     if (isFinance && req.method !== "GET") {
@@ -19987,7 +20022,9 @@ async function routeRequest(req, res, identity, resource, a) {
     );
     const visibleEmpIds = new Set(visibleMasters.map((master) => String(master.emp_id || master.employee_id || "").trim().toLowerCase()));
     const visibleMasterIds = new Set(visibleMasters.map((master) => String(master.ROWID || master.rowid || "").trim()));
+    const reached = new Set(approverRows.filter(cycleMatches).map((r) => String(r.emp_id || "").trim().toLowerCase()));
     const inVisibleScope = (row) => {
+      if (reached.has(String(row.emp_id || "").trim().toLowerCase())) return true;
       const empId = String(row.emp_id || "").trim().toLowerCase();
       const employeeId = referenceId(row.employee_id);
       return visibleEmpIds.has(empId) || visibleMasterIds.has(employeeId);
@@ -20032,6 +20069,9 @@ async function routeRequest(req, res, identity, resource, a) {
       "retention_period_months", "repay_if_leaves", "remarks",
     ]);
     const allowed = recordType === "APPRAISAL" ? allowedAppraisal : allowedBonus;
+    // Matrix approvers also see every request that has reached their level.
+    const shownIds = new Set(visible.map(rowId));
+    visible = visible.concat(rows.filter((r) => !shownIds.has(rowId(r)) && reachedApprover(r, actorEmail)));
     const masterByEmpId = new Map(masters.map((master) => [String(master.emp_id || master.employee_id || "").trim().toLowerCase(), master]));
     const masterByRowId = new Map(masters.map((master) => [String(master.ROWID || master.rowid || "").trim(), master]));
     const numberFields = recordType === "APPRAISAL"
@@ -20351,7 +20391,7 @@ async function routeRequest(req, res, identity, resource, a) {
       masters.find((row) => String(row.email_id || row.email || "").trim().toLowerCase() === actorEmail);
     const actorApprovalKeys = new Set([actorEmpId, actorMaster?.emp_id, actorMaster?.ROWID, actorMaster?.rowid]
       .map((value) => String(value || "").trim().toLowerCase()).filter(Boolean));
-    if (!isGlobalHr && !isLocationHr && !isTechEd && !isFinance)
+    if (!isGlobalHr && !isLocationHr && !isTechEd && !isFinance && !rows.some((r) => reachedApprover(r, actorEmail)))
       throw new access.HttpError(403, "Only Tech-Ed, Location HR, Finance Controller, or Global HR can access Exceptional requests.");
     const isAppraisalRow = (row) => {
       try { return String(JSON.parse(row.request_data || "{}").approvalType || "").toUpperCase() === "APPRAISAL"; }
@@ -20412,6 +20452,8 @@ async function routeRequest(req, res, identity, resource, a) {
       const actorAliases = locationAliases(String(a?.assignedLocation || a?.scope?.location || identity.location || "").trim(), locationRows);
       const inMyLocation = Boolean(rowCycle) && [...locationAliases(rowCycle.location || "", locationRows)].some((key) => actorAliases.has(key));
       const canReview = !waiting ? false
+        : approval?.approvers
+          ? Boolean(approval.approvers[approval.current]?.includes(actorEmail))
         : approval
           ? (approval.current === "finance" ? isFinance
             : approval.current === "hr" ? isGlobalHr
@@ -20423,7 +20465,7 @@ async function routeRequest(req, res, identity, resource, a) {
       return {
         ...row,
         approval: approval
-          ? { ...approval, stage_labels: Object.fromEntries(approval.stages.map((key) => [key, APPRAISAL_STAGE_LABEL[key]])) }
+          ? { ...approval, stage_labels: Object.fromEntries(approval.stages.map((key) => [key, stageName(approval, key)])) }
           : null,
         can_review: canReview,
         employee_name: master?.emp_name || master?.name || row.emp_id || "",
@@ -20582,7 +20624,7 @@ async function routeRequest(req, res, identity, resource, a) {
         techEdEmpId: actorId,
         techEdEmail: actorEmail,
         techEdName: actor,
-        approval: newAppraisalApproval(request.approval_chain),
+        approval: newAppraisalApproval(request.approval_chain, await matrixLevels(adminApp), appraisal),
         appraisal: { ...appraisal },
         bonuses: bonusRows.filter((row) =>
           referenceId(row.appraisal_cycle_id) === String(cycle.sourceRowId || cycle.id) &&
@@ -20595,7 +20637,7 @@ async function routeRequest(req, res, identity, resource, a) {
       const updated = {
         ROWID: rowId(request),
         request_status: "In approval",
-        approval_step: APPRAISAL_STAGE_LABEL[snapshot.approval.current] + " Appraisal Review",
+        approval_step: stageName(snapshot.approval, snapshot.approval.current) + " Appraisal Review",
         // Request details collected by the Tech-ED's "Send for approval" pop-ups.
         ...(String(body.request_reason || "").trim() ? { request_reason: String(body.request_reason).trim().slice(0, 200) } : {}),
         ...(String(body.justification || "").trim() ? { justification: String(body.justification).trim().slice(0, 255) } : {}),
@@ -20715,7 +20757,7 @@ async function routeRequest(req, res, identity, resource, a) {
       if (!reason || !justification) throw new ApiError("Request reason and justification are required.", 400);
       history.push({ action: "Resubmitted", by: actor, at: now, status: "In approval" });
       const restartedApproval = String(requestData.approvalType || "").toUpperCase() === "APPRAISAL"
-        ? newAppraisalApproval(request.approval_chain)
+        ? newAppraisalApproval(request.approval_chain, await matrixLevels(adminApp), data.appraisal)
         : null;
       const updated = {
         ROWID: requestId,
@@ -20724,7 +20766,7 @@ async function routeRequest(req, res, identity, resource, a) {
         effective_date: String(body.effective_date || request.effective_date || "").trim() || null,
         request_status: "In approval",
         approval_step: restartedApproval
-          ? APPRAISAL_STAGE_LABEL[restartedApproval.current] + " Appraisal Review"
+          ? stageName(restartedApproval, restartedApproval.current) + " Appraisal Review"
           : String(request.approval_chain || "").trim() === "GLOBAL_HR" ? "Global HR" : "Location HR",
         request_data: jsonText({
           ...requestData,
@@ -20885,7 +20927,8 @@ async function routeRequest(req, res, identity, resource, a) {
     }
 
     if (["approve", "reject", "send_back"].includes(action)) {
-      if (!isGlobalHr && !isLocationHr && !isFinance)
+      const matrixApprover = requests.some((r) => reachedApprover(r, String(identity.email || "").trim().toLowerCase()));
+      if (!isGlobalHr && !isLocationHr && !isFinance && !matrixApprover)
         throw new access.HttpError(403, "Only the assigned Location HR, Finance Controller or HR can review Exceptional requests.");
       const requestId = String(body.requestId || body.id || "").trim();
       const request = requests.find((row) => rowId(row) === requestId);
@@ -20902,7 +20945,12 @@ async function routeRequest(req, res, identity, resource, a) {
       const approval = isAppraisalApproval ? appraisalApprovalOf(request, data) : null;
       if (isFinance && !isAppraisalApproval)
         throw new access.HttpError(403, "The Finance Controller reviews only submitted appraisals.");
-      if (isAppraisalApproval) {
+      if (approval?.approvers) {
+        if (!approval.approvers[approval.current]?.includes(String(identity.email || "").trim().toLowerCase()))
+          throw new access.HttpError(403, "This appraisal is waiting for " + stageName(approval, approval.current) + ".");
+        if (approval.acts?.[approval.current]?.[action === "send_back" ? "back" : action] === false)
+          throw new access.HttpError(403, "This action is not allowed at this approval level.");
+      } else if (isAppraisalApproval) {
         const actorStage = isFinance ? "finance" : (isGlobalHr ? "hr" : "location_hr");
         // Location HR stage: a Location HR of this location, or Global HR when the
         // location has no Location HR assigned (chain GLOBAL_HR).
@@ -20953,7 +21001,7 @@ async function routeRequest(req, res, identity, resource, a) {
         }
       }
       // Appraisal approval: an approve only finishes the request at the LAST stage.
-      const stageLabel = isAppraisalApproval ? APPRAISAL_STAGE_LABEL[approval.current] : "";
+      const stageLabel = isAppraisalApproval ? stageName(approval, approval.current) : "";
       const nextStage = isAppraisalApproval && action === "approve"
         ? approval.stages[approval.stages.indexOf(approval.current) + 1] || ""
         : "";
@@ -21004,7 +21052,7 @@ async function routeRequest(req, res, identity, resource, a) {
         ROWID: requestId,
         request_status: nextStatus,
         approval_step: moveOn
-          ? APPRAISAL_STAGE_LABEL[nextStage] + " Appraisal Review"
+          ? stageName(approval, nextStage) + " Appraisal Review"
           : action === "send_back" ? "Tech-Ed action required" : "Completed",
         request_data: jsonText(data),
         history: jsonText(history),

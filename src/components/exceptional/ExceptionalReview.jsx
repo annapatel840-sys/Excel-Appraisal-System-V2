@@ -46,7 +46,9 @@ const ACTION_COPY = {
 const STAGE_MATCH = { location_hr: /location\s*hr/i, finance: /finance/i, hr: /^hr( admin| partner)?$/i };
 const ACT_KEY = { approve: "approve", reject: "reject", send_back: "back" };
 function isAllowed(employee, action) {
-  const stage = approvalOf(employee?.requestRecord)?.current;
+  const approval = approvalOf(employee?.requestRecord);
+  const stage = approval?.current;
+  if (approval?.acts) return approval.acts[stage]?.[ACT_KEY[action]] !== false;
   const test = STAGE_MATCH[stage];
   if (!test) return true;
   const levels = loadMatrix().flows["Counter Offer"]?.levels || [];
@@ -82,7 +84,7 @@ export function useExceptionalReview({ cycleId, onDone }) {
         const nextStage = action === "approve" ? stages[stages.indexOf(approval?.current) + 1] : "";
         showNotice(
           nextStage
-            ? "Approved. Sent on to the " + (APPROVAL_STAGE_LABEL[nextStage] || "next approver") + "."
+            ? "Approved. Sent on to the " + ((approval?.labels || APPROVAL_STAGE_LABEL)[nextStage] || "next approver") + "."
             : ACTION_COPY[action].done,
         );
         setTarget(null);
@@ -133,7 +135,7 @@ export function useExceptionalReview({ cycleId, onDone }) {
         <p className="mt-1 text-xs text-[#556880]">
           {(employee?.empId || employee?.emp_id) + " - " + (employee?.name || employee?.employee_name || "")}
           {approvalOf(employee?.requestRecord)?.current
-            ? " · " + (APPROVAL_STAGE_LABEL[approvalOf(employee.requestRecord).current] || "") + " stage"
+            ? " · " + ((approvalOf(employee.requestRecord).labels || APPROVAL_STAGE_LABEL)[approvalOf(employee.requestRecord).current] || "") + " stage"
             : ""}
         </p>
         <label className="mt-3 block text-xs font-semibold text-[#102a43]">

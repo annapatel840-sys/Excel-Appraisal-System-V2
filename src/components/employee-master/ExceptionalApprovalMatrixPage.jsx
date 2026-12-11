@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { getAdminState } from "@/lib/access-admin-api";
 import {
   EMAIL_RE, ROW_ROLES, STORE_KEYS, TH_ON, TRIGGERS, TX_NAMES,
@@ -128,8 +129,8 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
     return "";
   };
 
-  const save = () => {
-    const bad = validate();
+  const save = async () => {
+    const bad = access ? validate() : "Roles are still loading.";
     setError(bad);
     if (bad) return;
     const next = clone(draft);
@@ -149,6 +150,18 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
       log.push({ at: stamp(), by: actor, what: `Saved ${changed.map((k) => `${k} (${next.flows[k].levels.map((v) => v.label).join(", ")})`).join("; ")}` });
     }
     next.log = log.slice(-100);
+    const matrix = next.flows["Counter Offer"].levels.map((v) => ({
+      label: v.label, th: v.th, type: v.type, val: v.val, acts: v.acts,
+      emails: v.who === "role" ? v.people.map((p) => p.email) : [v.email],
+    }));
+    try {
+      const response = await catalystFetch(new URL(catalystFunctionUrl("statusapi")), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matrix }),
+      });
+      if (!response.ok) throw new Error((await response.json().catch(() => null))?.message || `HTTP ${response.status}`);
+    } catch (e) {
+      return setError(`Not saved: ${e.message}`);
+    }
     writeStore(STORE_KEYS.matrix, next);
     setSaved(next);
     setDraft(clone(next));

@@ -34,7 +34,14 @@ module.exports = async (req, res) => {
     const a = await access.check(userApp, adminApp);
     access.guard(a, () => access.requireScreen(a, "employeeMaster", req.method === "GET" ? "view" : "edit"));
     if (req.method === "POST") {
-      const { steps, remove } = await readBody(req);
+      const { steps, remove, matrix } = await readBody(req);
+      if (Array.isArray(matrix)) {
+        const store = adminApp.datastore().table("Approval_Matrix");
+        const old = (await store.getAllRows()).find((r) => r.process === "Counter Offer");
+        const row = { process: "Counter Offer", matrix_data: JSON.stringify(matrix), updated_by: String(a?.user?.email || "") };
+        await guarded(() => (old ? store.updateRow({ ...row, ROWID: old.ROWID }) : store.insertRow(row)), "Saving Approval_Matrix");
+        return send(res, 200, { success: true });
+      }
       if (remove !== undefined) {
         if (!/^\d+$/.test(String(remove))) return send(res, 400, { success: false, message: "Invalid ROWID." });
         await guarded(() => adminApp.datastore().table(TABLE).deleteRow(String(remove)), `Deleting from ${TABLE}`);
