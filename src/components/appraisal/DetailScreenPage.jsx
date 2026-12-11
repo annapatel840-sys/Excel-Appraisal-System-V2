@@ -1369,7 +1369,19 @@ function FieldRow({ label, prev, children, diff, exc = [], hidePrev = false }) {
 
 function HistCell({ value, prev, exc = false }) {
   const hasPrev = prev !== undefined && prev !== null;
-  const pct = hasPrev ? (prev ? ((value - prev) / prev) * 100 : 0) : null;
+  const current = Number(value) || 0;
+  const previous = Number(prev) || 0;
+  // Match AppraisalGrid's computeHistoryChange(..., true) exactly:
+  // a movement away from zero is displayed as +/-100%, not 0%.
+  const pct = !hasPrev
+    ? null
+    : previous === 0
+      ? current === 0
+        ? 0
+        : current > 0
+          ? 100
+          : -100
+      : ((current - previous) / previous) * 100;
   const color = pct === null ? MUTED : pct > 0 ? GREEN : pct < 0 ? RED : MUTED;
   return (
     <div
