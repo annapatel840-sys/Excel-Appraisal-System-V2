@@ -335,7 +335,7 @@ export function TeamChangesPage() {
                 <tr key={i}>
                   <td
                     style={tdFreeze("name")}
-                    className="whitespace-nowrap border-b border-r border-[#d7dce3] px-2.5 py-1.5 font-bold text-[#1559a6]"
+                    className="whitespace-nowrap border-b border-r border-[#d7dce3] px-2.5 py-1.5 font-bold text-black"
                   >
                     {employeeLabel(c)}
                   </td>
