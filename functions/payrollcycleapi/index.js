@@ -1540,7 +1540,7 @@
 //     exceptionalRequests: datastore.table(TABLES.exceptionalRequests),
 //     exceptionalAppraisalSheet: datastore.table(TABLES.exceptionalAppraisalSheet),
 //     exceptionalBonusDetails: datastore.table(TABLES.exceptionalBonusDetails),
-//     // Catalyst Console > Data Store > Location_HR_Details > Table ID.
+//     // Catalyst Console > Data Store > Location_HR_DetailsTable > Table ID.
 //     locationHrDetails: datastore.table("74008000000568347"),
 //     // Used only by the fast read-only GET paths (readTableFast); null when the
 //     // SDK instance has no ZCQL, in which case those reads use the paged reader.
@@ -13017,10 +13017,10 @@ const APPRAISAL_STAGE_LABEL = {
   hr: "HR",
 };
 
-function newAppraisalApproval(chain) {
-  const stages = String(chain || "").trim().toUpperCase() === "GLOBAL_HR"
-    ? ["finance", "hr"]
-    : ["location_hr", "finance", "hr"];
+// Always Location HR -> Finance Controller -> HR. Any Location HR of the cycle's location
+// can act on the first stage; when no Location HR is assigned to the location, Global HR does.
+function newAppraisalApproval() {
+  const stages = ["location_hr", "finance", "hr"];
   return { stages, current: stages[0], decisions: [], outcome: "pending" };
 }
 
@@ -13286,7 +13286,7 @@ async function requirePayrollTables(adminApp) {
     exceptionalRequests: datastore.table(TABLES.exceptionalRequests),
     exceptionalAppraisalSheet: datastore.table(TABLES.exceptionalAppraisalSheet),
     exceptionalBonusDetails: datastore.table(TABLES.exceptionalBonusDetails),
-    // Catalyst Console > Data Store > Location_HR_Details > Table ID.
+    // Catalyst Console > Data Store > Location_HR_DetailsTable > Table ID.
     locationHrDetails: datastore.table("74008000000568347"),
     // Used only by the fast read-only GET paths (readTableFast); null when the
     // SDK instance has no ZCQL, in which case those reads use the paged reader.
@@ -20370,6 +20370,8 @@ async function routeRequest(req, res, identity, resource, a) {
         const cycle = cycleById.get(referenceId(row.appraisal_cycle_id));
         const sameLocation = [...locationAliases(cycle?.location || "", locationRows)].some((key) => aliases.has(key));
         const designated = String(row.approval_chain || "").trim();
+        // Appraisal approvals: every Location HR of the location sees them (first stage).
+        if (sameLocation && isAppraisalRow(row)) return true;
         return sameLocation && designated.toUpperCase() !== "GLOBAL_HR" &&
           actorApprovalKeys.has(designated.toLowerCase());
       });
@@ -20406,11 +20408,16 @@ async function routeRequest(req, res, identity, resource, a) {
         : null;
       const waiting = String(row.request_status || "").trim().toLowerCase() === "in approval";
       const designatedKey = String(row.approval_chain || "").trim().toLowerCase();
+      const rowCycle = cycleById.get(referenceId(row.appraisal_cycle_id));
+      const actorAliases = locationAliases(String(a?.assignedLocation || a?.scope?.location || identity.location || "").trim(), locationRows);
+      const inMyLocation = Boolean(rowCycle) && [...locationAliases(rowCycle.location || "", locationRows)].some((key) => actorAliases.has(key));
       const canReview = !waiting ? false
         : approval
           ? (approval.current === "finance" ? isFinance
             : approval.current === "hr" ? isGlobalHr
-            : approval.current === "location_hr" ? (isLocationHr && !isGlobalHr && actorApprovalKeys.has(designatedKey)) : false)
+            : approval.current === "location_hr"
+              ? ((isLocationHr && !isGlobalHr && inMyLocation) || (isGlobalHr && designatedKey === "global_hr"))
+              : false)
           : ((isGlobalHr && designatedKey === "global_hr") ||
              (isLocationHr && !isGlobalHr && designatedKey !== "global_hr" && actorApprovalKeys.has(designatedKey)));
       return {
@@ -20897,7 +20904,11 @@ async function routeRequest(req, res, identity, resource, a) {
         throw new access.HttpError(403, "The Finance Controller reviews only submitted appraisals.");
       if (isAppraisalApproval) {
         const actorStage = isFinance ? "finance" : (isGlobalHr ? "hr" : "location_hr");
-        if (approval.current !== actorStage)
+        // Location HR stage: a Location HR of this location, or Global HR when the
+        // location has no Location HR assigned (chain GLOBAL_HR).
+        const globalCoversLocationStage = approval.current === "location_hr" && isGlobalHr &&
+          String(request.approval_chain || "").trim().toUpperCase() === "GLOBAL_HR";
+        if (approval.current !== actorStage && !globalCoversLocationStage)
           throw new access.HttpError(403, "This appraisal is waiting for " + APPRAISAL_STAGE_LABEL[approval.current] + ", not " + APPRAISAL_STAGE_LABEL[actorStage] + ".");
         if (actorStage === "location_hr") {
           const assigned = String(a?.assignedLocation || a?.scope?.location || identity.location || "").trim();
@@ -20905,8 +20916,6 @@ async function routeRequest(req, res, identity, resource, a) {
           const targetAliases = locationAliases(requestCycle.location, locations);
           if (![...aliases].some((alias) => targetAliases.has(alias)))
             throw new access.HttpError(403, "You can review only requests for your assigned location.");
-          if (!actorApprovalKeys.has(String(request.approval_chain || "").trim().toLowerCase()))
-            throw new access.HttpError(403, "This request is assigned to a different Location HR.");
         }
       } else {
         if (isGlobalHr && String(request.approval_chain || "").trim() !== "GLOBAL_HR")
