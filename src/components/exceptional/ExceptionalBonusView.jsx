@@ -886,7 +886,7 @@ export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses =
     const key = keyOf(row);
     if (key && !employeesByKey.has(key)) employeesByKey.set(key, row);
   });
-  appraisal.forEach((record => {
+  appraisal.forEach((record) => {
     const key = keyOf(record);
     if (!key) return;
     const existing = employeesByKey.get(key) || {};
