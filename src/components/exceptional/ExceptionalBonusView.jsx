@@ -853,7 +853,9 @@ function ExceptionalAppraisalGrid({
   );
 }
 
-// Joins sheet rows with their Exceptional appraisal, bonus and request records.
+// Build the Exceptional employee list from both the shared employee rows and
+// the cycle's own Exceptional_Appraisal_Sheet records. Newly added Exceptional
+// employees may not exist in the Annual Appraisal Sheet rows supplied by SheetPage.
 export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses = [], requests = [] } = {}) {
   const requestByEmployee = new Map();
   [...requests]
@@ -862,24 +864,51 @@ export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses =
       const key = keyOf(request);
       if (key && !requestByEmployee.has(key)) requestByEmployee.set(key, request);
     });
-  const appraisalByEmployee = new Map(appraisal.map((record) => [keyOf(record), record]));
+
+  const appraisalByEmployee = new Map();
+  appraisal.forEach((record) => {
+    const key = keyOf(record);
+    if (key) appraisalByEmployee.set(key, record);
+  });
+
   const bonusByEmployee = new Map();
   bonuses.forEach((record) => {
     const key = keyOf(record);
+    if (!key) return;
     if (!bonusByEmployee.has(key)) bonusByEmployee.set(key, []);
     bonusByEmployee.get(key).push(record);
   });
-  return rows.map((row) => {
+
+  // Preserve the richer Employee Master/shared row when available, then add
+  // employees represented only by this Exceptional cycle's appraisal rows.
+  const employeesByKey = new Map();
+  rows.forEach((row) => {
     const key = keyOf(row);
-    return {
-      ...row,
-      empId: row.empId || row.emp_id,
-      name: row.name || row.employee_name,
-      appraisalRecord: appraisalByEmployee.get(key) || {},
-      bonusRecords: bonusByEmployee.get(key) || [],
-      requestRecord: requestByEmployee.get(key) || {},
-    };
+    if (key && !employeesByKey.has(key)) employeesByKey.set(key, row);
   });
+  appraisal.forEach((record => {
+    const key = keyOf(record);
+    if (!key) return;
+    const existing = employeesByKey.get(key) || {};
+    employeesByKey.set(key, {
+      ...record,
+      ...existing,
+      empId: existing.empId || existing.emp_id || record.empId || record.emp_id,
+      emp_id: existing.emp_id || record.emp_id || record.empId,
+      name: existing.name || existing.employee_name || record.name || record.employee_name,
+      employee_name: existing.employee_name || existing.name || record.employee_name || record.name,
+      designation: existing.designation || record.designation,
+    });
+  }));
+
+  return [...employeesByKey.entries()].map(([key, row]) => ({
+    ...row,
+    empId: row.empId || row.emp_id,
+    name: row.name || row.employee_name,
+    appraisalRecord: appraisalByEmployee.get(key) || {},
+    bonusRecords: bonusByEmployee.get(key) || [],
+    requestRecord: requestByEmployee.get(key) || {},
+  }));
 }
 
 export function ExceptionalBonusView({
