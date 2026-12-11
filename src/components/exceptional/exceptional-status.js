@@ -50,7 +50,7 @@ export function canSendForApproval(employee) {
   const request = requestStatusOf(employee);
   const appraisal = appraisalStatusOf(employee);
   return (
-    ["approved", "sent back"].includes(request) &&
+    (!request || ["approved", "sent back"].includes(request)) &&
     !["Approved", "In approval"].includes(appraisal)
   );
 }

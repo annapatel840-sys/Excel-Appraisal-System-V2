@@ -20463,6 +20463,49 @@ async function routeRequest(req, res, identity, resource, a) {
     const actorApprovalKeys = new Set([actorId, actorMaster?.emp_id, actorMaster?.ROWID, actorMaster?.rowid]
       .map((value) => String(value || "").trim().toLowerCase()).filter(Boolean));
 
+    // Who first reviews a request for this cycle's location: the active Location HR assigned
+    // to it, else Global HR. Used when a request is raised and when a sheet-added employee is
+    // sent for approval without a prior request.
+    const resolveApprovalChain = async (forCycle) => {
+      let assignmentRows = [];
+      try {
+        assignmentRows = await getAllRows(tables.locationHrDetails);
+      } catch (assignmentError) {
+        console.error("[Exceptional] Could not verify Location HR assignments:", assignmentError?.message || assignmentError);
+        throw new ApiError("Unable to verify the Location HR assignment right now. The request was not submitted; please retry.", 503);
+      }
+      const cycleAliases = locationAliases(forCycle.location, locations);
+      const matchingAssignments = assignmentRows
+        .filter((row) => {
+          const assigned = lookupReferenceValues(row.assigned_location || row.location);
+          return assigned.some((value) => [...locationAliases(value, locations)].some((key) => cycleAliases.has(key)));
+        })
+        .sort((left, right) => Number(right.ROWID || right.rowid || 0) - Number(left.ROWID || left.rowid || 0));
+      // Newest valid active Location HR assignment. A stale/inactive assignment must never
+      // silently route an approval to Global HR.
+      const assignment = matchingAssignments.find((row) => {
+        const refs = lookupReferenceValues(row.employee_id);
+        return masters.some((hrMaster) =>
+          refs.some((ref) => [hrMaster.ROWID, hrMaster.rowid, hrMaster.emp_id, hrMaster.employee_id]
+            .some((value) => String(value || "").trim() === ref)) &&
+          String(hrMaster.emp_status || hrMaster.status || "").trim().toLowerCase() === "active"
+        );
+      });
+      if (matchingAssignments.length && !assignment) {
+        throw new ApiError("A Location HR is assigned to this location, but the assigned person is not Active or cannot be matched to Employee Master. Ask Global HR to correct the assignment.", 409);
+      }
+      if (!assignment) return { approvalChain: "GLOBAL_HR", approvalStep: "Global HR" };
+      const refs = lookupReferenceValues(assignment.employee_id);
+      const hrMaster = masters.find((row) =>
+        refs.some((ref) => [row.ROWID, row.rowid, row.emp_id, row.employee_id].some((value) => String(value || "").trim() === ref)) &&
+        String(row.emp_status || row.status || "").trim().toLowerCase() === "active"
+      );
+      return {
+        approvalChain: String(hrMaster.emp_id || hrMaster.ROWID || hrMaster.rowid || "").trim(),
+        approvalStep: "Location HR",
+      };
+    };
+
     if (action === "submit_appraisal") {
       if (!isTechEd || isGlobalHr || isLocationHr) {
         throw new access.HttpError(403, "Only the assigned Tech-Ed can submit an Exceptional appraisal for approval.");
@@ -20478,11 +20521,41 @@ async function routeRequest(req, res, identity, resource, a) {
         throw new access.HttpError(403, "You can submit only employees assigned to your Tech-Ed team.");
       }
       const masterId = String(master.ROWID || master.rowid || "");
-      const request = requests.find((row) =>
+      let request = requests.find((row) =>
         referenceId(row.appraisal_cycle_id) === String(cycle.id) &&
         String(row.emp_id || "").trim().toLowerCase() === empId.toLowerCase()
       );
-      if (!request) throw new ApiError("The employee has no existing approved Exceptional request to submit for appraisal approval.", 409);
+      if (!request) {
+        // Employee added straight onto the sheet: sending the appraisal raises its request.
+        const otherOpen = requests.find((row) =>
+          referenceId(row.appraisal_cycle_id) !== String(cycle.id) &&
+          String(row.emp_id || "").trim().toLowerCase() === empId.toLowerCase() &&
+          !["rejected", "withdrawn", "cancelled"].includes(String(row.request_status || "").toLowerCase()) &&
+          isActiveExceptional(cycles.find((item) => item.id === referenceId(row.appraisal_cycle_id)))
+        );
+        if (otherOpen) throw new ApiError(empId + " already has an open request in another Exceptional cycle.", 409);
+        const route = await resolveApprovalChain(cycle);
+        const payload = {
+          appraisal_cycle_id: cycle.sourceRowId || cycle.id,
+          employee_master_id: masterId,
+          emp_id: String(master.emp_id || empId).trim(),
+          request_type: "Exceptional Appraisal",
+          request_reason: String(body.request_reason || "Exceptional appraisal").trim().slice(0, 200),
+          effective_date: String(body.effective_date || "").trim() || null,
+          justification: String(body.justification || "Sent from the Exceptional Appraisal Sheet").trim().slice(0, 255),
+          request_status: "Approved",
+          approval_step: route.approvalStep,
+          approval_chain: route.approvalChain,
+          request_data: jsonText({ employeeName: master.emp_name || master.name || "", designation: master.designation || "", location: cycle.location, techEdEmpId: actorId, techEdEmail: actorEmail, techEdName: actor }),
+          history: jsonText([{ action: "Raised with the appraisal", by: actor, at: now, status: "Approved" }]),
+          created_by: actorEmail.slice(0, 255),
+          updated_by: actorEmail.slice(0, 255),
+          created_at: now,
+          updated_at: now,
+        };
+        const savedRequest = await tables.exceptionalRequests.insertRow(payload);
+        request = { ...payload, ROWID: savedRequest?.ROWID || savedRequest?.rowid || "" };
+      }
       if (!["approved", "sent back"].includes(String(request.request_status || "").trim().toLowerCase())) {
         throw new ApiError("Only an approved or sent-back Exceptional request can be submitted for appraisal approval.", 409);
       }
@@ -20703,44 +20776,7 @@ async function routeRequest(req, res, identity, resource, a) {
         throw new ApiError("Justification is required.", 400);
 
       // Location HR assignment uses the same live table/columns as accessCore.
-      let assignmentRows = [];
-      try {
-        assignmentRows = await getAllRows(tables.locationHrDetails);
-      } catch (assignmentError) {
-        console.error("[Exceptional] Could not verify Location HR assignments:", assignmentError?.message || assignmentError);
-        throw new ApiError("Unable to verify the Location HR assignment right now. The request was not submitted; please retry.", 503);
-      }
-      const cycleAliases = locationAliases(cycle.location, locations);
-      const matchingAssignments = assignmentRows
-        .filter((row) => {
-          const assigned = lookupReferenceValues(row.assigned_location || row.location);
-          return assigned.some((value) => [...locationAliases(value, locations)].some((key) => cycleAliases.has(key)));
-        })
-        .sort((left, right) => Number(right.ROWID || right.rowid || 0) - Number(left.ROWID || left.rowid || 0));
-      // Resolve the newest valid active Location HR assignment. A stale/inactive
-      // assignment must never silently route an approval to Global HR.
-      const assignment = matchingAssignments.find((row) => {
-        const refs = lookupReferenceValues(row.employee_id);
-        return masters.some((hrMaster) =>
-          refs.some((ref) => [hrMaster.ROWID, hrMaster.rowid, hrMaster.emp_id, hrMaster.employee_id]
-            .some((value) => String(value || "").trim() === ref)) &&
-          String(hrMaster.emp_status || hrMaster.status || "").trim().toLowerCase() === "active"
-        );
-      });
-      if (matchingAssignments.length && !assignment) {
-        throw new ApiError("A Location HR is assigned to this location, but the assigned person is not Active or cannot be matched to Employee Master. Ask Global HR to correct the assignment.", 409);
-      }
-      let approvalChain = "GLOBAL_HR";
-      let approvalStep = "Global HR";
-      if (assignment) {
-        const refs = lookupReferenceValues(assignment.employee_id);
-        const hrMaster = masters.find((row) =>
-          refs.some((ref) => [row.ROWID, row.rowid, row.emp_id, row.employee_id].some((value) => String(value || "").trim() === ref)) &&
-          String(row.emp_status || row.status || "").trim().toLowerCase() === "active"
-        );
-        approvalChain = String(hrMaster.emp_id || hrMaster.ROWID || hrMaster.rowid || "").trim();
-        approvalStep = "Location HR";
-      }
+      const { approvalChain, approvalStep } = await resolveApprovalChain(cycle);
 
       // Prevent re-requesting employees already present in this Exceptional cycle's
       // Eligibility List or Appraisal Sheet, including rows created before this request workflow.

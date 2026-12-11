@@ -1696,7 +1696,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     : "";
   const reqStatusLc = currentExceptionalRequestStatus.toLowerCase();
   const canSendNow = exceptionalMode
-    && ["approved", "sent back"].includes(reqStatusLc)
+    && (!reqStatusLc || ["approved", "sent back"].includes(reqStatusLc))
     && ["Draft", "Sent back", "Withdrawn"].includes(exceptionalAppraisalStatus);
   // Approval chain: Location HR -> Finance Controller -> HR. A reviewer's buttons
   // are live only while the appraisal waits at THEIR stage (server: can_review).
@@ -1711,7 +1711,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     : exceptionalAppraisalStatus === "In approval" ? "Sent for approval · waiting for " + waitingLabel
     : exceptionalAppraisalStatus === "Approved" ? "Approved"
     : reqStatusLc === "in approval" ? "Waiting for HR to approve the request first"
-    : !reqStatusLc ? "Raise the Exceptional request for this employee first"
+    : !reqStatusLc ? "Complete the Draft and send for approval"
     : "Request is " + currentExceptionalRequestStatus;
   exceptionalLockRef.current = exceptionalMode && ["In approval", "Approved", "Rejected", "Cancelled"].includes(exceptionalAppraisalStatus);
 

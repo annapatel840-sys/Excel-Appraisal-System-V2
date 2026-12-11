@@ -1063,11 +1063,12 @@ export function ExceptionalSheetPage() {
                     disabled={
                       sending ||
                       !selectedAppraisal.emp_id ||
-                      !["approved", "sent back"].includes(
-                        String(selectedRequest.request_status || "")
-                          .trim()
-                          .toLowerCase(),
-                      )
+                      (String(selectedRequest.request_status || "").trim() !== "" &&
+                        !["approved", "sent back"].includes(
+                          String(selectedRequest.request_status || "")
+                            .trim()
+                            .toLowerCase(),
+                        ))
                     }
                     onClick={() => setApprovalConfirmOpen(true)}
                     className="rounded-md bg-[#14A3A3] px-4 py-2 text-xs font-semibold text-white hover:bg-[#108b8b] disabled:opacity-50"

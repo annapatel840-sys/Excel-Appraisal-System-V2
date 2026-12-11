@@ -299,7 +299,8 @@ export function ExceptionalDetailPage() {
     const key = employeeKey(activeEmployee);
     const request = requests.find((item) => employeeKey(item) === key) || {};
     const requestStatus = String(request.request_status || "").toLowerCase();
-    if (!["approved", "sent back"].includes(requestStatus)) {
+    // No request yet (employee added straight onto the sheet): sending the appraisal raises it.
+    if (requestStatus && !["approved", "sent back"].includes(requestStatus)) {
       showNotice("The Exceptional request must be approved or sent back before submitting the appraisal.");
       return;
     }
@@ -461,7 +462,8 @@ export function ExceptionalDetailPage() {
     if (!activeEmployee) return;
     const key = employeeKey(activeEmployee);
     const request = requests.find((item) => employeeKey(item) === key) || {};
-    if (!["approved", "sent back"].includes(String(request.request_status || "").toLowerCase())) {
+    const requestState = String(request.request_status || "").toLowerCase();
+    if (requestState && !["approved", "sent back"].includes(requestState)) {
       showNotice("The Exceptional request must be approved or sent back before submitting the appraisal.");
       return;
     }
