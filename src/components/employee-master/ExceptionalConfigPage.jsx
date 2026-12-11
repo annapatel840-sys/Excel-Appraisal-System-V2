@@ -88,9 +88,9 @@ function saveConfig(config) {
   }
 }
 
-async function statusRequest(steps) {
-  const response = await catalystFetch(new URL(catalystFunctionUrl("statusapi")), steps
-    ? { method: "POST", signal: AbortSignal.timeout(20000), headers: { "Content-Type": "application/json" }, body: JSON.stringify({ steps }) }
+async function statusRequest(steps, remove) {
+  const response = await catalystFetch(new URL(catalystFunctionUrl("statusapi")), steps || remove
+    ? { method: "POST", signal: AbortSignal.timeout(20000), headers: { "Content-Type": "application/json" }, body: JSON.stringify(remove ? { remove } : { steps }) }
     : { method: "GET", signal: AbortSignal.timeout(20000) });
   const payload = await response.json().catch(() => null);
   if (!response.ok || !payload?.success) throw new Error(payload?.message || `statusapi failed (HTTP ${response.status})`);
@@ -100,12 +100,12 @@ async function statusRequest(steps) {
 const toRow = (key, x, i) => ({
   step_name: key, description: x.help, shown_as: x.name,
   colour: x.color, budget_bucket: x.bucket, can_edit: !!x.edit, sort_order: i + 1,
-  is_system: false, is_active: !x.removed,
+  is_system: false, is_active: !x.inactive,
 });
 
 const fromRows = (rows) => Object.fromEntries(rows.map((r) => [r.step_name, {
   help: r.description || "", name: r.shown_as || r.step_name, color: r.colour || "#CBD2DC",
-  bucket: r.budget_bucket || "pipeline", edit: r.can_edit, removed: !r.is_active,
+  bucket: r.budget_bucket || "pipeline", edit: r.can_edit, inactive: !r.is_active,
 }]));
 
 const isDark = (hex) => {
@@ -148,6 +148,7 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
   const [error, setError] = useState("");
   const saved = useRef({}); // step_name -> JSON of the row last stored
   const ids = useRef({}); // step_name -> ROWID
+  const gone = useRef(new Set()); // deleted or renamed, never save these again
   const queue = useRef(Promise.resolve()); // one save at a time, so a step is never inserted twice
 
   useEffect(() => {
@@ -171,7 +172,10 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
       if (!changed.length) return;
       changed.forEach((r) => { saved.current[r.step_name] = JSON.stringify(r); });
       queue.current = queue.current
-        .then(() => statusRequest(changed.map((r) => ({ ...r, ROWID: ids.current[r.step_name] }))))
+        .then(() => {
+          const live = changed.filter((r) => !gone.current.has(r.step_name));
+          return live.length ? statusRequest(live.map((r) => ({ ...r, ROWID: ids.current[r.step_name] }))) : { ids: {} };
+        })
         .then((result) => {
           Object.assign(ids.current, result.ids);
           setError("");
@@ -189,23 +193,59 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
     if (!title) return setAdding({ ...adding, error: "Enter a step name." });
     if (adding.busy) return;
     const taken = Object.entries(config.sts).some(
-      ([k, x]) => !x.removed && k.toLowerCase() === title.toLowerCase(),
+      ([k]) => k !== adding.editing && k.toLowerCase() === title.toLowerCase(),
     );
     if (taken) return setAdding({ ...adding, error: "A step with this name already exists." });
     const key = title.slice(0, 50);
-    const existing = Object.keys(config.sts).find((k) => k.toLowerCase() === key.toLowerCase()) || key;
-    const step = { help: adding.help.trim(), name: adding.name.trim() || title, color: adding.color, bucket: adding.bucket, edit: adding.edit };
-    const row = toRow(existing, step, Object.keys({ ...config.sts, [existing]: step }).indexOf(existing));
+    const old = adding.editing;
+    const step = { help: adding.help.trim(), name: adding.name.trim() || title, color: adding.color, bucket: adding.bucket, edit: adding.edit, inactive: !!config.sts[old]?.inactive };
+    const entries = Object.entries(config.sts);
+    const at = old ? entries.findIndex(([k]) => k === old) : entries.length;
+    entries.splice(at, old ? 1 : 0, [key, step]);
+    const row = toRow(key, step, at);
     setAdding({ ...adding, busy: true, error: "" });
     try {
-      const result = await statusRequest([{ ...row, ROWID: ids.current[existing] }]);
-      Object.assign(ids.current, result.ids);
-      saved.current[existing] = JSON.stringify(row);
-      change(`Step added: ${title}`, (c) => ({ ...c, sts: { ...c.sts, [existing]: step } }));
+      await queue.current;
+      const rowId = ids.current[old];
+      const result = await statusRequest([{ ...row, ROWID: rowId }]);
+      if (old && old !== key) {
+        gone.current.add(old);
+        delete ids.current[old];
+        delete saved.current[old];
+      }
+      gone.current.delete(key);
+      Object.assign(ids.current, rowId ? { [key]: rowId } : result.ids);
+      saved.current[key] = JSON.stringify(row);
+      change(old ? `Step edited: ${key}` : `Step added: ${key}`, (c) => ({ ...c, sts: Object.fromEntries(entries) }));
       setAdding(null);
     } catch (e) {
       setAdding({ ...adding, busy: false, error: `Not saved: ${e.message}` });
     }
+  };
+
+  const editStep = (step, x) =>
+    setAdding({ editing: step, title: step, help: x.help, name: x.name, color: x.color, bucket: x.bucket, edit: x.edit });
+
+  const deleteStep = (step) => {
+    if (!window.confirm(`Delete the step "${step}"? This also deletes it from the Catalyst table.`)) return;
+    gone.current.add(step);
+    queue.current = queue.current
+      .then(() => (ids.current[step] ? statusRequest(null, ids.current[step]) : Promise.reject(new Error("Reload the page, then delete again."))))
+      .then(() => {
+        delete ids.current[step];
+        delete saved.current[step];
+        change(`Step deleted: ${step}`, (c) => {
+          const sts = { ...c.sts };
+          delete sts[step];
+          return { ...c, sts };
+        });
+        setAdding((v) => (v?.editing === step ? null : v));
+        setError("");
+      })
+      .catch((e) => {
+        gone.current.delete(step);
+        setError(`Not deleted: ${e.message}`);
+      });
   };
 
   // Apply a change and record it in the change log (consecutive duplicates skipped).
@@ -336,8 +376,10 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
               <input type="checkbox" checked={adding.edit} onChange={(e) => setAdding({ ...adding, edit: e.target.checked })} />
               Tech-ED can edit
             </label>
-            <button type="button" onClick={addStep} className="h-9 rounded-md bg-teal-600 px-4 text-sm font-bold text-white">{adding.busy ? "Saving…" : "Add"}</button>
-            <button type="button" onClick={() => setAdding(null)} className="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm">Cancel</button>
+            <div className="ml-auto flex gap-2">
+              <button type="button" onClick={addStep} className="h-9 rounded-md bg-teal-600 px-4 text-sm font-bold text-white">{adding.busy ? "Saving…" : adding.editing ? "Save" : "Add"}</button>
+              <button type="button" onClick={() => setAdding(null)} className="h-9 rounded-md border border-slate-300 bg-white px-3 text-sm">Cancel</button>
+            </div>
             {adding.error && <span className="text-xs text-red-700">{adding.error}</span>}
           </div>
         )}
@@ -367,30 +409,26 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
           <table className="w-full min-w-[980px] border-collapse">
             <thead>
               <tr>
-                {["Step in the Process", "Shown As", "Colour", "Counts Against Budget As", "Tech-ED Can Edit", "Preview"].map((h) => (
+                {["Step in the Process", "Shown As", "Colour", "Counts Against Budget As", "Tech-ED Can Edit", "Preview", "Actions"].map((h) => (
                   <th key={h} className={thCls}>{h}</th>
                 ))}
               </tr>
             </thead>
             <tbody>
-              {!Object.values(config.sts).some((x) => !x.removed) && (
+              {!Object.keys(config.sts).length && (
                 <tr>
-                  <td colSpan={6} className={`${tdCls} text-center text-slate-500`}>
+                  <td colSpan={7} className={`${tdCls} text-center text-slate-500`}>
                     {ready ? "No steps yet. Use + Add Steps." : error ? "Steps could not be loaded." : "Loading steps…"}
                   </td>
                 </tr>
               )}
-              {Object.entries(config.sts).filter(([, x]) => !x.removed).map(([step, x]) => {
+              {Object.entries(config.sts).map(([step, x]) => {
                 const label = x.name.replace("{level}", "HR");
                 return (
                   <tr key={step} className="even:bg-slate-50/60">
                     <td className={tdCls}>
                       <b className="text-[#12304F]">{step}</b>
                       <span className={`block ${hint}`}>{x.help}</span>
-                      {!readOnly && (
-                        <button type="button" className="text-xs font-bold text-teal-600"
-                          onClick={() => setSts(step, "removed", true, "removed")}>Remove</button>
-                      )}
                     </td>
                     <td className={tdCls}>
                       <input
@@ -462,6 +500,19 @@ export function ExceptionalConfigPage({ readOnly = false, actor = "HR", onOpenRo
                       >
                         {label}
                       </span>
+                    </td>
+                    <td className={tdCls}>
+                      {!readOnly && (
+                        <div className="flex gap-2 whitespace-nowrap text-xs font-bold">
+                          <button type="button" className="rounded-md border border-slate-300 px-2 py-1" onClick={() => editStep(step, x)}>Edit</button>
+                          <button type="button" className="rounded-md border border-amber-500 px-2 py-1 text-amber-700"
+                            onClick={() => setSts(step, "inactive", !x.inactive, x.inactive ? "active" : "inactive")}>
+                            {x.inactive ? "Activate" : "Make inactive"}
+                          </button>
+                          <button type="button" className="rounded-md border border-red-600 px-2 py-1 text-red-700" onClick={() => deleteStep(step)}>Remove</button>
+                        </div>
+                      )}
+                      {x.inactive && <span className={`block ${hint}`}>Inactive</span>}
                     </td>
                   </tr>
                 );

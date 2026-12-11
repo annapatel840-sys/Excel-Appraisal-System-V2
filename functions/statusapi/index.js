@@ -4,7 +4,7 @@
    GET ?view=ping  -> health check, no login or database work
    POST {steps}    -> a step with ROWID is updated, without it is inserted
                       (one bulk call each, no read first); returns { ids:{step_name:ROWID} }
-   Remove = is_active:false. ROWIDs stay strings (too big for a JS number). */
+   POST {remove}   -> deletes that ROWID. Inactive = is_active:false. ROWIDs stay strings (too big for a JS number). */
 const catalyst = require("zcatalyst-sdk-node");
 const access = require("./accessCore");
 const { guarded } = require("./guard");
@@ -34,7 +34,12 @@ module.exports = async (req, res) => {
     const a = await access.check(userApp, adminApp);
     access.guard(a, () => access.requireScreen(a, "employeeMaster", req.method === "GET" ? "view" : "edit"));
     if (req.method === "POST") {
-      const { steps } = await readBody(req);
+      const { steps, remove } = await readBody(req);
+      if (remove !== undefined) {
+        if (!/^\d+$/.test(String(remove))) return send(res, 400, { success: false, message: "Invalid ROWID." });
+        await guarded(() => adminApp.datastore().table(TABLE).deleteRow(String(remove)), `Deleting from ${TABLE}`);
+        return send(res, 200, { success: true });
+      }
       if (!Array.isArray(steps) || !steps.length || steps.length > 50) return send(res, 400, { success: false, message: "No steps to save." });
       const inserts = [];
       const updates = [];
