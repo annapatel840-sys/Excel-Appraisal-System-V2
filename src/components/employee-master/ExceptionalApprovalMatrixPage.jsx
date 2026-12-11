@@ -66,7 +66,18 @@ function roleKeyOf(p, access, roles) {
   return "";
 }
 
-export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }) {
+// The Approval_Matrix table (statusapi) holds one row per level and is the source of truth.
+const matrixUrl = (view) => {
+  const url = new URL(catalystFunctionUrl("statusapi"));
+  if (view) url.searchParams.set("view", view);
+  return url;
+};
+const toLevel = (row) => makeLevel(row.label, row.role, {
+  rowId: row.rowId, who: row.who, name: row.name, email: row.email, th: row.th, on: row.on, type: row.type, val: row.val, acts: row.acts,
+  people: (row.emails || []).map((e) => ({ name: e, email: e })),
+});
+
+export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, actor = "HR" }) {
   const [saved, setSaved] = useState(loadMatrix);
   const [draft, setDraft] = useState(() => clone(loadMatrix()));
   const processes = ["Counter Offer"];
@@ -74,8 +85,31 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
   const [editing, setEditing] = useState(""); // id of the one unfrozen level
   const [access, setAccess] = useState(null); // roles and people from Access
   const [loadError, setLoadError] = useState("");
+  const [tableReady, setTableReady] = useState(false); // the levels have been read from the table
+  const [busy, setBusy] = useState(false);
+  const readOnly = viewOnly || !tableReady; // locked until the table has been read
   useEffect(() => {
     getAdminState().then(setAccess).catch((e) => setLoadError(e.message));
+  }, []);
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const response = await catalystFetch(matrixUrl("matrix"));
+        const body = await response.json().catch(() => null);
+        if (!response.ok || !body?.success) throw new Error(body?.message || `HTTP ${response.status}`);
+        if (!alive) return;
+        const next = clone(loadMatrix());
+        next.flows[process] = { ...(next.flows[process] || defaultFlow()), levels: body.data.map(toLevel) };
+        writeStore(STORE_KEYS.matrix, next); // the Send for approval dialog reads this copy
+        setSaved(next);
+        setDraft(clone(next));
+        setTableReady(true);
+      } catch (e) {
+        if (alive) setLoadError(`Could not read the Approval_Matrix table: ${e.message}`);
+      }
+    })();
+    return () => { alive = false; };
   }, []);
   const [showBlueprint, setShowBlueprint] = useState(false);
   const [error, setError] = useState("");
@@ -96,12 +130,6 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
     });
   const patchLevel = (i, patch) => patchFlow((f) => Object.assign(f.levels[i], patch));
   const patchAct = (i, act, on) => patchFlow((f) => { f.levels[i].acts[act] = on; });
-  const move = (i, d) =>
-    patchFlow((f) => {
-      const j = i + d;
-      if (j < 0 || j >= f.levels.length) return;
-      [f.levels[i], f.levels[j]] = [f.levels[j], f.levels[i]];
-    });
   const patchRole = (i, patch) =>
     setDraft((d) => {
       const next = clone(d);
@@ -114,61 +142,101 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
     return key ? (access.people || []).filter((p) => roleKeyOf(p, access, roles) === key) : [];
   };
 
-  const validate = () => {
-    for (const [name, f] of Object.entries(draft.flows)) {
-      for (let i = 0; i < f.levels.length; i += 1) {
-        const v = f.levels[i];
-        const at = `${name} level ${i + 1}`;
-        if (!v.label.trim()) return `${at}: add a level name`;
-        if (v.who === "role" && access && !roleNames.includes(v.role)) return `${at}: pick a role`;
-        if (v.who !== "role" && (!v.name.trim() || !EMAIL_RE.test(v.email))) return `${at}: add the person and a valid email`;
-        if (v.th && !(+v.val > 0)) return `${at}: enter the threshold value`;
-        if (!v.acts.approve && !v.acts.reject) return `${at}: allow at least Approve or Reject`;
-      }
+  const validateLevels = (list) => {
+    for (let i = 0; i < list.length; i += 1) {
+      const v = list[i];
+      const at = `${process} level ${i + 1}`;
+      if (!v.label.trim()) return `${at}: add a level name`;
+      if (v.who === "role" && access && !roleNames.includes(v.role)) return `${at}: pick a role`;
+      if (v.who === "role" && access && !peopleFor(v.role).some((p) => EMAIL_RE.test(p.email || ""))) return `${at}: no one with this role has an email`;
+      if (v.who !== "role" && (!v.name.trim() || !EMAIL_RE.test(v.email))) return `${at}: add the person and a valid email`;
+      if (v.th && !(+v.val > 0)) return `${at}: enter the threshold value`;
+      if (!v.acts.approve && !v.acts.reject) return `${at}: allow at least Approve or Reject`;
     }
     return "";
   };
 
-  const save = async () => {
-    const bad = access ? validate() : "Roles are still loading.";
-    setError(bad);
-    if (bad) return;
-    const next = clone(draft);
-    Object.values(next.flows).forEach((f) => {
-      f.trigger = "send";
-      if (access) f.levels.forEach((v) => {
-        v.people = v.who === "role" ? peopleFor(v.role).map((p) => ({ name: p.name, email: p.email })) : [];
-      });
-    });
-    setEditing("");
-    const changed = Object.keys(next.flows).filter((k) => JSON.stringify(next.flows[k]) !== JSON.stringify(saved.flows[k]));
-    const log = [...(next.log || [])];
-    if (JSON.stringify(next.roles) !== JSON.stringify(saved.roles)) {
-      log.push({ at: stamp(), by: actor, what: `Updated roles: ${next.roles.map((r) => `${r.role} = ${r.name}`).join(", ")}` });
-    }
-    if (changed.length) {
-      log.push({ at: stamp(), by: actor, what: `Saved ${changed.map((k) => `${k} (${next.flows[k].levels.map((v) => v.label).join(", ")})`).join("; ")}` });
-    }
-    next.log = log.slice(-100);
-    const matrix = next.flows["Counter Offer"].levels.map((v) => ({
-      label: v.label, th: v.th, type: v.type, val: v.val, acts: v.acts,
-      emails: v.who === "role" ? v.people.map((p) => p.email) : [v.email],
+  // Writes the ordered list of levels to the Approval_Matrix table (add / update / delete in one call).
+  // The page changes only after the table accepted it. Returns true when saved.
+  const persist = async (list, what) => {
+    if (!access) { setError("Roles are still loading."); return false; }
+    const bad = validateLevels(list);
+    if (bad) { setError(bad); return false; }
+    const next = list.map((v) => ({ ...clone(v), people: v.who === "role" ? peopleFor(v.role).map((p) => ({ name: p.name, email: p.email })) : [] }));
+    const payload = next.map((v) => ({
+      rowId: v.rowId, label: v.label, who: v.who, role: v.role, name: v.name, email: v.email,
+      emails: v.who === "role" ? v.people.map((p) => p.email).filter(Boolean) : [v.email],
+      th: v.th, on: v.on, type: v.type, val: v.val, acts: v.acts,
     }));
+    setBusy(true);
+    setError("");
     try {
-      const response = await catalystFetch(new URL(catalystFunctionUrl("statusapi")), {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ matrix }),
+      const response = await catalystFetch(matrixUrl(), {
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ levels: payload }),
       });
-      if (!response.ok) throw new Error((await response.json().catch(() => null))?.message || `HTTP ${response.status}`);
+      const body = await response.json().catch(() => null);
+      if (!response.ok || body?.success === false) throw new Error(body?.message || `HTTP ${response.status}`);
+      next.forEach((v, i) => { v.rowId = body?.rowIds?.[i] || v.rowId; });
+      const entry = { at: stamp(), by: actor, what };
+      const apply = (m) => {
+        const n = clone(m);
+        n.flows[process] = { ...(n.flows[process] || defaultFlow()), trigger: "send", levels: clone(next) };
+        n.log = [...(n.log || []), entry].slice(-100);
+        return n;
+      };
+      const savedNext = apply(saved);
+      writeStore(STORE_KEYS.matrix, savedNext); // the Send for approval dialog reads this copy
+      setSaved(savedNext);
+      setDraft((d) => apply(d));
+      return true;
     } catch (e) {
-      return setError(`Not saved: ${e.message}`);
+      setError(`Not saved: ${e.message}`);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Level actions: each one writes to the table at once.
+  const finishLevel = async (i) => {
+    const v = levels[i];
+    if (await persist(levels, `${v.rowId ? "Updated" : "Added"} level "${v.label}"`)) setEditing("");
+  };
+  const moveLevel = (i, d) => {
+    const j = i + d;
+    if (j < 0 || j >= levels.length) return;
+    const list = [...levels];
+    [list[i], list[j]] = [list[j], list[i]];
+    persist(list, `Moved level "${levels[i].label}" ${d < 0 ? "up" : "down"}`);
+  };
+  const removeLevel = async (i) => {
+    const v = levels[i];
+    if (!v.rowId) { // never saved: nothing in the table to delete
+      patchFlow((f) => { f.levels.splice(i, 1); });
+      setEditing("");
+      return;
+    }
+    if (!window.confirm(`Remove level "${v.label}"?`)) return;
+    if (await persist(levels.filter((_, k) => k !== i), `Removed level "${v.label}"`)) setEditing("");
+  };
+  const addLevel = () => patchFlow((f) => { const level = makeLevel("", ""); f.levels.push(level); setEditing(level.id); });
+
+  // Save / Discard now cover only what is not in the table (the Blueprint tick-boxes).
+  const save = () => {
+    const next = clone(draft);
+    next.flows[process].trigger = "send";
+    if (JSON.stringify(next.flows[process].tx) !== JSON.stringify(saved.flows[process]?.tx)) {
+      next.log = [...(next.log || []), { at: stamp(), by: actor, what: `Updated ${process} Blueprint settings` }].slice(-100);
     }
     writeStore(STORE_KEYS.matrix, next);
     setSaved(next);
     setDraft(clone(next));
+    setError("");
   };
 
   const discard = () => {
     setDraft(clone(saved));
+    setEditing("");
     setError("");
   };
 
@@ -198,10 +266,13 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
         {last && <span className={`ml-auto ${hint}`}>Last changed by {last.by} · {last.at}</span>}
       </div>
 
-      {readOnly && (
+      {viewOnly && (
         <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
           View only. Only HR can change this.
         </div>
+      )}
+      {!viewOnly && loadError && !tableReady && (
+        <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{loadError}</div>
       )}
       <p className={hint}>
         Levels run top to bottom. A request goes to every level whose threshold applies; each approver is emailed when it reaches them.
@@ -288,25 +359,28 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
                 <td className="px-3 py-3">
                   {!readOnly && (
                     <div className="flex gap-1">
-                      <button type="button" className="size-7 rounded border border-slate-300 text-xs disabled:opacity-40" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
-                      <button type="button" className="size-7 rounded border border-slate-300 text-xs disabled:opacity-40" disabled={i === levels.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
-                      <button type="button" className="h-7 rounded border border-slate-300 px-2 text-xs font-bold" onClick={() => setEditing(editing === v.id ? "" : v.id)}>{editing === v.id ? "Done" : "Edit"}</button>
-                      <button type="button" className="size-7 rounded-full border border-red-300 text-xs text-red-600" onClick={() => patchFlow((f) => { f.levels.splice(i, 1); })} aria-label="Remove level">✕</button>
+                      <button type="button" className="size-7 rounded border border-slate-300 text-xs disabled:opacity-40" disabled={busy || !!editing || i === 0} onClick={() => moveLevel(i, -1)} aria-label="Move up">↑</button>
+                      <button type="button" className="size-7 rounded border border-slate-300 text-xs disabled:opacity-40" disabled={busy || !!editing || i === levels.length - 1} onClick={() => moveLevel(i, 1)} aria-label="Move down">↓</button>
+                      <button type="button" className="h-7 rounded border border-slate-300 px-2 text-xs font-bold disabled:opacity-40" disabled={busy || (!!editing && editing !== v.id)} onClick={() => (editing === v.id ? finishLevel(i) : setEditing(v.id))}>{editing === v.id ? (busy ? "Saving…" : "Done") : "Edit"}</button>
+                      <button type="button" className="size-7 rounded-full border border-red-300 text-xs text-red-600 disabled:opacity-40" disabled={busy || (!!editing && editing !== v.id)} onClick={() => removeLevel(i)} aria-label="Remove level">✕</button>
                     </div>
                   )}
                 </td>
               </tr>
             ))}
             {!levels.length && (
-              <tr><td colSpan={7} className={`px-3 py-4 ${hint}`}>No levels: requests of this process are approved automatically.</td></tr>
+              <tr><td colSpan={7} className={`px-3 py-4 ${hint}`}>{tableReady ? "No levels saved: requests follow the default chain Location HR → Finance Controller → HR." : loadError || "Loading the Approval Matrix…"}</td></tr>
             )}
           </tbody>
         </table>
       </div>
       {!readOnly && (
-        <button type="button" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-[#12304F] hover:bg-slate-50" onClick={() => patchFlow((f) => { const level = makeLevel("", ""); f.levels.push(level); setEditing(level.id); })}>
-          + Add Level
-        </button>
+        <div className="flex items-center gap-3">
+          <button type="button" disabled={busy || !!editing} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-[#12304F] hover:bg-slate-50 disabled:opacity-50" onClick={addLevel}>
+            + Add Level
+          </button>
+          <span className={hint}>Levels are saved to the Approval Matrix table as soon as you click Done, remove or move one.</span>
+        </div>
       )}
 
       {/* Blueprint: what each action asks for and does */}
@@ -387,8 +461,8 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
       {!readOnly && (
         <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
           {error && <span className="mr-auto text-sm text-red-600">{error}</span>}
-          <button type="button" disabled={!dirty} onClick={discard} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-[#12304F] disabled:opacity-50">Discard Changes</button>
-          <button type="button" disabled={!dirty} onClick={save} className="rounded-md bg-[#14A3A3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Save</button>
+          <button type="button" disabled={!dirty && !editing} onClick={discard} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-[#12304F] disabled:opacity-50">Discard Changes</button>
+          <button type="button" disabled={!dirty || !!editing || busy} onClick={save} className="rounded-md bg-[#14A3A3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Save</button>
         </div>
       )}
     </div>

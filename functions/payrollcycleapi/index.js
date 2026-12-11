@@ -13019,11 +13019,31 @@ const APPRAISAL_STAGE_LABEL = {
 
 // Always Location HR -> Finance Controller -> HR. Any Location HR of the cycle's location
 // can act on the first stage; when no Location HR is assigned to the location, Global HR does.
-// Approval levels saved by HR Operations > Approval Matrix (table Approval_Matrix).
+// Approval levels saved by HR Operations > Approval Matrix (table Approval_Matrix):
+// one row per level, matrix_data = short JSON written by statusapi/matrixCodec.js
+// (s order, l label, e emails, a actions a/r/b, t+y+v threshold).
 async function matrixLevels(app) {
   const rows = await app.datastore().table("Approval_Matrix").getAllRows();
-  const row = rows.find((r) => r.process === "Counter Offer");
-  return row ? JSON.parse(row.matrix_data || "[]") : [];
+  return rows
+    .filter((r) => r.process === "Counter Offer")
+    .map((r) => {
+      try {
+        const d = JSON.parse(r.matrix_data || "null");
+        if (!d || typeof d !== "object" || Array.isArray(d)) return null;
+        const acts = String(d.a ?? "arb");
+        return {
+          seq: Number(d.s) || 0,
+          label: d.l || "",
+          emails: d.e || [],
+          th: !!d.t,
+          type: d.y === "pct" ? "pct" : "amt",
+          val: Number(d.v) || 0,
+          acts: { approve: acts.includes("a"), reject: acts.includes("r"), back: acts.includes("b") },
+        };
+      } catch (_) { return null; }
+    })
+    .filter(Boolean)
+    .sort((x, y) => x.seq - y.seq);
 }
 
 // True once the request has reached a level where this email is an approver.
