@@ -366,3 +366,11 @@
 .ovw .ovw-sub { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; margin-bottom: 12px; }
 .ovw .ovw-sub .stabs { margin: 0; }
 .ovw .ovw-sub .sp { margin-left: auto; }
+/* Ratings donut: ring sits in the exact middle of the card, legend to its right */
+.ovw .donut-wrap { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; column-gap: 28px; margin-top: 6px; }
+.ovw .donut-wrap > svg { grid-column: 2; }
+.ovw .donut-wrap > .sleg { grid-column: 3; justify-self: start; }
+@media (max-width: 720px) {
+  .ovw .donut-wrap { grid-template-columns: 1fr; justify-items: center; row-gap: 10px; }
+  .ovw .donut-wrap > svg, .ovw .donut-wrap > .sleg { grid-column: 1; justify-self: center; }
+}
