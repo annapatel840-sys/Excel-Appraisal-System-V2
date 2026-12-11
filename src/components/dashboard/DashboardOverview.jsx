@@ -142,15 +142,7 @@ function Donut({ parts, total }) {
   const CIRC = 2 * Math.PI * R;
   let off = 0;
   return (
-    <div
-      style={{
-        display: "flex",
-        alignItems: "center",
-        gap: 18,
-        flexWrap: "wrap",
-        marginTop: 6,
-      }}
-    >
+    <div className="donut-wrap">
       <svg width="120" height="120" viewBox="0 0 120 120">
         {parts.map((p) => {
           const len = (p.value / (total || 1)) * CIRC;
