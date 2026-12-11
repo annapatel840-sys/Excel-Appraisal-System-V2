@@ -672,7 +672,7 @@ const normalizeCycleKey = (value) =>
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
 
-const normalizeHistoryRecord = (record) => {
+const normalizeHistoryRecordRaw = (record) => {
   // Payroll_Data uses fy_year/current_annual_base_pay/total_CTC_with_rewards;
   // older history rows may instead use appraisal_year/base_pay/new_ctc.
   const basePay =
@@ -732,6 +732,17 @@ const normalizeHistoryRecord = (record) => {
       ) || 0,
     newCTC: Number(record?.new_ctc ?? record?.total_CTC_with_rewards) || 0,
     newBasePay: Number(record?.new_base_pay) || basePay + hikeAmount,
+  };
+};
+
+// Total Bonus is Joining + Performance + Retention (B+C+D), exactly as its column header says.
+// A saved total_bonus can be missing or 0 on an Exceptional row, so it is never used on its own.
+const normalizeHistoryRecord = (record) => {
+  const item = normalizeHistoryRecordRaw(record);
+  return {
+    ...item,
+    totalBonus:
+      (item.joiningBonus || 0) + (item.performanceBonus || 0) + (item.retentionBonus || 0),
   };
 };
 

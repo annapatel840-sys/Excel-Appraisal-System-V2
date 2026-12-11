@@ -442,7 +442,7 @@ const getCycleName = (value) => {
 };
 
 // Same record mapping as the Appraisal Sheet's history panel.
-const normalizeHistoryRecord = (record) => {
+const normalizeHistoryRecordRaw = (record) => {
   // Keep the Detailed Screen mapping identical to AppraisalGrid's history
   // normalizer. Payroll_Data supports both current and legacy column names.
   const basePay =
@@ -511,6 +511,17 @@ const normalizeHistoryRecord = (record) => {
       : record?.remarks
         ? String(record.remarks)
         : "",
+  };
+};
+
+// Total Bonus is Joining + Performance + Retention (B+C+D), exactly as its column header says.
+// A saved total_bonus can be missing or 0 on an Exceptional row, so it is never used on its own.
+const normalizeHistoryRecord = (record) => {
+  const item = normalizeHistoryRecordRaw(record);
+  return {
+    ...item,
+    totalBonus:
+      (item.joiningBonus || 0) + (item.performanceBonus || 0) + (item.retentionBonus || 0),
   };
 };
 
@@ -746,7 +757,8 @@ const normalizeYearKey = (y) =>
     .replace(/[^a-z0-9]/g, "");
 // Same formulas the history grid already used for prior cycles.
 const priorVals = (h) => {
-  const tb = (h.performanceBonus || 0) + (h.retentionBonus || 0);
+  // Total Bonus (B+C+D) = Joining + Performance + Retention, same as the Appraisal Sheet.
+  const tb = (h.joiningBonus || 0) + (h.performanceBonus || 0) + (h.retentionBonus || 0);
   return [
     h.basePay,
     h.joiningBonus,
