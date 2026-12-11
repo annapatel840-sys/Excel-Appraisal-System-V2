@@ -780,7 +780,7 @@
 
 //       <div className="card">
 //         {paneHead("mine", "My Budget")}
-//         {isCompManagerView && !selectedManagerNode && (
+//         {isCompManagerView && !isExceptionalCycle && !selectedManagerNode && (
 //           <div style={{ padding: "8px 14px", color: "#64748b" }}>
 //             No Comp Manager allocation is linked to the signed-in employee.
 //           </div>
@@ -2235,31 +2235,38 @@ export function TechEdBudgetDistribution() {
 
         <span className="sep" />
         <span className="applied">
-          {isCompManagerView
-            ? "Comp Manager allocation"
-            : "Budget applied by HR"}
-          :{" "}
-          {/* Comp Managers see the amount only, never the allocation percentage. */}
-          {!isCompManagerView && (
+          {isExceptionalCycle ? (
             <>
-              <b>{hasLiveAllocation ? myPct + "%" : "—"}</b> ={" "}
+              Amount assigned by HR:{" "}
+              <b>{hasLiveAllocation ? lakh(myUpdated) : "—"}</b>
+            </>
+          ) : (
+            <>
+              {isCompManagerView ? "Comp Manager allocation" : "Budget applied by HR"}
+              :{" "}
+              {/* Comp Managers see the amount only, never the allocation percentage. */}
+              {!isCompManagerView && (
+                <>
+                  <b>{hasLiveAllocation ? myPct + "%" : "—"}</b> ={" "}
+                </>
+              )}
+              <b>{hasLiveAllocation ? lakh(myUpdated) : "—"}</b> updated · original{" "}
+              {hasLiveAllocation ? lakh(myOriginal) : "—"}
+              {!isCompManagerView && hasLiveAllocation ? (
+                <button
+                  type="button"
+                  className="dd"
+                  aria-expanded={appliedOpen}
+                  onClick={() => setAppliedOpen((v) => !v)}
+                >
+                  History {appliedOpen ? "▴" : "▾"}
+                </button>
+              ) : null}
             </>
           )}
-          <b>{hasLiveAllocation ? lakh(myUpdated) : "—"}</b> updated · original{" "}
-          {hasLiveAllocation ? lakh(myOriginal) : "—"}
-          {!isCompManagerView && hasLiveAllocation ? (
-            <button
-              type="button"
-              className="dd"
-              aria-expanded={appliedOpen}
-              onClick={() => setAppliedOpen((v) => !v)}
-            >
-              History {appliedOpen ? "▴" : "▾"}
-            </button>
-          ) : null}
         </span>
       </div>
-      {!isCompManagerView && appliedOpen && (
+      {!isCompManagerView && !isExceptionalCycle && appliedOpen && (
         <div className="apdrop">
           <AuditTable list={auditFor([myName])} showName={false} />
         </div>
@@ -2397,11 +2404,13 @@ export function TechEdBudgetDistribution() {
                 </div>
               </div>
             )}
-            <div className="ubar-wide">
-              <div className={"ubar" + (over ? " over" : "")}>
-                <span style={{ width: Math.min(usedPct, 100) + "%" }} />
+            {!isExceptionalCycle && (
+              <div className="ubar-wide">
+                <div className={"ubar" + (over ? " over" : "")}>
+                  <span style={{ width: Math.min(usedPct, 100) + "%" }} />
+                </div>
               </div>
-            </div>
+            )}
           </>
         )}
       </div>
