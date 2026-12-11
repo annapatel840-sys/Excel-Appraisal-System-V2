@@ -13000,6 +13000,46 @@ function isTechEd(user) {
     .includes("teched");
 }
 
+// Finance Controller: reviews Exceptional appraisals after the Location HR.
+// Matches the Catalyst role name or the Access-screen role (key or label).
+function isFinanceController(user, access) {
+  const norm = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return [roleName(user), access?.role, access?.roleLabel].some((value) =>
+    norm(value).includes("financecontroller"),
+  );
+}
+
+// Exceptional appraisal approval chain, in order. The Location HR stage is
+// skipped when the cycle location has no Location HR (request goes to Global HR).
+const APPRAISAL_STAGE_LABEL = {
+  location_hr: "Location HR",
+  finance: "Finance Controller",
+  hr: "HR",
+};
+
+function newAppraisalApproval(chain) {
+  const stages = String(chain || "").trim().toUpperCase() === "GLOBAL_HR"
+    ? ["finance", "hr"]
+    : ["location_hr", "finance", "hr"];
+  return { stages, current: stages[0], decisions: [], outcome: "pending" };
+}
+
+// Approval state stored in request_data.approval. Appraisals submitted before
+// the three-stage chain have none: they keep their single HR level.
+function appraisalApprovalOf(request, data) {
+  const saved = data?.approval;
+  if (saved && Array.isArray(saved.stages) && saved.stages.length) {
+    return {
+      stages: saved.stages.filter((key) => APPRAISAL_STAGE_LABEL[key]),
+      current: APPRAISAL_STAGE_LABEL[saved.current] ? saved.current : "",
+      decisions: Array.isArray(saved.decisions) ? [...saved.decisions] : [],
+      outcome: saved.outcome || "pending",
+    };
+  }
+  const only = String(request?.approval_chain || "").trim().toUpperCase() === "GLOBAL_HR" ? "hr" : "location_hr";
+  return { stages: [only], current: only, decisions: [], outcome: "pending" };
+}
+
 function canAccessPayroll(user) {
   return (
     isHR(user) ||
@@ -19922,8 +19962,12 @@ async function routeRequest(req, res, identity, resource, a) {
     const isGlobalHr = a?.role === "hr" || isHR(identity.user);
     const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
     const isTechEd = a?.role === "techEd" || techEdUser;
-    if (!isGlobalHr && !isLocationHr && !isTechEd) {
-      throw new access.HttpError(403, "Only Global HR, assigned Location HR, or the assigned Tech-Ed can access Exceptional appraisal data.");
+    const isFinance = !isGlobalHr && !isLocationHr && !isTechEd && isFinanceController(identity.user, a);
+    if (!isGlobalHr && !isLocationHr && !isTechEd && !isFinance) {
+      throw new access.HttpError(403, "Only Global HR, assigned Location HR, Finance Controller, or the assigned Tech-Ed can access Exceptional appraisal data.");
+    }
+    if (isFinance && req.method !== "GET") {
+      throw new access.HttpError(403, "The Finance Controller can review Exceptional appraisals but cannot edit them.");
     }
 
     const [appraisalRows, bonusRows, masters, locations] = await Promise.all([
@@ -19936,7 +19980,7 @@ async function routeRequest(req, res, identity, resource, a) {
     const cycleMatches = (row) => referenceId(row.appraisal_cycle_id) === cycleRef || referenceId(row.appraisal_cycle_id) === String(cycle.id);
     const visibleMasters = masters.filter((master) =>
       inCycleLocation(cycle, master, locations) &&
-      (isGlobalHr ||
+      (isGlobalHr || isFinance ||
         (isLocationHr && locationAliases(a?.assignedLocation || a?.scope?.location || identity.location || "", locations)
           .has(normalizedLocationValue(employeeLocationName(master, locations)))) ||
         (isTechEd && (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))))
@@ -20017,6 +20061,16 @@ async function routeRequest(req, res, identity, resource, a) {
       }
       if (isTechEd && !(employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))) {
         throw new access.HttpError(403, "You can edit only employees assigned to your Tech-Ed team.");
+      }
+
+      // Once sent for approval, approved or rejected the employee's data is locked for everyone.
+      // Sent back / Withdrawn / Draft stay editable so the Tech-ED can correct and resend.
+      const lockedRow = appraisalRows.find((row) =>
+        cycleMatches(row) && referenceId(row.employee_id) === String(master.ROWID || master.rowid || ""));
+      if (lockedRow && ["pending approval", "in approval", "approved", "rejected", "cancelled"]
+        .includes(String(lockedRow.appraisal_status || "").trim().toLowerCase())) {
+        throw new ApiError("Employee " + (master.emp_id || empId) + " is locked: the appraisal is " +
+          String(lockedRow.appraisal_status).trim() + ". It can be edited again only if it is sent back.", 409);
       }
 
       const employeeId = String(master.ROWID || master.rowid || "");
@@ -20290,14 +20344,19 @@ async function routeRequest(req, res, identity, resource, a) {
     const isGlobalHr = a?.role === "hr" || isHR(identity.user);
     const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
     const isTechEd = a?.role === "techEd" || techEdUser;
+    const isFinance = !isGlobalHr && !isLocationHr && !isTechEd && isFinanceController(identity.user, a);
     const actorEmpId = String(a?.user?.empId || identity.empId || "").trim().toLowerCase();
     const actorEmail = String(identity.email || "").trim().toLowerCase();
     const actorMaster = masters.find((row) => String(row.emp_id || "").trim().toLowerCase() === actorEmpId) ||
       masters.find((row) => String(row.email_id || row.email || "").trim().toLowerCase() === actorEmail);
     const actorApprovalKeys = new Set([actorEmpId, actorMaster?.emp_id, actorMaster?.ROWID, actorMaster?.rowid]
       .map((value) => String(value || "").trim().toLowerCase()).filter(Boolean));
-    if (!isGlobalHr && !isLocationHr && !isTechEd)
-      throw new access.HttpError(403, "Only Tech-Ed, Location HR, or Global HR can access Exceptional requests.");
+    if (!isGlobalHr && !isLocationHr && !isTechEd && !isFinance)
+      throw new access.HttpError(403, "Only Tech-Ed, Location HR, Finance Controller, or Global HR can access Exceptional requests.");
+    const isAppraisalRow = (row) => {
+      try { return String(JSON.parse(row.request_data || "{}").approvalType || "").toUpperCase() === "APPRAISAL"; }
+      catch (_) { return false; }
+    };
     let visible = rows.filter((row) => {
       if (cycleId && referenceId(row.appraisal_cycle_id) !== cycleId) return false;
       const cycle = cycleById.get(referenceId(row.appraisal_cycle_id));
@@ -20315,7 +20374,10 @@ async function routeRequest(req, res, identity, resource, a) {
           actorApprovalKeys.has(designated.toLowerCase());
       });
     } else if (isGlobalHr) {
-      visible = visible.filter((row) => String(row.approval_chain || "").trim() === "GLOBAL_HR");
+      // Global HR owns its own chain and is the last approver of every appraisal.
+      visible = visible.filter((row) => String(row.approval_chain || "").trim() === "GLOBAL_HR" || isAppraisalRow(row));
+    } else if (isFinance) {
+      visible = visible.filter(isAppraisalRow);
     } else if (isTechEd && !isGlobalHr && !isLocationHr) {
       const email = actorEmail;
       const actorId = actorEmpId;
@@ -20338,8 +20400,25 @@ async function routeRequest(req, res, identity, resource, a) {
         ? masters.find((candidate) => [candidate.emp_id, candidate.employee_id, candidate.ROWID, candidate.rowid]
             .some((value) => String(value || "").trim().toLowerCase() === approvalKey))
         : null;
+      // Appraisal approval chain: where the request is, and whether THIS login may act on it.
+      const approval = String(requestData.approvalType || "").toUpperCase() === "APPRAISAL"
+        ? appraisalApprovalOf(row, requestData)
+        : null;
+      const waiting = String(row.request_status || "").trim().toLowerCase() === "in approval";
+      const designatedKey = String(row.approval_chain || "").trim().toLowerCase();
+      const canReview = !waiting ? false
+        : approval
+          ? (approval.current === "finance" ? isFinance
+            : approval.current === "hr" ? isGlobalHr
+            : approval.current === "location_hr" ? (isLocationHr && !isGlobalHr && actorApprovalKeys.has(designatedKey)) : false)
+          : ((isGlobalHr && designatedKey === "global_hr") ||
+             (isLocationHr && !isGlobalHr && designatedKey !== "global_hr" && actorApprovalKeys.has(designatedKey)));
       return {
         ...row,
+        approval: approval
+          ? { ...approval, stage_labels: Object.fromEntries(approval.stages.map((key) => [key, APPRAISAL_STAGE_LABEL[key]])) }
+          : null,
+        can_review: canReview,
         employee_name: master?.emp_name || master?.name || row.emp_id || "",
         submitted_by_name: String(requestData.techEdName || "").trim(),
         approval_assignee_name: approvalKey === "global_hr"
@@ -20357,6 +20436,7 @@ async function routeRequest(req, res, identity, resource, a) {
     const isGlobalHr = a?.role === "hr" || isHR(identity.user);
     const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
     const isTechEd = a?.role === "techEd" || techEdUser;
+    const isFinance = !isGlobalHr && !isLocationHr && !isTechEd && isFinanceController(identity.user, a);
     const now = nowLocal();
     const referenceId = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
     const jsonText = (value) => JSON.stringify(value || {});
@@ -20422,6 +20502,7 @@ async function routeRequest(req, res, identity, resource, a) {
         techEdEmpId: actorId,
         techEdEmail: actorEmail,
         techEdName: actor,
+        approval: newAppraisalApproval(request.approval_chain),
         appraisal: { ...appraisal },
         bonuses: bonusRows.filter((row) =>
           referenceId(row.appraisal_cycle_id) === String(cycle.sourceRowId || cycle.id) &&
@@ -20434,7 +20515,7 @@ async function routeRequest(req, res, identity, resource, a) {
       const updated = {
         ROWID: rowId(request),
         request_status: "In approval",
-        approval_step: approvalChain.toUpperCase() === "GLOBAL_HR" ? "Global HR Appraisal Review" : "Location HR Appraisal Review",
+        approval_step: APPRAISAL_STAGE_LABEL[snapshot.approval.current] + " Appraisal Review",
         // Request details collected by the Tech-ED's "Send for approval" pop-ups.
         ...(String(body.request_reason || "").trim() ? { request_reason: String(body.request_reason).trim().slice(0, 200) } : {}),
         ...(String(body.justification || "").trim() ? { justification: String(body.justification).trim().slice(0, 255) } : {}),
@@ -20553,15 +20634,21 @@ async function routeRequest(req, res, identity, resource, a) {
       const justification = String(body.justification || request.justification || "").trim().slice(0, 255);
       if (!reason || !justification) throw new ApiError("Request reason and justification are required.", 400);
       history.push({ action: "Resubmitted", by: actor, at: now, status: "In approval" });
+      const restartedApproval = String(requestData.approvalType || "").toUpperCase() === "APPRAISAL"
+        ? newAppraisalApproval(request.approval_chain)
+        : null;
       const updated = {
         ROWID: requestId,
         request_reason: reason,
         justification,
         effective_date: String(body.effective_date || request.effective_date || "").trim() || null,
         request_status: "In approval",
-        approval_step: String(request.approval_chain || "").trim() === "GLOBAL_HR" ? "Global HR" : "Location HR",
+        approval_step: restartedApproval
+          ? APPRAISAL_STAGE_LABEL[restartedApproval.current] + " Appraisal Review"
+          : String(request.approval_chain || "").trim() === "GLOBAL_HR" ? "Global HR" : "Location HR",
         request_data: jsonText({
           ...requestData,
+          ...(restartedApproval ? { approval: restartedApproval } : {}),
           sheetStatus: String(requestData.approvalType || "").toUpperCase() === "APPRAISAL"
             ? "Pending Appraisal Approval"
             : "Pending HR Approval",
@@ -20755,8 +20842,8 @@ async function routeRequest(req, res, identity, resource, a) {
     }
 
     if (["approve", "reject", "send_back"].includes(action)) {
-      if (!isGlobalHr && !isLocationHr)
-        throw new access.HttpError(403, "Only the assigned Location HR or Global HR can review Exceptional requests.");
+      if (!isGlobalHr && !isLocationHr && !isFinance)
+        throw new access.HttpError(403, "Only the assigned Location HR, Finance Controller or HR can review Exceptional requests.");
       const requestId = String(body.requestId || body.id || "").trim();
       const request = requests.find((row) => rowId(row) === requestId);
       if (!request) throw new ApiError("Exceptional request was not found.", 404);
@@ -20765,27 +20852,47 @@ async function routeRequest(req, res, identity, resource, a) {
       const requestCycle = cycles.find((item) => String(item.id) === referenceId(request.appraisal_cycle_id));
       if (!isActiveExceptional(requestCycle))
         throw new ApiError("The linked Exceptional cycle is not active and open.", 409);
-      if (isGlobalHr && String(request.approval_chain || "").trim() !== "GLOBAL_HR")
-        throw new access.HttpError(403, "This request is assigned to the Location HR for its location.");
-      if (isLocationHr && !isGlobalHr) {
-        const assigned = String(a?.assignedLocation || a?.scope?.location || identity.location || "").trim();
-        const aliases = locationAliases(assigned, locations);
-        const targetAliases = locationAliases(requestCycle.location, locations);
-        if (![...aliases].some((alias) => targetAliases.has(alias)))
-          throw new access.HttpError(403, "You can review only requests for your assigned location.");
-        const designated = String(request.approval_chain || "").trim();
-        if (designated.toUpperCase() !== "GLOBAL_HR" && !actorApprovalKeys.has(designated.toLowerCase()))
-          throw new access.HttpError(403, "This request is assigned to a different Location HR.");
+      const data = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
+      const isAppraisalApproval = String(data.approvalType || "").toUpperCase() === "APPRAISAL";
+      // Stage of the Exceptional appraisal approval this request is waiting at
+      // (Location HR -> Finance Controller -> HR). Initial requests stay single-level.
+      const approval = isAppraisalApproval ? appraisalApprovalOf(request, data) : null;
+      if (isFinance && !isAppraisalApproval)
+        throw new access.HttpError(403, "The Finance Controller reviews only submitted appraisals.");
+      if (isAppraisalApproval) {
+        const actorStage = isFinance ? "finance" : (isGlobalHr ? "hr" : "location_hr");
+        if (approval.current !== actorStage)
+          throw new access.HttpError(403, "This appraisal is waiting for " + APPRAISAL_STAGE_LABEL[approval.current] + ", not " + APPRAISAL_STAGE_LABEL[actorStage] + ".");
+        if (actorStage === "location_hr") {
+          const assigned = String(a?.assignedLocation || a?.scope?.location || identity.location || "").trim();
+          const aliases = locationAliases(assigned, locations);
+          const targetAliases = locationAliases(requestCycle.location, locations);
+          if (![...aliases].some((alias) => targetAliases.has(alias)))
+            throw new access.HttpError(403, "You can review only requests for your assigned location.");
+          if (!actorApprovalKeys.has(String(request.approval_chain || "").trim().toLowerCase()))
+            throw new access.HttpError(403, "This request is assigned to a different Location HR.");
+        }
+      } else {
+        if (isGlobalHr && String(request.approval_chain || "").trim() !== "GLOBAL_HR")
+          throw new access.HttpError(403, "This request is assigned to the Location HR for its location.");
+        if (isLocationHr && !isGlobalHr) {
+          const assigned = String(a?.assignedLocation || a?.scope?.location || identity.location || "").trim();
+          const aliases = locationAliases(assigned, locations);
+          const targetAliases = locationAliases(requestCycle.location, locations);
+          if (![...aliases].some((alias) => targetAliases.has(alias)))
+            throw new access.HttpError(403, "You can review only requests for your assigned location.");
+          const designated = String(request.approval_chain || "").trim();
+          if (designated.toUpperCase() !== "GLOBAL_HR" && !actorApprovalKeys.has(designated.toLowerCase()))
+            throw new access.HttpError(403, "This request is assigned to a different Location HR.");
+        }
+        if (String(request.approval_chain || "") === "GLOBAL_HR" && !isGlobalHr)
+          throw new access.HttpError(403, "This request is assigned to Global HR.");
       }
-      if (String(request.approval_chain || "") === "GLOBAL_HR" && !isGlobalHr)
-        throw new access.HttpError(403, "This request is assigned to Global HR.");
       const master = resolveMaster(request.emp_id || request.employee_master_id);
       const reviewRemarks = String(body.remarks || "").trim().slice(0, 255);
       if (action !== "approve" && !reviewRemarks) {
         throw new ApiError(action === "send_back" ? "A reason is required when sending a request back to Tech-Ed." : "A rejection reason is required.", 400);
       }
-      const data = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
-      const isAppraisalApproval = String(data.approvalType || "").toUpperCase() === "APPRAISAL";
       if (action === "approve") {
         if (!master || String(master.emp_status || master.status || "").trim().toLowerCase() !== "active")
           throw new ApiError("The employee is no longer Active in Employee Master. The request cannot be approved.", 409);
@@ -20800,23 +20907,50 @@ async function routeRequest(req, res, identity, resource, a) {
           }, actor);
         }
       }
-      const nextStatus = action === "approve" ? "Approved" : action === "reject" ? "Rejected" : "Sent back";
+      // Appraisal approval: an approve only finishes the request at the LAST stage.
+      const stageLabel = isAppraisalApproval ? APPRAISAL_STAGE_LABEL[approval.current] : "";
+      const nextStage = isAppraisalApproval && action === "approve"
+        ? approval.stages[approval.stages.indexOf(approval.current) + 1] || ""
+        : "";
+      const moveOn = Boolean(nextStage);
+      const nextStatus = moveOn ? "In approval" : action === "approve" ? "Approved" : action === "reject" ? "Rejected" : "Sent back";
       const history = parseJson(request.history);
-      history.push({ action: action === "send_back" ? "Sent back" : action[0].toUpperCase() + action.slice(1), by: actor, at: now, status: nextStatus, remarks: reviewRemarks });
+      const verb = action === "send_back" ? "Sent back" : action === "reject" ? "Rejected" : "Approved";
+      history.push({
+        action: isAppraisalApproval ? verb + " by " + stageLabel : verb,
+        by: actor, at: now, status: nextStatus, remarks: reviewRemarks,
+        ...(isAppraisalApproval ? { stage: approval.current } : {}),
+      });
       if (isAppraisalApproval) {
-        data.sheetStatus = action === "approve" ? "Approved" : action === "send_back" ? "Tech-Ed action required" : "Rejected";
-        const appraisalRows = await getAllRows(tables.exceptionalAppraisalSheet);
-        const employeeMasterId = String(master?.ROWID || master?.rowid || referenceId(request.employee_master_id) || "");
-        const appraisal = appraisalRows.find((row) =>
-          referenceId(row.appraisal_cycle_id) === String(requestCycle.sourceRowId || requestCycle.id) &&
-          referenceId(row.employee_id) === employeeMasterId
-        );
-        if (appraisal) {
-          await tables.exceptionalAppraisalSheet.updateRow({
-            ROWID: appraisal.ROWID || appraisal.rowid,
-            appraisal_status: action === "approve" ? "Approved" : action === "send_back" ? "Sent back" : "Rejected",
-            updated_by: String(actor).slice(0, 50),
-          });
+        approval.decisions.push({
+          stage: approval.current,
+          label: stageLabel,
+          decision: action === "approve" ? "approved" : action === "reject" ? "rejected" : "sent_back",
+          by: actor,
+          at: now,
+          remarks: reviewRemarks,
+        });
+        approval.current = moveOn ? nextStage : action === "approve" ? "" : approval.current;
+        approval.outcome = moveOn ? "pending" : action === "approve" ? "approved" : action === "reject" ? "rejected" : "sent_back";
+        data.approval = approval;
+        data.sheetStatus = moveOn ? "Pending Appraisal Approval"
+          : action === "approve" ? "Approved" : action === "send_back" ? "Tech-Ed action required" : "Rejected";
+        // The appraisal row is the status the budget buckets read: it changes only when the
+        // request leaves the approval chain (final approve, reject or send back).
+        if (!moveOn) {
+          const appraisalRows = await getAllRows(tables.exceptionalAppraisalSheet);
+          const employeeMasterId = String(master?.ROWID || master?.rowid || referenceId(request.employee_master_id) || "");
+          const appraisal = appraisalRows.find((row) =>
+            referenceId(row.appraisal_cycle_id) === String(requestCycle.sourceRowId || requestCycle.id) &&
+            referenceId(row.employee_id) === employeeMasterId
+          );
+          if (appraisal) {
+            await tables.exceptionalAppraisalSheet.updateRow({
+              ROWID: appraisal.ROWID || appraisal.rowid,
+              appraisal_status: action === "approve" ? "Approved" : action === "send_back" ? "Sent back" : "Rejected",
+              updated_by: String(actor).slice(0, 50),
+            });
+          }
         }
       } else if (action === "approve") data.sheetStatus = "Pending Generate Delegation";
       else if (action === "send_back") data.sheetStatus = "Tech-Ed action required";
@@ -20824,7 +20958,9 @@ async function routeRequest(req, res, identity, resource, a) {
       const updated = {
         ROWID: requestId,
         request_status: nextStatus,
-        approval_step: action === "send_back" ? "Tech-Ed action required" : "Completed",
+        approval_step: moveOn
+          ? APPRAISAL_STAGE_LABEL[nextStage] + " Appraisal Review"
+          : action === "send_back" ? "Tech-Ed action required" : "Completed",
         request_data: jsonText(data),
         history: jsonText(history),
         updated_by: actorEmail.slice(0, 255),
@@ -20836,8 +20972,8 @@ async function routeRequest(req, res, identity, resource, a) {
           actor,
           source: "Exceptional Request",
           cycle: requestCycle,
-          action: "Exceptional request " + action.replace("_", " "),
-          details: { requestId, approvalStep: updated.approval_step, remarks: String(body.remarks || "").trim() },
+          action: "Exceptional request " + action.replace("_", " ") + (isAppraisalApproval ? " (" + stageLabel + ")" : ""),
+          details: { requestId, approvalStep: updated.approval_step, stage: approval?.decisions?.slice(-1)[0]?.stage || "", remarks: String(body.remarks || "").trim() },
           empId: request.emp_id,
           employeeName: master?.emp_name || master?.name || "",
           oldValue: "In approval",

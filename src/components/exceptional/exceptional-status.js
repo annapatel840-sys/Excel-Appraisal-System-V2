@@ -58,7 +58,73 @@ export function canSendForApproval(employee) {
 export const canWithdraw = (employee) =>
   ["in approval", "sent back"].includes(requestStatusOf(employee));
 
-export const canReview = (employee) => requestStatusOf(employee) === "in approval";
+// The Exceptional appraisal approval chain, in order: Location HR -> Finance
+// Controller -> HR. The server keeps the state in request_data.approval and
+// returns it as request.approval, with `can_review` = "this login may act now".
+export const APPROVAL_STAGE_LABEL = {
+  location_hr: "Location HR",
+  finance: "Finance Controller",
+  hr: "HR",
+};
+
+// Approver role key of a login (from its role key / label), "" for any other role.
+export function approverRoleOf(...roleTexts) {
+  const keys = roleTexts.map((text) => norm(text).replace(/[^a-z0-9]/g, "")).filter(Boolean);
+  if (keys.some((key) => key.includes("teched"))) return "";
+  if (keys.some((key) => key.includes("financecontroller") || key === "finance")) return "finance";
+  if (keys.some((key) => key.includes("locationhr"))) return "location_hr";
+  if (keys.some((key) => key.includes("hr"))) return "hr";
+  return "";
+}
+
+// Approval state of an employee's request (null for a plain Exceptional request).
+export function approvalOf(request) {
+  if (request?.approval && Array.isArray(request.approval.stages)) return request.approval;
+  try {
+    const data = typeof request?.request_data === "string" ? JSON.parse(request.request_data || "{}") : request?.request_data;
+    return data?.approval && Array.isArray(data.approval.stages) ? data.approval : null;
+  } catch {
+    return null;
+  }
+}
+
+// Stage the appraisal is waiting at ("" when it is not waiting for anyone).
+export function currentStageOf(employee) {
+  if (requestStatusOf(employee) !== "in approval") return "";
+  return approvalOf(employee?.requestRecord)?.current || "";
+}
+
+// Stage-by-stage approval trail for the Detailed Screen, e.g.
+//   Approved by Location HR / Rejected by Finance Controller / Sent back by HR.
+// Returns null when the appraisal has not been sent for approval yet.
+export function approvalTrailOf(employee) {
+  const appraisal = appraisalStatusOf(employee);
+  const request = employee?.requestRecord || {};
+  const approval = approvalOf(request);
+  if (!approval || appraisal === "Draft" || appraisal === "Withdrawn") return null;
+  const waiting = requestStatusOf(employee) === "in approval";
+  const steps = [];
+  approval.stages.forEach((stage) => {
+    const decision = [...(approval.decisions || [])].reverse().find((item) => item.stage === stage);
+    const label = APPROVAL_STAGE_LABEL[stage] || stage;
+    if (decision) {
+      steps.push({ stage, label, state: decision.decision, by: decision.by, at: decision.at, remarks: decision.remarks });
+    } else if (waiting && stage === approval.current) {
+      steps.push({ stage, label, state: "pending" });
+    }
+  });
+  const last = steps[steps.length - 1];
+  let headline = "In approval";
+  if (appraisal === "Approved") headline = "Approved";
+  else if (last?.state === "rejected") headline = "Rejected";
+  else if (last?.state === "sent_back") headline = "Sent back";
+  return { headline, steps, current: waiting ? approval.current : "" };
+}
+
+// "Review" (approve / send back / reject) is open only to the approver the
+// request is waiting for; the server tells each login with `can_review`.
+export const canReview = (employee) =>
+  requestStatusOf(employee) === "in approval" && employee?.requestRecord?.can_review !== false;
 
 // Exceptional budget impact of one employee: hike + PB delta + RB delta.
 export function exceptionalDeltaOf(employee, getSummary) {

@@ -57,7 +57,8 @@ import { useCurrentCycleName } from "@/lib/current-cycle";
 import { useNotices, withPreviewBudgetNotice } from "@/lib/notices";
 import { cycleKey, useEmployeeFeedback } from "@/lib/employee-feedback";
 import { ExceptionalStatusTag } from "@/components/exceptional/ExceptionalStatusTag";
-import { canonicalStatus } from "@/components/exceptional/exceptional-status";
+import { APPROVAL_STAGE_LABEL, canReview, canonicalStatus, currentStageOf } from "@/components/exceptional/exceptional-status";
+import { ExceptionalApprovalTrail } from "@/components/exceptional/ExceptionalApprovalTrail";
 import { ExceptionalBonusCurrent, ExceptionalBonusProposed, ExceptionalBonusDiff } from "@/components/exceptional/ExceptionalBonusCells";
 import { useColumnResize } from "@/lib/use-column-resize";
 import { useSelectedLocation } from "@/lib/location-store";
@@ -1432,7 +1433,7 @@ const histGrid = (widths) => widths.map((w) => `${w}%`).join(" ");
    ------------------------------------------------------------------ */
 // renderBeforeHistory(employee): optional block shown above the employee
 // history, used by cycle-specific screens (components/exceptional).
-export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptionalMode = false, exceptionalData = {}, onExceptionalSave, onExceptionalSendForApproval, onExceptionalWithdraw, exceptionalRequests = [], exceptionalRequestStatus = "", exceptionalSaving = false, exceptionalSending = false, exceptionalWithdrawing = false, onExceptionalReview, exceptionalReviewing = false } = {}) {
+export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptionalMode = false, exceptionalData = {}, onExceptionalSave, onExceptionalSendForApproval, onExceptionalWithdraw, exceptionalRequests = [], exceptionalRequestStatus = "", exceptionalSaving = false, exceptionalSending = false, exceptionalWithdrawing = false, onExceptionalReview, exceptionalReviewing = false, exceptionalNotices = [] } = {}) {
   const {
     rows: liveRows,
     audit,
@@ -1566,8 +1567,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     useNotices();
   // Tech-Ed viewing as Comp Manager: add the "Budget changed" notice (see notices.js).
   const liveNotices = useMemo(
-    () => withPreviewBudgetNotice(sharedNotices, distributionBudget),
-    [sharedNotices, distributionBudget],
+    () => [...exceptionalNotices, ...withPreviewBudgetNotice(sharedNotices, distributionBudget)],
+    [exceptionalNotices, sharedNotices, distributionBudget],
   );
   const [cardOpen, setCardOpen] = useState(true);
   const [feedbackWidth, setFeedbackWidth] = useState(330);
@@ -1697,9 +1698,17 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   const canSendNow = exceptionalMode
     && ["approved", "sent back"].includes(reqStatusLc)
     && ["Draft", "Sent back", "Withdrawn"].includes(exceptionalAppraisalStatus);
-  const canReviewNow = exceptionalMode && reqStatusLc === "in approval";
+  // Approval chain: Location HR -> Finance Controller -> HR. A reviewer's buttons
+  // are live only while the appraisal waits at THEIR stage (server: can_review).
+  const exceptionalRowForReview = { requestRecord: currentExceptionalRequest };
+  const waitingStage = exceptionalMode ? currentStageOf(exceptionalRowForReview) : "";
+  const waitingLabel = APPROVAL_STAGE_LABEL[waitingStage] || "HR";
+  const canReviewNow = exceptionalMode && canReview(exceptionalRowForReview);
+  const reviewHint = exceptionalMode && reqStatusLc === "in approval" && !canReviewNow
+    ? "Waiting for " + waitingLabel + " to approve"
+    : "Nothing waiting for your approval";
   const sendHint = canSendNow ? ""
-    : exceptionalAppraisalStatus === "In approval" ? "Sent for approval · waiting for HR"
+    : exceptionalAppraisalStatus === "In approval" ? "Sent for approval · waiting for " + waitingLabel
     : exceptionalAppraisalStatus === "Approved" ? "Approved"
     : reqStatusLc === "in approval" ? "Waiting for HR to approve the request first"
     : !reqStatusLc ? "Raise the Exceptional request for this employee first"
@@ -2485,14 +2494,20 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                       <span className="ml-2 align-middle">
                         <ExceptionalStatusTag
                           status={exceptionalAppraisalStatus}
-                          label={exceptionalAppraisalStatus === "In approval" ? "With HR" : exceptionalAppraisalStatus}
+                          label={exceptionalAppraisalStatus === "In approval" ? "With " + waitingLabel : exceptionalAppraisalStatus}
                         />
                       </span>
                     ) : null}
                   </div>
-                  {exceptionalMode && onExceptionalReview && exceptionalAppraisalStatus === "In approval" ? (
+                  {exceptionalMode && exceptionalAppraisalStatus === "In approval" ? (
                     <div className="truncate text-[11.5px] font-semibold" style={{ color: "#F5C26B" }}>
-                      Read only · You can approve, send back or reject below.
+                      {onExceptionalReview && canReviewNow
+                        ? "Read only · You can approve, send back or reject below."
+                        : "Read only · Sent for approval, waiting for " + waitingLabel + "."}
+                    </div>
+                  ) : exceptionalMode && ["Approved", "Rejected"].includes(exceptionalAppraisalStatus) ? (
+                    <div className="truncate text-[11.5px] font-semibold" style={{ color: "#F5C26B" }}>
+                      {"Read only · This appraisal is " + exceptionalAppraisalStatus.toLowerCase() + "."}
                     </div>
                   ) : null}
                   <div className="truncate" style={{ color: "#BCCCDC" }}>
@@ -2683,6 +2698,16 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                           <FieldRow
                             label="Base Pay"
                             hidePrev={hid("newBaseSalary")}
+                            diff={
+                              exceptionalMode ? (
+                                <ExceptionalApprovalTrail
+                                  employee={{
+                                    requestRecord: currentExceptionalRequest,
+                                    appraisalRecord: exceptionalAppraisalRecord,
+                                  }}
+                                />
+                              ) : undefined
+                            }
                             exc={excEach((rec) => (
                               <>
                                 <div style={{ width: "100%" }}>
@@ -3406,7 +3431,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                     {exceptionalMode && onExceptionalReview && (
                       <>
                         {!canReviewNow ? (
-                          <span className="text-[11.5px]" style={{ color: MUTED }}>Nothing waiting for your approval</span>
+                          <span className="text-[11.5px]" style={{ color: MUTED }}>{reviewHint}</span>
                         ) : null}
                         <button
                           type="button"

@@ -206,7 +206,7 @@ import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { showNotice } from "@/lib/show-notice";
 import { useExceptionalReview } from "@/components/exceptional/ExceptionalReview";
 import { useExceptionalSendFlow } from "@/components/exceptional/ExceptionalSendDialogs";
-import { computeExceptionalBudget, exceptionalDeltaOf } from "@/components/exceptional/exceptional-status";
+import { approvalOf, approverRoleOf, computeExceptionalBudget, exceptionalDeltaOf } from "@/components/exceptional/exceptional-status";
 import { techEdOwnerForLogin, useBudget } from "@/lib/budget-store";
 import {
   buildExceptionalAggregateRecord,
@@ -227,7 +227,10 @@ export function ExceptionalDetailPage() {
   const catalystUser = useCatalystUser();
   const role = String(access.role || catalystUser?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
   const isTechEd = role.includes("teched");
-  const isHr = role.includes("hr") && !isTechEd;
+  // Reviewers: Location HR, Finance Controller and HR each act on their own stage of
+  // the approval chain (the server decides which one is live for an employee).
+  const approverRole = approverRoleOf(access.role, access.roleLabel, catalystUser?.role);
+  const isHr = Boolean(approverRole) && !isTechEd;
 
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [requests, setRequests] = useState([]);
@@ -473,6 +476,27 @@ export function ExceptionalDetailPage() {
     });
   }, [requests, data, sendFlow]);
 
+  // The Tech-ED is told in the Notices bar when an approver sends an appraisal back (or rejects it).
+  const returnedNotices = useMemo(() => {
+    if (!isTechEd) return [];
+    return requests.flatMap((request) => {
+      const status = String(request.request_status || "").trim().toLowerCase();
+      if (!["sent back", "rejected"].includes(status)) return [];
+      const last = [...(approvalOf(request)?.decisions || [])].reverse()[0];
+      if (!last || !["sent_back", "rejected"].includes(last.decision)) return [];
+      const sentBack = last.decision === "sent_back";
+      const who = [request.emp_id, request.employee_name].filter(Boolean).join(" · ");
+      return [{
+        key: "exceptional-" + (request.ROWID || request.emp_id) + "-" + (last.at || status),
+        kind: "exceptional",
+        tag: sentBack ? "Sent back" : "Rejected",
+        text: who + " was " + (sentBack ? "sent back" : "rejected") + " by " + last.label,
+        sub: last.remarks || undefined,
+        at: last.at,
+      }];
+    });
+  }, [isTechEd, requests]);
+
   const { askReview, reviewDialog, reviewing } = useExceptionalReview({ cycleId, onDone: load });
   const review = useCallback(
     (activeEmployee, action) => {
@@ -497,6 +521,7 @@ export function ExceptionalDetailPage() {
         onExceptionalWithdraw={isTechEd && !readOnlyCycle ? withdraw : undefined}
         onExceptionalReview={isHr && !readOnlyCycle ? review : undefined}
         exceptionalReviewing={reviewing}
+        exceptionalNotices={returnedNotices}
         exceptionalRequests={requests}
         exceptionalSaving={saving}
         exceptionalSending={sending}

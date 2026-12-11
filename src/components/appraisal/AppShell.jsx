@@ -507,7 +507,7 @@ export function AppShell({ children, headerActions, notifications }) {
         .toLowerCase()
         .replace(/[^a-z0-9]/g, "");
   const isTechEd = role.includes("teched");
-  const isExceptionalRole = isTechEd || role.includes("hr");
+  const isExceptionalRole = isTechEd || role.includes("hr") || role.includes("financecontroller");
   // Comp Manager accounts do not receive HR Operations navigation.
   const isCompManager = role.includes("compmanager");
   const isHR =

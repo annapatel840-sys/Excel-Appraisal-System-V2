@@ -2,7 +2,7 @@ import { useCallback, useState } from "react";
 
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { showNotice } from "@/lib/show-notice";
-import { requestStatusOf } from "./exceptional-status";
+import { APPROVAL_STAGE_LABEL, approvalOf, requestStatusOf } from "./exceptional-status";
 
 const requestIdOf = (request) =>
   String(request?.ROWID || request?.rowid || request?.id || "").trim();
@@ -64,7 +64,14 @@ export function useExceptionalReview({ cycleId, onDone }) {
           method: "POST",
           body: { action, cycleId, requestId, remarks: text || "" },
         });
-        showNotice(ACTION_COPY[action].done);
+        const approval = approvalOf(request);
+        const stages = approval?.stages || [];
+        const nextStage = action === "approve" ? stages[stages.indexOf(approval?.current) + 1] : "";
+        showNotice(
+          nextStage
+            ? "Approved. Sent on to the " + (APPROVAL_STAGE_LABEL[nextStage] || "next approver") + "."
+            : ACTION_COPY[action].done,
+        );
         setTarget(null);
         setRemarks("");
         await onDone?.();
@@ -108,6 +115,9 @@ export function useExceptionalReview({ cycleId, onDone }) {
         </h4>
         <p className="mt-1 text-xs text-[#556880]">
           {(employee?.empId || employee?.emp_id) + " - " + (employee?.name || employee?.employee_name || "")}
+          {approvalOf(employee?.requestRecord)?.current
+            ? " · " + (APPROVAL_STAGE_LABEL[approvalOf(employee.requestRecord).current] || "") + " stage"
+            : ""}
         </p>
         <label className="mt-3 block text-xs font-semibold text-[#102a43]">
           {copy.remarkLabel}

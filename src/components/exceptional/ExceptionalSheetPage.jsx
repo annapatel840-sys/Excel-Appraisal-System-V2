@@ -27,7 +27,7 @@ import {
 import { techEdOwnerForLogin, useBudget } from "@/lib/budget-store";
 import { ExceptionalBudgetBar } from "./ExceptionalBudgetBar";
 import { ReviewButtons, useExceptionalReview } from "./ExceptionalReview";
-import { canReview, computeExceptionalBudget } from "./exceptional-status";
+import { approverRoleOf, canReview, computeExceptionalBudget } from "./exceptional-status";
 
 const BASE_TABS = ["Appraisal Sheet", "Consolidated", "PB", "RB"];
 const PANEL_TABS = ["Info", "Insights", "Feedback", "Config"];
@@ -394,7 +394,7 @@ export function ExceptionalSheetPage() {
       { ...row, requestRecord: requestsByEmployee.get(empKey(row)) || row.requestRecord || {} },
       action,
     );
-  const canReviewHere = isHr && !readOnlyCycle;
+  const canReviewHere = (isHr || Boolean(approverRoleOf(access.role, access.roleLabel, catalystUser?.role))) && !isTechEd && !readOnlyCycle;
 
   const openApprovalForEmployee = (row) => {
     setSelectedEmployee(row);
