@@ -1702,11 +1702,15 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   // are live only while the appraisal waits at THEIR stage (server: can_review).
   const exceptionalRowForReview = { requestRecord: currentExceptionalRequest };
   const waitingStage = exceptionalMode ? currentStageOf(exceptionalRowForReview) : "";
-  const waitingLabel = APPROVAL_STAGE_LABEL[waitingStage] || "HR";
+  const routedTo = String(currentExceptionalRequest.approval_assignee_name || "").trim();
+  const waitingLabel = (APPROVAL_STAGE_LABEL[waitingStage] || "HR") +
+    (waitingStage === "location_hr" && routedTo ? " (" + routedTo + ")" : "");
   const canReviewNow = exceptionalMode && canReview(exceptionalRowForReview);
   const reviewHint = exceptionalMode && reqStatusLc === "in approval" && !canReviewNow
     ? "Waiting for " + waitingLabel + " to approve"
-    : "Nothing waiting for your approval";
+    : exceptionalMode && exceptionalAppraisalStatus === "In approval" && !reqStatusLc
+      ? "This approval is not routed to your login"
+      : "Nothing waiting for your approval";
   const sendHint = canSendNow ? ""
     : exceptionalAppraisalStatus === "In approval" ? "Sent for approval · waiting for " + waitingLabel
     : exceptionalAppraisalStatus === "Approved" ? "Approved"
