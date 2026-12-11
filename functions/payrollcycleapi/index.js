@@ -19943,7 +19943,17 @@ async function routeRequest(req, res, identity, resource, a) {
   const enforced = Boolean(a && a.enforced);
   // Location Master writes are checked against the caller's assigned row below.
   if (!resource.startsWith("exceptional-")) {
-    access.guard(a, () => requirePayrollAccess(a, resource, req.method));
+    // A matrix approver with a request at their level may read it and review it,
+  // whatever screens their role has for payroll.
+  let approving = false;
+  if ((resource === "exceptional-data" && req.method === "GET") || resource === "exceptional-requests") {
+    const mine = String(identity.email || "").trim().toLowerCase();
+    const found = await catalyst.initialize(req, { scope: "admin" }).zcql().executeZCQLQuery(
+      "SELECT request_data FROM Exceptional_Appraisal_Requests ORDER BY ROWID DESC LIMIT 0, 300",
+    ).catch(() => []);
+    approving = found.some((item) => reachedApprover(item.Exceptional_Appraisal_Requests || item, mine));
+  }
+  if (!approving) access.guard(a, () => requirePayrollAccess(a, resource, req.method));
   }
 
   const isCycleWrite = resource.startsWith("cycles/") && req.method !== "GET";

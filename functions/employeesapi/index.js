@@ -264,6 +264,31 @@ async function checkAccess(req) {
   }
 }
 
+// Employees whose Exceptional appraisal has reached a level where this person is
+// an Approval Matrix approver. They may view those employees, whatever their role.
+async function approvalEmpIds(req, a) {
+  const ids = new Set();
+  const email = String(a?.user?.email || "").trim().toLowerCase();
+  if (!email) return ids;
+  try {
+    const rows = await catalyst.initialize(req, { scope: "admin" }).zcql().executeZCQLQuery(
+      "SELECT emp_id, request_data FROM Exceptional_Appraisal_Requests ORDER BY ROWID DESC LIMIT 0, 300",
+    );
+    rows.forEach((item) => {
+      const row = item.Exceptional_Appraisal_Requests || item;
+      let approval;
+      try { approval = JSON.parse(row.request_data || "{}").approval; } catch (_) { return; }
+      if (!approval?.approvers) return;
+      const upTo = approval.current ? approval.stages.indexOf(approval.current) : (approval.decisions || []).length - 1;
+      if (approval.stages.slice(0, upTo + 1).some((key) => approval.approvers[key]?.includes(email)))
+        ids.add(String(row.emp_id || "").trim().toLowerCase());
+    });
+  } catch (error) {
+    console.warn("Approval employees not read:", error.message);
+  }
+  return ids;
+}
+
 function requireAnyScreen(a, keys, level) {
   const ok = keys.some(function (key) {
     try {
@@ -3938,8 +3963,11 @@ async function getEmployees(req, res) {
   const requestedOwned = requestedEmpIds.length
     ? await techEdOwnedEmpIds(datastore, a)
     : null;
+  const approving = await approvalEmpIds(req, a);
   access.guard(a, function () {
-    requireAnyScreen(a, READ_SCREENS, "view");
+    // An approver with a waiting request may read the roster (filtered below).
+    if (!approving.size || ["master", "eligibility", "delegationoptions"].includes(requestedView))
+      requireAnyScreen(a, READ_SCREENS, "view");
     // Roster / eligibility views list every employee — HR Operations only.
     if (requestedView === "master" || requestedView === "eligibility") {
       access.requireScreen(a, "employeeMaster", "view");
@@ -4904,6 +4932,7 @@ async function getEmployees(req, res) {
         // Tech-Ed and Comp Manager rosters are resolved from current assignment
         // fields, not from stale Delegation rows or a partial access-scope list.
         .filter(function (employee) {
+          if (approving.has(String(employee.emp_id || employee.empId || "").trim().toLowerCase())) return true;
           if (asCompMgr) return belongsToCompManager(employee);
           if (asTechEdPreview)
             return employeeBelongsToCurrentUser(
