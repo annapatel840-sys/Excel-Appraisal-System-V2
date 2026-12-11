@@ -73,12 +73,80 @@ export function ExceptionalBonusCurrent({ summary }) {
   );
 }
 
+const FY_ORDER = FY_MONTHS;
+const monthName = (month) => month + "-" + (["Jan", "Feb", "Mar"].includes(month) ? "27" : "26");
+const shortMonth = (value) => FY_ORDER.find((m) => m.toLowerCase() === String(value || "").slice(0, 3).toLowerCase()) || "";
+
+function MonthPicker({ selected, canEdit, mode, setMode, onChange }) {
+  const [open, setOpen] = useState(false);
+  const nowIndex = FY_ORDER.indexOf(new Date().toLocaleString("en-US", { month: "short" }));
+  const list = mode === "q" ? QUARTER_END : FY_ORDER;
+  const label = selected.length ? selected.map(monthName).join(", ") : "Pick months";
+  const toggle = (month) => {
+    const next = selected.includes(month) ? selected.filter((m) => m !== month) : [...selected, month];
+    onChange(next.sort((a, b) => FY_ORDER.indexOf(a) - FY_ORDER.indexOf(b)));
+  };
+  return (
+    <div style={{ position: "relative" }}>
+      <button
+        type="button"
+        disabled={!canEdit}
+        onClick={() => setOpen((value) => !value)}
+        aria-expanded={open}
+        title="Tick the months the new amount is paid in"
+        style={{
+          height: 30, width: "100%", display: "flex", alignItems: "center", justifyContent: "space-between",
+          padding: "0 8px", borderRadius: 4, border: "1px solid " + LINE, background: canEdit ? "#DDF1E5" : "#E8EDF4",
+          fontSize: 12.5, color: INK, textAlign: "left", cursor: canEdit ? "pointer" : "default",
+        }}
+      >
+        <span style={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{label}</span>
+        <span style={{ fontSize: 9 }}>▾</span>
+      </button>
+      {open ? (
+        <div
+          role="group"
+          aria-label="Months for the new amount"
+          style={{
+            position: "absolute", zIndex: 50, top: 34, left: 0, width: 230, background: "#fff", border: "1px solid #dce3ec",
+            borderRadius: 8, boxShadow: "0 12px 30px rgba(15,23,42,.2)", padding: 8,
+          }}
+        >
+          <div style={{ display: "flex", border: "1px solid #102a43", borderRadius: 4, overflow: "hidden", marginBottom: 6 }}>
+            {[["m", "Months"], ["q", "Quarterly"]].map(([key, text]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => setMode(key)}
+                style={{ flex: 1, height: 26, fontSize: 12, fontWeight: 700, background: mode === key ? "#102a43" : "#fff", color: mode === key ? "#fff" : "#102a43" }}
+              >{text}</button>
+            ))}
+          </div>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "4px 6px" }}>
+            {list.map((month) => {
+              const past = FY_ORDER.indexOf(month) < nowIndex;
+              return (
+                <label key={month} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: past ? "#b4bcc8" : INK, cursor: past ? "not-allowed" : "pointer" }}>
+                  <input type="checkbox" disabled={past} checked={selected.includes(month)} onChange={() => toggle(month)} />
+                  {monthName(month)}
+                </label>
+              );
+            })}
+          </div>
+          <div style={{ fontSize: 10.5, color: MUTED, marginTop: 6 }}>Tick any months. The amount is split equally.</div>
+          <button type="button" onClick={() => setOpen(false)} style={{ marginTop: 6, height: 24, width: "100%", border: "1px solid #102a43", borderRadius: 4, fontSize: 11.5, fontWeight: 700, color: "#102a43", background: "#fff" }}>Done</button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function ExceptionalBonusProposed({
   kind,
   summary,
   newInput,
-  month,
-  onMonth,
+  months = [],
+  onMonths,
   repayMonths = 0,
   onRepay,
   canEdit = true,
@@ -88,18 +156,9 @@ export function ExceptionalBonusProposed({
   const agreed = (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
   const unpaid = Math.max(0, agreed - (Number(summary?.paid) || 0));
   const unpaidMonth = firstUnpaidMonth(summary);
-  const months = mode === "q" ? QUARTER_END : FY_MONTHS;
-  const choices = month && !months.includes(month) ? [month, ...months] : months;
-  const select = {
-    height: 30,
-    width: "100%",
-    borderRadius: 4,
-    border: "1px solid " + LINE,
-    background: canEdit ? "#fff" : "#E8EDF4",
-    padding: "0 6px",
-    fontSize: 12,
-    color: INK,
-  };
+  const selected = months.map(shortMonth).filter(Boolean);
+  const instalments = selected.length || (newAmount > 0 ? 1 : 0);
+  const share = selected.length ? newAmount / selected.length : 0;
   const pill = (active) => ({
     border: "1px solid " + (active ? "#102a43" : "#aab6c5"),
     background: active ? "#102a43" : "#fff",
@@ -112,32 +171,29 @@ export function ExceptionalBonusProposed({
     lineHeight: "15px",
     cursor: canEdit ? "pointer" : "default",
   });
+  const repaySelect = {
+    height: 30, width: "100%", borderRadius: 4, border: "1px solid " + LINE,
+    background: canEdit ? "#fff" : "#E8EDF4", padding: "0 6px", fontSize: 12.5, color: INK,
+  };
   return (
     <div>
-      <div style={{ display: "flex", flexWrap: "wrap", gap: 6, alignItems: "flex-start" }}>
-        <Cell width={100} note={"Unpaid" + (unpaidMonth ? " · " + unpaidMonth : "")}>
+      <div style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
+        <Cell width={82} note={"Unpaid" + (unpaidMonth ? " · " + unpaidMonth : "")}>
           <ReadBox>{inr(unpaid)}</ReadBox>
         </Cell>
-        <Cell width={56} note="Inst.">
-          <ReadBox center>{newAmount > 0 ? 1 : "—"}</ReadBox>
+        <Cell width={50} note="Inst.">
+          <ReadBox center>{instalments || "—"}</ReadBox>
         </Cell>
-        <Cell flex="1 1 96px" note={"New " + kind}>
+        <Cell flex="1 1 0" note={"New " + kind}>
           {newInput}
         </Cell>
-        <div style={{ width: 118, minWidth: 0 }}>
-          <select
-            value={month || ""}
-            disabled={!canEdit}
-            onChange={(event) => onMonth(event.target.value)}
-            aria-label={kind + " payment month"}
-            style={select}
-          >
-            <option value="">Month</option>
-            {choices.map((item) => (
-              <option key={item} value={item}>{item}-{["Jan", "Feb", "Mar"].includes(item) ? "27" : "26"}</option>
-            ))}
-          </select>
-          <div style={{ ...sub, display: "flex", justifyContent: "center", alignItems: "center", gap: 4 }}>
+        <div style={{ flex: kind === "RB" ? "1.4 1 0" : "1.6 1 0", minWidth: 0 }}>
+          {canEdit ? (
+            <MonthPicker selected={selected} canEdit={canEdit} mode={mode} setMode={setMode} onChange={onMonths} />
+          ) : (
+            <ReadBox>{selected.length ? selected.map(monthName).join(", ") : "—"}</ReadBox>
+          )}
+          <div style={{ ...sub, display: "flex", justifyContent: "flex-start", alignItems: "center", gap: 4 }}>
             {canEdit ? (
               <>
                 In
@@ -150,14 +206,14 @@ export function ExceptionalBonusProposed({
           </div>
         </div>
         {kind === "RB" ? (
-          <div style={{ width: 84, minWidth: 0 }}>
+          <div style={{ width: 74, minWidth: 0 }}>
             <select
               value={Number(repayMonths) || 0}
               disabled={!canEdit}
               onChange={(event) => onRepay(Number(event.target.value))}
               aria-label="RB repayment period"
               title="Repay if the employee leaves within"
-              style={select}
+              style={repaySelect}
             >
               {REPAY_OPTIONS.map((value) => (
                 <option key={value} value={value}>{value ? value + " mo" : "None"}</option>
@@ -167,9 +223,9 @@ export function ExceptionalBonusProposed({
           </div>
         ) : null}
       </div>
-      {newAmount > 0 && month ? (
+      {selected.length && newAmount > 0 ? (
         <div style={{ ...sub, textAlign: "left", marginTop: 4 }}>
-          New {kind} paid {month}-{["Jan", "Feb", "Mar"].includes(month) ? "27" : "26"} {inr(newAmount)}
+          New {kind} paid {selected.map((month) => monthName(month) + " " + inr(share)).join(" · ")}
         </div>
       ) : null}
     </div>
@@ -181,13 +237,12 @@ export function ExceptionalBonusDiff({ summary }) {
   const agreed = (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
   const total = agreed + delta;
   return (
-    <div style={{ textAlign: "right", lineHeight: 1.25 }}>
-      <div style={{ fontWeight: 800, color: delta > 0 ? "#15803D" : MUTED }}>
-        {delta > 0 ? "+" + inr(delta) : "–"}
+    <div style={{ textAlign: "right", lineHeight: 1.3, display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%" }}>
+      <div style={{ fontWeight: 800, color: delta > 0 ? "#15803D" : MUTED }}>{delta > 0 ? "+" + inr(delta) : "–"}</div>
+      <div style={{ fontSize: 10.5, color: MUTED }}>
+        <div>vs this FY</div>
+        <div>FY total <b style={{ fontSize: 12.5, color: INK }}>{inr(total)}</b></div>
       </div>
-      <div style={{ fontSize: 10.5, color: MUTED }}>vs this FY</div>
-      <div style={{ fontSize: 10.5, color: MUTED }}>FY total</div>
-      <div style={{ fontWeight: 800, color: INK }}>{inr(total)}</div>
     </div>
   );
 }

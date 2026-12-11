@@ -1,6 +1,6 @@
 import { useCallback, useMemo, useState } from "react";
 
-import { readStore, STORE_KEYS } from "@/components/employee-master/exceptionalConfigStore";
+import { loadMatrix, readStore, STORE_KEYS } from "@/components/employee-master/exceptionalConfigStore";
 
 // Tech-ED "Send for approval" flow, like the reference prototype:
 //   1. Request details (Reason, Offer CTC, Justification)
@@ -34,6 +34,23 @@ function openMonths() {
     if (month > 11) { month = 0; year += 1; }
   }
   return out;
+}
+
+// Approval route from HR Operations > Approval Matrix ("Counter Offer" flow):
+// every level that applies to this request's Delta, in order.
+function routeFromMatrix(delta) {
+  try {
+    const matrix = loadMatrix();
+    const flow = matrix.flows["Counter Offer"] || Object.values(matrix.flows)[0];
+    return (flow?.levels || [])
+      .filter((level) => !level.th || (Number(delta) || 0) >= (Number(level.val) || 0))
+      .map((level) => {
+        const person = level.who === "named" ? level : (matrix.roles || []).find((r) => r.role === level.role) || {};
+        return { label: level.label, name: level.name || person.name || level.role || "", email: level.email || person.email || "" };
+      });
+  } catch {
+    return [];
+  }
 }
 
 const OVERLAY = "fixed inset-0 z-[80] flex items-center justify-center bg-[#0f1f33]/45 p-4";
@@ -170,7 +187,13 @@ export function useExceptionalSendFlow({ budget, onSend }) {
                       </select>
                     </td>
                     <td className="px-3 py-2 text-right font-extrabold text-[#B54708]">{signed(delta)}</td>
-                    <td className="px-3 py-2">{target.route || "HR approver"}</td>
+                    <td className="px-3 py-2">
+                      {routeFromMatrix(delta).length
+                        ? routeFromMatrix(delta).map((step, index) => (
+                            <div key={index} className="whitespace-nowrap">{step.label} · {step.name} <span className="text-[11.5px] text-slate-500">{step.email}</span></div>
+                          ))
+                        : target.route || "HR approver"}
+                    </td>
                     <td className="px-3 py-2"><span className="rounded-full bg-[#DDF1E5] px-2 py-0.5 text-[11.5px] font-bold text-[#15803D]">Added</span></td>
                   </tr>
                 </tbody>

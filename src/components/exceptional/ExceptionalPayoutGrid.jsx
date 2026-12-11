@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 
 import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
 import { ExceptionalFilterHeader, useExceptionalTableFilters } from "./ExceptionalTableTools";
@@ -85,11 +85,51 @@ function exportDueCsv(rows, cycleName) {
 // 5th tab (HR): who is paid what, in which month. One row per employee, one
 // column per bonus type and month. Read-only: amounts come from
 // Exceptional_Bonus_Details.
-export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, onEmployeeInfo }) {
+export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, onEmployeeInfo, canRecordPayment = false, onSave }) {
   const [monthFilter, setMonthFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState("");
   const [notice, setNotice] = useState("");
+  const [search, setSearch] = useState("");
+  const [uploadOpen, setUploadOpen] = useState(false);
+  const fileRef = useRef(null);
+
+  // Reference "uploadPay": CSV with a header row and the columns
+  // Emp ID, Type, Month, Amount Paid, Note - one row per payment.
+  const importPaidFile = (text) => {
+    const records = [];
+    const skipped = [];
+    const today = new Date().toISOString().slice(0, 10);
+    text.split(/\r?\n/).slice(1).forEach((line, index) => {
+      if (!line.trim()) return;
+      const cells = line.split(",").map((cell) => cell.replace(/^"|"$/g, "").trim());
+      const employee = employees.find((item) => String(item.empId).toLowerCase() === String(cells[0] || "").toLowerCase());
+      const type = String(cells[1] || "").toUpperCase();
+      const month = monthKey(cells[2]);
+      const amount = Number(String(cells[3] || "").replace(/[^0-9.]/g, "")) || 0;
+      if (!employee || !["PB", "RB"].includes(type) || !month) { skipped.push(index + 2); return; }
+      const summary = getSummary(employee, type);
+      const target = [...summary.committedRecords, ...summary.annualRecords].find((record) => monthKey(record.payment_month) === month);
+      const scheduled = target ? Number(target.installment_amount) || Number(target.due_amount) || Number(target.annual_amount) || 0 : amount;
+      const full = amount >= scheduled && amount > 0;
+      records.push({
+        emp_id: employee.empId,
+        record_type: type,
+        bonus_type: type,
+        source: target?.source || "Payroll file",
+        installment_no: Number(target?.installment_no) || summary.annualRecords.length + summary.committedRecords.length + 1,
+        payment_month: month,
+        installment_amount: scheduled,
+        paid_amount: amount,
+        payment_status: full ? "Paid" : amount > 0 ? "Partial" : "Due",
+        paid_date: full ? today : "",
+        ...(cells[4] ? { remarks: cells[4] } : {}),
+      });
+    });
+    if (records.length) onSave?.("BONUS", { records });
+    setUploadOpen(false);
+    setNotice(records.length + " payments uploaded" + (skipped.length ? " · rows skipped: " + skipped.join(", ") : ""));
+  };
 
   const allRows = useMemo(
     () => employees.map((employee) => ({ employee, lines: linesFor(employee, getSummary) })).filter((row) => row.lines.length),
@@ -109,9 +149,12 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
   const matches = (line) =>
     (!monthFilter || line.month === monthFilter) && (!typeFilter || line.type === typeFilter) && (!statusFilter || line.status === statusFilter);
   const scopedRows = useMemo(
-    () => allRows.map((row) => ({ ...row, lines: row.lines.filter(matches) })).filter((row) => row.lines.length),
+    () => allRows
+      .filter((row) => !search.trim() || (row.employee.name + " " + row.employee.empId).toLowerCase().includes(search.trim().toLowerCase()))
+      .map((row) => ({ ...row, lines: row.lines.filter(matches) }))
+      .filter((row) => row.lines.length),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [allRows, monthFilter, typeFilter, statusFilter],
+    [allRows, monthFilter, typeFilter, statusFilter, search],
   );
   const filteredRows = useExceptionalTableFilters(
     scopedRows,
@@ -138,6 +181,12 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
   return (
     <div className="flex min-h-0 flex-col rounded-xl border border-[#e5e7eb] bg-white">
       <div className="flex flex-wrap items-center gap-3 border-b border-[#e5e7eb] px-3 py-2 text-xs text-[#4b5563]">
+        <input
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+          placeholder="Search employee (name / ID)"
+          className="h-8 w-[200px] rounded-md border border-[#d1d5db] bg-white px-2 text-xs"
+        />
         <label className="flex items-center gap-1.5">
           Payout month
           <select value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)} className="h-8 rounded-md border border-[#d1d5db] bg-white px-2">
@@ -167,6 +216,15 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
             </div>
           ))}
         </div>
+        {canRecordPayment ? (
+          <button
+            type="button"
+            onClick={() => setUploadOpen(true)}
+            className="h-8 rounded-md border border-[#17365d] bg-white px-3 text-xs font-semibold text-[#17365d] hover:bg-[#eef4fb]"
+          >
+            Upload paid file
+          </button>
+        ) : null}
         <button
           type="button"
           onClick={() => setNotice(exportDueCsv(filteredRows, cycleName) ? "" : "Nothing due for this selection.")}
@@ -294,6 +352,33 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
         <span className="mr-1 rounded bg-[#EEF1F5] px-1.5 py-px text-[10px] font-extrabold uppercase tracking-[0.04em] text-[#556880]">Phase 2</span>
         {cycleName} · green paid, blue due, amber short, grey on hold · “New … hold” is the new amount in this request; it is not in the totals until approved
       </ExceptionalPager>
+      {uploadOpen ? (
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0f1f33]/45 p-4" role="dialog" aria-modal="true" aria-label="Upload paid file">
+          <div className="w-full max-w-[520px] rounded-2xl bg-white p-6 shadow-2xl">
+            <h3 className="text-[17px] font-extrabold text-[#102a43]">Upload paid file</h3>
+            <p className="mt-2 text-[13px] text-slate-600">
+              CSV with a header row and these columns, one row per payment:<br />
+              <b>Emp ID, Type, Month, Amount Paid, Note</b><br />
+              e.g. EMP002, PB, Feb, 75000, Paid with payroll
+            </p>
+            <input ref={fileRef} type="file" accept=".csv,text/csv" className="mt-4 block w-full text-sm" />
+            <div className="mt-4 flex justify-end gap-2">
+              <button type="button" onClick={() => setUploadOpen(false)} className="h-9 rounded-md border border-[#17365d] bg-white px-4 text-[13px] font-bold text-[#17365d]">Cancel</button>
+              <button
+                type="button"
+                className="h-9 rounded-md border border-[#17365d] bg-[#17365d] px-4 text-[13px] font-bold text-white"
+                onClick={() => {
+                  const file = fileRef.current?.files?.[0];
+                  if (!file) { setNotice("Choose a CSV file first."); return; }
+                  const reader = new FileReader();
+                  reader.onload = () => importPaidFile(String(reader.result || ""));
+                  reader.readAsText(file);
+                }}
+              >Upload</button>
+            </div>
+          </div>
+        </div>
+      ) : null}
     </div>
   );
 }
