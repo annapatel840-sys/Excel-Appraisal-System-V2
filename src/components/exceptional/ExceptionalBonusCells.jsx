@@ -77,21 +77,26 @@ const FY_ORDER = FY_MONTHS;
 const monthName = (month) => month + "-" + (["Jan", "Feb", "Mar"].includes(month) ? "27" : "26");
 const shortMonth = (value) => FY_ORDER.find((m) => m.toLowerCase() === String(value || "").slice(0, 3).toLowerCase()) || "";
 
-function MonthPicker({ selected, canEdit, mode, setMode, onChange }) {
-  const [open, setOpen] = useState(false);
+function MonthPicker({ selected, canEdit, mode, setMode, open, setOpen, onChange }) {
   const nowIndex = FY_ORDER.indexOf(new Date().toLocaleString("en-US", { month: "short" }));
-  const list = mode === "q" ? QUARTER_END : FY_ORDER;
   const label = selected.length ? selected.map(monthName).join(", ") : "Pick months";
   const toggle = (month) => {
     const next = selected.includes(month) ? selected.filter((m) => m !== month) : [...selected, month];
     onChange(next.sort((a, b) => FY_ORDER.indexOf(a) - FY_ORDER.indexOf(b)));
   };
+  // "Paid every 3 months from the month you pick, within this FY."
+  const quarterFrom = (start) => {
+    const out = [];
+    for (let i = FY_ORDER.indexOf(start); i < FY_ORDER.length; i += 3) out.push(FY_ORDER[i]);
+    return out;
+  };
+  const sameList = (a, b) => a.length === b.length && a.every((value, index) => value === b[index]);
   return (
     <div style={{ position: "relative" }}>
       <button
         type="button"
         disabled={!canEdit}
-        onClick={() => setOpen((value) => !value)}
+        onClick={() => setOpen(!open)}
         aria-expanded={open}
         title="Tick the months the new amount is paid in"
         style={{
@@ -108,11 +113,11 @@ function MonthPicker({ selected, canEdit, mode, setMode, onChange }) {
           role="group"
           aria-label="Months for the new amount"
           style={{
-            position: "absolute", zIndex: 50, top: 34, left: 0, width: 230, background: "#fff", border: "1px solid #dce3ec",
+            position: "absolute", zIndex: 50, top: 34, left: 0, width: 250, background: "#fff", border: "1px solid #dce3ec",
             borderRadius: 8, boxShadow: "0 12px 30px rgba(15,23,42,.2)", padding: 8,
           }}
         >
-          <div style={{ display: "flex", border: "1px solid #102a43", borderRadius: 4, overflow: "hidden", marginBottom: 6 }}>
+          <div style={{ display: "flex", border: "1px solid #102a43", borderRadius: 4, overflow: "hidden", marginBottom: 8 }}>
             {[["m", "Months"], ["q", "Quarterly"]].map(([key, text]) => (
               <button
                 key={key}
@@ -122,18 +127,43 @@ function MonthPicker({ selected, canEdit, mode, setMode, onChange }) {
               >{text}</button>
             ))}
           </div>
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "4px 6px" }}>
-            {list.map((month) => {
-              const past = FY_ORDER.indexOf(month) < nowIndex;
-              return (
-                <label key={month} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: past ? "#b4bcc8" : INK, cursor: past ? "not-allowed" : "pointer" }}>
-                  <input type="checkbox" disabled={past} checked={selected.includes(month)} onChange={() => toggle(month)} />
-                  {monthName(month)}
-                </label>
-              );
-            })}
+          {mode === "m" ? (
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: "4px 6px" }}>
+              {FY_ORDER.map((month) => {
+                const past = FY_ORDER.indexOf(month) < nowIndex;
+                return (
+                  <label key={month} style={{ display: "flex", alignItems: "center", gap: 4, fontSize: 12, color: past ? "#b4bcc8" : INK, cursor: past ? "not-allowed" : "pointer" }}>
+                    <input type="checkbox" disabled={past} checked={selected.includes(month)} onChange={() => toggle(month)} />
+                    {monthName(month)}
+                  </label>
+                );
+              })}
+            </div>
+          ) : (
+            <div style={{ display: "flex", flexDirection: "column", gap: 4 }}>
+              {FY_ORDER.slice(Math.max(0, nowIndex)).map((month) => {
+                const list = quarterFrom(month);
+                const on = sameList(selected, list);
+                return (
+                  <button
+                    key={month}
+                    type="button"
+                    onClick={() => onChange(list)}
+                    style={{
+                      textAlign: "left", padding: "4px 8px", borderRadius: 4, fontSize: 12, fontWeight: 700,
+                      border: "1px solid " + (on ? "#102a43" : "#cfd8e3"), background: on ? "#102a43" : "#fff", color: on ? "#fff" : "#102a43",
+                    }}
+                  >
+                    From {monthName(month)}
+                    <small style={{ display: "block", fontSize: 10.5, fontWeight: 400, opacity: 0.85 }}>{list.map(monthName).join(" · ")}</small>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+          <div style={{ fontSize: 10.5, color: MUTED, marginTop: 6 }}>
+            {mode === "m" ? "Tick any months. The amount is split equally." : "Paid every 3 months from the month you pick, within this FY."}
           </div>
-          <div style={{ fontSize: 10.5, color: MUTED, marginTop: 6 }}>Tick any months. The amount is split equally.</div>
           <button type="button" onClick={() => setOpen(false)} style={{ marginTop: 6, height: 24, width: "100%", border: "1px solid #102a43", borderRadius: 4, fontSize: 11.5, fontWeight: 700, color: "#102a43", background: "#fff" }}>Done</button>
         </div>
       ) : null}
@@ -153,6 +183,7 @@ export function ExceptionalBonusProposed({
   newAmount = 0,
 }) {
   const [mode, setMode] = useState("m");
+  const [open, setOpen] = useState(false);
   const agreed = (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
   const unpaid = Math.max(0, agreed - (Number(summary?.paid) || 0));
   const unpaidMonth = firstUnpaidMonth(summary);
@@ -189,7 +220,7 @@ export function ExceptionalBonusProposed({
         </Cell>
         <div style={{ flex: kind === "RB" ? "1.4 1 0" : "1.6 1 0", minWidth: 0 }}>
           {canEdit ? (
-            <MonthPicker selected={selected} canEdit={canEdit} mode={mode} setMode={setMode} onChange={onMonths} />
+            <MonthPicker selected={selected} canEdit={canEdit} mode={mode} setMode={setMode} open={open} setOpen={setOpen} onChange={onMonths} />
           ) : (
             <ReadBox>{selected.length ? selected.map(monthName).join(", ") : "—"}</ReadBox>
           )}
@@ -197,8 +228,8 @@ export function ExceptionalBonusProposed({
             {canEdit ? (
               <>
                 In
-                <button type="button" style={pill(mode === "m")} onClick={() => setMode("m")}>Month</button>
-                <button type="button" style={pill(mode === "q")} onClick={() => setMode("q")}>Qtr</button>
+                <button type="button" style={pill(mode === "m")} onClick={() => { setMode("m"); setOpen(true); }}>Month</button>
+                <button type="button" style={pill(mode === "q")} onClick={() => { setMode("q"); setOpen(true); }}>Qtr</button>
               </>
             ) : (
               "Paid in"

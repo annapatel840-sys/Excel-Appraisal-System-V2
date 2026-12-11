@@ -9,6 +9,7 @@ import {
   EXCEPTION_TEXT,
   cycleCountText,
   isExceptionRecord,
+  olderNormal,
 } from "@/lib/history-exceptions";
 import {
   hikeAmountFromPct,
@@ -1377,17 +1378,7 @@ function FieldRow({ label, prev, children, diff, exc = [], hidePrev = false }) {
 
 function HistCell({ value, prev, exc = false }) {
   const hasPrev = prev !== undefined && prev !== null;
-  // "new" = no earlier cycle (the oldest row). An earlier value of 0 shows a
-  // percentage (+100.00%) like every other row.
-  const pct = hasPrev
-    ? prev
-      ? ((value - prev) / prev) * 100
-      : Number(value) > 0
-        ? 100
-        : Number(value) < 0
-          ? -100
-          : 0
-    : null;
+  const pct = hasPrev ? (prev ? ((value - prev) / prev) * 100 : 0) : null;
   const color = pct === null ? MUTED : pct > 0 ? GREEN : pct < 0 ? RED : MUTED;
   return (
     <div
@@ -1415,9 +1406,7 @@ function HistCell({ value, prev, exc = false }) {
           {pct >= 0 ? "+" : "−"}
           {Math.abs(pct).toFixed(2)}%
         </div>
-      ) : (
-        <div style={{ fontSize: 10.5, color: MUTED, fontWeight: 600 }}>new</div>
-      )}
+      ) : null}
     </div>
   );
 }
@@ -1704,6 +1693,17 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   const exceptionalAppraisalStatus = exceptionalMode
     ? canonicalStatus(exceptionalAppraisalRecord?.appraisal_status)
     : "";
+  const reqStatusLc = currentExceptionalRequestStatus.toLowerCase();
+  const canSendNow = exceptionalMode
+    && ["approved", "sent back"].includes(reqStatusLc)
+    && ["Draft", "Sent back", "Withdrawn"].includes(exceptionalAppraisalStatus);
+  const canReviewNow = exceptionalMode && reqStatusLc === "in approval";
+  const sendHint = canSendNow ? ""
+    : exceptionalAppraisalStatus === "In approval" ? "Sent for approval · waiting for HR"
+    : exceptionalAppraisalStatus === "Approved" ? "Approved"
+    : reqStatusLc === "in approval" ? "Waiting for HR to approve the request first"
+    : !reqStatusLc ? "Raise the Exceptional request for this employee first"
+    : "Request is " + currentExceptionalRequestStatus;
   exceptionalLockRef.current = exceptionalMode && ["In approval", "Approved", "Rejected", "Cancelled"].includes(exceptionalAppraisalStatus);
 
   useEffect(() => {
@@ -3385,54 +3385,61 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                         <b style={{ color: INK }}>{currentExceptionalRequest.justification}</b>
                       </span>
                     ) : null}
-                    {exceptionalMode && onExceptionalSendForApproval &&
-                      ["approved", "sent back"].includes(currentExceptionalRequestStatus.toLowerCase()) && (
+                    {exceptionalMode && onExceptionalSendForApproval && (
+                      <>
+                        {!canSendNow && sendHint ? (
+                          <span className="text-[11.5px]" style={{ color: MUTED }}>{sendHint}</span>
+                        ) : null}
                         <button
                           type="button"
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => onExceptionalSendForApproval(employee, { offer: liveCtc, lastYearCtc: ctcCompare.lastCtc })}
-                          disabled={exceptionalSaving || exceptionalSending || exceptionalWithdrawing || readOnlyCycle || !detailEditable}
-                          className="rounded px-3 py-[5px] text-[12px] font-bold disabled:opacity-50"
-                          style={{ background: "#0B7A75", color: "#fff" }}
+                          disabled={!canSendNow || exceptionalSaving || exceptionalSending || exceptionalWithdrawing || readOnlyCycle || !detailEditable}
+                          title={canSendNow ? "Send this appraisal for approval" : sendHint}
+                          className="rounded px-3.5 py-[5px] text-[12.5px] font-bold disabled:cursor-not-allowed disabled:opacity-50"
+                          style={{ background: "#17365d", color: "#fff" }}
                         >
-                          {exceptionalSending ? "Sending…" : currentExceptionalRequestStatus.toLowerCase() === "sent back" ? "Resend for approval" : "Send for approval"}
+                          {exceptionalSending ? "Sending…" : reqStatusLc === "sent back" ? "Resend for approval" : "Send for approval"}
                         </button>
-                      )}
-                    {exceptionalMode && onExceptionalReview &&
-                      currentExceptionalRequestStatus.toLowerCase() === "in approval" && (
-                        <>
-                          <button
-                            type="button"
-                            onMouseDown={(event) => event.preventDefault()}
-                            onClick={() => onExceptionalReview(employee, "send_back")}
-                            disabled={exceptionalReviewing || readOnlyCycle}
-                            className="rounded border px-3 py-[5px] text-[12px] font-semibold disabled:opacity-50"
-                            style={{ borderColor: "#17365d", color: "#17365d", background: "#fff" }}
-                          >
-                            Send back
-                          </button>
-                          <button
-                            type="button"
-                            onMouseDown={(event) => event.preventDefault()}
-                            onClick={() => onExceptionalReview(employee, "reject")}
-                            disabled={exceptionalReviewing || readOnlyCycle}
-                            className="rounded border px-3 py-[5px] text-[12px] font-semibold disabled:opacity-50"
-                            style={{ borderColor: "#B42318", color: "#B42318", background: "#fff" }}
-                          >
-                            Reject
-                          </button>
-                          <button
-                            type="button"
-                            onMouseDown={(event) => event.preventDefault()}
-                            onClick={() => onExceptionalReview(employee, "approve")}
-                            disabled={exceptionalReviewing || readOnlyCycle}
-                            className="rounded px-3 py-[5px] text-[12px] font-bold disabled:opacity-50"
-                            style={{ background: "#15803D", color: "#fff" }}
-                          >
-                            Approve
-                          </button>
-                        </>
-                      )}
+                      </>
+                    )}
+                    {exceptionalMode && onExceptionalReview && (
+                      <>
+                        {!canReviewNow ? (
+                          <span className="text-[11.5px]" style={{ color: MUTED }}>Nothing waiting for your approval</span>
+                        ) : null}
+                        <button
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => onExceptionalReview(employee, "send_back")}
+                          disabled={!canReviewNow || exceptionalReviewing || readOnlyCycle}
+                          className="rounded border px-3 py-[5px] text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                          style={{ borderColor: "#17365d", color: "#17365d", background: "#fff" }}
+                        >
+                          Send back
+                        </button>
+                        <button
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => onExceptionalReview(employee, "reject")}
+                          disabled={!canReviewNow || exceptionalReviewing || readOnlyCycle}
+                          className="rounded border px-3 py-[5px] text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                          style={{ borderColor: "#B42318", color: "#B42318", background: "#fff" }}
+                        >
+                          Reject
+                        </button>
+                        <button
+                          type="button"
+                          onMouseDown={(event) => event.preventDefault()}
+                          onClick={() => onExceptionalReview(employee, "approve")}
+                          disabled={!canReviewNow || exceptionalReviewing || readOnlyCycle}
+                          className="rounded px-3 py-[5px] text-[12px] font-bold disabled:cursor-not-allowed disabled:opacity-50"
+                          style={{ background: "#15803D", color: "#fff" }}
+                        >
+                          Approve
+                        </button>
+                      </>
+                    )}
                     {exceptionalMode && onExceptionalWithdraw &&
                       ["in approval", "sent back"].includes(currentExceptionalRequestStatus.toLowerCase()) && (
                         <button
@@ -3609,8 +3616,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
               {/* current cycle row */}
               {liveHist
                 ? (() => {
-                    // Compared with the row right below it (an exception is not skipped).
-                    const last = priorCycles[0] ? priorVals(priorCycles[0]) : null;
+                    const last = normalPrior[0]
+                      ? priorVals(normalPrior[0])
+                      : null;
                     const cur = [
                       baseNow,
                       0,
@@ -3677,9 +3685,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                 // The next normal cycle continues from the previous NORMAL cycle (skips exceptions).
                 // An exception is compared with the cycle right before it, so it
                 // shows its own change line like every other row.
-                // Every row (exceptions included) is compared with the row right
-                // below it, so an exception cycle is not skipped.
-                const olderRec = priorCycles[i + 1] || null;
+                const olderRec = exc
+                  ? priorCycles[i + 1] || null
+                  : olderNormal(priorCycles, i);
                 const older = olderRec ? priorVals(olderRec) : null;
                 return (
                   <div
