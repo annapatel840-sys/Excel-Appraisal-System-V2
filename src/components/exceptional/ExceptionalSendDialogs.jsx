@@ -45,8 +45,8 @@ function routeFromMatrix(delta) {
     return (flow?.levels || [])
       .filter((level) => !level.th || (Number(delta) || 0) >= (Number(level.val) || 0))
       .map((level) => {
-        const person = level.who === "named" ? level : (matrix.roles || []).find((r) => r.role === level.role) || {};
-        return { label: level.label, name: level.name || person.name || level.role || "", email: level.email || person.email || "" };
+        const people = level.who === "named" ? [level] : level.people || [];
+        return { label: level.label, name: people.map((p) => p.name).join(", ") || level.role || "", email: people.map((p) => p.email).filter(Boolean).join(", ") };
       });
   } catch {
     return [];

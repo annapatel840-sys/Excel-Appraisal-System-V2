@@ -1,4 +1,5 @@
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
+import { getAdminState } from "@/lib/access-admin-api";
 import {
   EMAIL_RE, ROW_ROLES, STORE_KEYS, TH_ON, TRIGGERS, TX_NAMES,
   clone, defaultFlow, loadMatrix, makeLevel, readStore, requestTypeNames, stamp, writeStore,
@@ -49,21 +50,40 @@ const TX_FIELDS = {
   withdraw: { who: "Tech-ED", during: [["reason", "Reason"]], to: "Withdrawn (end)", after: [["emailNext", "Email the next approver"], ["release", "Release the reserved budget", true]] },
 };
 
+// Same order as the Access screen: role override, Catalyst role, then Delegation.
+function roleKeyOf(p, access, roles) {
+  const override = (access.overrides || []).find((o) => o.type === "role" && o.empId === p.empId && (!o.to || o.to >= access.today));
+  const given = override && roles.find((r) => r.key === override.value || (override.value.length >= 20 && r.key.startsWith(override.value)));
+  const name = String(p.catalystRole || "").trim().toLowerCase();
+  if (name === "location hr") return "locationHr";
+  if (given) return given.key;
+  if (name === "hr" || name === "global hr") return "hr";
+  const match = name && roles.find((r) => r.source === "catalyst" && String(r.catalystRole || "").toLowerCase() === name);
+  if (match) return match.key;
+  if (access.deleg?.techEd?.[p.empId] != null) return "techEd";
+  if (access.deleg?.compMgr?.[p.empId] != null) return "compMgr";
+  return "";
+}
+
 export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }) {
   const [saved, setSaved] = useState(loadMatrix);
   const [draft, setDraft] = useState(() => clone(loadMatrix()));
-  const processes = useMemo(() => requestTypeNames(), []);
-  const [process, setProcess] = useState(() => {
-    const want = readStore(STORE_KEYS.process, "");
-    return processes.includes(want) ? want : processes[0];
-  });
+  const processes = ["Counter Offer"];
+  const process = processes[0];
+  const [editing, setEditing] = useState(""); // id of the one unfrozen level
+  const [access, setAccess] = useState(null); // roles and people from Access
+  const [loadError, setLoadError] = useState("");
+  useEffect(() => {
+    getAdminState().then(setAccess).catch((e) => setLoadError(e.message));
+  }, []);
   const [showBlueprint, setShowBlueprint] = useState(false);
   const [error, setError] = useState("");
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const flow = draft.flows[process] || defaultFlow();
   const levels = flow.levels;
-  const roleNames = [...draft.roles.map((r) => r.role).filter(Boolean), ...ROW_ROLES];
+  const roles = (access?.roles || []).filter((r) => !r.retired);
+  const roleNames = roles.map((r) => r.label);
 
   const patchFlow = (fn) =>
     setDraft((d) => {
@@ -88,11 +108,9 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
       return next;
     });
 
-  const resolvedText = (v) => {
-    const d = draft.roles.find((r) => r.role === v.role);
-    if (d) return `→ ${d.name || "?"} · ${d.email || "no email"}`;
-    if (ROW_ROLES.includes(v.role)) return "→ taken from each employee's row";
-    return "Pick a role";
+  const peopleFor = (label) => {
+    const key = roles.find((r) => r.label === label)?.key;
+    return key ? (access.people || []).filter((p) => roleKeyOf(p, access, roles) === key) : [];
   };
 
   const validate = () => {
@@ -101,15 +119,11 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
         const v = f.levels[i];
         const at = `${name} level ${i + 1}`;
         if (!v.label.trim()) return `${at}: add a level name`;
-        if (v.who === "role" && !roleNames.includes(v.role)) return `${at}: pick a role`;
+        if (v.who === "role" && access && !roleNames.includes(v.role)) return `${at}: pick a role`;
         if (v.who !== "role" && (!v.name.trim() || !EMAIL_RE.test(v.email))) return `${at}: add the person and a valid email`;
         if (v.th && !(+v.val > 0)) return `${at}: enter the threshold value`;
         if (!v.acts.approve && !v.acts.reject) return `${at}: allow at least Approve or Reject`;
       }
-    }
-    for (let i = 0; i < draft.roles.length; i += 1) {
-      const r = draft.roles[i];
-      if (!r.role.trim() || !r.name.trim() || !EMAIL_RE.test(r.email)) return `Role ${i + 1}: add the role, the person and a valid email`;
     }
     return "";
   };
@@ -119,6 +133,13 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
     setError(bad);
     if (bad) return;
     const next = clone(draft);
+    Object.values(next.flows).forEach((f) => {
+      f.trigger = "send";
+      if (access) f.levels.forEach((v) => {
+        v.people = v.who === "role" ? peopleFor(v.role).map((p) => ({ name: p.name, email: p.email })) : [];
+      });
+    });
+    setEditing("");
     const changed = Object.keys(next.flows).filter((k) => JSON.stringify(next.flows[k]) !== JSON.stringify(saved.flows[k]));
     const log = [...(next.log || [])];
     if (JSON.stringify(next.roles) !== JSON.stringify(saved.roles)) {
@@ -146,7 +167,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
         <h3 className="text-base font-bold text-[#12304F]">Approval Matrix · Blueprint</h3>
         <label className="flex items-center gap-2 text-sm font-semibold text-slate-600">
           Process
-          <select className={inputCls} value={process} onChange={(e) => setProcess(e.target.value)}>
+          <select className={inputCls} value={process} onChange={() => {}}>
             {processes.map((p) => <option key={p}>{p}</option>)}
           </select>
         </label>
@@ -155,10 +176,10 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
           <select
             className={inputCls}
             disabled={readOnly}
-            value={flow.trigger}
+            value="send"
             onChange={(e) => patchFlow((f) => { f.trigger = e.target.value; })}
           >
-            {Object.entries(TRIGGERS).map(([k, label]) => <option key={k} value={k}>{label}</option>)}
+            {Object.entries(TRIGGERS).filter(([k]) => k === "send").map(([k, label]) => <option key={k} value={k}>{label}</option>)}
           </select>
         </label>
         {last && <span className={`ml-auto ${hint}`}>Last changed by {last.by} · {last.at}</span>}
@@ -189,41 +210,45 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
                   <span className="inline-flex size-7 items-center justify-center rounded-full bg-[#12304F] text-xs font-bold text-white">{i + 1}</span>
                 </td>
                 <td className="px-3 py-3">
-                  <input className={`${inputCls} w-32`} value={v.label} placeholder="e.g. HR" disabled={readOnly} onChange={(e) => patchLevel(i, { label: e.target.value })} />
+                  <input className={`${inputCls} w-32`} value={v.label} placeholder="e.g. HR" disabled={readOnly || editing !== v.id} onChange={(e) => patchLevel(i, { label: e.target.value })} />
                 </td>
                 <td className="px-3 py-3">
                   <div className="flex items-center gap-2">
-                    <Seg value={v.who} disabled={readOnly} options={[["role", "Role"], ["named", "Named"]]} onChange={(w) => patchLevel(i, { who: w })} />
+                    <Seg value={v.who} disabled={readOnly || editing !== v.id} options={[["role", "Role"], ["named", "Named"]]} onChange={(w) => patchLevel(i, { who: w })} />
                     {v.who === "role" ? (
-                      <select className={`${inputCls} w-44`} value={v.role} disabled={readOnly} onChange={(e) => patchLevel(i, { role: e.target.value })}>
+                      <select className={`${inputCls} w-44`} value={v.role} disabled={readOnly || editing !== v.id} onChange={(e) => patchLevel(i, { role: e.target.value })}>
                         <option value="">Pick a role</option>
                         {roleNames.map((r) => <option key={r}>{r}</option>)}
                       </select>
                     ) : (
-                      <input className={`${inputCls} w-40`} value={v.name} placeholder="Name" disabled={readOnly} onChange={(e) => patchLevel(i, { name: e.target.value })} />
+                      <input className={`${inputCls} w-40`} value={v.name} placeholder="Name" disabled={readOnly || editing !== v.id} onChange={(e) => patchLevel(i, { name: e.target.value })} />
                     )}
                   </div>
                 </td>
                 <td className="px-3 py-3">
                   {v.who === "role" ? (
-                    <span className={hint}>{resolvedText(v)}</span>
+                    <span className={`block ${hint}`}>
+                      {!access ? loadError || "Loading roles…" : !roleNames.includes(v.role) ? "Pick a role"
+                        : !peopleFor(v.role).length ? "No one has this role"
+                        : peopleFor(v.role).map((p) => <span key={p.empId} className="block">→ {p.name} · {p.email || "no email"}</span>)}
+                    </span>
                   ) : (
-                    <input className={`${inputCls} w-56`} value={v.email} placeholder="approver@company.com" disabled={readOnly} onChange={(e) => patchLevel(i, { email: e.target.value })} />
+                    <input className={`${inputCls} w-56`} value={v.email} placeholder="approver@company.com" disabled={readOnly || editing !== v.id} onChange={(e) => patchLevel(i, { email: e.target.value })} />
                   )}
                 </td>
                 <td className="px-3 py-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <Seg value={v.th ? "y" : "n"} disabled={readOnly} options={[["n", "No"], ["y", "Yes"]]} onChange={(x) => patchLevel(i, { th: x === "y" })} />
+                    <Seg value={v.th ? "y" : "n"} disabled={readOnly || editing !== v.id} options={[["n", "No"], ["y", "Yes"]]} onChange={(x) => patchLevel(i, { th: x === "y" })} />
                     {v.th ? (
                       <>
-                        <select className={inputCls} value={v.on} disabled={readOnly} onChange={(e) => patchLevel(i, { on: e.target.value })}>
+                        <select className={inputCls} value={v.on} disabled={readOnly || editing !== v.id} onChange={(e) => patchLevel(i, { on: e.target.value })}>
                           {TH_ON.map(([k, label]) => <option key={k} value={k}>{label}</option>)}
                         </select>
                         <span className={hint}>above</span>
-                        <Seg value={v.type} disabled={readOnly} options={[["amt", "₹"], ["pct", "%"]]} onChange={(t) => patchLevel(i, { type: t })} />
+                        <Seg value={v.type} disabled={readOnly || editing !== v.id} options={[["amt", "₹"], ["pct", "%"]]} onChange={(t) => patchLevel(i, { type: t })} />
                         <input
                           className={`${inputCls} w-28`}
-                          disabled={readOnly}
+                          disabled={readOnly || editing !== v.id}
                           value={v.type === "pct" ? (v.val || "") : (v.val ? inr(v.val) : "")}
                           onChange={(e) => patchLevel(i, { val: Number(e.target.value.replace(/[^0-9.]/g, "")) || 0 })}
                         />
@@ -241,7 +266,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
                   <div className="flex flex-col gap-1">
                     {[["approve", "Approve"], ["reject", "Reject"], ["back", "Send back"]].map(([k, label]) => (
                       <label key={k} className="flex items-center gap-1.5 text-xs">
-                        <input type="checkbox" checked={!!v.acts[k]} disabled={readOnly} onChange={(e) => patchAct(i, k, e.target.checked)} />
+                        <input type="checkbox" checked={!!v.acts[k]} disabled={readOnly || editing !== v.id} onChange={(e) => patchAct(i, k, e.target.checked)} />
                         {label}
                       </label>
                     ))}
@@ -252,6 +277,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
                     <div className="flex gap-1">
                       <button type="button" className="size-7 rounded border border-slate-300 text-xs disabled:opacity-40" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
                       <button type="button" className="size-7 rounded border border-slate-300 text-xs disabled:opacity-40" disabled={i === levels.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
+                      <button type="button" className="h-7 rounded border border-slate-300 px-2 text-xs font-bold" onClick={() => setEditing(editing === v.id ? "" : v.id)}>{editing === v.id ? "Done" : "Edit"}</button>
                       <button type="button" className="size-7 rounded-full border border-red-300 text-xs text-red-600" onClick={() => patchFlow((f) => { f.levels.splice(i, 1); })} aria-label="Remove level">✕</button>
                     </div>
                   )}
@@ -265,7 +291,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
         </table>
       </div>
       {!readOnly && (
-        <button type="button" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-[#12304F] hover:bg-slate-50" onClick={() => patchFlow((f) => { f.levels.push(makeLevel("", "")); })}>
+        <button type="button" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-[#12304F] hover:bg-slate-50" onClick={() => patchFlow((f) => { const level = makeLevel("", ""); f.levels.push(level); setEditing(level.id); })}>
           + Add Level
         </button>
       )}
@@ -302,7 +328,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
         </div>
       )}
 
-      {/* Roles */}
+      {/* Manual Roles list, commented out for now: roles and people now come from Access.
       <div className="pt-2">
         <h4 className="text-sm font-bold text-[#12304F]">
           Roles <span className={`font-normal ${hint}`}>· who each role is. Shared by every process. Comp. Manager and Appraiser Tech-ED come from each employee’s row.</span>
@@ -336,6 +362,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly = false, actor = "HR" }
           </button>
         )}
       </div>
+      */}
 
       <details className="rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-600">
         <summary className="cursor-pointer font-bold text-[#12304F]">Change Log · {(saved.log || []).length}</summary>

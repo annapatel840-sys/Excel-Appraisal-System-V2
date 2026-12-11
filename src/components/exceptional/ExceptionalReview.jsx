@@ -1,3 +1,4 @@
+import { loadMatrix } from "@/components/employee-master/exceptionalConfigStore";
 import { useCallback, useState } from "react";
 
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
@@ -41,6 +42,18 @@ const ACTION_COPY = {
 //
 //   const { askReview, reviewDialog, reviewing } = useExceptionalReview({ cycleId, onDone });
 //   askReview(employee, "approve")   // employee must carry requestRecord
+// "Actions Allowed" of the Approval Matrix level that matches the request's current stage.
+const STAGE_MATCH = { location_hr: /location\s*hr/i, finance: /finance/i, hr: /^hr( admin| partner)?$/i };
+const ACT_KEY = { approve: "approve", reject: "reject", send_back: "back" };
+function isAllowed(employee, action) {
+  const stage = approvalOf(employee?.requestRecord)?.current;
+  const test = STAGE_MATCH[stage];
+  if (!test) return true;
+  const levels = loadMatrix().flows["Counter Offer"]?.levels || [];
+  const level = levels.find((v) => v.who === "role" && test.test(v.role)) || levels.find((v) => test.test(v.label));
+  return level ? !!level.acts?.[ACT_KEY[action]] : true;
+}
+
 export function useExceptionalReview({ cycleId, onDone }) {
   const [target, setTarget] = useState(null); // { employee, action }
   const [remarks, setRemarks] = useState("");
@@ -86,6 +99,10 @@ export function useExceptionalReview({ cycleId, onDone }) {
 
   const askReview = useCallback(
     (employee, action) => {
+      if (!isAllowed(employee, action)) {
+        window.alert("This action is not allowed at this approval level.");
+        return;
+      }
       if (action === "approve") {
         setRemarks("");
         setTarget({ employee, action });
@@ -165,15 +182,21 @@ const REVIEW_BTN =
 export function ReviewButtons({ employee, onReview, disabled }) {
   return (
     <span className="inline-flex flex-wrap items-center gap-1">
+      {isAllowed(employee, "send_back") && (
       <button type="button" disabled={disabled} onClick={() => onReview(employee, "send_back")} className={REVIEW_BTN + " border-[#17365d] bg-white text-[#17365d] hover:bg-[#dcebff]"}>
         Send back
       </button>
+      )}
+      {isAllowed(employee, "reject") && (
       <button type="button" disabled={disabled} onClick={() => onReview(employee, "reject")} className={REVIEW_BTN + " border-[#B42318] bg-white text-[#B42318] hover:bg-[#FEF2F2]"}>
         Reject
       </button>
+      )}
+      {isAllowed(employee, "approve") && (
       <button type="button" disabled={disabled} onClick={() => onReview(employee, "approve")} className={REVIEW_BTN + " border-[#15803D] bg-[#15803D] text-white hover:brightness-95"}>
         Approve
       </button>
+      )}
     </span>
   );
 }
