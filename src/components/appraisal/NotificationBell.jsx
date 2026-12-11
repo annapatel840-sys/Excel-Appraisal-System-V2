@@ -1,3 +1,4 @@
+import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { useEffect, useRef, useState } from "react";
 import { Bell, X } from "lucide-react";
 
@@ -7,10 +8,35 @@ import { useDistributionBudget } from "@/lib/distribution-budget";
 
 /* Shared by every screen: notices -> bell items (budget, bulk edit, upload,
    status change). The Appraisal Sheet adds its own "Edited" item on top. */
+// Exceptional appraisals waiting for this user's approval; checked every minute.
+function useApprovalItems() {
+  const [rows, setRows] = useState([]);
+  useEffect(() => {
+    const load = () =>
+      payrollCycleRequest("exceptional-requests", { fresh: true })
+        .then((result) => {
+          const list = Array.isArray(result) ? result : result?.data || [];
+          setRows(list.filter((row) => row.can_review));
+        })
+        .catch(() => {});
+    load();
+    const timer = setInterval(load, 60000);
+    return () => clearInterval(timer);
+  }, []);
+  return rows.map((row) => ({
+    key: "approval-" + row.ROWID + "-" + (row.approval?.current || ""),
+    tag: "Approval",
+    text: (row.employee_name || row.emp_id) + " is waiting for your approval",
+    sub: row.approval?.stage_labels?.[row.approval.current],
+    actions: [{ label: "Open", primary: true, onClick: () => window.location.assign("/exceptional-detail") }],
+  }));
+}
+
 export function useNoticeItems() {
   const { notices } = useNotices();
   const distributionBudget = useDistributionBudget();
-  return withPreviewBudgetNotice(notices, distributionBudget).map((notice) => ({
+  const approvals = useApprovalItems();
+  return approvals.concat(withPreviewBudgetNotice(notices, distributionBudget).map((notice) => ({
     key: notice.key,
     tag: notice.tag,
     text: notice.text,
@@ -27,7 +53,7 @@ export function useNoticeItems() {
             },
           ]
         : [],
-  }));
+  })));
 }
 
 /* Bell for every screen except the Appraisal Sheet (no edited count). */

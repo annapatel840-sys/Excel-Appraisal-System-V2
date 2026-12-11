@@ -525,7 +525,7 @@ export function ExceptionalDetailPage() {
         onExceptionalSave={save}
         onExceptionalSendForApproval={isTechEd && !readOnlyCycle ? requestSend : undefined}
         onExceptionalWithdraw={isTechEd && !readOnlyCycle ? withdraw : undefined}
-        onExceptionalReview={isHr && !readOnlyCycle ? review : undefined}
+        onExceptionalReview={(isHr || requests.some((item) => item.can_review)) && !readOnlyCycle ? review : undefined}
         exceptionalReviewing={reviewing}
         exceptionalNotices={returnedNotices}
         exceptionalRequests={requests}

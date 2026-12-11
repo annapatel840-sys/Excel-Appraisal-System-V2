@@ -1693,7 +1693,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   const exceptionalRowForReview = { requestRecord: currentExceptionalRequest };
   const waitingStage = exceptionalMode ? currentStageOf(exceptionalRowForReview) : "";
   const routedTo = String(currentExceptionalRequest.approval_assignee_name || "").trim();
-  const waitingLabel = (APPROVAL_STAGE_LABEL[waitingStage] || "HR") +
+  const waitingLabel = (currentExceptionalRequest.approval?.stage_labels?.[waitingStage] || APPROVAL_STAGE_LABEL[waitingStage] || "HR") +
     (waitingStage === "location_hr" && routedTo ? " (" + routedTo + ")" : "");
   const canReviewNow = exceptionalMode && canReview(exceptionalRowForReview);
   const reviewHint = exceptionalMode && reqStatusLc === "in approval" && !canReviewNow

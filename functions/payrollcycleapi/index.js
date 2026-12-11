@@ -13023,7 +13023,9 @@ const APPRAISAL_STAGE_LABEL = {
 // one row per level, matrix_data = short JSON written by statusapi/matrixCodec.js
 // (s order, l label, e emails, a actions a/r/b, t+y+v threshold).
 async function matrixLevels(app) {
-  const rows = await app.datastore().table("Approval_Matrix").getAllRows();
+  const rows = await app.datastore().table("Approval_Matrix").getAllRows().catch((error) => {
+    throw new ApiError("Cannot read the Approval_Matrix table: " + error.message, 500);
+  });
   return rows
     .filter((r) => r.process === "Counter Offer")
     .map((r) => {
@@ -13335,7 +13337,7 @@ async function requirePayrollTables(adminApp) {
     designationGroupMembers: datastore.table("Designation_Group_Members"),
     designationConfig: datastore.table("Designation_Config"),
     lastEditNotes: datastore.table(TABLES.lastEditNotes),
-    errorScreen: datastore.table(TABLES.errorScreen),
+    errorScreen: datastore.table("Error_Screen"), // by name: a table ID differs between projects and environments
     exceptionalRequests: datastore.table(TABLES.exceptionalRequests),
     exceptionalAppraisalSheet: datastore.table(TABLES.exceptionalAppraisalSheet),
     exceptionalBonusDetails: datastore.table(TABLES.exceptionalBonusDetails),
