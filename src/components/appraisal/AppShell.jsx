@@ -423,7 +423,6 @@
 //   );
 // }
 
-import wissenLogo from "@/assets/wissen-logo.png";
 import wissenMark from "@/assets/wissen-mark.png";
 import {
   LayoutDashboard,
@@ -674,29 +673,14 @@ export function AppShell({ children, headerActions, notifications }) {
         isCollapsed && "group-hover/nav:justify-start",
       )}
     >
-      {/* White tile with the Wissen logo centred inside it.
-          Collapsed sidebar: just the W mark; otherwise the full logo. */}
+      {/* Small square white tile with the Wissen W mark centred inside it. */}
       <span
         className={cn(
-          "flex h-9 shrink-0 items-center justify-center rounded-md bg-white px-2",
-          isCollapsed && "h-8 px-1 group-hover/nav:h-9 group-hover/nav:px-2",
+          "flex size-9 shrink-0 items-center justify-center rounded-md bg-white",
+          isCollapsed && "size-8 group-hover/nav:size-9",
         )}
       >
-        <img
-          src={wissenLogo}
-          alt="Wissen"
-          className={cn(
-            "h-auto w-[84px]",
-            isCollapsed && "hidden group-hover/nav:block",
-          )}
-        />
-        {isCollapsed && (
-          <img
-            src={wissenMark}
-            alt="Wissen"
-            className="h-3 w-auto group-hover/nav:hidden"
-          />
-        )}
+        <img src={wissenMark} alt="Wissen" className="h-auto w-[26px]" />
       </span>
       <div
         className={cn(
