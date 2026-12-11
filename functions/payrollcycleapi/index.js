@@ -12453,7 +12453,15 @@ async function readDataStorePage(table, options, label) {
   try {
     for (let attempt = 0; ; attempt += 1) {
       try {
-        return await table.getPagedRows(options);
+        return await table.getPagedRows(options).catch((error) => {
+          // Say WHICH table failed; Catalyst's own message does not.
+          if (/no such table/i.test(error?.message || "")) {
+            const id = table.identifier || table._tableDetails?.table_id || table._tableDetails?.table_name;
+            const key = Object.keys(TABLES).find((k) => TABLES[k] === String(id));
+            error.message = "Table not found: " + (key ? key + " (ID " + id + ")" : id) + ". " + error.message;
+          }
+          throw error;
+        });
       } catch (error) {
         const status = Number(
           error && (error.statusCode || error.status || error.status_code),
