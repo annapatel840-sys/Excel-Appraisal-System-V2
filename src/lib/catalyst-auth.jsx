@@ -1,8 +1,7 @@
 import { clearAccessMeCache, primeAccessMe } from "./access-me-cache";
 import { createContext, useContext, useEffect, useState } from "react";
 
-// LOGO (kept for later): uncomment this import and the <img> tags below to bring the logo back.
-// import wissenMark from "@/assets/wissen-mark.png";
+import wissenMark from "@/assets/wissen-mark.png";
 
 import { CATALYST_SESSION_EXPIRED_EVENT, catalystFetch, catalystFunctionUrl } from "./catalyst-api";
 import {
@@ -282,10 +281,10 @@ export function CatalystAuthGate({
           <div className="hidden bg-slate-900 p-10 text-white lg:flex lg:flex-col lg:justify-between">
             <div>
               <div className="mb-8 flex h-12 w-12 items-center justify-center rounded-2xl bg-white">
-                {/* LOGO (kept for later): <img src={wissenMark} alt="Wissen" className="h-7 w-auto" /> */}
+                <img src={wissenMark} alt="Wissen" className="h-auto w-9" />
               </div>
               <p className="text-sm font-medium capitalize tracking-[0.2em] text-blue-300">
-                Appraisal Technologies
+                Wissen Technologies
               </p>
               <h1 className="mt-4 text-4xl font-semibold leading-tight">
                 Compensation Tool
@@ -299,7 +298,7 @@ export function CatalystAuthGate({
           <div className="p-6 sm:p-10">
             <div className="mx-auto w-full max-w-md">
               <div className="lg:hidden mb-6 flex h-11 w-11 items-center justify-center rounded-xl border border-slate-200 bg-white">
-                {/* LOGO (kept for later): <img src={wissenMark} alt="Wissen" className="h-6 w-auto" /> */}
+                <img src={wissenMark} alt="Wissen" className="h-auto w-8" />
               </div>
 
               {state === "loading" ? (
