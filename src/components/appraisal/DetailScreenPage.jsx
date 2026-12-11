@@ -1874,8 +1874,10 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     );
   }, [historyRecords, currentCycleName]);
 
-  // Exception cycles are listed but are not "last year": every comparison below
-  // (history %, vs last year, flags) uses the last NORMAL cycle.
+  // Keep normalPrior only for calculations that intentionally need the last
+  // Annual cycle (for example, identifying exceptions layered on top of it).
+  // Year-on-year comparisons must use priorCycles directly so an Exceptional
+  // cycle is never skipped.
   const normalPrior = useMemo(
     () => priorCycles.filter((record) => !isExceptionRecord(record)),
     [priorCycles],
@@ -2042,14 +2044,15 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   /* ---- Total CTC with Rewards vs last cycle's CTC (moves while typing) */
   const ctcCompare = useMemo(() => {
     if (!employee || !derived) return null;
-    const lastCycle = normalPrior[0];
+    // Compare against the immediately preceding cycle, including Exceptional.
+    const lastCycle = priorCycles[0];
     const lastCtc = lastCycle ? Number(lastCycle.newCTC) || 0 : 0;
     const pct = lastCtc ? ((liveCtc - lastCtc) / lastCtc) * 100 : 0;
     // Current column: the last cycle's CTC, or (no earlier cycle) the sheet's current base pay.
     const currentCtc =
       lastCtc || Number(calcEmployee?.currentAnnualBasePay) || 0;
     return { lastCtc, currentCtc, pct };
-  }, [employee, derived, normalPrior, liveCtc, calcEmployee]);
+  }, [employee, derived, priorCycles, liveCtc, calcEmployee]);
 
   const handleSearch = (value) => {
     setSearch(value);
@@ -3643,8 +3646,10 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
               {/* current cycle row */}
               {liveHist
                 ? (() => {
-                    const last = normalPrior[0]
-                      ? priorVals(normalPrior[0])
+                    // The current cycle compares with the immediately prior
+                    // cycle, whether Annual or Exceptional.
+                    const last = priorCycles[0]
+                      ? priorVals(priorCycles[0])
                       : null;
                     const cur = [
                       baseNow,
@@ -3709,12 +3714,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
               {priorCycles.map((h, i) => {
                 const vals = priorVals(h);
                 const exc = isExceptionRecord(h);
-                // The next normal cycle continues from the previous NORMAL cycle (skips exceptions).
-                // An exception is compared with the cycle right before it, so it
-                // shows its own change line like every other row.
-                const olderRec = exc
-                  ? priorCycles[i + 1] || null
-                  : olderNormal(priorCycles, i);
+                // Every cycle compares with the immediately preceding older
+                // cycle. Do not skip Exceptional cycles for Annual rows.
+                const olderRec = priorCycles[i + 1] || null;
                 const older = olderRec ? priorVals(olderRec) : null;
                 return (
                   <div
