@@ -899,7 +899,7 @@ export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses =
       employee_name: existing.employee_name || existing.name || record.employee_name || record.name,
       designation: existing.designation || record.designation,
     });
-  }));
+  });
 
   return [...employeesByKey.entries()].map(([key, row]) => ({
     ...row,
