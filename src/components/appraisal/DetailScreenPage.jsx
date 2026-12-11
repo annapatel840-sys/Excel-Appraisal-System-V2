@@ -9,7 +9,6 @@ import {
   EXCEPTION_TEXT,
   cycleCountText,
   isExceptionRecord,
-  olderNormal,
 } from "@/lib/history-exceptions";
 import {
   hikeAmountFromPct,
