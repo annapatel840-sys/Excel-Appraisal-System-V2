@@ -760,7 +760,7 @@
 //           )}
 //           <b>{hasLiveAllocation ? lakh(myUpdated) : "—"}</b> updated · original{" "}
 //           {hasLiveAllocation ? lakh(myOriginal) : "—"}
-//           {!isCompManagerView && hasLiveAllocation ? (
+//           {!isCompManagerView && !isExceptionalCycle && hasLiveAllocation ? (
 //             <button
 //               type="button"
 //               className="dd"
@@ -1353,6 +1353,7 @@ import {
   compManagerOfRow,
 } from "@/lib/distribution-budget";
 import { splitStamp } from "@/lib/budget-audit-local";
+import { useSelectedCycleType } from "@/lib/cycle-type-store";
 import {
   FilterStatus,
   FilterTh,
@@ -1625,6 +1626,8 @@ export function TechEdBudgetDistribution() {
   const isCompManagerView = isCompManagerPreview || isCompManagerLogin;
   const { selectedCompManager, setSelectedCompManager } =
     useSelectedCompManager();
+  const [selectedCycleType] = useSelectedCycleType();
+  const isExceptionalCycle = selectedCycleType === "Exceptional";
   const {
     budgetDistributionRows,
     budgetCompManagerRows,
@@ -2218,7 +2221,11 @@ export function TechEdBudgetDistribution() {
         </span>
         <span className="sep" />
         <span>
-          {isCompManagerView ? "Comp Manager Allocation" : "Tech-ED Allocation"}{" "}
+          {isExceptionalCycle
+            ? "Exceptional Budget"
+            : isCompManagerView
+              ? "Comp Manager Allocation"
+              : "Tech-ED Allocation"}{" "}
           · updated {hasLiveAllocation ? lakh(myUpdated) : "—"}
         </span>
         <span className="sep" />
@@ -2267,7 +2274,29 @@ export function TechEdBudgetDistribution() {
         )}
         {pane.mine && (
           <>
-            {isCompManagerView ? (
+            {isExceptionalCycle ? (
+              <div className="bsum flat">
+                <div>
+                  <div className="f-label">Allocated</div>
+                  <div className="v">
+                    {budgetCardHasAllocation ? lakh(budgetCardUpdated) : "—"}
+                  </div>
+                  <div className="d mut">Amount assigned to this Tech-Ed</div>
+                </div>
+                <div>
+                  <div className="f-label">Consumed</div>
+                  <div className={"v" + (over ? " over" : "")}>{lakh(used)}</div>
+                  <div className="d mut">Exceptional Appraisal Sheet utilisation</div>
+                </div>
+                <div>
+                  <div className="f-label">Remaining</div>
+                  <div className={"v" + (over ? " over" : "")}>
+                    {budgetCardHasAllocation ? lakh(budgetCardUpdated - used) : "—"}
+                  </div>
+                  <div className="d mut">Allocated − Consumed</div>
+                </div>
+              </div>
+            ) : isCompManagerView ? (
               <div className="bsum flat">
                 <div>
                   <div className="f-label">Original Budget</div>
@@ -2377,7 +2406,7 @@ export function TechEdBudgetDistribution() {
         )}
       </div>
 
-      {!isCompManagerView && (
+      {!isCompManagerView && !isExceptionalCycle && (
         <div className="card">
           {paneHead("alloc", "Allocation", cmNodes.length + " " + cmLabel)}
           {pane.alloc && (
@@ -2698,7 +2727,7 @@ export function TechEdBudgetDistribution() {
         </div>
       )}
 
-      {!isCompManagerView && (
+      {!isCompManagerView && !isExceptionalCycle && (
         <div className="card">
           {paneHead(
             "audit",
