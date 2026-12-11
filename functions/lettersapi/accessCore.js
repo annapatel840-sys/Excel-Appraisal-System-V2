@@ -68,7 +68,7 @@ const SETTINGS = {
   },
   cycle: { table: 'Appraisal_Cycle_Master', idColumn: 'ROWID', statusColumn: 'status', activeValue: 'Active', nameColumn: 'cycle_name' },
   appraisalSheet: { table: 'Appraisal_Sheet', empId: 'emp_id' },
-  locationHr: { table: 'Location_HR_DetailsTable', employeeId: 'employee_id', location: 'assigned_location' },
+  locationHr: { table: 'Location_HR_Details', employeeId: 'employee_id', location: 'assigned_location' },
 
   versionCheckMs: 30 * 1000
 };

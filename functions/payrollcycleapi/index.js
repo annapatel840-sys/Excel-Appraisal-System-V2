@@ -1540,7 +1540,7 @@
 //     exceptionalRequests: datastore.table(TABLES.exceptionalRequests),
 //     exceptionalAppraisalSheet: datastore.table(TABLES.exceptionalAppraisalSheet),
 //     exceptionalBonusDetails: datastore.table(TABLES.exceptionalBonusDetails),
-//     // Catalyst Console > Data Store > Location_HR_DetailsTable > Table ID.
+//     // Catalyst Console > Data Store > Location_HR_Details > Table ID.
 //     locationHrDetails: datastore.table("74008000000568347"),
 //     // Used only by the fast read-only GET paths (readTableFast); null when the
 //     // SDK instance has no ZCQL, in which case those reads use the paged reader.
@@ -13286,7 +13286,7 @@ async function requirePayrollTables(adminApp) {
     exceptionalRequests: datastore.table(TABLES.exceptionalRequests),
     exceptionalAppraisalSheet: datastore.table(TABLES.exceptionalAppraisalSheet),
     exceptionalBonusDetails: datastore.table(TABLES.exceptionalBonusDetails),
-    // Catalyst Console > Data Store > Location_HR_DetailsTable > Table ID.
+    // Catalyst Console > Data Store > Location_HR_Details > Table ID.
     locationHrDetails: datastore.table("74008000000568347"),
     // Used only by the fast read-only GET paths (readTableFast); null when the
     // SDK instance has no ZCQL, in which case those reads use the paged reader.
