@@ -444,16 +444,17 @@ const getCycleName = (value) => {
 
 // Same record mapping as the Appraisal Sheet's history panel.
 const normalizeHistoryRecord = (record) => {
-  // Payroll_Data uses fy_year/current_annual_base_pay/total_CTC_with_rewards;
-  // older history rows may instead use appraisal_year/base_pay/new_ctc.
+  // Keep the Detailed Screen mapping identical to AppraisalGrid's history
+  // normalizer. Payroll_Data supports both current and legacy column names.
   const basePay =
     Number(record?.base_pay ?? record?.current_annual_base_pay) || 0;
-  const hike = Number(record?.hike_amount) || 0;
+  const hikeAmount = Number(record?.hike_amount) || 0;
   const year = record?.appraisal_year ?? record?.fy_year;
   const cycleName =
     getCycleName(record?.appraisal_cycle_name) ||
     getCycleName(record?.appraisalCycleName) ||
     getCycleName(record?.cycle_name);
+
   return {
     cycleName: cycleName || textOrDash(year),
     cycleType: String(
@@ -462,6 +463,7 @@ const normalizeHistoryRecord = (record) => {
     year: textOrDash(year),
     basePay,
     joiningBonus: Number(record?.joining_bonus) || 0,
+    allocatedPB: Number(record?.allocated_pb) || 0,
     performanceBonus: Number(record?.performance_bonus) || 0,
     retentionBonus:
       record?.retention_bonus !== null &&
@@ -480,42 +482,28 @@ const normalizeHistoryRecord = (record) => {
           : Math.max(
               0,
               (Number(record?.new_ctc ?? record?.total_CTC_with_rewards) || 0) -
-                (Number(record?.new_base_pay) || basePay + hike) -
+                (Number(record?.new_base_pay) || basePay + hikeAmount) -
                 (Number(record?.performance_bonus) || 0) -
                 (Number(record?.joining_bonus) || 0),
             ),
+    totalPB: Number(record?.total_pb ?? record?.performance_bonus) || 0,
     totalBonus: Number(record?.total_bonus) || 0,
-    hikeAmount: hike,
+    hikeAmount,
+    hikePct: Number(record?.hike_pct) || 0,
+    promotion: textOrDash(record?.promotion),
     title: textOrDash(record?.title ?? record?.new_title ?? record?.newTitle),
-    designation:
-      record?.designation
-        ? String(record.designation)
-        : textOrDash(record?.title ?? record?.new_title ?? record?.newTitle),
-    rating: record?.rating ? String(record.rating) : "—",
-    feedback: record?.manager_rating ? String(record.manager_rating) : "—",
+    designation: textOrDash(
+      record?.designation ?? record?.title ?? record?.new_title ?? record?.newTitle,
+    ),
+    rating: textOrDash(record?.rating),
+    feedback: textOrDash(record?.manager_rating),
     targetPB:
       Number(
         record?.target_performance_bonus ?? record?.target_performance_agreed,
       ) || 0,
-    // A cycle's Total CTC is its own parts added up (new base pay + joining + performance + retention
-    // bonus), so the History grid always agrees with the columns beside it. A stored total is shown only
-    // when the row has no bonus columns to add up.
-    newCTC: (() => {
-      const hasParts =
-        basePay > 0 &&
-        String(record?.performance_bonus ?? "").trim() !== "" &&
-        String(record?.retention_bonus ?? "").trim() !== "";
-      if (hasParts) {
-        return (
-          (Number(record?.new_base_pay) || basePay + hike) +
-          (Number(record?.joining_bonus) || 0) +
-          (Number(record?.performance_bonus) || 0) +
-          (Number(record?.retention_bonus) || 0)
-        );
-      }
-      return Number(record?.new_ctc ?? record?.total_CTC_with_rewards) || 0;
-    })(),
-    newBasePay: Number(record?.new_base_pay) || basePay + hike,
+    // Use the persisted historical Total CTC, exactly as AppraisalGrid does.
+    newCTC: Number(record?.new_ctc ?? record?.total_CTC_with_rewards) || 0,
+    newBasePay: Number(record?.new_base_pay) || basePay + hikeAmount,
     criteria: record?.target_pb_criteria
       ? String(record.target_pb_criteria)
       : "",
@@ -767,7 +755,9 @@ const priorVals = (h) => {
     h.retentionBonus,
     tb,
     h.hikeAmount,
-    (h.newBasePay || 0) + tb,
+    // Historical CTC must come from the same persisted field as AppraisalGrid;
+    // rebuilding it here can omit joining bonus or diverge from saved totals.
+    Number(h.newCTC) || 0,
     h.targetPB,
     h.newBasePay,
   ];
@@ -2041,11 +2031,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   const ctcCompare = useMemo(() => {
     if (!employee || !derived) return null;
     const lastCycle = normalPrior[0];
-    const lastCtc = lastCycle
-      ? lastCycle.newBasePay +
-        lastCycle.performanceBonus +
-        lastCycle.retentionBonus
-      : 0;
+    const lastCtc = lastCycle ? Number(lastCycle.newCTC) || 0 : 0;
     const pct = lastCtc ? ((liveCtc - lastCtc) / lastCtc) * 100 : 0;
     // Current column: the last cycle's CTC, or (no earlier cycle) the sheet's current base pay.
     const currentCtc =
