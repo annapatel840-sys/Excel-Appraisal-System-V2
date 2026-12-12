@@ -26,6 +26,7 @@ import {
 } from "./ExceptionalBonusView";
 import { techEdOwnerForLogin, useBudget } from "@/lib/budget-store";
 import { ExceptionalBudgetBar } from "./ExceptionalBudgetBar";
+import { ExceptionalApprovalPending } from "./ExceptionalApprovalPending";
 import { ReviewButtons, useExceptionalReview } from "./ExceptionalReview";
 import { approverRoleOf, canReview, computeExceptionalBudget } from "./exceptional-status";
 
@@ -61,6 +62,7 @@ export function ExceptionalSheetPage() {
   const notesRootRef = useRef(null);
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [requests, setRequests] = useState([]);
+  const [isMatrixApprover, setIsMatrixApprover] = useState(false);
   const [dataError, setDataError] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const [panelTab, setPanelTab] = useState("Info");
@@ -152,6 +154,15 @@ export function ExceptionalSheetPage() {
   useEffect(() => {
     loadExceptionalData();
   }, [loadExceptionalData]);
+
+  // Is this login on the approval process (Approval Matrix levels / default approver roles)?
+  useEffect(() => {
+    let live = true;
+    payrollCycleRequest("exceptional-approver", { fresh: true })
+      .then((result) => { if (live) setIsMatrixApprover(Boolean(result?.approver)); })
+      .catch(() => { if (live) setIsMatrixApprover(false); });
+    return () => { live = false; };
+  }, []);
 
   useEffect(() => {
     if (!notesOpen) return undefined;
@@ -394,6 +405,21 @@ export function ExceptionalSheetPage() {
       { ...row, requestRecord: requestsByEmployee.get(empKey(row)) || row.requestRecord || {} },
       action,
     );
+  // Employees waiting at THIS login's approval level right now (server: can_review on the request).
+  const pendingForMe = useMemo(
+    () =>
+      [...requestsByEmployee.values()]
+        .filter((request) => String(request.request_status || "").trim().toLowerCase() === "in approval" && request.can_review === true)
+        .map((request) => {
+          const key = empKey(request);
+          const employee = allEmployees.find((item) => empKey(item) === key);
+          return {
+            ...(employee || { empId: request.emp_id, name: request.employee_name || request.emp_id }),
+            requestRecord: request,
+          };
+        }),
+    [requestsByEmployee, allEmployees],
+  );
   const canReviewHere = (isHr || Boolean(approverRoleOf(access.role, access.roleLabel, catalystUser?.role))) && !isTechEd && !readOnlyCycle;
 
   const openApprovalForEmployee = (row) => {
@@ -564,7 +590,21 @@ export function ExceptionalSheetPage() {
                 {name}
               </button>
             ))}
-            <div ref={notesRootRef} className="relative mb-1 ml-auto">
+            {!isTechEd && !readOnlyCycle && (isMatrixApprover || pendingForMe.length > 0) && (
+              <div className="ml-auto">
+                <ExceptionalApprovalPending
+                  items={pendingForMe}
+                  busy={sending || reviewing}
+                  onReview={reviewForRow}
+                  onOpenEmployee={(row) => {
+                    setSelectedEmployee(row);
+                    setPanelTab("Info");
+                    setShowEmployeeHistory(false);
+                  }}
+                />
+              </div>
+            )}
+            <div ref={notesRootRef} className={cn("relative mb-1", isTechEd || readOnlyCycle || !(isMatrixApprover || pendingForMe.length > 0) ? "ml-auto" : "ml-2")}>
               <button
                 type="button"
                 aria-expanded={notesOpen}

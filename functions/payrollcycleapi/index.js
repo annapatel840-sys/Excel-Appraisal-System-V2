@@ -20433,6 +20433,21 @@ async function routeRequest(req, res, identity, resource, a) {
     });
   }
 
+  // Is this login part of the Exceptional approval process? Drives the "Approval Pending" button on the
+  // Exceptional Appraisal Sheet. True when the login is listed on any Approval Matrix level, or - while no
+  // matrix level is configured - holds one of the default approver roles (Location HR / Finance / HR).
+  // It says nothing about what is waiting: the pending count comes from `can_review` on the requests.
+  if (resource === "exceptional-approver" && req.method === "GET") {
+    const mine = String(identity.email || "").trim().toLowerCase();
+    const levels = await matrixLevels(adminApp);
+    const listed = levels.some((level) => (level.emails || []).some((email) => String(email).trim().toLowerCase() === mine));
+    const isGlobalHr = a?.role === "hr" || isHR(identity.user);
+    const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
+    const isTechEd = a?.role === "techEd" || techEdUser;
+    const defaultRole = !isTechEd && (isGlobalHr || isLocationHr || isFinanceController(identity.user, a));
+    return sendJson(res, 200, { success: true, data: { approver: Boolean(mine) && (listed || (!levels.length && defaultRole)) } });
+  }
+
   // Exceptional requests are stored independently from Annual payroll data.
   if (resource === "exceptional-requests" && req.method === "GET") {
     const cycleId = String(query.cycleId || query.cycle_id || "").trim();
