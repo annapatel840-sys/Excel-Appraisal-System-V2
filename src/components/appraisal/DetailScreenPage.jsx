@@ -62,6 +62,8 @@ import { useColumnResize } from "@/lib/use-column-resize";
 import { useSelectedLocation } from "@/lib/location-store";
 import { useIsTechEdLogin, useRemoteDetailNotes } from "@/lib/my-notes-api";
 import { DetailSidePanel, PANEL_MIN_W } from "./DetailSidePanel";
+import { ExceptionalSidePanel } from "@/components/exceptional/ExceptionalSidePanel";
+import { kindOfRowLabel } from "@/components/exceptional/exceptional-panel-data";
 import { cycleNameWithoutLocation } from "@/lib/cycle-name";
 
 const APPRAISAL_HISTORY_API_URL = catalystFunctionUrl("appraisalhistoryapi");
@@ -1318,9 +1320,10 @@ function FieldHead({ children, right, exc }) {
   );
 }
 
-function FieldCell({ children, label, right, last, exc }) {
+function FieldCell({ children, label, right, last, exc, row }) {
   return (
     <div
+      data-field-row={row}
       style={{
         background: exc ? EXCEPTION_ROW_BG : undefined,
         display: "flex",
@@ -1360,17 +1363,19 @@ function DiffValue({ value, caption }) {
 }
 
 function FieldRow({ label, prev, children, diff, exc = [], hidePrev = false }) {
+  // data-field-row lets the Exceptional panel follow the row you are working on.
+  const row = typeof label === "string" ? label : undefined;
   return (
     <>
-      <FieldCell label>{label}</FieldCell>
-      <FieldCell>{hidePrev ? null : prev}</FieldCell>
+      <FieldCell label row={row}>{label}</FieldCell>
+      <FieldCell row={row}>{hidePrev ? null : prev}</FieldCell>
       {exc.map((node, i) => (
-        <FieldCell key={i} exc>
+        <FieldCell key={i} exc row={row}>
           {hidePrev ? null : node}
         </FieldCell>
       ))}
-      <FieldCell>{children}</FieldCell>
-      <FieldCell right last>
+      <FieldCell row={row}>{children}</FieldCell>
+      <FieldCell right last row={row}>
         {diff}
       </FieldCell>
     </>
@@ -1616,6 +1621,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     [exceptionalNotices, sharedNotices, distributionBudget],
   );
   const [cardOpen, setCardOpen] = useState(true);
+  // Exceptional panel: the row of the grid you are on (Insights follows it).
+  const [exFocusKind, setExFocusKind] = useState("none");
   const [feedbackWidth, setFeedbackWidth] = useState(330);
 
   // The side panel may grow only up to the divider between "Budget Allocated"
@@ -2510,6 +2517,14 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
             <section
               className="ds-card ds-left"
               aria-label="Compensation input"
+              onFocusCapture={
+                exceptionalMode
+                  ? (event) => {
+                      const row = event.target?.closest?.("[data-field-row]");
+                      if (row) setExFocusKind(kindOfRowLabel(row.getAttribute("data-field-row")));
+                    }
+                  : undefined
+              }
             >
               <div
                 className="flex shrink-0 items-center justify-between gap-2 border-b px-2.5 py-1"
@@ -3547,22 +3562,58 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
             {/* EMPLOYEE INFO panel (was "Feedback") */}
             {cardOpen && (
               <aside className="ds-side" aria-label="Employee Info">
-                <DetailSidePanel
-                  employee={panelEmployee}
-                  rows={rows}
-                  priorCycles={normalPrior}
-                  feedbackItems={feedbackData.items}
-                  currentCycleName={currentCycleName}
-                  live={panelLive}
-                  budget={panelBudget}
-                  audit={cachedAudit}
-                  budgetCtx={budgetContext}
-                  onViewBudget={handleViewBudget}
-                  width={panelWidth}
-                  maxWidth={panelMax}
-                  onWidthChange={setFeedbackWidth}
-                  onClose={closePanel}
-                />
+                {exceptionalMode ? (
+                  <ExceptionalSidePanel
+                    employee={panelEmployee}
+                    rows={rows}
+                    priorCycles={priorCycles}
+                    feedbackItems={feedbackData.items}
+                    currentCycleName={currentCycleName}
+                    live={panelLive}
+                    liveHike={liveHist ? liveHist.hike : 0}
+                    liveTpn={liveHist ? liveHist.tpb : 0}
+                    ctc={{ last: ctcCompare?.lastCtc || 0, now: liveCtc }}
+                    budget={panelBudget}
+                    audit={cachedAudit}
+                    budgetCtx={budgetContext}
+                    onViewBudget={handleViewBudget}
+                    pbSummary={exceptionalPBSummary}
+                    rbSummary={exceptionalRBSummary}
+                    approvalEmployee={{
+                      appraisalRecord: exceptionalAppraisalRecord,
+                      requestRecord: currentExceptionalRequest,
+                    }}
+                    stageText={
+                      exceptionalAppraisalStatus === "In approval"
+                        ? `With ${waitingLabel}`
+                        : exceptionalAppraisalStatus === "Draft" || !exceptionalAppraisalStatus
+                          ? "Draft · not sent"
+                          : exceptionalAppraisalStatus
+                    }
+                    focusKind={exFocusKind}
+                    width={panelWidth}
+                    maxWidth={panelMax}
+                    onWidthChange={setFeedbackWidth}
+                    onClose={closePanel}
+                  />
+                ) : (
+                  <DetailSidePanel
+                    employee={panelEmployee}
+                    rows={rows}
+                    priorCycles={normalPrior}
+                    feedbackItems={feedbackData.items}
+                    currentCycleName={currentCycleName}
+                    live={panelLive}
+                    budget={panelBudget}
+                    audit={cachedAudit}
+                    budgetCtx={budgetContext}
+                    onViewBudget={handleViewBudget}
+                    width={panelWidth}
+                    maxWidth={panelMax}
+                    onWidthChange={setFeedbackWidth}
+                    onClose={closePanel}
+                  />
+                )}
               </aside>
             )}
 

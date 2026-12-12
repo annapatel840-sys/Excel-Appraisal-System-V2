@@ -544,7 +544,7 @@ export function FeedbackTab({ employee, history, items, currentCycleName }) {
    BUDGET
 ============================================================ */
 
-function BudgetTab({ sub, employee, rows, budget, audit, budgetCtx, onViewBudget }) {
+export function BudgetTab({ sub, employee, rows, budget, audit, budgetCtx, onViewBudget }) {
   const team = rows || [];
   const alloc = num(budget?.allocated);
   const used = num(budget?.used);
@@ -744,7 +744,7 @@ function BudgetTab({ sub, employee, rows, budget, audit, budgetCtx, onViewBudget
    CONFIG  (highlight rules for the Info tab)
 ============================================================ */
 
-function ConfigTab({ rules, onChange, rows }) {
+export function ConfigTab({ rules, onChange, rows }) {
   const set = (i, patch) => onChange(rules.map((r, k) => (k === i ? { ...r, ...patch } : r)));
   const del = (i) => onChange(rules.filter((_, k) => k !== i));
   const add = () =>
