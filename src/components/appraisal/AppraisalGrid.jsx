@@ -1,4 +1,3 @@
-import { ExceptionalApprovalTrail } from "@/components/exceptional/ExceptionalApprovalTrail";
 import {
   cycleCountText,
   isExceptionRecord,
@@ -4218,7 +4217,6 @@ export function AppraisalGrid({
           >
             {row.designation || "—"}
           </span>
-          {exceptionalMode ? <ExceptionalApprovalTrail employee={row} compact /> : null}
         </button>
       );
     }

@@ -7,6 +7,7 @@ import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
 import { ExceptionalPayoutGrid } from "./ExceptionalPayoutGrid";
 import { ReviewButtons } from "./ExceptionalReview";
 import { ExceptionalStatusTag } from "./ExceptionalStatusTag";
+import { ExceptionalApprovalTrail } from "./ExceptionalApprovalTrail";
 import {
   appraisalStatusOf,
   canReview,
@@ -785,6 +786,7 @@ function ExceptionalAppraisalGrid({
                       {employee.empId} - {employee.name}
                     </button>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{employee.designation || "—"}</div>
+                    <ExceptionalApprovalTrail employee={employee} compact />
                   </td>
                   <td className={C} style={ring}>{employmentOf(employee) || "—"}</td>
                   <td className={C} style={ring}>

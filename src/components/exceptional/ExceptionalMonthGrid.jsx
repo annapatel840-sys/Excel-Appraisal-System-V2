@@ -211,7 +211,14 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
           </thead>
           <tbody>
             {!pager.total && (
-              <tr><td colSpan={FY_MONTHS.length + 5} className={TD + " py-6 text-center text-slate-500"}>No {kind} on the sheet yet.</td></tr>
+              <tr>
+                <td colSpan={FY_MONTHS.length + 5} className={TD + " py-6 text-slate-500"}>
+                  {/* Sticky, so the message stays in view while the month columns are scrolled sideways. */}
+                  <div style={{ position: "sticky", left: 0, width: 420, maxWidth: "100%", paddingLeft: 12 }}>
+                    {allRows.length ? "No employees match the current filters." : "No " + kind + " on the sheet yet."}
+                  </div>
+                </td>
+              </tr>
             )}
             {pager.pageRows.map((entry) => {
               let employeeEligible = 0;
