@@ -23,11 +23,48 @@ const HEADLINE_LOOK = {
 //   [Rejected]  ✓ Approved by Location HR  ✕ Rejected by Finance Controller  "reason"
 //   [Sent back] ↩ Sent back by HR  "reason"
 // Renders nothing until the appraisal has been sent for approval.
-export function ExceptionalApprovalTrail({ employee, compact = false }) {
+export function ExceptionalApprovalTrail({ employee, compact = false, stacked = false }) {
   const trail = approvalTrailOf(employee);
   if (!trail) return null;
   const look = HEADLINE_LOOK[trail.headline] || HEADLINE_LOOK["In approval"];
   const reasoned = [...trail.steps].reverse().find((step) => step.remarks && step.state !== "approved");
+  if (stacked) {
+    // One stage under the other, top to bottom, joined by a down arrow:
+    //   [In approval]
+    //   ✓ Location HR
+    //        ↓
+    //   ● Finance Controller
+    // Width never grows, so the Employee column keeps its fixed width.
+    return (
+      <span
+        className="mt-1 flex max-w-full flex-col items-start gap-0 text-left"
+        aria-label={"Approval status: " + trail.headline}
+        data-testid="exceptional-approval-trail"
+      >
+        <span
+          className="mb-0.5 inline-block whitespace-nowrap rounded-[8px] px-[7px] py-[1px] text-[9.5px] font-bold leading-tight"
+          style={{ background: look.bg, color: look.fg }}
+        >
+          {trail.headline}
+        </span>
+        {trail.steps.map((step, index) => {
+          const style = STEP_LOOK[step.state] || STEP_LOOK.pending;
+          const tip = [style.text(step.label), step.by && "By " + step.by, step.at, step.remarks && "“" + step.remarks + "”"].filter(Boolean).join(" · ");
+          return (
+            <span key={step.stage} className="flex max-w-full flex-col items-start">
+              {index > 0 ? (
+                <span aria-hidden="true" className="pl-[3px] text-[10px] font-bold leading-[11px] text-[#7b8ca3]">↓</span>
+              ) : null}
+              <span title={tip} className="max-w-full break-words text-[10px] font-semibold leading-tight" style={{ color: style.color }}>
+                <span aria-hidden="true">{style.icon} </span>
+                {step.label}
+              </span>
+            </span>
+          );
+        })}
+      </span>
+    );
+  }
   if (compact) {
     return (
       <span

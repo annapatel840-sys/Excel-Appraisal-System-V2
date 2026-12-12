@@ -672,7 +672,7 @@ function ExceptionalAppraisalGrid({
   const columns = [
     ["employee", "Employee", "Emp ID - Name · Designation"],
     ["employment", "Status", "employment"],
-    ["reason", "Reason", "offer CTC"],
+    ["reason", "Reason", ""],
     ["approver", "Current Approver", ""],
     ["hike", "Hike Amount", "% · effective"],
     ["pb", "PB for This Year", "new PB · months · paid · pending"],
@@ -698,11 +698,10 @@ function ExceptionalAppraisalGrid({
     const record = employee.appraisalRecord || {};
     const pb = getSummary(employee, "PB");
     const rb = getSummary(employee, "RB");
-    const offer = record.offer_ctc ?? record.offerCTC ?? "";
     switch (key) {
       case "employee": return [employee.empId, employee.name, employee.designation].join(" ");
       case "employment": return employmentOf(employee);
-      case "reason": return [record.reason || "", offer].join(" ");
+      case "reason": return record.reason || "";
       case "approver": return approverOf(employee);
       case "hike": return [record.hike_amount, hikePercentOf(employee, record), record.effective_date || record.effectiveDate || ""].join(" ");
       case "pb": return [pb.newAmount, pb.installmentCount, requestPaid(pb), requestPending(pb)].join(" ");
@@ -754,7 +753,7 @@ function ExceptionalAppraisalGrid({
                   {sub && <div className="text-[10px] font-normal text-[#556880]">{sub}</div>}
                 </th>
               ))}
-              <th className={H + " sticky top-0 right-0 z-40 min-w-[250px]"}>
+              <th className={H + " sticky top-0 right-0 z-40 min-w-[250px] border-l-2 border-l-[#9fb6d3]"}>
                 Action <ExceptionalFilterHeader filterKey="status" label="Status" />
                 <div className="text-[10px] font-normal text-[#556880]">status · send · approve</div>
               </th>
@@ -770,7 +769,6 @@ function ExceptionalAppraisalGrid({
               const pb = getSummary(employee, "PB");
               const rb = getSummary(employee, "RB");
               const status = appraisalStatusOf(employee);
-              const offer = record.offer_ctc ?? record.offerCTC ?? "";
               const hikePercent = hikePercentOf(employee, record);
               const effective = record.effective_date || record.effectiveDate || "";
               const delta = exceptionalDeltaOf(employee, getSummary);
@@ -786,12 +784,11 @@ function ExceptionalAppraisalGrid({
                       {employee.empId} - {employee.name}
                     </button>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{employee.designation || "—"}</div>
-                    <ExceptionalApprovalTrail employee={employee} compact />
+                    <ExceptionalApprovalTrail employee={employee} stacked />
                   </td>
                   <td className={C} style={ring}>{employmentOf(employee) || "—"}</td>
                   <td className={C} style={ring}>
-                    <div>{record.reason || "—"}</div>
-                    <div className="mt-px text-[10.5px] font-normal text-[#556880]">{offer ? "Offer CTC · " + money(offer) : "Offer CTC · —"}</div>
+                    {record.reason || "—"}
                   </td>
                   <td className={C} style={ring}>{approverOf(employee) || "—"}</td>
                   <td className={C + " text-right tabular-nums"} style={ring}>
@@ -813,7 +810,7 @@ function ExceptionalAppraisalGrid({
                   </td>
                   <td className={C} style={ring}><span className="line-clamp-2" title={request.justification || ""}>{request.justification || "—"}</span></td>
                   <td className={C} style={ring}><span className="line-clamp-2" title={remark}>{remark || "—"}</span></td>
-                  <td className={C + " sticky right-0 z-10 min-w-[250px] whitespace-nowrap"} style={{ backgroundColor: bg, ...ring }}>
+                  <td className={C + " sticky right-0 z-10 min-w-[250px] whitespace-nowrap border-l-2 border-l-[#9fb6d3]"} style={{ backgroundColor: bg, ...ring }}>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <ExceptionalStatusTag status={status} />
                       {onSendForApproval && canSendForApproval(employee) && (
@@ -844,7 +841,7 @@ function ExceptionalAppraisalGrid({
               <td className={H + " sticky bottom-0 z-20"} /><td className={H + " sticky bottom-0 z-20"} />
               <td className={H + " sticky bottom-0 z-20 text-right"}>{totalDelta > 0 ? "+" : totalDelta < 0 ? "−" : ""}{money(Math.abs(totalDelta))}</td>
               <td className={H + " sticky bottom-0 z-20"} /><td className={H + " sticky bottom-0 z-20"} />
-              <td className={H + " sticky bottom-0 right-0 z-30"} />
+              <td className={H + " sticky bottom-0 right-0 z-30 border-l-2 border-l-[#9fb6d3]"} />
             </tr>
           </tfoot>
         </table>

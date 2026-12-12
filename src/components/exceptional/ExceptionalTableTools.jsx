@@ -276,15 +276,37 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
       const header = table.tHead?.rows?.[table.tHead.rows.length - 1];
       if (!header) return;
       table.style.tableLayout = "fixed";
-      const columns = [...header.cells].map((cell) => {
-        const col = document.createElement("col");
-        col.style.width = cell.getBoundingClientRect().width + "px";
-        return col;
-      });
-      const colgroup = document.createElement("colgroup");
-      columns.forEach((col) => colgroup.appendChild(col));
-      table.insertBefore(colgroup, table.firstChild);
-      listeners.push(() => colgroup.remove());
+      // A grid that already declares its own <colgroup> keeps those widths (no second, measured
+      // colgroup that could disagree with it); otherwise one is built from the measured header.
+      const ownCols = [...(table.querySelector(":scope > colgroup")?.children || [])];
+      const reuse = ownCols.length === header.cells.length;
+      const columns = reuse
+        ? ownCols
+        : [...header.cells].map((cell) => {
+            const col = document.createElement("col");
+            col.style.width = cell.getBoundingClientRect().width + "px";
+            return col;
+          });
+      if (!reuse) {
+        const colgroup = document.createElement("colgroup");
+        columns.forEach((col) => colgroup.appendChild(col));
+        table.insertBefore(colgroup, table.firstChild);
+        listeners.push(() => colgroup.remove());
+      }
+      // Publishes each column's left / right sticky offset as CSS variables on the table, and keeps
+      // the table exactly as wide as its columns, so sticky columns stay put after a resize.
+      const syncLayout = () => {
+        const widths = columns.map((col) => parseFloat(col.style.width) || 0);
+        const total = widths.reduce((sum, width) => sum + width, 0);
+        if (reuse && total) table.style.width = total + "px";
+        let left = 0;
+        widths.forEach((width, index) => {
+          table.style.setProperty("--col-left-" + index, left + "px");
+          table.style.setProperty("--col-right-" + index, total - left - width + "px");
+          left += width;
+        });
+      };
+      if (reuse) syncLayout();
       [...header.cells].forEach((cell, index) => {
         cell.style.position = "sticky";
         cell.style.boxSizing = "border-box";
@@ -304,6 +326,7 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
             const delta = moveEvent.clientX - startX;
             const width = Math.max(80, Math.min(560, startWidth + delta));
             if (columns[index]) columns[index].style.width = width + "px";
+            if (reuse) syncLayout();
             const rows = [header, ...[...table.tBodies].flatMap((body) => [...body.rows])];
             rows.forEach((row) => {
               const target = row.cells[index];
