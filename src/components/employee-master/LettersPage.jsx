@@ -22,7 +22,9 @@ import {
   UNSENT_STATUSES,
 } from "@/lib/letters-core";
 import * as store from "@/lib/letters-store";
-import { isAllLocations, useSelectedLocation } from "@/lib/location-store";
+import { cycleLocationOf, isAllLocations, matchesLocation, useSelectedLocation } from "@/lib/location-store";
+import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
+import { generateExceptionalLetters } from "@/lib/exceptional-letters";
 import { useSelectedCycleType } from "@/lib/cycle-type-store";
 import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useScreenFields } from "@/lib/access-store";
@@ -174,6 +176,37 @@ export function LettersPage({ canEdit = true, onNavigate }) {
     // Letters generated on any computer are kept on the server: load them.
     store.syncLettersForLocation(selectedLocation);
   }, [selectedLocation]);
+
+  // Exceptional letters are made when an appraisal gets its final approval. Any approved
+  // employee that still has no letter (approved before this existed, or a failed save) is
+  // caught up when HR opens the Exceptional letters.
+  useEffect(() => {
+    if (sec !== "Exceptional" || !canEdit || isAllLocations(selectedLocation)) return undefined;
+    let cancelled = false;
+    (async () => {
+      try {
+        await store.syncLettersForLocation(selectedLocation);
+        const list = await payrollCycleRequest("cycles", { fresh: true });
+        const mine = (Array.isArray(list) ? list : []).filter(
+          (c) =>
+            String(c?.process || c?.cycle_process || c?.type || c?.cycle_type || "").toLowerCase().includes("exceptional") &&
+            String(c?.status || "").toLowerCase() === "active" &&
+            !c?.archived && !c?.hidden &&
+            matchesLocation(cycleLocationOf(c), selectedLocation),
+        );
+        for (const c of mine) {
+          if (cancelled) return;
+          await generateExceptionalLetters({ cycleId: c.id ?? c.ROWID, actor, quiet: true });
+        }
+      } catch (_) {
+        /* the letters list still shows what exists; nothing to report here */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [sec, selectedLocation, canEdit]);
 
   // Escape closes the letter preview.
   useEffect(() => {
@@ -777,7 +810,7 @@ export function LettersPage({ canEdit = true, onNavigate }) {
               : sec === "Annual"
                 ? "No letters yet. Annual letters appear here when the cycle is closed, for the employees of the Appraisal Sheet."
                 : sec === "Exceptional"
-                  ? "No letters yet. Exceptional letters are generated from the Exceptional grid."
+                  ? "No letters yet. An Exceptional letter is generated automatically when HR gives the final approval of that employee's appraisal."
                   : `No ${sec} letters yet.`
           }
         />

@@ -1208,6 +1208,24 @@ export function loadSampleLetters(S) {
   refreshStale(S);
 }
 
+/* An Exceptional cycle (one per location) is known to Letters as type "Exceptional" so the
+   Letter Rules of that cycle type apply. Unlike an Annual cycle it never takes over a demo
+   cycle: letters are made one employee at a time, when HR gives the final approval. */
+export function bindExceptionalCycle(S, cycle) {
+  const id = String(cycle.id);
+  const fy = fyOf(cycle.effective) || fyOf(cycle.start) || "";
+  const existing = cyOf(S, id);
+  if (existing) {
+    existing.name = cycle.name || existing.name;
+    existing.type = "Exceptional";
+    if (fy) existing.fy = fy;
+    return existing;
+  }
+  const c = { id, name: cycle.name, type: "Exceptional", fy, sample: false };
+  S.cycles.unshift(c);
+  return c;
+}
+
 /* Point the sample Annual rows (and any sample letters) at a real cycle from
    the Appraisal Cycle Master, so Generate there fills this screen. The demo
    follows one Annual cycle at a time. */

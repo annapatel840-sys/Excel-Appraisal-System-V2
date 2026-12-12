@@ -3,6 +3,8 @@ import { useCallback, useState } from "react";
 
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { showNotice } from "@/lib/show-notice";
+import { useCatalystUser } from "@/lib/catalyst-auth";
+import { afterExceptionalReview } from "@/lib/exceptional-letters";
 import { APPROVAL_STAGE_LABEL, approvalOf, requestStatusOf } from "./exceptional-status";
 
 const requestIdOf = (request) =>
@@ -60,6 +62,8 @@ export function useExceptionalReview({ cycleId, onDone }) {
   const [target, setTarget] = useState(null); // { employee, action }
   const [remarks, setRemarks] = useState("");
   const [reviewing, setReviewing] = useState(false);
+  const catalystUser = useCatalystUser();
+  const actorName = catalystUser?.name || "HR";
 
   const run = useCallback(
     async (employee, action, text) => {
@@ -75,7 +79,7 @@ export function useExceptionalReview({ cycleId, onDone }) {
       }
       setReviewing(true);
       try {
-        await payrollCycleRequest("exceptional-requests", {
+        const result = await payrollCycleRequest("exceptional-requests", {
           method: "POST",
           body: { action, cycleId, requestId, remarks: text || "" },
         });
@@ -90,13 +94,16 @@ export function useExceptionalReview({ cycleId, onDone }) {
         setTarget(null);
         setRemarks("");
         await onDone?.();
+        // Final approval of the appraisal: make that employee's letter now (Exceptional cycles
+        // do not wait for the cycle to close). Errors are reported, never block the approval.
+        if (action === "approve") await afterExceptionalReview(result, { cycleId, actor: actorName });
       } catch (error) {
         showNotice(error?.message || "Unable to update this Exceptional appraisal.");
       } finally {
         setReviewing(false);
       }
     },
-    [cycleId, onDone],
+    [cycleId, onDone, actorName],
   );
 
   const askReview = useCallback(

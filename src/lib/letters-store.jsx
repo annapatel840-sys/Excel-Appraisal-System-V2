@@ -441,6 +441,63 @@ export async function generateLettersForCycle(cycle, actor, sheetRows) {
   return result;
 }
 
+/* Exceptional cycle: make the letter(s) of the employees whose appraisal has just had its
+   FINAL approval (not the whole cycle, and not when the cycle closes).
+   cycle = { id, name, effective, start, location }; sheetRows = the Letters rows of just those
+   employees (built from the approved Exceptional record, see lib/exceptional-letters.js).
+   Rows of other employees already in this cycle are left as they are, and an employee who
+   already has a letter keeps it (generateLetters is safe to run again). */
+export async function generateLettersForExceptional(cycle, actor, sheetRows) {
+  const rows = Array.isArray(sheetRows) ? sheetRows : [];
+  if (!rows.length) return { created: 0, regenerated: 0, kept: 0, people: 0, noRule: 0, noTemplate: 0, saved: true, saveError: "" };
+  if (api.TEMPLATES_ON_SERVER) {
+    await syncTemplates({ location: cycle.location });
+    if (sync.status === "error") throw new Error(`The letter templates could not be loaded: ${sync.message}`);
+    if (!hasActiveTemplateFor(cycle.location)) {
+      throw new Error(`There is no active letter template for ${cycle.location || "this location"} yet. Import the templates in Letters > Templates, then open Letters (Exceptional) to generate the letter.`);
+    }
+  }
+  if (api.CONFIG_ON_SERVER) {
+    await syncConfig({ force: true, location: cycle.location });
+    if (config.status === "error") throw new Error(`The letter rules could not be loaded: ${config.message}`);
+  }
+  // Load the saved copy of this cycle first so the new letters are added to it, not over it.
+  await Promise.race([
+    stateSync.syncLetterState({ cycles: [{ id: cycle.id, location: cycle.location }], force: true }),
+    new Promise((resolve) => setTimeout(resolve, 4000)),
+  ]);
+  const id = String(cycle.id);
+  const result = run(actor, (st) => {
+    const cy = core.bindExceptionalCycle(st, cycle);
+    if (cycle.location && !/^all/i.test(String(cycle.location))) cy.loc = cycle.location;
+    const mine = new Set(rows.map((r) => String(r.id)));
+    // Replace only these employees' rows; everyone else in the cycle stays.
+    st.sheet = st.sheet.filter((r) => !(r.cycle === id && mine.has(String(r.id)))).concat(rows.map((r) => ({ ...r, cycle: id })));
+    const before = new Set(st.letters.filter((l) => l.cycle === id).map((l) => l.id));
+    const out = core.generateLetters(st, id);
+    out.people = rows.length;
+    out.noRule = 0;
+    out.noTemplate = 0;
+    rows.forEach((r) => {
+      const row = st.sheet.find((x) => x.cycle === id && String(x.id) === String(r.id));
+      if (!row) return;
+      const rules = core.pick(st, row);
+      if (!rules.length) out.noRule += 1;
+      else if (rules.every((rule) => !core.resolveTemplate(st, rule.tpl, row))) out.noTemplate += 1;
+    });
+    out.newLetterIds = st.letters.filter((l) => l.cycle === id && !before.has(l.id)).map((l) => l.id);
+    core.audit(st, "Cycle", id, "Exceptional letters generated", "", `${rows.map((r) => r.id).join(", ")}: ${out.created} new, ${out.regenerated} regenerated, ${out.kept} unchanged`);
+    return out;
+  });
+  const saveState = await Promise.race([
+    stateSync.flush(),
+    new Promise((resolve) => setTimeout(() => resolve({ ok: false, message: "the server did not confirm the save in time" }), 12000)),
+  ]);
+  result.saved = saveState.ok;
+  result.saveError = saveState.ok ? "" : saveState.message;
+  return result;
+}
+
 // Archiving a cycle clears its letters: the people, letters and audit lines are removed from
 // the screen state and the stored copy is deleted on the server.
 export async function clearLettersForCycle(cycle, actor) {

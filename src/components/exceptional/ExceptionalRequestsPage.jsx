@@ -247,6 +247,7 @@ import { useCatalystUser } from "@/lib/catalyst-auth";
 import { matchesCycleLocation, useSelectedLocation } from "@/lib/location-store";
 import { useAccess } from "@/lib/access-store";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
+import { afterExceptionalReview } from "@/lib/exceptional-letters";
 import { AppShell } from "@/components/appraisal/AppShell";
 import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
 
@@ -342,7 +343,7 @@ function ExceptionalRequestsContent() {
   const performReview = async (row, action, remarks = "") => {
     setBusy(true); setError(""); setNotice("");
     try {
-      await payrollCycleRequest("exceptional-requests", {
+      const result = await payrollCycleRequest("exceptional-requests", {
         method: "POST", body: { action, requestId: rowId(row), remarks },
       });
       setReviewTarget(null);
@@ -353,6 +354,8 @@ function ExceptionalRequestsContent() {
           : action === "send_back" ? "Request sent back to Tech-Ed with the review remarks."
             : "Request withdrawn.");
       await load();
+      // Final approval of an appraisal: make that employee's Exceptional letter now.
+      if (action === "approve") await afterExceptionalReview(result, { cycleId: cycle?.id || cycle?.ROWID, actor: user?.name || "HR" });
     } catch (e) { setError(e?.message || "Could not update request."); }
     finally { setBusy(false); }
   };
