@@ -5,6 +5,7 @@ import { Bell, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useNotices, withPreviewBudgetNotice } from "@/lib/notices";
 import { useDistributionBudget } from "@/lib/distribution-budget";
+import { openExceptionalDetail } from "@/components/exceptional/exceptional-routes";
 
 /* Shared by every screen: notices -> bell items (budget, bulk edit, upload,
    status change). The Appraisal Sheet adds its own "Edited" item on top. */
@@ -28,7 +29,7 @@ function useApprovalItems() {
     tag: "Approval",
     text: (row.employee_name || row.emp_id) + " is waiting for your approval",
     sub: row.approval?.stage_labels?.[row.approval.current],
-    actions: [{ label: "Open", primary: true, onClick: () => window.location.assign("/exceptional-detail") }],
+    actions: [{ label: "Open", primary: true, onClick: () => openExceptionalDetail({ empId: row.emp_id }) }],
   }));
 }
 
