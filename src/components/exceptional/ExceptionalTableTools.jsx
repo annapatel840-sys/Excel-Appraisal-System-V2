@@ -312,7 +312,7 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
         cell.style.boxSizing = "border-box";
         cell.style.position = cell.classList.contains("sticky") ? "sticky" : "relative";
         const handle = document.createElement("span");
-        handle.className = "absolute top-0 right-0 z-[95] block h-full w-[6px] cursor-col-resize touch-none select-none bg-transparent hover:bg-[#2f6fed]/40 active:bg-[#2f6fed]/60";
+        handle.className = "absolute top-0 right-[-5px] z-[100] block h-full w-[11px] cursor-col-resize touch-none select-none bg-[linear-gradient(90deg,transparent_5px,#7c93b2_5px,#7c93b2_6px,transparent_6px)] hover:bg-[linear-gradient(90deg,transparent_2px,#2f6fed_2px,#2f6fed_9px,transparent_9px)]";
         handle.title = "Drag horizontally to resize this column";
         handle.setAttribute("role", "separator");
         handle.setAttribute("aria-orientation", "vertical");

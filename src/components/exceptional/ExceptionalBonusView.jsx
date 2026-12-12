@@ -2,7 +2,8 @@ import { useMemo, useState } from "react";
 
 import { ExceptionalConsolidatedGrid } from "./ExceptionalConsolidatedGrid";
 import { ExceptionalMonthGrid } from "./ExceptionalMonthGrid";
-import { ExceptionalFilterHeader, useExceptionalTableFilters } from "./ExceptionalTableTools";
+import { ColumnFilter } from "@/components/appraisal/ColumnFilter";
+import { useTableFilters } from "@/components/employee-master/FilterableTable";
 import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
 import { ExceptionalPayoutGrid } from "./ExceptionalPayoutGrid";
 import { ReviewButtons } from "./ExceptionalReview";
@@ -694,68 +695,95 @@ function ExceptionalAppraisalGrid({
     const basePay = Number(employee.currentAnnualBasePay || employee.current_annual_base_pay || employee.current_base_pay) || 0;
     return record.hike_percentage ?? record.hike_percent ?? (basePay ? (((Number(record.hike_amount) || 0) / basePay) * 100).toFixed(2) : "");
   };
-  const valueOf = (employee, key) => {
-    const record = employee.appraisalRecord || {};
-    const pb = getSummary(employee, "PB");
-    const rb = getSummary(employee, "RB");
-    switch (key) {
-      case "employee": return [employee.empId, employee.name, employee.designation].join(" ");
-      case "employment": return employmentOf(employee);
-      case "reason": return record.reason || "";
-      case "approver": return approverOf(employee);
-      case "hike": return [record.hike_amount, hikePercentOf(employee, record), record.effective_date || record.effectiveDate || ""].join(" ");
-      case "pb": return [pb.newAmount, pb.installmentCount, requestPaid(pb), requestPending(pb)].join(" ");
-      case "rb": return [rb.newAmount, rb.installmentCount, requestPaid(rb), requestPending(rb)].join(" ");
-      case "targetPB": return record.target_pb_next_year;
-      case "newTitle": return record.new_title;
-      case "delta": return exceptionalDeltaOf(employee, getSummary);
-      case "justification": return employee.requestRecord?.justification || "";
-      case "lastRemark": return lastRemarkOf(employee.requestRecord);
-      case "status": return appraisalStatusOf(employee);
-      default: return "";
-    }
+  // Header filters: the same boxed funnel + Excel-style menu as the annual Appraisal Sheet.
+  // Keys are prefixed so they can never be mistaken for an annual-sheet column.
+  const numberOrBlank = (value) => (value === undefined || value === null || value === "" ? "" : Number(value) || 0);
+  const filterColumns = [
+    { key: "exc_employee", label: "Employee", kind: "text", get: (employee) => employee.empId + " - " + employee.name },
+    { key: "exc_employment", label: "Status", kind: "text", get: (employee) => employmentOf(employee) },
+    { key: "exc_reason", label: "Reason", kind: "text", get: (employee) => employee.appraisalRecord?.reason || "" },
+    { key: "exc_approver", label: "Current Approver", kind: "text", get: (employee) => approverOf(employee) },
+    { key: "exc_hike", label: "Hike Amount", kind: "number", get: (employee) => Number(employee.appraisalRecord?.hike_amount) || 0 },
+    { key: "exc_pb", label: "PB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "PB").newAmount) || 0 },
+    { key: "exc_rb", label: "RB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "RB").newAmount) || 0 },
+    { key: "exc_targetPB", label: "Target PB for Next Year", kind: "number", get: (employee) => numberOrBlank(employee.appraisalRecord?.target_pb_next_year) },
+    { key: "exc_newTitle", label: "New Title", kind: "text", get: (employee) => employee.appraisalRecord?.new_title || "" },
+    { key: "exc_delta", label: "Delta", kind: "number", get: (employee) => exceptionalDeltaOf(employee, getSummary) },
+    { key: "exc_justification", label: "Justification", kind: "text", get: (employee) => employee.requestRecord?.justification || "" },
+    { key: "exc_lastRemark", label: "Last Remark", kind: "text", get: (employee) => lastRemarkOf(employee.requestRecord) || "" },
+    { key: "exc_status", label: "Action", kind: "text", get: (employee) => appraisalStatusOf(employee) },
+  ];
+  const tf = useTableFilters(employees, filterColumns);
+  const filteredEmployees = tf.rows;
+  const renderFilter = (col) => {
+    const sortIndex = tf.sorts.findIndex((item) => item.key === col.key);
+    return (
+      <div className="shrink-0">
+        <ColumnFilter
+          boxed
+          alwaysBelow
+          allowGroup={false}
+          closeOnHorizontalScroll
+          columnKey={col.key}
+          label={col.label}
+          kind={col.kind}
+          filter={tf.filters[col.key]}
+          options={tf.optionsFor(col)}
+          allValues={col.kind === "number" ? tf.valuesFor(col) : []}
+          onChange={(filter) => tf.setFilter(col.key, filter)}
+          sortDirection={sortIndex >= 0 ? tf.sorts[sortIndex].dir : null}
+          sortLevel={sortIndex + 1}
+          onSortAsc={() => tf.addSort(col.key, "asc")}
+          onSortDesc={() => tf.addSort(col.key, "desc")}
+        />
+      </div>
+    );
   };
-  const displayOf = (employee, key) => {
-    const record = employee.appraisalRecord || {};
-    if (key === "employee") return employee.empId + " - " + employee.name;
-    if (key === "reason") return record.reason || "";
-    if (key === "hike") return money(record.hike_amount);
-    if (key === "pb") return money(getSummary(employee, "PB").newAmount);
-    if (key === "rb") return money(getSummary(employee, "RB").newAmount);
-    if (key === "delta") return money(exceptionalDeltaOf(employee, getSummary));
-    return undefined;
-  };
-  const filteredEmployees = useExceptionalTableFilters(employees, valueOf, displayOf);
   const pager = usePagination(filteredEmployees);
   const total = (kind, key) => filteredEmployees.reduce((sum, employee) => sum + (Number(getSummary(employee, kind)[key]) || 0), 0);
-  const H = "border-b border-r border-[#c9d8ec] bg-[#DFE8F3] px-3 py-2 text-left align-middle text-xs font-bold text-[#102A43]";
-  const C = "border-b border-r border-[#dde3ec] px-3 py-2 align-top text-xs font-semibold text-[#111827]";
+  const H = "border-b border-r border-[#c9d8ec] bg-[#dfe8f3] p-0 text-left align-middle text-[12px] font-semibold text-[#102a43]";
+  const F = "border-r border-t border-[#c9d8ec] bg-[#dfe8f3] px-2 text-left align-middle text-[12.25px] font-extrabold tabular-nums text-[#102a43]";
+  const C = "border-b border-r border-[#dde3ec] px-2 py-1.5 align-middle text-[12.25px] font-medium text-[#111827]";
+  const FROZEN_SHADOW = "6px 0 8px -6px rgba(16,42,67,.25)";
+  const FROZEN_SHADOW_RIGHT = "-6px 0 8px -6px rgba(16,42,67,.25)";
+  const INTER = 'Inter, "Segoe UI", Arial, sans-serif';
+  const SELECT_CSS = `
+.exc-sel > td { box-shadow: inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }
+.exc-sel > td:first-child { box-shadow: inset 5px 0 0 #102a43, inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }
+.exc-sel > td:last-child { box-shadow: inset -2px 0 0 #102a43, inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }`;
   const rowBg = (index) => (index % 2 ? "#E8EDF4" : "#ffffff");
   const totalDelta = filteredEmployees.reduce((sum, employee) => sum + exceptionalDeltaOf(employee, getSummary), 0);
 
   return (
-    <div className="flex min-h-0 flex-col rounded-xl border border-[#e5e7eb] bg-white">
+    <div className="flex min-h-0 flex-col overflow-hidden rounded-[12px] border border-[#e5e7eb] bg-white" style={{ fontFamily: INTER }}>
+      <style>{SELECT_CSS}</style>
       <div className="max-h-[calc(100dvh-262px)] min-h-[320px] overflow-auto">
-        <table className="w-full min-w-[2000px] table-fixed border-separate border-spacing-0">
+        <table className="w-full min-w-[2000px] table-fixed border-separate border-spacing-0" style={{ fontFamily: INTER }}>
           <thead className="sticky top-0 z-20">
-            <tr>
+            <tr style={{ height: 46 }}>
               {columns.map(([key, label, sub], index) => (
                 <th
                   key={key}
-                  className={
-                    H +
-                    " sticky top-0 " +
-                    (index === 0 ? "left-0 z-40 w-[300px] min-w-[300px] max-w-[300px] border-r-2" : "z-30") +
-                    (["hike", "pb", "rb", "targetPB", "delta"].includes(key) ? " text-right" : "")
-                  }
+                  className={H + " sticky top-0 " + (index === 0 ? "left-0 z-[90] w-[300px] min-w-[300px] max-w-[300px]" : "z-[60]")}
+                  style={{ boxSizing: "border-box", height: 46, ...(index === 0 ? { boxShadow: FROZEN_SHADOW } : {}) }}
                 >
-                  {label} <ExceptionalFilterHeader filterKey={key} label={label} />
-                  {sub && <div className="text-[10px] font-normal text-[#556880]">{sub}</div>}
+                  <div className="flex min-h-[46px] w-full items-center gap-1 px-2">
+                    <span className="min-w-0 flex-1 break-words text-left text-[12px] font-semibold leading-[14px] text-[#102a43]" title={label}>
+                      {label}
+                      {sub ? <span className="block text-[10px] font-normal leading-[12px] text-[#556880]">{sub}</span> : null}
+                    </span>
+                    {renderFilter(filterColumns[index])}
+                  </div>
                 </th>
               ))}
-              <th className={H + " sticky top-0 right-0 z-40 min-w-[250px] border-l-2 border-l-[#9fb6d3]"}>
-                Action <ExceptionalFilterHeader filterKey="status" label="Status" />
-                <div className="text-[10px] font-normal text-[#556880]">status · send · approve</div>
+              <th className={H + " sticky top-0 right-0 z-[90] min-w-[250px] border-l border-l-[#c9d8ec]"} style={{ boxShadow: FROZEN_SHADOW_RIGHT }}>
+                <div className="flex min-h-[46px] w-full items-center gap-1 px-2">
+                  <span className="min-w-0 flex-1 text-left text-[12px] font-semibold leading-[14px] text-[#102a43]">
+                    Action
+                    <span className="block text-[10px] font-normal leading-[12px] text-[#556880]">status · send · approve</span>
+                  </span>
+                  {renderFilter(filterColumns[filterColumns.length - 1])}
+                </div>
               </th>
             </tr>
           </thead>
@@ -776,41 +804,48 @@ function ExceptionalAppraisalGrid({
               const bg = rowBg(rowIndex);
               const selected = selectedEmpKey && keyOf(employee) === selectedEmpKey;
               const rowKey = keyOf(employee);
-              const ring = selected ? { boxShadow: "inset 0 2px 0 #102A43, inset 0 -2px 0 #102A43" } : undefined;
               return (
-                <tr key={employee.empId} style={{ background: bg }}>
-                  <td className={C + " sticky left-0 z-10 w-[300px] min-w-[300px] max-w-[300px] border-r-2"} style={{ backgroundColor: bg, ...ring }}>
+                <tr
+                  key={employee.empId}
+                  className={"cursor-pointer " + (selected ? "exc-sel" : "")}
+                  style={{ background: bg }}
+                  onClick={(event) => {
+                    if (event.target.closest("button, a, input, select, textarea")) return;
+                    onEmployeeInfo?.(employee);
+                  }}
+                >
+                  <td className={C + " sticky left-0 z-30 w-[300px] min-w-[300px] max-w-[300px] border-r-[#c9d8ec]"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW }}>
                     <button type="button" onClick={() => onEmployeeOpen?.(employee)} title="Open on the Detailed Screen" className="text-left font-extrabold text-[#1559A6] hover:underline">
                       {employee.empId} - {employee.name}
                     </button>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{employee.designation || "—"}</div>
                     <ExceptionalApprovalTrail employee={employee} stacked />
                   </td>
-                  <td className={C} style={ring}>{employmentOf(employee) || "—"}</td>
-                  <td className={C} style={ring}>
+                  <td className={C}>{employmentOf(employee) || "—"}</td>
+                  <td className={C}>
                     {record.reason || "—"}
                   </td>
-                  <td className={C} style={ring}>{approverOf(employee) || "—"}</td>
-                  <td className={C + " text-right tabular-nums"} style={ring}>
+                  <td className={C}>{approverOf(employee) || "—"}</td>
+                  <td className={C + " text-right tabular-nums"}>
                     <div>{money(record.hike_amount)}</div>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{hikePercent !== "" ? hikePercent + "%" : "—"} · {effective || "—"}</div>
                   </td>
-                  <td className={C + " text-right tabular-nums"} style={ring}>
+                  <td className={C + " text-right tabular-nums"}>
                     <div>{money(pb.newAmount)}</div>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{pb.installmentCount || 1} month(s) · Paid {money(requestPaid(pb))} · Pending {money(requestPending(pb))}</div>
                   </td>
-                  <td className={C + " text-right tabular-nums"} style={ring}>
+                  <td className={C + " text-right tabular-nums"}>
                     <div>{money(rb.newAmount)}</div>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{rb.installmentCount || 1} month(s) · Paid {money(requestPaid(rb))} · Pending {money(requestPending(rb))}</div>
                   </td>
-                  <td className={C + " text-right tabular-nums"} style={ring}>{record.target_pb_next_year == null || record.target_pb_next_year === "" ? "—" : money(record.target_pb_next_year)}</td>
-                  <td className={C} style={ring}>{record.new_title || "—"}</td>
-                  <td className={C + " text-right tabular-nums " + (delta > 0 ? "text-[#B54708]" : delta < 0 ? "text-[#15803D]" : "")} style={ring}>
+                  <td className={C + " text-right tabular-nums"}>{record.target_pb_next_year == null || record.target_pb_next_year === "" ? "—" : money(record.target_pb_next_year)}</td>
+                  <td className={C}>{record.new_title || "—"}</td>
+                  <td className={C + " text-right tabular-nums " + (delta > 0 ? "text-[#B54708]" : delta < 0 ? "text-[#15803D]" : "")}>
                     {delta > 0 ? "+" : delta < 0 ? "−" : ""}{money(Math.abs(delta))}
                   </td>
-                  <td className={C} style={ring}><span className="line-clamp-2" title={request.justification || ""}>{request.justification || "—"}</span></td>
-                  <td className={C} style={ring}><span className="line-clamp-2" title={remark}>{remark || "—"}</span></td>
-                  <td className={C + " sticky right-0 z-10 min-w-[250px] whitespace-nowrap border-l-2 border-l-[#9fb6d3]"} style={{ backgroundColor: bg, ...ring }}>
+                  <td className={C}><span className="line-clamp-2" title={request.justification || ""}>{request.justification || "—"}</span></td>
+                  <td className={C}><span className="line-clamp-2" title={remark}>{remark || "—"}</span></td>
+                  <td className={C + " sticky right-0 z-30 min-w-[250px] whitespace-nowrap border-l border-l-[#c9d8ec]"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW_RIGHT }}>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <ExceptionalStatusTag status={status} />
                       {onSendForApproval && canSendForApproval(employee) && (
@@ -833,15 +868,15 @@ function ExceptionalAppraisalGrid({
           </tbody>
           <tfoot>
             <tr className="font-extrabold text-[#102A43]">
-              <td className={H + " sticky bottom-0 left-0 z-30 border-t border-t-[#c9d8ec]"}>Total · {filteredEmployees.length}</td>
-              <td className={H + " sticky bottom-0 z-20"} /><td className={H + " sticky bottom-0 z-20"} /><td className={H + " sticky bottom-0 z-20"} />
-              <td className={H + " sticky bottom-0 z-20 text-right"}>{money(filteredEmployees.reduce((sum, employee) => sum + (Number(employee.appraisalRecord?.hike_amount) || 0), 0))}</td>
-              <td className={H + " sticky bottom-0 z-20 text-right"}>{money(total("PB", "newAmount"))}</td>
-              <td className={H + " sticky bottom-0 z-20 text-right"}>{money(total("RB", "newAmount"))}</td>
-              <td className={H + " sticky bottom-0 z-20"} /><td className={H + " sticky bottom-0 z-20"} />
-              <td className={H + " sticky bottom-0 z-20 text-right"}>{totalDelta > 0 ? "+" : totalDelta < 0 ? "−" : ""}{money(Math.abs(totalDelta))}</td>
-              <td className={H + " sticky bottom-0 z-20"} /><td className={H + " sticky bottom-0 z-20"} />
-              <td className={H + " sticky bottom-0 right-0 z-30 border-l-2 border-l-[#9fb6d3]"} />
+              <td className={F + " sticky bottom-0 left-0 z-30"} style={{ boxShadow: FROZEN_SHADOW }}>Total · {filteredEmployees.length}</td>
+              <td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20 text-right"}>{money(filteredEmployees.reduce((sum, employee) => sum + (Number(employee.appraisalRecord?.hike_amount) || 0), 0))}</td>
+              <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("PB", "newAmount"))}</td>
+              <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("RB", "newAmount"))}</td>
+              <td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20 text-right"}>{totalDelta > 0 ? "+" : totalDelta < 0 ? "−" : ""}{money(Math.abs(totalDelta))}</td>
+              <td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 right-0 z-30 border-l border-l-[#c9d8ec]"} />
             </tr>
           </tfoot>
         </table>
