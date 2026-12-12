@@ -289,6 +289,22 @@ async function approvalEmpIds(req, a) {
   return ids;
 }
 
+// The Access screen matrix can grant a screen level for one System Location
+// only (req.access.locationScreens). The app applies it when that location is
+// selected in the top bar, so the roster request must honour it too; otherwise
+// a role that has the Appraisal Sheet for "India" only (e.g. Finance Controller)
+// is shown the screen but refused its data ("You do not have access to this screen").
+function withLocationScreens(a, location) {
+  const wanted = String(location || "").trim().toLowerCase();
+  if (!a || !a.locationScreens || !wanted || wanted === "all" || wanted === "all locations") return a;
+  const merged = Object.assign({}, a.screens);
+  Object.keys(a.locationScreens).forEach(function (loc) {
+    const name = String(loc || "").trim().toLowerCase();
+    if (name === wanted) Object.assign(merged, a.locationScreens[loc]);
+  });
+  return Object.assign({}, a, { screens: merged });
+}
+
 function requireAnyScreen(a, keys, level) {
   const ok = keys.some(function (key) {
     try {
@@ -3967,7 +3983,7 @@ async function getEmployees(req, res) {
   access.guard(a, function () {
     // An approver with a waiting request may read the roster (filtered below).
     if (!approving.size || ["master", "eligibility", "delegationoptions"].includes(requestedView))
-      requireAnyScreen(a, READ_SCREENS, "view");
+      requireAnyScreen(withLocationScreens(a, params.location), READ_SCREENS, "view");
     // Roster / eligibility views list every employee — HR Operations only.
     if (requestedView === "master" || requestedView === "eligibility") {
       access.requireScreen(a, "employeeMaster", "view");
