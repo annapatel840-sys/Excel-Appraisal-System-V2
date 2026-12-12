@@ -988,6 +988,7 @@ export function ExceptionalBonusView({
   withdrawingKey = "",
   selectedEmpKey = "",
   onSelectDefault,
+  onlyEmpKeys = null,
   busy = false,
   canRecordPayment = false,
   cycleName = "",
@@ -995,11 +996,11 @@ export function ExceptionalBonusView({
   const appraisal = Array.isArray(data.appraisal) ? data.appraisal : [];
   const bonuses = Array.isArray(data.bonuses) ? data.bonuses : [];
   const requests = Array.isArray(data.requests) ? data.requests : [];
-  const employees = useMemo(
-    () => buildExceptionalEmployees(rows, { appraisal, bonuses, requests }),
+  const employees = useMemo(() => {
+    const all = buildExceptionalEmployees(rows, { appraisal, bonuses, requests });
+    return onlyEmpKeys ? all.filter((employee) => onlyEmpKeys.has(keyOf(employee))) : all;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, data.appraisal, data.bonuses, data.requests],
-  );
+  }, [rows, data.appraisal, data.bonuses, data.requests, onlyEmpKeys]);
 
   const saveAppraisal = (row, field, value) =>
     onSave?.("APPRAISAL", { emp_id: row.empId, [field]: value });

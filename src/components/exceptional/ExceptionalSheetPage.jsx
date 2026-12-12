@@ -436,6 +436,12 @@ export function ExceptionalSheetPage() {
         }),
     [requestsByEmployee, allEmployees],
   );
+  // Toggle beside My Notes: only the employees waiting for this login's approval.
+  const [pendingOnly, setPendingOnly] = useState(false);
+  const pendingKeys = useMemo(() => new Set(pendingForMe.map((employee) => empKey(employee))), [pendingForMe]);
+  useEffect(() => {
+    if (pendingOnly && pendingForMe.length === 0) setPendingOnly(false);
+  }, [pendingOnly, pendingForMe.length]);
   const canReviewHere = (isHr || Boolean(approverRoleOf(access.role, access.roleLabel, catalystUser?.role))) && !isTechEd && !readOnlyCycle;
 
   const openApprovalForEmployee = (row) => {
@@ -615,14 +621,9 @@ export function ExceptionalSheetPage() {
             {!isTechEd && !readOnlyCycle && (isMatrixApprover || pendingForMe.length > 0) && (
               <div className="ml-auto">
                 <ExceptionalApprovalPending
-                  items={pendingForMe}
-                  busy={sending || reviewing}
-                  onReview={reviewForRow}
-                  onOpenEmployee={(row) => {
-                    setSelectedEmployee(row);
-                    setPanelTab("Info");
-                    setShowEmployeeHistory(false);
-                  }}
+                  count={pendingForMe.length}
+                  active={pendingOnly}
+                  onToggle={setPendingOnly}
                 />
               </div>
             )}
@@ -660,6 +661,7 @@ export function ExceptionalSheetPage() {
             onReview={canReviewHere ? reviewForRow : undefined}
             selectedEmpKey={activeEmployee ? empKey(activeEmployee) : ""}
             onSelectDefault={setActiveEmployee}
+            onlyEmpKeys={pendingOnly ? pendingKeys : null}
             busy={sending || reviewing}
             canRecordPayment={canReviewHere}
           />
