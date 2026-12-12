@@ -57,7 +57,6 @@ import { useNotices, withPreviewBudgetNotice } from "@/lib/notices";
 import { cycleKey, useEmployeeFeedback } from "@/lib/employee-feedback";
 import { ExceptionalStatusTag } from "@/components/exceptional/ExceptionalStatusTag";
 import { APPROVAL_STAGE_LABEL, canReview, canonicalStatus, currentStageOf } from "@/components/exceptional/exceptional-status";
-import { ExceptionalApprovalTrail } from "@/components/exceptional/ExceptionalApprovalTrail";
 import { ExceptionalBonusCurrent, ExceptionalBonusProposed, ExceptionalBonusDiff } from "@/components/exceptional/ExceptionalBonusCells";
 import { useColumnResize } from "@/lib/use-column-resize";
 import { useSelectedLocation } from "@/lib/location-store";
@@ -2747,16 +2746,6 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                           <FieldRow
                             label="Base Pay"
                             hidePrev={hid("newBaseSalary")}
-                            diff={
-                              exceptionalMode ? (
-                                <ExceptionalApprovalTrail
-                                  employee={{
-                                    requestRecord: currentExceptionalRequest,
-                                    appraisalRecord: exceptionalAppraisalRecord,
-                                  }}
-                                />
-                              ) : undefined
-                            }
                             exc={excEach((rec) => (
                               <>
                                 <div style={{ width: "100%" }}>

@@ -510,6 +510,31 @@ export async function generateLettersForExceptional(cycle, actor, sheetRows, { c
   return result;
 }
 
+/* Exceptional letters: employees of this cycle whose stored Letters row has no e-mail address
+   (the row was made before the address was known). */
+export function sheetRowsMissingEmail(cycleId) {
+  const id = String(cycleId);
+  return S.sheet.filter((r) => r.cycle === id && !String(r.email || "").trim()).map((r) => String(r.id));
+}
+
+// Fill the e-mail of those rows. emails = { "emp id (lower case)": "name@company.com" }.
+export function setSheetEmails(cycleId, emails, actor) {
+  const id = String(cycleId);
+  const has = Object.keys(emails || {}).some((k) => emails[k]);
+  if (!has) return 0;
+  return run(actor, (st) => {
+    let n = 0;
+    st.sheet.forEach((r) => {
+      const mail = emails[String(r.id).trim().toLowerCase()];
+      if (r.cycle === id && mail && !String(r.email || "").trim()) {
+        r.email = mail;
+        n += 1;
+      }
+    });
+    return n;
+  });
+}
+
 // Archiving a cycle clears its letters: the people, letters and audit lines are removed from
 // the screen state and the stored copy is deleted on the server.
 export async function clearLettersForCycle(cycle, actor) {

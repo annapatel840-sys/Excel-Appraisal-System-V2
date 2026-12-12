@@ -4,7 +4,8 @@ import { mapCatalystEmployee } from "@/lib/appraisal-store";
 import { cycleLocationOf } from "@/lib/location-store";
 import { showNotice } from "@/lib/show-notice";
 import { getExceptionalBonusSummary } from "@/components/exceptional/ExceptionalBonusView";
-import { generateLettersForExceptional, sheetRowsForLetters } from "@/lib/letters-store";
+import { fetchEmployeeMasterEmployees } from "@/lib/employee-master-data";
+import { generateLettersForExceptional, setSheetEmails, sheetRowsForLetters, sheetRowsMissingEmail } from "@/lib/letters-store";
 
 /*
  * Exceptional cycle letters.
@@ -65,6 +66,31 @@ async function rosterByEmployee(location) {
   } catch (_) {
     return new Map();
   }
+}
+
+const emailOfRaw = (raw) => String(raw?.email_id || raw?.email || raw?.official_email || "").trim();
+
+// E-mail of an employee: from the roster row when it has one, else from the Employee Master.
+async function lookupEmail(empId, raw) {
+  const direct = emailOfRaw(raw);
+  if (direct) return direct;
+  try {
+    const found = await fetchEmployeeMasterEmployees({ search: String(empId), limit: 10 });
+    const hit = (found.data || []).find((e) => norm(e.empId) === norm(empId));
+    return String(hit?.managerMail || "").trim(); // Employee Master keeps the employee's own address in "Email ID"
+  } catch (_) {
+    return "";
+  }
+}
+
+// Letters rows made before the address was known get it now, so Send works.
+async function fillMissingEmails(cycle, actor) {
+  const ids = sheetRowsMissingEmail(cycle.id);
+  if (!ids.length) return;
+  const roster = await rosterByEmployee(cycle.location);
+  const emails = {};
+  for (const id of ids) emails[norm(id)] = await lookupEmail(id, roster.get(norm(id)));
+  setSheetEmails(cycle.id, emails, actor);
 }
 
 // One Letters row ("people" row) of an approved employee.
@@ -141,6 +167,7 @@ export async function generateExceptionalLetters({ cycleId, empIds, actor = "HR"
       return key && approved.has(key) && (!wanted || wanted.has(key)) && norm(record.appraisal_status) === "approved";
     });
     if (!todo.length) {
+      await fillMissingEmails(cycle, actor).catch(() => {});
       if (!quiet) showNotice("No finally approved Exceptional appraisal is waiting for a letter.");
       return { created: 0 };
     }
@@ -154,6 +181,7 @@ export async function generateExceptionalLetters({ cycleId, empIds, actor = "HR"
       }),
     );
     const out = await generateLettersForExceptional(cycle, actor, rows, { catchUp });
+    await fillMissingEmails(cycle, actor).catch(() => {});
     if (out.created || out.regenerated) {
       showNotice(
         `Letter generated for ${rows.map((r) => r.name || r.id).join(", ")}.` +
