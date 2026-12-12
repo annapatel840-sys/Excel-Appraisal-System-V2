@@ -26,7 +26,7 @@ import {
   useState,
 } from "react";
 import { getSelectedEmpId, setSelectedEmpId } from "@/lib/selected-employee";
-import { useAppraisal } from "@/lib/appraisal-store";
+import { useAppraisal, mapCatalystEmployee } from "@/lib/appraisal-store";
 import { useAccess } from "@/lib/access-store";
 import {
   NEW_TITLES,
@@ -1460,7 +1460,39 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   // Detailed Screen reads the already-loaded Appraisal Sheet roster directly.
   // Do not defer this data: the selected employee must resolve from the current
   // in-memory rows immediately when the user navigates.
-  const cachedLiveRows = liveRows;
+  // Exceptional cycle: the store roster is empty (an Exceptional cycle has no
+  // Appraisal Sheet / eligibility roster), so the employee list is built from
+  // the cycle's own Exceptional appraisal records. A richer store row is used
+  // when the employee is in it; otherwise the record is mapped to the same
+  // shape the store produces, so every field the screen reads has a default.
+  const exceptionalAppraisalList = exceptionalData?.appraisal;
+  const cachedLiveRows = useMemo(() => {
+    if (!exceptionalMode) return liveRows;
+    const keyOf = (value) => String(value?.empId || value?.emp_id || "").trim().toLowerCase();
+    const live = new Map((liveRows || []).map((row) => [keyOf(row), row]));
+    const seen = new Set();
+    const list = [];
+    (Array.isArray(exceptionalAppraisalList) ? exceptionalAppraisalList : []).forEach((record, index) => {
+      const key = keyOf(record);
+      if (!key || seen.has(key)) return;
+      seen.add(key);
+      list.push(
+        live.get(key) ||
+          mapCatalystEmployee(
+            {
+              ...record,
+              ROWID: undefined,
+              id: record.emp_id,
+              name: record.employee_name || record.name || "",
+              status: "Active",
+              eligible_status: "eligible",
+            },
+            index,
+          ),
+      );
+    });
+    return list;
+  }, [exceptionalMode, liveRows, exceptionalAppraisalList]);
   const currentCycleName = useCurrentCycleName() || CURRENT_CYCLE;
   const {
     currentUser,
@@ -1525,12 +1557,13 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       (cachedLiveRows || [])
         .filter(
           (row) =>
-            String(row.status || "")
-              .trim()
-              .toLowerCase() === "active" &&
-            String(row.eligibility || "")
-              .trim()
-              .toLowerCase() === "eligible" &&
+            (exceptionalMode ||
+              (String(row.status || "")
+                .trim()
+                .toLowerCase() === "active" &&
+                String(row.eligibility || "")
+                  .trim()
+                  .toLowerCase() === "eligible")) &&
             (!isCompManagerPreview ||
               currentUserMatchesManager(
                 row.compManagerDisplay || row.compManager,
@@ -1545,7 +1578,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
           ),
         )
         .map((row) => row.id),
-    [rosterOrderKey, isCompManagerPreview, catalystUser],
+    [rosterOrderKey, isCompManagerPreview, catalystUser, exceptionalMode],
   );
 
   const rows = useMemo(() => {

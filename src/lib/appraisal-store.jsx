@@ -2741,7 +2741,7 @@ const resolveCompManagers = (list) => {
   });
 };
 
-const mapCatalystEmployee = (employee, index) => {
+export const mapCatalystEmployee = (employee, index) => {
   const id =
     employee.ROWID ||
     employee.rowid ||
@@ -3701,7 +3701,13 @@ export function AppraisalProvider({ children }) {
         inactive: Number(result.counts?.inactive || 0),
       });
 
-      if (!employees.length) {
+      // An Exceptional cycle has no Appraisal_Sheet / eligibility roster of its
+      // own: ExceptionalSheetPage builds its rows from the exceptional-data and
+      // exceptional-requests APIs, so an empty store roster is expected there
+      // and is not an error. (Annual-style "no employees" banner would show
+      // above a populated Exceptional grid.)
+      const isExceptionalType = String(selectedCycleType || "").trim().toLowerCase() === "exceptional";
+      if (!employees.length && !isExceptionalType) {
         setError(
           isHRUser
             ? "No employees found in Catalyst Data Store."
