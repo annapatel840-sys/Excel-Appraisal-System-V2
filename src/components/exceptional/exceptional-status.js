@@ -106,7 +106,9 @@ export function approvalTrailOf(employee) {
   const steps = [];
   approval.stages.forEach((stage) => {
     const decision = [...(approval.decisions || [])].reverse().find((item) => item.stage === stage);
-    const label = APPROVAL_STAGE_LABEL[stage] || stage;
+    // Approval Matrix levels (stages m1, m2 ...) carry the label HR defined on the Approval
+    // Matrix screen; the fixed names are only for the default Location HR -> Finance -> HR chain.
+    const label = approval.labels?.[stage] || approval.stage_labels?.[stage] || decision?.label || APPROVAL_STAGE_LABEL[stage] || stage;
     if (decision) {
       steps.push({ stage, label, state: decision.decision, by: decision.by, at: decision.at, remarks: decision.remarks });
     } else if (waiting && stage === approval.current) {
