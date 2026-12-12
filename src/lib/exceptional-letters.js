@@ -158,9 +158,10 @@ export async function generateExceptionalLetters({ cycleId, empIds, actor = "HR"
           (out.saved ? "" : ` It could not be saved to the server yet (${out.saveError}); open Letters to retry.`),
       );
     } else if (out.noRule || out.noTemplate) {
+      const v = rows[0]?.v || {};
       showNotice(
         out.noRule
-          ? "No Letter Rule matches this Exceptional appraisal, so no letter was made. Check the rules in Letters > Rules."
+          ? `No Letter Rule with Cycle Type "Exceptional" (or "Any") matches this appraisal (Promotion ${v.promo || "No"}, Hike ${v.hikeAmt || 0}, PB ${v.newPB || 0}, RB ${v.newRB || 0}), so no letter was made. Add one in Letters > Letter Rules, then open Letters (Exceptional).`
           : "The Letter Rule has no active template for this location, so no letter was made. Check Letters > Templates.",
       );
     } else if (!quiet) {

@@ -810,7 +810,7 @@ export function LettersPage({ canEdit = true, onNavigate }) {
               : sec === "Annual"
                 ? "No letters yet. Annual letters appear here when the cycle is closed, for the employees of the Appraisal Sheet."
                 : sec === "Exceptional"
-                  ? "No letters yet. An Exceptional letter is generated automatically when HR gives the final approval of that employee's appraisal."
+                  ? "No letters yet. No Exceptional letters yet. They are made at final approval."
                   : `No ${sec} letters yet.`
           }
         />
