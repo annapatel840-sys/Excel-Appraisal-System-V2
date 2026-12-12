@@ -129,10 +129,10 @@
 //   );
 // }
 
-import { useExceptionalTableFilters } from "./ExceptionalTableTools";
+import { useTableFilters } from "@/components/employee-master/FilterableTable";
 import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
 import { ExceptionalStatusTag } from "./ExceptionalStatusTag";
-import { CELL, EMP_COL_WIDTH, FOOT, FROZEN_SHADOW, GROUP, GROUP_ROW_HEIGHT, GridColgroup, HEAD, HeadContent, NUM_COL_WIDTH, THEAD_CLASS, rowBg } from "./exceptionalGridUi";
+import { CELL, EMP_COL_WIDTH, FOOT, FROZEN_SHADOW, GROUP, GROUP_ROW_HEIGHT, GridColumnFilter, GridColgroup, HEAD, HeadContent, NUM_COL_WIDTH, THEAD_CLASS, rowBg } from "./exceptionalGridUi";
 
 const fmt = (value) =>
   new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
@@ -161,28 +161,31 @@ const COLUMN_WIDTHS = [EMP_COL_WIDTH, STATUS_W, REQUEST_W, ...Array(18).fill(NUM
 const TABLE_WIDTH = COLUMN_WIDTHS.reduce((sum, width) => sum + width, 0);
 
 export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSummary, onEmployeeInfo }) {
-  const filteredEmployees = useExceptionalTableFilters(employees, (employee, key) => {
-    const pb = getSummary(employee, "PB");
-    const rb = getSummary(employee, "RB");
-    const hike = Number(employee.appraisalRecord?.hike_amount) || 0;
-    const bonusDelta = pb.delta + rb.delta;
-    const allValues = [
-      pb.committed + rb.committed,
-      pb.paid + rb.paid,
-      pb.newAmount + rb.newAmount,
-      bonusDelta,
-    ];
-    const values = {
-      employee: [employee.empId, employee.name, employee.designation].join(" "),
-      employment: employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "",
-      requestStatus: employee.requestRecord?.request_status || "Not submitted",
-      ...Object.fromEntries(PB.map(([, , field], index) => [["pb" + index, pb[field]], ["rb" + index, rb[field]]]).flat()),
-      ...Object.fromEntries(ALL.map(([, , field], index) => [["all" + index, allValues[index]]]).flat()),
-      budget0: hike,
-      budget1: hike + bonusDelta,
-    };
-    return values[key];
-  }, (employee, key) => (key === "employee" ? employee.empId + " - " + employee.name : undefined));
+  // Same header filter as the Appraisal Sheet tab (funnel + Excel-style menu, text / number filters, sort).
+  const statusOf = (employee) =>
+    employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "—";
+  const num = (getter) => (employee) => Number(getter(employee)) || 0;
+  const hikeOf = (employee) => Number(employee.appraisalRecord?.hike_amount) || 0;
+  const bonusDeltaOf = (employee) => getSummary(employee, "PB").delta + getSummary(employee, "RB").delta;
+  const allGetters = [
+    (employee) => getSummary(employee, "PB").committed + getSummary(employee, "RB").committed,
+    (employee) => getSummary(employee, "PB").paid + getSummary(employee, "RB").paid,
+    (employee) => getSummary(employee, "PB").newAmount + getSummary(employee, "RB").newAmount,
+    bonusDeltaOf,
+  ];
+  const filterColumns = [
+    { key: "exc_con_employee", label: "Employee", kind: "text", get: (employee) => employee.empId + " - " + employee.name },
+    { key: "exc_con_employment", label: "Status", kind: "text", get: statusOf },
+    { key: "exc_con_requestStatus", label: "Request status", kind: "text", get: (employee) => employee.requestRecord?.request_status || "Not submitted" },
+    ...PB.map(([label, , field], index) => ({ key: "exc_con_pb" + index, label: "PB · " + label, kind: "number", get: num((employee) => getSummary(employee, "PB")[field]) })),
+    ...PB.map(([label, , field], index) => ({ key: "exc_con_rb" + index, label: "RB · " + label, kind: "number", get: num((employee) => getSummary(employee, "RB")[field]) })),
+    ...ALL.map(([label], index) => ({ key: "exc_con_all" + index, label, kind: "number", get: num(allGetters[index]) })),
+    { key: "exc_con_budget0", label: "Hike Amount", kind: "number", get: num(hikeOf) },
+    { key: "exc_con_budget1", label: "Budget · Delta", kind: "number", get: num((employee) => hikeOf(employee) + bonusDeltaOf(employee)) },
+  ];
+  const tf = useTableFilters(employees, filterColumns);
+  const filteredEmployees = tf.rows;
+  const filterFor = (key) => <GridColumnFilter tf={tf} col={filterColumns.find((col) => col.key === "exc_con_" + key.replace(/^exc_con_/, ""))} />;
   const lines = filteredEmployees.map((employee) => {
     const pb = getSummary(employee, "PB");
     const rb = getSummary(employee, "RB");
@@ -227,17 +230,17 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
             </tr>
             <tr>
               <th className={HEAD + " sticky left-0 z-[90]"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 62, boxShadow: FROZEN_SHADOW }}>
-                <HeadContent label="Employee" sub="Emp ID - Name · Designation" filterKey="employee" minHeight={62} />
+                <HeadContent label="Employee" sub="Emp ID - Name · Designation" filter={filterFor("exc_con_employee")} minHeight={62} />
               </th>
               <th className={HEAD + " sticky z-[60]"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 62 }}>
-                <HeadContent label="Status" sub="employment" filterKey="employment" minHeight={62} />
+                <HeadContent label="Status" sub="employment" filter={filterFor("exc_con_employment")} minHeight={62} />
               </th>
               <th className={HEAD + " sticky z-[60]"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 62 }}>
-                <HeadContent label="Request status" filterKey="requestStatus" minHeight={62} />
+                <HeadContent label="Request status" filter={filterFor("exc_con_requestStatus")} minHeight={62} />
               </th>
               {headings.map(([label, sub], index) => (
                 <th key={index} className={HEAD + " sticky z-[60]" + (index >= 16 ? BUDGET_BG : "")} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 62 }}>
-                  <HeadContent label={label} sub={sub} filterKey={filterKeyOf(index)} minHeight={62} />
+                  <HeadContent label={label} sub={sub} filter={filterFor(filterKeyOf(index))} minHeight={62} />
                 </th>
               ))}
             </tr>

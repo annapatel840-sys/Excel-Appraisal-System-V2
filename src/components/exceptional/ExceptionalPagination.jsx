@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { useExceptionalTableSignature } from "./ExceptionalTableTools";
 
@@ -6,16 +6,33 @@ export const PAGE_SIZE_OPTIONS = [10, 25, 50, 100];
 
 // Slices an already filtered / sorted list into pages. The page goes back to 1
 // whenever the number of rows, the filters or the sort change.
-export function usePagination(rows, initialSize = 25) {
+// `anchorIndex` (index of a row in `rows`, -1 for none): the first time it is known, open the
+// page that row is on (used to come back to the employee that was open on the Detailed Screen).
+export function usePagination(rows, initialSize = 25, { anchorIndex = -1 } = {}) {
   const signature = useExceptionalTableSignature();
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(initialSize);
   const total = rows.length;
   const totalPages = Math.max(1, Math.ceil(total / pageSize));
 
+  const anchoredRef = useRef(false);
+
+  // Back to page 1 only when something actually changed (not on the first render, so a page
+  // opened through `anchorIndex` is not undone, also under React StrictMode's double effect run).
+  const lastRef = useRef({ total, signature, pageSize });
   useEffect(() => {
+    const last = lastRef.current;
+    if (last.total === total && last.signature === signature && last.pageSize === pageSize) return;
+    lastRef.current = { total, signature, pageSize };
     setPage(1);
   }, [total, signature, pageSize]);
+
+  // Declared after the reset above so its page wins when both run in the same render.
+  useEffect(() => {
+    if (anchoredRef.current || anchorIndex < 0) return;
+    anchoredRef.current = true;
+    setPage(Math.floor(anchorIndex / pageSize) + 1);
+  }, [anchorIndex, pageSize]);
 
   const safePage = Math.min(page, totalPages);
   const pageRows = useMemo(

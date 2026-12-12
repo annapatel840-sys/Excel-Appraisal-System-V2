@@ -12,6 +12,7 @@ import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { ExceptionalTableTools } from "./ExceptionalTableTools";
 import { openExceptionalDetail } from "./exceptional-routes";
 import { showNotice } from "@/lib/show-notice";
+import { setSelectedEmpId } from "@/lib/selected-employee";
 import {
   Dialog,
   DialogContent,
@@ -65,6 +66,10 @@ export function ExceptionalSheetPage() {
   const [isMatrixApprover, setIsMatrixApprover] = useState(false);
   const [dataError, setDataError] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState(null);
+  // The highlighted row of the Appraisal Sheet: the employee opened on the Detailed Screen (or the
+  // first one) until someone else is clicked. It is separate from the side panel above, which
+  // only opens when a row is clicked.
+  const [activeEmployee, setActiveEmployee] = useState(null);
   const [panelTab, setPanelTab] = useState("Info");
   const [showEmployeeHistory, setShowEmployeeHistory] = useState(false);
   const [employeeHistory, setEmployeeHistory] = useState([]);
@@ -172,6 +177,17 @@ export function ExceptionalSheetPage() {
     document.addEventListener("pointerdown", closeOutside);
     return () => document.removeEventListener("pointerdown", closeOutside);
   }, [notesOpen]);
+
+  // Clicking a row selects it.
+  useEffect(() => {
+    if (selectedEmployee) setActiveEmployee(selectedEmployee);
+  }, [selectedEmployee]);
+
+  // Remember the selected employee for the Detailed Screen (same as the annual Appraisal Sheet).
+  const activeEmpId = activeEmployee?.empId || activeEmployee?.emp_id || "";
+  useEffect(() => {
+    if (activeEmpId) setSelectedEmpId(activeEmpId);
+  }, [activeEmpId]);
 
   useEffect(() => {
     const empId = selectedEmployee?.empId || selectedEmployee?.emp_id;
@@ -555,7 +571,13 @@ export function ExceptionalSheetPage() {
       ) : null}
       historyToggleAction={() => {
         if (!selectedEmployee) {
-          showNotice("Select an employee to view their appraisal history.");
+          if (!activeEmployee) {
+            showNotice("Select an employee to view their appraisal history.");
+            return;
+          }
+          setSelectedEmployee(activeEmployee);
+          setPanelTab("Info");
+          setShowEmployeeHistory(true);
           return;
         }
         setShowEmployeeHistory((open) => !open);
@@ -636,7 +658,8 @@ export function ExceptionalSheetPage() {
             onWithdraw={isTechEd && !readOnly ? withdrawForEmployee : undefined}
             withdrawingKey={withdrawingEmployeeKey}
             onReview={canReviewHere ? reviewForRow : undefined}
-            selectedEmpKey={selectedEmployee ? empKey(selectedEmployee) : ""}
+            selectedEmpKey={activeEmployee ? empKey(activeEmployee) : ""}
+            onSelectDefault={setActiveEmployee}
             busy={sending || reviewing}
             canRecordPayment={canReviewHere}
           />

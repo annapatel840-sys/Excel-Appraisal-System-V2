@@ -241,7 +241,7 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
         {notice && <span role="status" className="text-[#b54708]">{notice}</span>}
       </div>
       <div className="max-h-[calc(100dvh-310px)] min-h-[320px] overflow-auto">
-        <table className="table-fixed border-separate border-spacing-0" style={{ width: tableWidth, minWidth: tableWidth }}>
+        <table className="table-fixed border-separate border-spacing-0" style={{ width: "100%", minWidth: tableWidth }}>
           <GridColgroup widths={columnWidths} />
           <thead className={THEAD_CLASS}>
             <tr style={{ height: GROUP_ROW_HEIGHT }}>

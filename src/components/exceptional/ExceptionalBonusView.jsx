@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ExceptionalConsolidatedGrid } from "./ExceptionalConsolidatedGrid";
 import { ExceptionalMonthGrid } from "./ExceptionalMonthGrid";
 import { ColumnFilter } from "@/components/appraisal/ColumnFilter";
 import { useTableFilters } from "@/components/employee-master/FilterableTable";
 import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
+import { getSelectedEmpId } from "@/lib/selected-employee";
 import { ExceptionalPayoutGrid } from "./ExceptionalPayoutGrid";
 import { ReviewButtons } from "./ExceptionalReview";
 import { ExceptionalStatusTag } from "./ExceptionalStatusTag";
@@ -664,6 +665,7 @@ function ExceptionalAppraisalGrid({
   getSummary,
   cycleName,
   selectedEmpKey = "",
+  onSelectDefault,
   onSendForApproval,
   onWithdraw,
   onReview,
@@ -739,7 +741,33 @@ function ExceptionalAppraisalGrid({
       </div>
     );
   };
-  const pager = usePagination(filteredEmployees);
+  // Open on the selected employee's page (e.g. coming back from the Detailed Screen after
+  // "Save & Next" moved to someone on page 2).
+  const anchorIndex = selectedEmpKey ? filteredEmployees.findIndex((employee) => keyOf(employee) === selectedEmpKey) : -1;
+  const pager = usePagination(filteredEmployees, 25, { anchorIndex });
+
+  // Nobody selected yet (or the selected person is not on this sheet): select the employee that
+  // was open on the Detailed Screen, otherwise the first one.
+  useEffect(() => {
+    if (!employees.length || !onSelectDefault) return;
+    if (selectedEmpKey && employees.some((employee) => keyOf(employee) === selectedEmpKey)) return;
+    const shared = getSelectedEmpId().trim().toLowerCase();
+    const match = shared ? employees.find((employee) => keyOf(employee) === shared) : null;
+    onSelectDefault(match || filteredEmployees[0] || employees[0]);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [employees, selectedEmpKey]);
+
+  // Bring the selected row into view once, after the page it is on is showing.
+  const scrollRef = useRef(null);
+  const scrolledRef = useRef(false);
+  useEffect(() => {
+    if (scrolledRef.current || !selectedEmpKey) return;
+    const container = scrollRef.current;
+    const row = container ? [...container.querySelectorAll("tr[data-emp-key]")].find((item) => item.dataset.empKey === selectedEmpKey) : null;
+    if (!row) return;
+    scrolledRef.current = true;
+    container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - container.clientHeight / 2;
+  }, [pager.page, selectedEmpKey, pager.total]);
   const total = (kind, key) => filteredEmployees.reduce((sum, employee) => sum + (Number(getSummary(employee, kind)[key]) || 0), 0);
   const H = "border-b border-r border-[#c9d8ec] bg-[#dfe8f3] p-0 text-left align-middle text-[12px] font-semibold text-[#102a43]";
   const F = "border-r border-t border-[#c9d8ec] bg-[#dfe8f3] px-2 text-left align-middle text-[12.25px] font-extrabold tabular-nums text-[#102a43]";
@@ -757,7 +785,7 @@ function ExceptionalAppraisalGrid({
   return (
     <div className="flex min-h-0 flex-col overflow-hidden rounded-[12px] border border-[#e5e7eb] bg-white" style={{ fontFamily: INTER }}>
       <style>{SELECT_CSS}</style>
-      <div className="max-h-[calc(100dvh-262px)] min-h-[320px] overflow-auto">
+      <div ref={scrollRef} className="max-h-[calc(100dvh-262px)] min-h-[320px] overflow-auto">
         <table className="w-full min-w-[2000px] table-fixed border-separate border-spacing-0" style={{ fontFamily: INTER }}>
           <thead className="sticky top-0 z-[100]">
             <tr style={{ height: 46 }}>
@@ -807,6 +835,7 @@ function ExceptionalAppraisalGrid({
               return (
                 <tr
                   key={employee.empId}
+                  data-emp-key={rowKey}
                   className={"cursor-pointer " + (selected ? "exc-sel" : "")}
                   style={{ background: bg }}
                   onClick={(event) => {
@@ -958,6 +987,7 @@ export function ExceptionalBonusView({
   onReview,
   withdrawingKey = "",
   selectedEmpKey = "",
+  onSelectDefault,
   busy = false,
   canRecordPayment = false,
   cycleName = "",
@@ -1098,6 +1128,7 @@ export function ExceptionalBonusView({
         getSummary={getExceptionalBonusSummary}
         cycleName={cycleName}
         selectedEmpKey={selectedEmpKey}
+        onSelectDefault={onSelectDefault}
         onSendForApproval={onSendForApproval}
         onWithdraw={onWithdraw}
         onReview={onReview}

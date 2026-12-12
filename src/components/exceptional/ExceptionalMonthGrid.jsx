@@ -1,7 +1,8 @@
 import { useMemo, useState } from "react";
 
 import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
-import { ExceptionalFilterHeader, useExceptionalTableFilters } from "./ExceptionalTableTools";
+import { useTableFilters } from "@/components/employee-master/FilterableTable";
+import { GridColumnFilter } from "./exceptionalGridUi";
 import { appraisalStatusOf } from "./exceptional-status";
 
 // PB / RB tabs as an Excel-style month grid (reference "bgrid51"): one row per
@@ -85,7 +86,7 @@ const HEAD = "sticky top-0 z-[60] border-b border-r border-[#c9d8ec] bg-[#dfe8f3
 // Sticky offsets follow the live column widths (the resize helper updates these CSS variables),
 // so the Paid / Yet to be paid columns can never slide over Employee / Source.
 const SRC_LEFT = "var(--col-left-1, 230px)";
-const PAID_RIGHT = "var(--col-right-15, 100px)";
+const PAID_RIGHT = "var(--col-right-15, 124px)";
 // Frozen body cells (z-30) stay below the header (<thead> is z-[100]) so they never climb over the labels.
 const STK = (extra) => ({ position: "sticky", zIndex: 30, ...extra });
 const FROZEN_SHADOW_L = "6px 0 8px -6px rgba(16,42,67,.25)";
@@ -140,10 +141,30 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
     () => employees.map((employee) => ({ employee, rows: sourceRows(employee, kind, getSummary, currentIndex) })).filter((entry) => entry.rows.length),
     [employees, kind, getSummary, currentIndex],
   );
-  const filtered = useExceptionalTableFilters(
-    allRows,
-    (entry, key) => (key === "employee" ? [entry.employee.empId, entry.employee.name, entry.employee.designation].join(" ") : ""),
-    (entry, key) => (key === "employee" ? entry.employee.empId + " - " + entry.employee.name : undefined),
+  // Same header filter as the Appraisal Sheet tab (funnel + Excel-style menu, text / number filters, sort).
+  const totalsOf = (entry) => {
+    let eligible = 0;
+    let paid = 0;
+    entry.rows.forEach((row) => FY_MONTHS.forEach((month) => {
+      if (row.cells[month]) { eligible += row.cells[month].amount; paid += row.cells[month].paid; }
+    }));
+    return { eligible, paid, due: eligible - paid };
+  };
+  const filterColumns = [
+    { key: "exc_pbrb_employee", label: "Employee", kind: "text", get: (entry) => entry.employee.empId + " - " + entry.employee.name },
+    { key: "exc_pbrb_source", label: "Source", kind: "text", get: (entry) => entry.rows.map((row) => row.src).join(" + ") },
+    { key: "exc_pbrb_eligible", label: "Eligible", kind: "number", get: (entry) => totalsOf(entry).eligible },
+    { key: "exc_pbrb_paid", label: "Paid", kind: "number", get: (entry) => totalsOf(entry).paid },
+    { key: "exc_pbrb_due", label: "Yet to be paid", kind: "number", get: (entry) => totalsOf(entry).due },
+  ];
+  const tf = useTableFilters(allRows, filterColumns);
+  const filtered = tf.rows;
+  const headFilter = (key) => <GridColumnFilter tf={tf} col={filterColumns.find((col) => col.key === "exc_pbrb_" + key)} />;
+  const headCell = (label, key) => (
+    <span className="flex w-full items-center gap-1">
+      <span className="min-w-0 flex-1 whitespace-normal break-words leading-[14px]">{label}</span>
+      {headFilter(key)}
+    </span>
   );
   const pager = usePagination(filtered, 10);
 
@@ -198,22 +219,22 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
         <span className="ml-auto text-[#6b7385]">FY · hover a cell for details{canRecordPayment ? " · click a cell to record payment" : ""}</span>
       </div>
       <div className="max-h-[calc(100dvh-300px)] min-h-[260px] overflow-auto">
-        <table className="table-fixed border-separate border-spacing-0 text-xs" style={{ width: 230 + 196 + 92 + 12 * 76 + 92 + 100 }}>
+        <table className="table-fixed border-separate border-spacing-0 text-xs" style={{ width: 230 + 196 + 112 + 12 * 76 + 112 + 124 }}>
           <colgroup>
-            <col style={{ width: 230 }} /><col style={{ width: 196 }} /><col style={{ width: 92 }} />
+            <col style={{ width: 230 }} /><col style={{ width: 196 }} /><col style={{ width: 112 }} />
             {FY_MONTHS.map((month) => <col key={month} style={{ width: 76 }} />)}
-            <col style={{ width: 92 }} /><col style={{ width: 100 }} />
+            <col style={{ width: 112 }} /><col style={{ width: 124 }} />
           </colgroup>
           <thead className="sticky top-0 z-[100]">
             <tr>
-              <th className={HEAD + " left-0 z-[90]"}>Employee <ExceptionalFilterHeader filterKey="employee" label="Employee" /></th>
-              <th className={HEAD + " z-[90]"} style={{ left: SRC_LEFT, borderRight: "2px solid #b8c4d6", boxShadow: FROZEN_SHADOW_L }}>Source</th>
-              <th className={HEAD + " text-right"}>Eligible</th>
+              <th className={HEAD + " left-0 z-[90]"}>{headCell("Employee", "employee")}</th>
+              <th className={HEAD + " z-[90]"} style={{ left: SRC_LEFT, borderRight: "2px solid #b8c4d6", boxShadow: FROZEN_SHADOW_L }}>{headCell("Source", "source")}</th>
+              <th className={HEAD}>{headCell("Eligible", "eligible")}</th>
               {FY_MONTHS.map((month, index) => (
                 <th key={month} className={HEAD + " text-center"} style={index === currentIndex ? { background: "#e3ecfa", color: "#1d3b5c" } : undefined}>{labels[month]}</th>
               ))}
-              <th className={HEAD + " z-[90] text-right"} style={{ right: PAID_RIGHT, borderLeft: "2px solid #b8c4d6" }}>Paid</th>
-              <th className={HEAD + " z-[90] text-right"} style={{ right: 0, boxShadow: FROZEN_SHADOW_R }}>Yet to be paid</th>
+              <th className={HEAD + " z-[90] text-right"} style={{ right: PAID_RIGHT, borderLeft: "2px solid #b8c4d6" }}>{headCell("Paid", "paid")}</th>
+              <th className={HEAD + " z-[90] text-right"} style={{ right: 0, boxShadow: FROZEN_SHADOW_R }}>{headCell("Yet to be paid", "due")}</th>
             </tr>
           </thead>
           <tbody>
