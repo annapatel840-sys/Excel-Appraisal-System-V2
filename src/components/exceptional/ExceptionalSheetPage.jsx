@@ -706,7 +706,7 @@ export function ExceptionalSheetPage() {
               }
             }}
           >
-            <DialogContent hideOverlay onPointerDownOutside={(event) => { if (event.target?.closest?.("[data-history-toggle]")) event.preventDefault(); }} className="fixed right-2 top-[162px] left-auto flex h-[calc(100dvh-174px)] max-h-[calc(100dvh-174px)] w-[min(38vw,320px)] max-w-[320px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
+            <DialogContent hideOverlay onInteractOutside={(event) => { if (event.target?.closest?.("[data-history-toggle], table")) event.preventDefault(); }} className="fixed right-2 top-[162px] left-auto flex h-[calc(100dvh-174px)] max-h-[calc(100dvh-174px)] w-[min(38vw,320px)] max-w-[320px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
               <DialogHeader className="shrink-0 border-b border-[#d9dee7] bg-white px-4 py-3 text-left">
                 <DialogTitle className="text-base font-bold text-[#12304F]">
                   {selectedEmployee?.name ||

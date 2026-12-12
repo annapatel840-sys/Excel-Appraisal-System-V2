@@ -374,7 +374,7 @@ export function ExceptionalTableTools({ children, tableKey, style, className = "
 
   return (
     <ExceptionalTableContext.Provider value={context}>
-      <div ref={rootRef} style={style} className={"min-w-0 " + className}>
+      <div ref={rootRef} style={style} className={"isolate min-w-0 " + className}>
         {children}
       </div>
     </ExceptionalTableContext.Provider>

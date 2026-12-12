@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
 import { useExceptionalTableFilters } from "./ExceptionalTableTools";
@@ -180,8 +180,24 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
   };
   const cellLines = (row, type, month) => row.lines.filter((line) => line.type === type && line.month === month);
   const counted = (items) => items.filter((line) => line.status !== "Hold");
-  const columnWidths = [EMP_COL_WIDTH, COVERED_W, ...groups.flatMap((group) => Array(group.months.length + 1).fill(MONTH_W)), MONTH_W];
-  const tableWidth = columnWidths.reduce((sum, width) => sum + width, 0);
+  const baseWidths = [EMP_COL_WIDTH, COVERED_W, ...groups.flatMap((group) => Array(group.months.length + 1).fill(MONTH_W)), MONTH_W];
+  const baseWidth = baseWidths.reduce((sum, width) => sum + width, 0);
+  // The Employee column keeps its width; the other columns share whatever room is left on the screen.
+  const [viewWidth, setViewWidth] = useState(0);
+  const scrollRef = useRef(null);
+  useEffect(() => {
+    const el = scrollRef.current;
+    if (!el) return undefined;
+    const measure = () => setViewWidth(el.clientWidth);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
+  const extra = Math.max(0, viewWidth - baseWidth);
+  const share = baseWidths.length > 1 ? extra / (baseWidths.length - 1) : 0;
+  const columnWidths = baseWidths.map((width, index) => (index === 0 ? width : width + share));
+  const tableWidth = Math.max(baseWidth, viewWidth);
   const columnCount = 2 + groups.reduce((sum, group) => sum + group.months.length + 1, 0) + 1;
 
   return (
@@ -240,8 +256,8 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
         </button>
         {notice && <span role="status" className="text-[#b54708]">{notice}</span>}
       </div>
-      <div className="max-h-[calc(100dvh-310px)] min-h-[320px] overflow-auto">
-        <table className="table-fixed border-separate border-spacing-0" style={{ width: "100%", minWidth: tableWidth }}>
+      <div ref={scrollRef} className="max-h-[calc(100dvh-310px)] min-h-[320px] overflow-auto">
+        <table className="table-fixed border-separate border-spacing-0" style={{ width: tableWidth, minWidth: tableWidth }}>
           <GridColgroup widths={columnWidths} />
           <thead className={THEAD_CLASS}>
             <tr style={{ height: GROUP_ROW_HEIGHT }}>

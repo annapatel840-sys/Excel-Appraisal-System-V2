@@ -888,7 +888,6 @@ function ExceptionalAppraisalGrid({
                         </button>
                       )}
                       {onReview && canReview(employee) && <ReviewButtons employee={employee} onReview={onReview} disabled={busy} />}
-                      <button type="button" aria-label={"Details for " + employee.empId} title="Open employee panel" onClick={() => onEmployeeInfo?.(employee)} className="inline-flex size-6 items-center justify-center rounded-full border border-[#cbd5e1] bg-white text-[11px] font-bold text-[#102A43] hover:bg-[#eef4fb]">i</button>
                     </div>
                   </td>
                 </tr>
