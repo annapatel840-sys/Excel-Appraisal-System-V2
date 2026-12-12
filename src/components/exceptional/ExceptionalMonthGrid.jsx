@@ -81,13 +81,16 @@ function sourceRows(employee, kind, getSummary, currentIndex) {
   return rows;
 }
 
-const HEAD = "sticky top-0 z-20 border border-[#dce3ec] bg-[#f3f6fa] px-1.5 py-2 text-left text-xs font-semibold text-[#4b5563] whitespace-nowrap";
+const HEAD = "sticky top-0 z-[60] border-b border-r border-[#c9d8ec] bg-[#dfe8f3] px-2 py-2 text-left text-[12px] font-semibold text-[#102a43] whitespace-nowrap";
 // Sticky offsets follow the live column widths (the resize helper updates these CSS variables),
 // so the Paid / Yet to be paid columns can never slide over Employee / Source.
-const SRC_LEFT = "var(--col-left-1, 190px)";
+const SRC_LEFT = "var(--col-left-1, 230px)";
 const PAID_RIGHT = "var(--col-right-15, 100px)";
-const STK = (extra) => ({ position: "sticky", zIndex: 10, ...extra });
-const TD = "border border-[#e3e8ef] bg-white px-1.5 py-1.5 align-middle text-xs whitespace-nowrap";
+// Frozen body cells (z-30) stay below the header (<thead> is z-[100]) so they never climb over the labels.
+const STK = (extra) => ({ position: "sticky", zIndex: 30, ...extra });
+const FROZEN_SHADOW_L = "6px 0 8px -6px rgba(16,42,67,.25)";
+const FROZEN_SHADOW_R = "-6px 0 8px -6px rgba(16,42,67,.25)";
+const TD = "border-b border-r border-[#dde3ec] bg-white px-2 py-1.5 align-middle text-[12.25px] whitespace-nowrap";
 
 function RecordPopover({ target, onCancel, onSave }) {
   const [mode, setMode] = useState("full");
@@ -195,22 +198,22 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
         <span className="ml-auto text-[#6b7385]">FY · hover a cell for details{canRecordPayment ? " · click a cell to record payment" : ""}</span>
       </div>
       <div className="max-h-[calc(100dvh-300px)] min-h-[260px] overflow-auto">
-        <table className="table-fixed border-collapse text-xs" style={{ width: 190 + 150 + 92 + 12 * 76 + 92 + 100 }}>
+        <table className="table-fixed border-separate border-spacing-0 text-xs" style={{ width: 230 + 196 + 92 + 12 * 76 + 92 + 100 }}>
           <colgroup>
-            <col style={{ width: 190 }} /><col style={{ width: 150 }} /><col style={{ width: 92 }} />
+            <col style={{ width: 230 }} /><col style={{ width: 196 }} /><col style={{ width: 92 }} />
             {FY_MONTHS.map((month) => <col key={month} style={{ width: 76 }} />)}
             <col style={{ width: 92 }} /><col style={{ width: 100 }} />
           </colgroup>
-          <thead>
+          <thead className="sticky top-0 z-[100]">
             <tr>
-              <th className={HEAD + " left-0 z-40"}>Employee <ExceptionalFilterHeader filterKey="employee" label="Employee" /></th>
-              <th className={HEAD + " z-40"} style={{ left: SRC_LEFT, borderRight: "2px solid #b8c4d6" }}>Source</th>
+              <th className={HEAD + " left-0 z-[90]"}>Employee <ExceptionalFilterHeader filterKey="employee" label="Employee" /></th>
+              <th className={HEAD + " z-[90]"} style={{ left: SRC_LEFT, borderRight: "2px solid #b8c4d6", boxShadow: FROZEN_SHADOW_L }}>Source</th>
               <th className={HEAD + " text-right"}>Eligible</th>
               {FY_MONTHS.map((month, index) => (
                 <th key={month} className={HEAD + " text-center"} style={index === currentIndex ? { background: "#e3ecfa", color: "#1d3b5c" } : undefined}>{labels[month]}</th>
               ))}
-              <th className={HEAD + " z-40 text-right"} style={{ right: PAID_RIGHT, borderLeft: "2px solid #b8c4d6" }}>Paid</th>
-              <th className={HEAD + " z-40 text-right"} style={{ right: 0 }}>Yet to be paid</th>
+              <th className={HEAD + " z-[90] text-right"} style={{ right: PAID_RIGHT, borderLeft: "2px solid #b8c4d6" }}>Paid</th>
+              <th className={HEAD + " z-[90] text-right"} style={{ right: 0, boxShadow: FROZEN_SHADOW_R }}>Yet to be paid</th>
             </tr>
           </thead>
           <tbody>
@@ -234,9 +237,10 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
                   FY_MONTHS.forEach((month) => { if (row.cells[month]) { eligible += row.cells[month].amount; paid += row.cells[month].paid; } });
                   employeeEligible += eligible;
                   employeePaid += paid;
+                  const top = rowIndex === 0 ? { borderTop: "2px solid #b8c4d6" } : undefined;
                   return (
-                    <tr key={entry.employee.empId + row.src} style={rowIndex === 0 ? { borderTop: "2px solid #b8c4d6" } : undefined}>
-                      <td className={TD + " whitespace-normal"} style={STK({ left: 0 })}>
+                    <tr key={entry.employee.empId + row.src}>
+                      <td className={TD + " whitespace-normal"} style={STK({ left: 0, ...top })}>
                         {rowIndex === 0 ? (
                           <>
                             <button type="button" onClick={() => onEmployeeInfo?.(entry.employee)} className="block text-left font-bold text-[#1d4ed8] hover:underline">{entry.employee.empId} - {entry.employee.name}</button>
@@ -244,11 +248,11 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
                           </>
                         ) : null}
                       </td>
-                      <td className={TD + " whitespace-normal text-[#374151]"} style={STK({ left: SRC_LEFT, borderRight: "2px solid #b8c4d6" })}>{row.src}</td>
-                      <td className={TD + " text-right"}>{fmt(eligible)}</td>
+                      <td className={TD + " whitespace-normal text-[#374151]"} style={STK({ left: SRC_LEFT, borderRight: "2px solid #b8c4d6", boxShadow: FROZEN_SHADOW_L, ...top })}>{row.src}</td>
+                      <td className={TD + " text-right"} style={top}>{fmt(eligible)}</td>
                       {FY_MONTHS.map((month) => {
                         const cell = row.cells[month];
-                        if (!cell) return <td key={month} className={TD + " text-right"} />;
+                        if (!cell) return <td key={month} className={TD + " text-right"} style={top} />;
                         const style = STATE[cell.state];
                         const clickable = canRecordPayment && !row.request;
                         const title = style.label + " · " + fmt(cell.amount) + (cell.paid && cell.paid < cell.amount ? " · paid " + fmt(cell.paid) : "") + (clickable ? " · click to record payment" : "");
@@ -260,24 +264,24 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
                             onClick={clickable ? (event) => openRecord(event, entry, row, month) : undefined}
                             onKeyDown={clickable ? (event) => { if (event.key === "Enter") openRecord(event, entry, row, month); } : undefined}
                             className={TD + " text-right " + (clickable ? "cursor-pointer hover:outline hover:outline-2 hover:-outline-offset-2 hover:outline-[#2f6fdf]" : "")}
-                            style={{ background: style.bg, color: style.color, fontWeight: style.bold ? 600 : undefined, fontStyle: style.italic ? "italic" : undefined, boxShadow: style.ring ? "inset 0 0 0 2px #1d3b5c" : undefined }}
+                            style={{ ...top, background: style.bg, color: style.color, fontWeight: style.bold ? 600 : undefined, fontStyle: style.italic ? "italic" : undefined, boxShadow: style.ring ? "inset 0 0 0 2px #1d3b5c" : undefined }}
                           >
                             {cell.state === "part" ? <>{fmt(cell.paid)}<small className="block text-[10.5px] opacity-80">of {fmt(cell.amount)}</small></> : fmt(cell.amount)}
                           </td>
                         );
                       })}
-                      <td className={TD + " text-right"} style={STK({ right: PAID_RIGHT, borderLeft: "2px solid #b8c4d6" })}>{fmt(paid)}</td>
-                      <td className={TD + " text-right"} style={STK({ right: 0 })}>{fmt(eligible - paid)}</td>
+                      <td className={TD + " text-right"} style={STK({ right: PAID_RIGHT, borderLeft: "2px solid #b8c4d6", ...top })}>{fmt(paid)}</td>
+                      <td className={TD + " text-right"} style={STK({ right: 0, boxShadow: FROZEN_SHADOW_R, ...top })}>{fmt(eligible - paid)}</td>
                     </tr>
                   );
                 }),
                 <tr key={entry.employee.empId + "-total"} className="bg-[#f7f9fc]">
                   <td className={TD + " bg-[#f7f9fc]"} style={STK({ left: 0 })} />
-                  <td className={TD + " bg-[#f7f9fc] text-[11.5px] text-[#374151]"} style={STK({ left: SRC_LEFT, borderRight: "2px solid #b8c4d6" })}>Employee total</td>
+                  <td className={TD + " bg-[#f7f9fc] text-[11.5px] text-[#374151]"} style={STK({ left: SRC_LEFT, borderRight: "2px solid #b8c4d6", boxShadow: FROZEN_SHADOW_L })}>Employee total</td>
                   <td className={TD + " bg-[#f7f9fc] text-right font-bold"}>{fmt(employeeEligible)}</td>
                   {FY_MONTHS.map((month) => <td key={month} className={TD + " bg-[#f7f9fc]"} />)}
                   <td className={TD + " bg-[#f7f9fc] text-right font-bold"} style={STK({ right: PAID_RIGHT, borderLeft: "2px solid #b8c4d6" })}>{fmt(employeePaid)}</td>
-                  <td className={TD + " bg-[#f7f9fc] text-right font-bold"} style={STK({ right: 0 })}>{fmt(employeeEligible - employeePaid)}</td>
+                  <td className={TD + " bg-[#f7f9fc] text-right font-bold"} style={STK({ right: 0, boxShadow: FROZEN_SHADOW_R })}>{fmt(employeeEligible - employeePaid)}</td>
                 </tr>,
               ];
             })}

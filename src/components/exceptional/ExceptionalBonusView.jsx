@@ -759,12 +759,12 @@ function ExceptionalAppraisalGrid({
       <style>{SELECT_CSS}</style>
       <div className="max-h-[calc(100dvh-262px)] min-h-[320px] overflow-auto">
         <table className="w-full min-w-[2000px] table-fixed border-separate border-spacing-0" style={{ fontFamily: INTER }}>
-          <thead className="sticky top-0 z-20">
+          <thead className="sticky top-0 z-[100]">
             <tr style={{ height: 46 }}>
               {columns.map(([key, label, sub], index) => (
                 <th
                   key={key}
-                  className={H + " sticky top-0 " + (index === 0 ? "left-0 z-[90] w-[300px] min-w-[300px] max-w-[300px]" : "z-[60]")}
+                  className={H + " sticky top-0 " + (index === 0 ? "left-0 z-[90] w-[250px] min-w-[250px] max-w-[250px]" : "z-[60]")}
                   style={{ boxSizing: "border-box", height: 46, ...(index === 0 ? { boxShadow: FROZEN_SHADOW } : {}) }}
                 >
                   <div className="flex min-h-[46px] w-full items-center gap-1 px-2">
@@ -814,7 +814,7 @@ function ExceptionalAppraisalGrid({
                     onEmployeeInfo?.(employee);
                   }}
                 >
-                  <td className={C + " sticky left-0 z-30 w-[300px] min-w-[300px] max-w-[300px] border-r-[#c9d8ec]"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW }}>
+                  <td className={C + " sticky left-0 z-30 w-[250px] min-w-[250px] max-w-[250px] border-r-[#c9d8ec]"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW }}>
                     <button type="button" onClick={() => onEmployeeOpen?.(employee)} title="Open on the Detailed Screen" className="text-left font-extrabold text-[#1559A6] hover:underline">
                       {employee.empId} - {employee.name}
                     </button>

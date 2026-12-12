@@ -1,7 +1,8 @@
 import { useMemo, useRef, useState } from "react";
 
 import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
-import { ExceptionalFilterHeader, useExceptionalTableFilters } from "./ExceptionalTableTools";
+import { useExceptionalTableFilters } from "./ExceptionalTableTools";
+import { EMP_COL_WIDTH, FROZEN_SHADOW, GROUP_ROW_HEIGHT, GridColgroup, HeadContent, THEAD_CLASS } from "./exceptionalGridUi";
 import { appraisalStatusOf } from "./exceptional-status";
 
 const FY_MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
@@ -28,7 +29,10 @@ const MARK = {
   Hold: { text: "hold", color: "#6B7280" },
 };
 
-const HEAD = "border-b border-r border-[#c9d8ec] bg-[#DFE8F3] px-3 py-2 align-middle text-xs font-bold text-[#102A43]";
+const HEAD = "border-b border-r border-[#c9d8ec] bg-[#dfe8f3] px-2 py-2 align-middle text-[12px] font-bold text-[#102a43]";
+const HEAD_CELL = "border-b border-r border-[#c9d8ec] bg-[#dfe8f3] p-0 align-middle text-[12px] font-semibold text-[#102a43]";
+const COVERED_W = 150;
+const MONTH_W = 112;
 const CELL = "border-b border-r border-[#dde3ec] px-3 py-2 align-top text-xs font-semibold tabular-nums text-[#111827]";
 
 // One dated payment line: { type, month, amount, status, source }
@@ -176,6 +180,8 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
   };
   const cellLines = (row, type, month) => row.lines.filter((line) => line.type === type && line.month === month);
   const counted = (items) => items.filter((line) => line.status !== "Hold");
+  const columnWidths = [EMP_COL_WIDTH, COVERED_W, ...groups.flatMap((group) => Array(group.months.length + 1).fill(MONTH_W)), MONTH_W];
+  const tableWidth = columnWidths.reduce((sum, width) => sum + width, 0);
   const columnCount = 2 + groups.reduce((sum, group) => sum + group.months.length + 1, 0) + 1;
 
   return (
@@ -235,41 +241,47 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
         {notice && <span role="status" className="text-[#b54708]">{notice}</span>}
       </div>
       <div className="max-h-[calc(100dvh-310px)] min-h-[320px] overflow-auto">
-        <table className="w-full table-fixed border-separate border-spacing-0" style={{ minWidth: 380 + groups.reduce((sum, group) => sum + (group.months.length + 1) * 112, 0) + 112 }}>
-          <thead className="sticky top-0 z-20">
-            <tr>
-              <th className={HEAD + " sticky top-0 left-0 z-50 border-b-[3px] border-b-[#CBD5E1]"} />
-              <th className={HEAD + " sticky top-0 z-40 border-b-[3px] border-b-[#CBD5E1]"} />
+        <table className="table-fixed border-separate border-spacing-0" style={{ width: tableWidth, minWidth: tableWidth }}>
+          <GridColgroup widths={columnWidths} />
+          <thead className={THEAD_CLASS}>
+            <tr style={{ height: GROUP_ROW_HEIGHT }}>
+              <th className={HEAD + " sticky top-0 left-0 z-[90] border-b-[3px] border-b-[#CBD5E1]"} style={{ height: GROUP_ROW_HEIGHT, boxShadow: FROZEN_SHADOW }} />
+              <th className={HEAD + " sticky top-0 z-[60] border-b-[3px] border-b-[#CBD5E1]"} style={{ height: GROUP_ROW_HEIGHT }} />
               {groups.map((group, index) => (
                 <th
                   key={group.type}
                   colSpan={group.months.length + 1}
-                  className={HEAD + " sticky top-0 z-40 border-b-[3px] text-center text-[11px] font-extrabold uppercase tracking-[0.05em] " + (index ? "border-b-[#2F6FED]" : "border-b-[#173B63]")}
+                  className={HEAD + " sticky top-0 z-[60] border-b-[3px] text-center text-[11px] font-extrabold uppercase tracking-[0.05em] " + (index ? "border-b-[#2F6FED]" : "border-b-[#173B63]")}
+                  style={{ height: GROUP_ROW_HEIGHT }}
                 >
                   {group.name}
                 </th>
               ))}
-              <th className={HEAD + " sticky top-0 z-40 border-b-[3px] border-b-[#CBD5E1]"} />
+              <th className={HEAD + " sticky top-0 z-[60] border-b-[3px] border-b-[#CBD5E1]"} style={{ height: GROUP_ROW_HEIGHT }} />
             </tr>
             <tr>
-              <th className={HEAD + " sticky top-[34px] left-0 z-50 w-[300px] min-w-[300px] max-w-[300px] text-left"}>
-                Employee <ExceptionalFilterHeader filterKey="employee" label="Employee" />
-                <div className="text-[10px] font-normal text-[#556880]">Emp ID - Name · Designation</div>
+              <th className={HEAD_CELL + " sticky left-0 z-[90]"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 56, boxShadow: FROZEN_SHADOW }}>
+                <HeadContent label="Employee" sub="Emp ID - Name · Designation" filterKey="employee" minHeight={56} />
               </th>
-              <th className={HEAD + " sticky top-[34px] z-30 text-left"}>Covered by</th>
+              <th className={HEAD_CELL + " sticky z-[60]"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 56 }}>
+                <HeadContent label="Covered by" minHeight={56} />
+              </th>
               {groups.map((group) => [
                 ...group.months.map((month) => {
                   const monthTotal = sumOf(everyLine, (l) => l.type === group.type && l.month === month && l.status !== "Hold");
                   return (
-                    <th key={group.type + month} className={HEAD + " sticky top-[34px] z-30 text-right"}>
-                      {month}
-                      <div className="text-[10.5px] font-semibold text-[#556880]">{fmt(monthTotal)}</div>
+                    <th key={group.type + month} className={HEAD_CELL + " sticky z-[60] text-right"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 56 }}>
+                      <HeadContent label={month} sub={fmt(monthTotal)} align="right" minHeight={56} />
                     </th>
                   );
                 }),
-                <th key={group.type + "-total"} className={HEAD + " sticky top-[34px] z-30 bg-[#F3F6FA] text-right"}>{group.type} total</th>,
+                <th key={group.type + "-total"} className={HEAD_CELL + " sticky z-[60] bg-[#F3F6FA] text-right"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 56 }}>
+                  <HeadContent label={group.type + " total"} align="right" minHeight={56} />
+                </th>,
               ])}
-              <th className={HEAD + " sticky top-[34px] z-30 bg-[#F3F6FA] text-right"}>Total</th>
+              <th className={HEAD_CELL + " sticky z-[60] bg-[#F3F6FA] text-right"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 56 }}>
+                <HeadContent label="Total" align="right" minHeight={56} />
+              </th>
             </tr>
           </thead>
           <tbody>
@@ -286,7 +298,7 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
                   : "Annual";
               return (
                 <tr key={row.employee.empId} style={{ background: bg }}>
-                  <td className={CELL + " sticky left-0 z-10 w-[300px] min-w-[300px] max-w-[300px] text-left"} style={{ backgroundColor: bg }}>
+                  <td className={CELL + " sticky left-0 z-30 text-left"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW }}>
                     <button type="button" onClick={() => onEmployeeInfo?.(row.employee)} className="text-left font-extrabold text-[#1559A6] hover:underline">
                       {row.employee.empId} - {row.employee.name}
                     </button>
@@ -335,15 +347,15 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
           </tbody>
           <tfoot>
             <tr className="font-extrabold text-[#102A43]">
-              <td className={HEAD + " sticky bottom-0 left-0 z-30 text-left"}>{filteredRows.length} employees</td>
-              <td className={HEAD + " sticky bottom-0 z-20"} />
+              <td className={HEAD + " sticky bottom-0 left-0 z-40 text-left"} style={{ boxShadow: FROZEN_SHADOW }}>{filteredRows.length} employees</td>
+              <td className={HEAD + " sticky bottom-0 z-[35]"} />
               {groups.map((group) => [
                 ...group.months.map((month) => (
-                  <td key={group.type + month} className={HEAD + " sticky bottom-0 z-20 text-right"}>{fmt(sumOf(everyLine, (l) => l.type === group.type && l.month === month && l.status !== "Hold"))}</td>
+                  <td key={group.type + month} className={HEAD + " sticky bottom-0 z-[35] text-right"}>{fmt(sumOf(everyLine, (l) => l.type === group.type && l.month === month && l.status !== "Hold"))}</td>
                 )),
-                <td key={group.type + "-total"} className={HEAD + " sticky bottom-0 z-20 text-right"}>{fmt(sumOf(everyLine, (l) => l.type === group.type && l.status !== "Hold"))}</td>,
+                <td key={group.type + "-total"} className={HEAD + " sticky bottom-0 z-[35] text-right"}>{fmt(sumOf(everyLine, (l) => l.type === group.type && l.status !== "Hold"))}</td>,
               ])}
-              <td className={HEAD + " sticky bottom-0 z-20 text-right"}>{fmt(sumOf(everyLine, (l) => l.status !== "Hold"))}</td>
+              <td className={HEAD + " sticky bottom-0 z-[35] text-right"}>{fmt(sumOf(everyLine, (l) => l.status !== "Hold"))}</td>
             </tr>
           </tfoot>
         </table>
