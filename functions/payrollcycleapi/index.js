@@ -20136,9 +20136,6 @@ async function routeRequest(req, res, identity, resource, a) {
       "retention_period_months", "repay_if_leaves", "remarks",
     ]);
     const allowed = recordType === "APPRAISAL" ? allowedAppraisal : allowedBonus;
-    // Matrix approvers also see every request that has reached their level.
-    const shownIds = new Set(visible.map(rowId));
-    visible = visible.concat(rows.filter((r) => !shownIds.has(rowId(r)) && reachedApprover(r, actorEmail)));
     const masterByEmpId = new Map(masters.map((master) => [String(master.emp_id || master.employee_id || "").trim().toLowerCase(), master]));
     const masterByRowId = new Map(masters.map((master) => [String(master.ROWID || master.rowid || "").trim(), master]));
     const numberFields = recordType === "APPRAISAL"
@@ -20499,6 +20496,15 @@ async function routeRequest(req, res, identity, resource, a) {
           : String(row.created_by || "").trim().toLowerCase() === email;
       });
     }
+    // Matrix approvers also see every request that has reached their level
+    // (same cycle / Exceptional filter as the list above).
+    const shownIds = new Set(visible.map(rowId));
+    visible = visible.concat(rows.filter((r) => {
+      if (shownIds.has(rowId(r)) || !reachedApprover(r, actorEmail)) return false;
+      if (cycleId && referenceId(r.appraisal_cycle_id) !== cycleId) return false;
+      const cycle = cycleById.get(referenceId(r.appraisal_cycle_id));
+      return Boolean(cycle) && String(cycleProcessOf(cycle)).toLowerCase() === "exceptional";
+    }));
     const masterByEmpId = new Map(masters.map((row) => [String(row.emp_id || "").trim().toLowerCase(), row]));
     visible = visible.map((row) => {
       const master = masterByEmpId.get(String(row.emp_id || "").trim().toLowerCase());
