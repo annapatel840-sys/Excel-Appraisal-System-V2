@@ -476,7 +476,11 @@ export async function generateLettersForExceptional(cycle, actor, sheetRows, { c
     if (catchUp) {
       const has = new Set(st.letters.filter((l) => l.cycle === id).map((l) => String(l.emp)));
       rows = rows.filter((r) => !has.has(String(r.id)));
-      if (!rows.length) return { created: 0, regenerated: 0, kept: 0, people: 0, noRule: 0, noTemplate: 0, newLetterIds: [] };
+      if (!rows.length) {
+        // Nothing new to make, but a wrongly Dropped letter may now match its rule: bring it back.
+        const out = core.generateLetters(st, id);
+        return { ...out, people: 0, noRule: 0, noTemplate: 0, newLetterIds: [] };
+      }
     }
     const mine = new Set(rows.map((r) => String(r.id)));
     // Replace only these employees' rows; everyone else in the cycle stays.

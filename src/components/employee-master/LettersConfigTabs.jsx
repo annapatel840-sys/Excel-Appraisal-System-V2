@@ -120,7 +120,7 @@ const configBlocksEdit = (config) => !!config && (config.status === "loading" ||
 
 /* ====================== Letter Rules ====================== */
 
-export function RulesTab({ S, actor, ui, toast, config, location }) {
+export function RulesTab({ S, actor, ui, toast, config, location, cycleType = "" }) {
   // Rules belong to one location. "All locations" (no location) can be looked at but not edited.
   const loc = CONFIG_ON_SERVER && !isAllLocations(location) ? String(location || "") : "";
   const viewOnly = CONFIG_ON_SERVER && !loc;
@@ -130,7 +130,11 @@ export function RulesTab({ S, actor, ui, toast, config, location }) {
   const [saving, setSaving] = useState(false);
   const [baseRev, setBaseRev] = useState(0); // server revision this edit started from
   const ed = !!draft;
-  const shownRules = CONFIG_ON_SERVER ? (loc ? rulesOfLocation(S, loc) : S.rules) : S.rules;
+  const locRules = CONFIG_ON_SERVER ? (loc ? rulesOfLocation(S, loc) : S.rules) : S.rules;
+  // Only the rules of the cycle chosen in the top bar are listed (plus "Any" rules, which apply to
+  // every cycle type). Rules of the other cycle types are kept untouched when this list is saved.
+  const inView = (r) => !cycleType || r.cycle === cycleType || r.cycle === "Any";
+  const shownRules = locRules.filter(inView);
   const rs = ed ? draft : shownRules;
   const ruleFields = S.fields.filter((f) => f.rules);
   const bad = ed ? ruleMessages(S, rs, loc) : {};
@@ -155,10 +159,12 @@ export function RulesTab({ S, actor, ui, toast, config, location }) {
   const here = (r) => !loc || String(r.v && r.v.emLocation || "").trim().toLowerCase() === loc.toLowerCase();
   const cnt = {};
   const counted = new Set();
+  const cycleTypeOf = (id) => (S.cycles.find((c) => c.id === id) || {}).type;
   const noLetter = new Map(); // person id -> name, for people no rule gives a letter to
   const hasLetter = new Set();
   S.sheet.forEach((r) => {
     if (r.status !== "Active" || !here(r)) return;
+    if (cycleType && cycleTypeOf(r.cycle) !== cycleType) return; // only this cycle type's people
     const picked = pick(S, r);
     if (picked.length) hasLetter.add(r.id);
     else if (!noLetter.has(r.id)) noLetter.set(r.id, r.name);
@@ -175,7 +181,7 @@ export function RulesTab({ S, actor, ui, toast, config, location }) {
   const setRule = (id, patch) => setDraft((d) => d.map((r) => (r.id === id ? { ...r, ...patch } : r)));
   const setCond = (id, fid, v) => setDraft((d) => d.map((r) => (r.id === id ? { ...r, cond: { ...(r.cond || {}), [fid]: v } } : r)));
 
-  const blankRule = () => ({ id: "R" + (Date.now() % 100000), name: "", family: "", cycle: "Any", org: "Any", cond: {}, type: "", tpl: "", prio: 9, active: false, ...(loc ? { location: loc } : {}) });
+  const blankRule = () => ({ id: "R" + (Date.now() % 100000), name: "", family: "", cycle: cycleType || "Any", org: "Any", cond: {}, type: "", tpl: "", prio: 9, active: false, ...(loc ? { location: loc } : {}) });
   // "Edit Rules" opens the existing rules for changes; "+ Add Rule" opens them with one new blank rule at the end.
   const startEdit = (withNew = false) => {
     const go = (why) => {
@@ -201,7 +207,13 @@ export function RulesTab({ S, actor, ui, toast, config, location }) {
     setSaving(true);
     try {
       // Stored on the server first; the screen only changes when that worked.
-      const n = await store.saveRules(draft, reason, actor, baseRev, loc);
+      // Put the edited rules back among the rules of the other cycle types, which stay as they are.
+      const edited = new Map(draft.map((r) => [r.id, r]));
+      const full = locRules.filter((r) => !inView(r) || edited.has(r.id)).map((r) => (inView(r) ? edited.get(r.id) : r));
+      draft.forEach((r) => {
+        if (!locRules.some((x) => x.id === r.id)) full.push(r);
+      });
+      const n = await store.saveRules(full, reason, actor, baseRev, loc);
       setDraft(null);
       setErrs([]);
       toast(n ? "Rules saved" : "No changes");
@@ -296,7 +308,7 @@ export function RulesTab({ S, actor, ui, toast, config, location }) {
   const badKeys = Object.keys(bad);
   return (
     <>
-      <Toolbar title={"Letter Rules" + (loc ? " \u00b7 " + loc : "")} hint="One Letter Per Family; The Matching Rule With The Lowest Priority Number Wins.">
+      <Toolbar title={"Letter Rules" + (loc ? " \u00b7 " + loc : "") + (cycleType ? " \u00b7 " + cycleType : "")} hint="One Letter Per Family; The Matching Rule With The Lowest Priority Number Wins.">
         {/* "+ Add Rule" is always first, "Edit Rules" next to it: Add makes a new rule, Edit changes the existing ones. */}
         {ed ? (
           <>
@@ -313,7 +325,7 @@ export function RulesTab({ S, actor, ui, toast, config, location }) {
       </Toolbar>
       {ui.el}
       <div className="lt-content">
-        <ConfigNote config={config} what="rules" actor={actor} toast={toast} setErrs={setErrs} location={loc} ruleCount={shownRules.length} />
+        <ConfigNote config={config} what="rules" actor={actor} toast={toast} setErrs={setErrs} location={loc} ruleCount={locRules.length} />
         <LockNote S={S} />
         <LtErrs errs={errs} />
         {badKeys.length > 0 && (
@@ -329,7 +341,7 @@ export function RulesTab({ S, actor, ui, toast, config, location }) {
           </div>
         )}
         <div className="lt-cfg">
-          <DataGrid closeFilterOnScroll defs={defs} grid={grid} allRows={rs} rows={view} rowKey={(r) => r.id} emptyText={loc ? "No rules for " + loc + " yet." : "No Rules."} />
+          <DataGrid closeFilterOnScroll defs={defs} grid={grid} allRows={rs} rows={view} rowKey={(r) => r.id} emptyText={(cycleType ? "No " + cycleType + " rules" : "No rules") + (loc ? " for " + loc : "") + " yet."} />
         </div>
         <datalist id="lt-fam">
           {familyChoices.map((f) => (

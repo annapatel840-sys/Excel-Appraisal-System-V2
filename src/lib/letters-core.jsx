@@ -177,6 +177,7 @@ export const lOf = (S, id) => S.letters.filter((l) => l.id === id)[0];
 // a cycle is regenerated or an employee is removed). Keep the Letters grid
 // and right-side panel resilient instead of dereferencing an undefined row.
 export const empOf = (S, l) =>
+  S.sheet.filter((r) => r.id === l?.emp && r.cycle === l?.cycle)[0] || // the row of the letter's OWN cycle first
   rowOf(S, l?.emp) || {
     id: l?.emp || "",
     name: "Employee record unavailable",
@@ -317,6 +318,30 @@ export function mkLetter(S, row, rule, tpl) {
    `tag` is the short chip the Alert column shows; `alert` is the full reason
    (shown as its tooltip and in the Preview). */
 export function refreshStale(S) {
+  // A Dropped letter comes back when its employee matches the rule again (for example a rule was
+  // fixed, or the sheet row was not loaded for a moment). Only the LATEST Dropped letter of an
+  // employee + family is brought back, and only when no live letter exists for it, so old
+  // duplicates stay Dropped and never come back as extra letters.
+  const lastDropped = {};
+  S.letters.forEach((l) => {
+    const k = l.cycle + "|" + l.emp + "|" + l.family;
+    if (GONE_STATUSES.indexOf(l.status) < 0) lastDropped[k] = null;
+    else if (l.status === "Dropped" && lastDropped[k] !== null) lastDropped[k] = l;
+  });
+  Object.keys(lastDropped).forEach((k) => {
+    const l = lastDropped[k];
+    if (!l) return;
+    const r = S.sheet.filter((x) => x.id === l.emp && x.cycle === l.cycle)[0];
+    if (!r || r.status !== "Active") return;
+    const rule = S.rules.filter((x) => x.id === l.rule)[0];
+    const m = pick(S, r).filter((x) => x.family === l.family)[0];
+    if (!rule || !m || !resolveTemplate(S, m.tpl, r)) return;
+    // Out of date: generateLetters then replaces it with a fresh letter from the current rule + template.
+    l.status = "Out of date";
+    l.alert = "Matches the Letter Rules again";
+    l.tag = "Appraisal sheet changed";
+    audit(S, "Letter", l.id, "Restored", "", "The employee matches the rule again", "v" + l.ver);
+  });
   S.letters.forEach((l) => {
     const open = OPEN_STATUSES.indexOf(l.status) >= 0;
     const sent = SENT_STATUSES.indexOf(l.status) >= 0;
@@ -327,7 +352,10 @@ export function refreshStale(S) {
       }
       return;
     }
-    const r = empOf(S, l);
+    // Only the Appraisal Sheet row of the letter's own cycle counts: the same employee in another
+    // cycle (for example Annual) has other numbers and must never drop an Exceptional letter.
+    const r = S.sheet.filter((x) => x.id === l.emp && x.cycle === l.cycle)[0];
+    if (!r) return; // row not loaded here: leave the letter as it is
     // The Appraisal Sheet row of this employee is not loaded here (a letter of another cycle or
     // location, restored from the server): there is nothing to compare with, so leave it as it is.
     if (!r) return;
