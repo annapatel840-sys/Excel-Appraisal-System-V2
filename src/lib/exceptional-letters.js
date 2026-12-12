@@ -117,10 +117,12 @@ function letterRow({ cycle, record, bonuses, raw }) {
  *            approved employee of the cycle that has no letter yet
  *   actor    name written to the letter audit
  *   quiet    no notice when there was nothing to do
+ *   catchUp  the Letters screen was opened: skip employees who already have a letter row
+ *            in ANY status (Dropped / Replaced included), so refreshing never adds duplicates
  * Never throws: the approval has already been saved, so a letter problem is reported
  * and the letter can still be made later from Letters (Exceptional).
  */
-export async function generateExceptionalLetters({ cycleId, empIds, actor = "HR", quiet = false } = {}) {
+export async function generateExceptionalLetters({ cycleId, empIds, actor = "HR", quiet = false, catchUp = false } = {}) {
   try {
     if (!cycleId) return null;
     const wanted = Array.isArray(empIds) && empIds.length ? new Set(empIds.map(norm)) : null;
@@ -151,7 +153,7 @@ export async function generateExceptionalLetters({ cycleId, empIds, actor = "HR"
         raw: roster.get(keyOf(record)) || {},
       }),
     );
-    const out = await generateLettersForExceptional(cycle, actor, rows);
+    const out = await generateLettersForExceptional(cycle, actor, rows, { catchUp });
     if (out.created || out.regenerated) {
       showNotice(
         `Letter generated for ${rows.map((r) => r.name || r.id).join(", ")}.` +

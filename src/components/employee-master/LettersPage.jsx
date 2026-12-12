@@ -196,7 +196,7 @@ export function LettersPage({ canEdit = true, onNavigate }) {
         );
         for (const c of mine) {
           if (cancelled) return;
-          await generateExceptionalLetters({ cycleId: c.id ?? c.ROWID, actor, quiet: true });
+          await generateExceptionalLetters({ cycleId: c.id ?? c.ROWID, actor, quiet: true, catchUp: true });
         }
       } catch (_) {
         /* the letters list still shows what exists; nothing to report here */

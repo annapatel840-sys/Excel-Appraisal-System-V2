@@ -447,8 +447,8 @@ export async function generateLettersForCycle(cycle, actor, sheetRows) {
    employees (built from the approved Exceptional record, see lib/exceptional-letters.js).
    Rows of other employees already in this cycle are left as they are, and an employee who
    already has a letter keeps it (generateLetters is safe to run again). */
-export async function generateLettersForExceptional(cycle, actor, sheetRows) {
-  const rows = Array.isArray(sheetRows) ? sheetRows : [];
+export async function generateLettersForExceptional(cycle, actor, sheetRows, { catchUp = false } = {}) {
+  let rows = Array.isArray(sheetRows) ? sheetRows : [];
   if (!rows.length) return { created: 0, regenerated: 0, kept: 0, people: 0, noRule: 0, noTemplate: 0, saved: true, saveError: "" };
   if (api.TEMPLATES_ON_SERVER) {
     await syncTemplates({ location: cycle.location });
@@ -470,6 +470,14 @@ export async function generateLettersForExceptional(cycle, actor, sheetRows) {
   const result = run(actor, (st) => {
     const cy = core.bindExceptionalCycle(st, cycle);
     if (cycle.location && !/^all/i.test(String(cycle.location))) cy.loc = cycle.location;
+    // Catch-up (the Letters screen was opened): only employees who have NO letter row at all in this
+    // cycle. A Dropped / Replaced row still counts as "has a letter", otherwise every refresh of the
+    // screen would add one more letter for the same appraisal.
+    if (catchUp) {
+      const has = new Set(st.letters.filter((l) => l.cycle === id).map((l) => String(l.emp)));
+      rows = rows.filter((r) => !has.has(String(r.id)));
+      if (!rows.length) return { created: 0, regenerated: 0, kept: 0, people: 0, noRule: 0, noTemplate: 0, newLetterIds: [] };
+    }
     const mine = new Set(rows.map((r) => String(r.id)));
     // Replace only these employees' rows; everyone else in the cycle stays.
     st.sheet = st.sheet.filter((r) => !(r.cycle === id && mine.has(String(r.id)))).concat(rows.map((r) => ({ ...r, cycle: id })));
