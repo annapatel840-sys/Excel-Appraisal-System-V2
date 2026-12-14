@@ -9265,10 +9265,10 @@ async function calculateBudgetBases(
         );
       return String(firstValue(linked, ["emp_id", "employee_id", "empId"]) || parts[0] || raw).trim();
     };
-    // Only appraisals that are Approved, or sent for approval / sent back
-    // (reserved), use the budget. Draft is pipeline only, and Rejected /
-    // Withdrawn money is released.
-    const COUNTED_EXCEPTIONAL_STATUSES = new Set(["approved", "pending approval", "in approval", "sent back"]);
+    // Exceptional budget is consumed only after the final HR approval.
+    // Draft, pending, in-approval, sent-back, rejected and withdrawn requests
+    // do not consume the organisation or Tech-Ed allocation.
+    const COUNTED_EXCEPTIONAL_STATUSES = new Set(["approved"]);
     const exceptionalStatusByEmployee = new Map();
     exceptionalAppraisals.forEach((row) => {
       const cycleRef = cycleReference(row.appraisal_cycle_id).trim().toLowerCase();
