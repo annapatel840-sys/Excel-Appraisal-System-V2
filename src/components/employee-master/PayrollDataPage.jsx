@@ -796,7 +796,7 @@ export function PayrollDataPage({ disableUpload = false } = {}) {
           <div className="pd-modal" onClick={(e) => e.stopPropagation()}>
             <div className="pd-modal-head">
               <h2>Audit Trail — Payroll Master</h2>
-              <span className="pd-x" onClick={() => setAuditOpen(false)}>
+              <span className="pd-x cursor-pointer" onClick={() => setAuditOpen(false)}>
                 ✕
               </span>
             </div>

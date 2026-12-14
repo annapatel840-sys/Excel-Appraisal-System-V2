@@ -464,7 +464,7 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
     const fls = flagsOf(d.id);
     return (
       <Fragment key={d.id}>
-        <div className={`ck-navcard${cur === ck ? " sel" : ""}`} onClick={() => setFx(ck)}>
+        <div style={{ cursor: "pointer" }} className={`ck-navcard${cur === ck ? " sel" : ""}`} onClick={() => setFx(ck)}>
           <input type="checkbox" checked={!!cfg.on[d.id]} onClick={(e) => e.stopPropagation()} onChange={(e) => set(`on.${d.id}`, e.target.checked ? 1 : 0)} />
           <b>{d.title}</b>
           <span className="ckn">{fls.filter((fl) => isOn(pathOf(d.id, fl))).length} on</span>
@@ -473,7 +473,7 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
           const key = `${d.id}:${fl.id}`;
           const pth = pathOf(d.id, fl);
           return (
-            <div key={key} className={`ck-navflag${cur === key ? " sel" : ""}`} onClick={() => setFx(key)}>
+            <div style={{ cursor: "pointer" }} key={key} className={`ck-navflag${cur === key ? " sel" : ""}`} onClick={() => setFx(key)}>
               <input type="checkbox" checked={isOn(pth)} onClick={(e) => e.stopPropagation()} onChange={(e) => set(pth, e.target.checked ? 1 : 0)} />
               <span><b>{fname(d.id, fl)}</b><br /><span className="mut">{fl.sum}</span></span>
             </div>

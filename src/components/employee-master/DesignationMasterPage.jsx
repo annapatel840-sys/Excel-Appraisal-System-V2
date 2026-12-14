@@ -1180,7 +1180,7 @@ export function DesignationMasterPage({ readOnly = false }) {
         </div>
       )}
 
-      <div className="emx-work" onClick={onGridClick}>
+      <div className="emx-work cursor-pointer" onClick={onGridClick}>
         <div className="emx-main">
           {loading ? (
             <div className="dmx-loading">Loading Designation Master…</div>

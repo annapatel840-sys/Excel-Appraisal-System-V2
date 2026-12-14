@@ -456,7 +456,7 @@ function ScreensTab({ M, pending, location, setLocVal, onRetire, onAddRole, loca
           <th>Screen</th>
           <RoleHeads M={M} onRetire={onRetire} readOnly={locationHr} />
           <th style={{ textAlign: "right" }}>
-            {!locationHr && <span className="addrole" role="button" tabIndex={0} onClick={onAddRole} onKeyDown={(e) => { if (e.key === "Enter") onAddRole(); }}>+ Add Role</span>}
+            {!locationHr && <span className="addrole cursor-pointer" role="button" tabIndex={0} onClick={onAddRole} onKeyDown={(e) => { if (e.key === "Enter") onAddRole(); }}>+ Add Role</span>}
             {retiring.map((p) => (
               <span className="rtools" key={p.key}>
                 Retiring {M.roleLabel(p.key)} <button type="button" onClick={() => onRetire(p.key)}>Undo</button>
@@ -1380,7 +1380,7 @@ function SidePanel({ M, sel, onPick, onClear, onNewOv, onToggleRemove, onTab, qc
           <div className="sres">
             {hits.length ? hits.map((x) => {
               const r = M.effRole(x).role;
-              return <div key={x.empId} onClick={() => pick(x.empId)}><span><b>{x.name}</b> {x.empId}</span><span>{r ? M.roleLabel(r) : "—"}</span></div>;
+              return <div style={{ cursor: "pointer" }} key={x.empId} onClick={() => pick(x.empId)}><span><b>{x.name}</b> {x.empId}</span><span>{r ? M.roleLabel(r) : "—"}</span></div>;
             }) : <div className="derived">No one found</div>}
           </div>
         )}
@@ -1391,13 +1391,13 @@ function SidePanel({ M, sel, onPick, onClear, onNewOv, onToggleRemove, onTab, qc
         <h4><span style={{ textTransform: "none" }}>Overrides ({ovs.length})</span></h4>
         {ovs.length ? ovs.slice(0, 5).map((o) => {
           const x = M.personByEmp(o.empId);
-          return <div className="li" key={o.id} onClick={() => onPick(o.empId)}><span>{x ? x.name : o.empId}</span><span>{M.ovText(o)}{o.to ? " · " + fmtD(o.to) : ""}</span></div>;
+          return <div className="li cursor-pointer" key={o.id} onClick={() => onPick(o.empId)}><span>{x ? x.name : o.empId}</span><span>{M.ovText(o)}{o.to ? " · " + fmtD(o.to) : ""}</span></div>;
         }) : <div className="derived">None</div>}
       </div>
       <div className="sec">
         <h4><span style={{ textTransform: "none" }}>Needs Attention ({attn.length})</span></h4>
         {attn.length ? attn.map((x, i) => (
-          <div className="li" key={x.empId + "|" + x.t + "|" + i} onClick={() => onPick(x.empId)}><span>{x.name}</span><span className={"flag " + x.c}>{x.t}</span></div>
+          <div className="li cursor-pointer" key={x.empId + "|" + x.t + "|" + i} onClick={() => onPick(x.empId)}><span>{x.name}</span><span className={"flag " + x.c}>{x.t}</span></div>
         )) : <div className="derived">Nothing</div>}
       </div>
       <div className="counts">{M.roles().map((r) => r.label + " " + (counts[r.key] || 0)).join(" · ")}</div>

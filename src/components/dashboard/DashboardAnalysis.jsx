@@ -94,14 +94,14 @@ function BarsView({ T, m, onOpen, openGuide }) {
       {T.map((d) => {
         if (d.few) {
           return (
-            <div className="dpx-grp" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
+            <div className="dpx-grp cursor-pointer" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
               <div className="dpx-head"><b>{d.label}</b><span className="mut dpx-few">{d.n === 0 ? "No People" : `Under ${MIN_GROUP} people`}</span></div>
             </div>
           );
         }
         const rg = rngOn ? rangeFor(DG, ratingOfLabel(d.label)) : null;
         return (
-          <div className="dpx-grp" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
+          <div className="dpx-grp cursor-pointer" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
             <div className="dpx-head"><b>{d.label}</b><span className="mut dpx-few">{inr(d.n)}</span></div>
             {d.parts.map(({ part, st, cmp, exc }) =>
               st ? (
@@ -203,7 +203,7 @@ function PvtView({ T, m, onOpen, openGuide }) {
       {T.map((d) => {
         if (d.few) {
           return (
-            <div className="dpx-grp" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
+            <div className="dpx-grp cursor-pointer" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
               <div className="dpx-head"><b>{d.label}</b><span className="mut dpx-few">{d.n === 0 ? "No People" : `Under ${MIN_GROUP} people`}</span></div>
             </div>
           );
@@ -213,7 +213,7 @@ function PvtView({ T, m, onOpen, openGuide }) {
         const head = <div className="dpx-head"><b>{d.label}</b><span className="mut dpx-few">{inr(d.n)}</span></div>;
         if (!ta?.st || !pa?.st) {
           return (
-            <div className="dpx-grp" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
+            <div className="dpx-grp cursor-pointer" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
               {head}
               <div className="mut dpx-few">Nobody here has a target agreed last year</div>
             </div>
@@ -252,7 +252,7 @@ function PvtView({ T, m, onOpen, openGuide }) {
           );
         };
         return (
-          <div className="dpx-grp" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
+          <div className="dpx-grp cursor-pointer" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
             {head}
             <div className="dpx-line">
               <div className="dpx-trk">
@@ -315,7 +315,7 @@ function ColumnsView({ T, m, onOpen }) {
                 <div className="cap nm">{d.label}</div>
               </div>
             ) : (
-              <div className="dpx-col click" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
+              <div className="dpx-col click cursor-pointer" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
                 <div className="bars" style={{ height: H }}>
                   {d.parts.map(({ part, st }) =>
                     st ? (
@@ -370,7 +370,7 @@ function TableView({ T, total, m, onOpen }) {
                 <td className="n mut" colSpan={cols.length}>Under {MIN_GROUP} people</td>
               </tr>
             ) : (
-              <tr className="data click" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
+              <tr className="data click cursor-pointer" key={d.label} onClick={() => onOpen(d.label, d.rows)}>
                 <td className="rl">{d.label}</td>
                 <td className="n">{inr(d.n)}</td>
                 {cols.map((c) => cell(d, c))}

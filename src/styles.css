@@ -274,3 +274,33 @@ table th *:not(svg):not(svg *),
 table td *:not(svg):not(svg *) {
   font-family: Inter, "Segoe UI", Arial, sans-serif !important;
 }
+/* Clickable things show the pointer; disabled ones show not-allowed.
+   Inside @layer base so Tailwind utilities (cursor-*) can still override. */
+@layer base {
+  button,
+  [role="button"],
+  [role="tab"],
+  [role="menuitem"],
+  [role="option"],
+  summary,
+  select,
+  a[href],
+  label[for],
+  label:has(> input[type="checkbox"]),
+  label:has(> input[type="radio"]),
+  input[type="checkbox"],
+  input[type="radio"],
+  input[type="button"],
+  input[type="submit"],
+  input[type="file"],
+  input[type="color"],
+  input[type="range"] {
+    cursor: pointer;
+  }
+  button:disabled,
+  [role="button"][aria-disabled="true"],
+  select:disabled,
+  input:disabled {
+    cursor: not-allowed;
+  }
+}

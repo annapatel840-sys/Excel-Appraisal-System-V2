@@ -268,7 +268,7 @@ function FlagCards({ hikes, n, cfg, fc, setFc }) {
           const c = hikes.filter((x) => hasHikeFlag(x, k)).length;
           const on = fc === k;
           return (
-            <div key={k} className={`tile click${on ? " hl sel" : ""}`} onClick={() => setFc(on ? "" : k)}>
+            <div style={{ cursor: "pointer" }} key={k} className={`tile click${on ? " hl sel" : ""}`} onClick={() => setFc(on ? "" : k)}>
               <small>{label}</small>
               <b>{c}</b>
               <div className="mut ck-sub">{n ? ((c / n) * 100).toFixed(1) : 0}% of {n}</div>
@@ -292,7 +292,7 @@ function BonusFlags({ items, n, cfg, fc, setFc }) {
           const c = items.filter((x) => x.tk.indexOf(k) >= 0).length;
           const on = fc === k;
           return (
-            <div key={k} className={`tile click${on ? " hl sel" : ""}`} onClick={() => setFc(on ? "" : k)}>
+            <div style={{ cursor: "pointer" }} key={k} className={`tile click${on ? " hl sel" : ""}`} onClick={() => setFc(on ? "" : k)}>
               <small>{flagName(cfg, "bonus", k, BONUS_FLAGS[k] || "Custom rules")}</small>
               <b>{c}</b>
               <div className="mut ck-sub">{n ? ((c / n) * 100).toFixed(1) : 0}% of {n}</div>
@@ -688,7 +688,7 @@ export function DashboardChecks({ exportRef }) {
               // the number is only shown once that is done (it used to climb, e.g. 44 to 70).
               const wait = d.id === "hike" && needHist && prev.loading;
               return (
-                <div key={d.id} className={`tile click${on ? " hl sel" : ""}`} onClick={() => { setSel(d.id); setShow(25); setFltState(null); setFcState(""); }}>
+                <div style={{ cursor: "pointer" }} key={d.id} className={`tile click${on ? " hl sel" : ""}`} onClick={() => { setSel(d.id); setShow(25); setFltState(null); setFcState(""); }}>
                   <small>{d.title}</small>
                   <b>{wait ? "…" : pm ? `${nScope ? ((n / nScope) * 100).toFixed(1) : 0}%` : n}</b>
                   <div className="mut ck-sub">{wait ? `counting · earlier cycles ${prev.progress.done} of ${prev.progress.total}` : pm ? `${n} of ${nScope} people` : d.id === "promo" ? `${C.promoted} promoted · ${n} fail` : "people to check"}</div>

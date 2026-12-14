@@ -405,7 +405,7 @@ export function DashboardOutliers({ rows, dims, effectiveId, api, catSlot, compa
                 const w = N ? (n / N) * 100 : 0;
                 const on = sel.includes(f.id);
                 return (
-                  <div key={f.id} className={`tile hrc click${on ? " on" : ""}`} data-tip={flagDesc(f, dimBy[f.of]?.label)} onClick={() => toggleSel(f.id)}>
+                  <div style={{ cursor: "pointer" }} key={f.id} className={`tile hrc click${on ? " on" : ""}`} data-tip={flagDesc(f, dimBy[f.of]?.label)} onClick={() => toggleSel(f.id)}>
                     <small>{f.n}</small>
                     <b className="big" style={{ fontSize: 22 }}>{inr(n)}</b>
                     <span className="sub">{w.toFixed(1)}% of {inr(N)}</span>
@@ -479,7 +479,7 @@ export function DashboardOutliers({ rows, dims, effectiveId, api, catSlot, compa
                   const pa = pastOf(r, "hk");
                   const s = ctx.x.peer(r, "hk");
                   return (
-                    <tr key={r.id} className={`data click${String(det) === String(r.empId) ? " sel" : ""}`} onClick={() => setDet(String(det) === String(r.empId) ? null : r.empId)}>
+                    <tr style={{ cursor: "pointer" }} key={r.id} className={`data click${String(det) === String(r.empId) ? " sel" : ""}`} onClick={() => setDet(String(det) === String(r.empId) ? null : r.empId)}>
                       <td className="rl">{r.name}<div className="mut" style={{ fontWeight: 600, fontSize: 11 }}>{r.empId} · {r.designation}</div></td>
                       <td>{r.compManager}</td>
                       <td className="n">{ratingOf(r) || "–"}</td>

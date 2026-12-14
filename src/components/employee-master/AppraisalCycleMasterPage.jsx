@@ -3006,7 +3006,7 @@ export function AppraisalCycleMasterPage({
         </div>
       )}
       {fold && (
-        <div className="acx-foldtab" onClick={() => toggleFold(false)}>
+        <div className="acx-foldtab cursor-pointer" onClick={() => toggleFold(false)}>
           Panel ›
         </div>
       )}
