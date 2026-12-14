@@ -869,31 +869,3 @@ export function ExceptionalSheetPage() {
   );
 }
 
-function InfoRow({ label, value }) {
-  const display =
-    value === null || value === undefined || value === "" ? "—" : String(value);
-  return (
-    <div
-      data-card
-      className="min-w-0 rounded-lg border border-[#e2e8f0] bg-white px-3 py-2"
-    >
-      <div className="text-[11px] text-slate-500">{label}</div>
-      <div className="whitespace-pre-wrap break-words text-[13px] font-bold text-[#12304F]">
-        {display}
-      </div>
-    </div>
-  );
-}
-
-function Metric({ label, value }) {
-  return (
-    <div className="rounded-md border border-[#e2e8f0] bg-white p-3">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">
-        {label}
-      </p>
-      <p className="mt-1 text-lg font-semibold tabular-nums text-[#12304F]">
-        {value}
-      </p>
-    </div>
-  );
-}
