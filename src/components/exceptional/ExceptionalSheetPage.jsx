@@ -92,7 +92,8 @@ function useDockedSheet(open) {
 
 const DOCKED_SHEET_CSS = `
 .exc-docked > * { display: flex; flex-direction: column; height: 100%; min-height: 0; }
-.exc-docked > * > * { flex: 1 1 auto; min-height: 0; }
+ .exc-docked > .exc-docked-main { display: flex; flex-direction: column; flex: 1 1 auto; height: auto; min-height: 0; }
+ .exc-docked-main > * { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .exc-docked .exc-scroll { max-height: none !important; flex: 1 1 auto; min-height: 0; }
 `;
 
@@ -699,9 +700,10 @@ export function ExceptionalSheetPage() {
           {sheetDock && <style>{DOCKED_SHEET_CSS}</style>}
           <div
             ref={dockedSheetRef}
-            className={cn("min-h-0 min-w-0 flex-1 overflow-auto", sheetDock && "exc-docked")}
+            className={cn("flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden", sheetDock && "exc-docked")}
             style={sheetDock ? { height: sheetDock.height, marginRight: sheetDock.marginRight, flex: "0 0 auto" } : undefined}
           >
+          <div className="exc-docked-main min-h-0 min-w-0 flex-1 overflow-auto">
           <ExceptionalTableTools tableKey={`${tab}-${rows.length}-${(data.bonuses || []).length}`}>
           <ExceptionalBonusView
             rows={rows}
@@ -742,6 +744,7 @@ export function ExceptionalSheetPage() {
               {exceptionalHistoryGrid}
             </div>
           )}
+          </div>
         </div>
         );
       }}
