@@ -8274,9 +8274,7 @@
 //       return sendJson(res, 200, {
 //         success: true,
 //         data: {
-//           appraisal: appraisalRows
-            .filter((row) => cycleMatches(row) && inVisibleScope(row))
-            .map(enrichExceptionalAppraisalRow),
+//           appraisal: appraisalRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
 //           bonuses: bonusRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
 //         },
 //       });
@@ -20414,7 +20412,9 @@ async function routeRequest(req, res, identity, resource, a) {
       return sendJson(res, 200, {
         success: true,
         data: {
-          appraisal: appraisalRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
+          appraisal: appraisalRows
+            .filter((row) => cycleMatches(row) && inVisibleScope(row))
+            .map(enrichExceptionalAppraisalRow),
           bonuses: bonusRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
           historyBonuses: visibleHistory,
           previousCycle: priorCycle ? {
