@@ -8274,7 +8274,9 @@
 //       return sendJson(res, 200, {
 //         success: true,
 //         data: {
-//           appraisal: appraisalRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
+//           appraisal: appraisalRows
+            .filter((row) => cycleMatches(row) && inVisibleScope(row))
+            .map(enrichExceptionalAppraisalRow),
 //           bonuses: bonusRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
 //         },
 //       });
@@ -20252,6 +20254,82 @@ async function routeRequest(req, res, identity, resource, a) {
     );
     const visibleEmpIds = new Set(visibleMasters.map((master) => String(master.emp_id || master.employee_id || "").trim().toLowerCase()));
     const visibleMasterIds = new Set(visibleMasters.map((master) => String(master.ROWID || master.rowid || "").trim()));
+
+    // Exceptional_Appraisal_Sheet stores appraisal inputs, not the Employee
+    // Master assignment fields. Enrich each response row with the current
+    // Employee_Master record and resolve assignment lookups to "EMP ID - Name"
+    // so both Exceptional right panels can display the actual people.
+    const masterByEmpIdForPanel = new Map(
+      masters.map((master) => [
+        String(master.emp_id || master.employee_id || "").trim().toLowerCase(),
+        master,
+      ]).filter(([key]) => key),
+    );
+    const masterByRowIdForPanel = new Map(
+      masters.map((master) => [
+        String(master.ROWID || master.rowid || "").trim(),
+        master,
+      ]).filter(([key]) => key),
+    );
+    const personLabelForPanel = (master) => {
+      if (!master) return "";
+      const id = String(master.emp_id || master.employee_id || "").trim();
+      const name = String(master.emp_name || master.employee_name || master.name || "").trim();
+      return id && name ? id + " - " + name : name || id;
+    };
+    const resolvePersonForPanel = (value) => {
+      if (value === null || value === undefined || value === "") return "";
+      const candidates = [
+        ...lookupReferenceValues(value),
+        typeof value === "object"
+          ? value.emp_id || value.employee_id || value.id || value.ROWID || value.rowid || value.name || value.value || ""
+          : value,
+      ].map((item) => String(item || "").trim()).filter(Boolean);
+      for (const candidate of candidates) {
+        const byRow = masterByRowIdForPanel.get(candidate);
+        if (byRow) return personLabelForPanel(byRow);
+        const byId = masterByEmpIdForPanel.get(candidate.toLowerCase());
+        if (byId) return personLabelForPanel(byId);
+        const idPart = candidate.split(/\\s+-\\s+/)[0].trim();
+        const bySplitId = masterByEmpIdForPanel.get(idPart.toLowerCase());
+        if (bySplitId) return personLabelForPanel(bySplitId);
+      }
+      const normalized = (value) => String(value || "").trim().replace(/\\s+/g, " ").toLowerCase();
+      const matches = masters.filter((master) => {
+        const name = normalized(master.emp_name || master.employee_name || master.name);
+        return name && candidates.some((candidate) => normalized(candidate) === name);
+      });
+      return matches.length === 1 ? personLabelForPanel(matches[0]) : "";
+    };
+    const enrichExceptionalAppraisalRow = (row) => {
+      const empId = String(row.emp_id || row.employee_id || "").trim();
+      const master =
+        masterByEmpIdForPanel.get(empId.toLowerCase()) ||
+        masterByRowIdForPanel.get(referenceId(row.employee_id)) ||
+        {};
+      const compManager = resolvePersonForPanel(
+        master.comp_manager ?? master.comp_manager_id ?? row.comp_manager ?? row.comp_manager_id,
+      );
+      const techEd = resolvePersonForPanel(
+        master.appraiser_tech_ed ?? master.appraiser_tech_ed1 ?? row.appraiser_tech_ed,
+      );
+      return {
+        ...master,
+        ...row,
+        emp_id: empId || String(master.emp_id || ""),
+        employee_name: String(row.employee_name || master.emp_name || master.employee_name || master.name || ""),
+        designation: String(row.designation || master.designation || ""),
+        comp_manager: compManager,
+        comp_manager_display: compManager,
+        appraiser_tech_ed: techEd,
+        appraiser_tech_ed_appraisal_sheet: techEd,
+        wissen_experience: master.wissen_experience ?? row.wissen_experience,
+        total_experience: master.total_experience ?? row.total_experience,
+        date_of_join: master.date_of_join || master.joining_date || row.date_of_join || "",
+        location: employeeLocationName(master, locations) || row.location || "",
+        status: String(master.emp_status || master.status || row.status || "Active"),
+      };
+    };
     const reached = new Set(approverRows.filter(cycleMatches).map((r) => String(r.emp_id || "").trim().toLowerCase()));
     const inVisibleScope = (row) => {
       if (reached.has(String(row.emp_id || "").trim().toLowerCase())) return true;
