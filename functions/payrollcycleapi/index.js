@@ -12226,6 +12226,7 @@ const PAYROLL_FIELDS = {
   rbMonth: "month_rb",
   pbPaid: "pb_to_be_paid",
   pbMonth: "month_pb",
+  pbInstallment: "pb_installment",
   tbPaid: "tb_to_be_paid",
   tbMonth: "month_tb",
 };
@@ -13219,6 +13220,20 @@ function normalizeNumber(value, key) {
   }
   return number;
 }
+// pb_installment is an INT column: a blank cell is saved as empty (null), not 0.
+const INTEGER_FIELDS = new Set(["pbInstallment"]);
+function normalizeInteger(value, key) {
+  if (value === undefined || value === null || String(value).trim() === "")
+    return null;
+  const number =
+    typeof value === "number"
+      ? value
+      : Number(String(value).replace(/,/g, "").trim());
+  if (!Number.isFinite(number) || !Number.isInteger(number) || number < 0) {
+    throw new ApiError(`${key} must be a whole number (0 or more).`);
+  }
+  return number;
+}
 function toPayrollRow(input, cycle, master, batchId, fileName) {
   const empId = String(input.empId || "").trim();
   if (!empId) throw new ApiError("Employee ID is required.");
@@ -13240,9 +13255,11 @@ function toPayrollRow(input, cycle, master, batchId, fileName) {
     appraisal_cycle_name: cycleRowId,
   };
   Object.entries(PAYROLL_FIELDS).forEach(([key, column]) => {
-    row[column] = NUMERIC_FIELDS.has(key)
-      ? normalizeNumber(input[key], key)
-      : normalizeText(input[key], key);
+    row[column] = INTEGER_FIELDS.has(key)
+      ? normalizeInteger(input[key], key)
+      : NUMERIC_FIELDS.has(key)
+        ? normalizeNumber(input[key], key)
+        : normalizeText(input[key], key);
   });
   return row;
 }

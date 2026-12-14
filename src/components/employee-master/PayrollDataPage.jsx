@@ -56,7 +56,7 @@ const STATIC_COL_META = {
   rbMonth: { label: "Month(RB)" },
   pbPaid: { label: "PB to be paid", type: "number", money: true },
   pbMonth: { label: "Month(PB)" },
-  pbInstallment: { label: "PB Installment", type: "number", money: true },
+  pbInstallment: { label: "PB Installment", type: "number" },
   tbPaid: { label: "TB to be paid", type: "number", money: true },
   tbMonth: { label: "Month(TB)" },
 };

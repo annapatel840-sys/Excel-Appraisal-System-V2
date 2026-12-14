@@ -82,6 +82,7 @@ const FILE_TYPES = {
       { key: "rbMonth", label: "Month(RB)", column: "month_rb", kind: "text", max: 30, aliases: ["Month (RB)"] },
       { key: "pbPaid", label: "PB to be paid", column: "pb_to_be_paid", kind: "number" },
       { key: "pbMonth", label: "Month(PB)", column: "month_pb", kind: "text", aliases: ["Month (PB)"] },
+      { key: "pbInstallment", label: "pb_installments", column: "pb_installment", kind: "int", aliases: ["PB Installments", "PB Installment", "pb_installment"] },
       { key: "tbPaid", label: "TB to be paid", column: "tb_to_be_paid", kind: "number" },
       { key: "tbMonth", label: "Month(TB)", column: "month_tb", kind: "text", aliases: ["Month (TB)"] },
     ],

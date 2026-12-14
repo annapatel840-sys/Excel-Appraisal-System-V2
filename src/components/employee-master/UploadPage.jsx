@@ -99,6 +99,7 @@ const PAY_FIELDS = [
   { key: "rbMonth", label: "Month(RB)" },
   { key: "pbPaid", label: "PB to be paid" },
   { key: "pbMonth", label: "Month(PB)" },
+  { key: "pbInstallment", label: "pb_installments", column: "pb_installment", uploadHeaders: ["PB Installments", "PB Installment", "pb_installment"] },
   { key: "tbPaid", label: "TB to be paid" },
   { key: "tbMonth", label: "Month(TB)" },
 ];
