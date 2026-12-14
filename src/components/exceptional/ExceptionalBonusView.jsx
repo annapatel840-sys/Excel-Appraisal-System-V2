@@ -654,8 +654,14 @@ const approverOf = (employee) => {
         : "")
   );
 };
-const employmentOf = (employee) =>
-  employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "";
+const employmentOf = (employee) => {
+  // Exceptional roster rows are sourced from Employee_Master. Use its
+  // employment status only; never fall back to appraisal/request status.
+  const status = String(employee?.status ?? "").trim().toLowerCase();
+  if (status === "active") return "Active";
+  if (status === "inactive") return "Inactive";
+  return "";
+};
 
 // Reference pill button (".rl").
 const PILL =
