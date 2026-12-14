@@ -476,6 +476,8 @@ export function ExceptionalSheetPage() {
         ...selectedEmployee,
         empId: selectedEmployee.empId || selectedEmployee.emp_id,
         name: selectedEmployee.name || selectedEmployee.employee_name,
+        appraiserTechED: selectedEmployee.appraiserTechED || selectedEmployee.appraiser_tech_ed || selectedBaseEmployee.appraiserTechED || selectedBaseEmployee.appraiser_tech_ed || "",
+        compManager: selectedEmployee.appraiserTechED || selectedEmployee.appraiser_tech_ed || selectedBaseEmployee.appraiserTechED || selectedBaseEmployee.appraiser_tech_ed || selectedEmployee.compManager || selectedEmployee.comp_manager || "",
         appraisalRecord: selectedAppraisal,
         bonusRecords: selectedBonusRecords,
         requestRecord: selectedRequest,
