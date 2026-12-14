@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 // PB / RB row cells for the Exceptional Detailed Screen, laid out like the
 // reference prototype: Current = committed amount + instalment count with
@@ -89,6 +89,15 @@ const monthName = (month) => month + "-" + (["Jan", "Feb", "Mar"].includes(month
 const shortMonth = (value) => FY_ORDER.find((m) => m.toLowerCase() === String(value || "").slice(0, 3).toLowerCase()) || "";
 
 function MonthPicker({ selected, canEdit, mode, setMode, open, setOpen, onChange }) {
+  const rootRef = useRef(null);
+  useEffect(() => {
+    if (!open) return undefined;
+    const closeOutside = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener("pointerdown", closeOutside);
+    return () => document.removeEventListener("pointerdown", closeOutside);
+  }, [open, setOpen]);
   const nowIndex = FY_ORDER.indexOf(new Date().toLocaleString("en-US", { month: "short" }));
   const label = selected.length ? selected.map(monthName).join(", ") : "Pick months";
   const toggle = (month) => {
@@ -103,7 +112,7 @@ function MonthPicker({ selected, canEdit, mode, setMode, open, setOpen, onChange
   };
   const sameList = (a, b) => a.length === b.length && a.every((value, index) => value === b[index]);
   return (
-    <div style={{ position: "relative" }}>
+    <div ref={rootRef} style={{ position: "relative" }}>
       <button
         type="button"
         disabled={!canEdit}
