@@ -117,6 +117,7 @@ export function ExceptionalSheetPage() {
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [requests, setRequests] = useState([]);
   const [isMatrixApprover, setIsMatrixApprover] = useState(false);
+  const [matrixCanRemove, setMatrixCanRemove] = useState(false); // "Remove" ticked in the Approval Matrix
   const [dataError, setDataError] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const { sheetRef: dockedSheetRef, dock: sheetDock } = useDockedSheet(Boolean(selectedEmployee));
@@ -259,8 +260,16 @@ export function ExceptionalSheetPage() {
   useEffect(() => {
     let live = true;
     payrollCycleRequest("exceptional-approver", { fresh: true })
-      .then((result) => { if (live) setIsMatrixApprover(Boolean(result?.approver)); })
-      .catch(() => { if (live) setIsMatrixApprover(false); });
+      .then((result) => {
+        if (!live) return;
+        setIsMatrixApprover(Boolean(result?.approver));
+        setMatrixCanRemove(Boolean(result?.canRemove));
+      })
+      .catch(() => {
+        if (!live) return;
+        setIsMatrixApprover(false);
+        setMatrixCanRemove(false);
+      });
     return () => { live = false; };
   }, []);
 
@@ -758,7 +767,8 @@ export function ExceptionalSheetPage() {
               isTechEd && !readOnly ? openApprovalForEmployee : undefined
             }
             onWithdraw={isTechEd && !readOnly ? withdrawForEmployee : undefined}
-            onRemove={canAddEmployees && !readOnly ? setRemoveTarget : undefined}
+            // Tech-ED removes by default; everyone else only with "Remove" from the Approval Matrix.
+            onRemove={(isTechEd ? !readOnly : matrixCanRemove && !readOnlyCycle) ? setRemoveTarget : undefined}
             withdrawingKey={withdrawingEmployeeKey}
             onReview={canReviewHere ? reviewForRow : undefined}
             selectedEmpKey={activeEmployee ? empKey(activeEmployee) : ""}

@@ -352,7 +352,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
                 </td>
                 <td className="px-3 py-3">
                   <div className="flex flex-col gap-1">
-                    {[["approve", "Approve"], ["reject", "Reject"], ["back", "Send back"]].map(([k, label]) => (
+                    {[["approve", "Approve"], ["reject", "Reject"], ["back", "Send back"], ["remove", "Remove"]].map(([k, label]) => (
                       <label key={k} className="flex items-center gap-1.5 text-xs">
                         <input type="checkbox" checked={!!v.acts[k]} disabled={readOnly || editing !== v.id} onChange={(e) => patchAct(i, k, e.target.checked)} />
                         {label}

@@ -11,7 +11,7 @@
 const PROCESS = "Counter Offer";
 const MAX_DATA = Number(process.env.MATRIX_DATA_MAX) || 255; // length of the matrix_data column
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
-const ACTS = [["approve", "a"], ["reject", "r"], ["back", "b"]];
+const ACTS = [["approve", "a"], ["reject", "r"], ["back", "b"], ["remove", "x"]];
 
 class MatrixError extends Error {
   constructor(message) {

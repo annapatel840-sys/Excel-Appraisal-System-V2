@@ -99,7 +99,7 @@ export function makeLevel(label, role, extra = {}) {
     label,
     name: "",
     email: "",
-    acts: { approve: true, reject: true, back: true },
+    acts: { approve: true, reject: true, back: true, remove: false },
     th: false,
     on: "delta",
     type: "amt",

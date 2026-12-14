@@ -13075,12 +13075,19 @@ async function matrixLevels(app) {
           th: !!d.t,
           type: d.y === "pct" ? "pct" : "amt",
           val: Number(d.v) || 0,
-          acts: { approve: acts.includes("a"), reject: acts.includes("r"), back: acts.includes("b") },
+          acts: { approve: acts.includes("a"), reject: acts.includes("r"), back: acts.includes("b"), remove: acts.includes("x") },
         };
       } catch (_) { return null; }
     })
     .filter(Boolean)
     .sort((x, y) => x.seq - y.seq);
+}
+
+// "Remove" ticked on any Approval Matrix level that lists this email.
+function matrixAllowsRemove(levels, email) {
+  const mine = String(email || "").trim().toLowerCase();
+  return Boolean(mine) && levels.some((level) => level.acts?.remove &&
+    (level.emails || []).some((item) => String(item).trim().toLowerCase() === mine));
 }
 
 // True once the request has reached a level where this email is an approver.
@@ -20600,7 +20607,14 @@ async function routeRequest(req, res, identity, resource, a) {
       const isGlobalHrA = a?.role === "hr" || isHR(identity.user);
       const isLocationHrA = a?.role === "locationHr" || roleName(identity.user) === "location hr";
       const isTechEdA = a?.role === "techEd" || techEdUser;
-      if (!isGlobalHrA && !isLocationHrA && !isTechEdA)
+      // Remove on the Exceptional Appraisal Sheet (sends cycleId): Tech-Ed by default, anyone
+      // else only through the Approval Matrix. Moving someone back to the Annual cycle (no
+      // cycleId) and the membership check keep the role rule.
+      const fromSheet = exceptionalAction === "remove" && Boolean(String(body.cycleId || body.cycle_id || "").trim());
+      const byMatrix = fromSheet && !isTechEdA && matrixAllowsRemove(await matrixLevels(adminApp), identity.email);
+      if (fromSheet && !isTechEdA && !byMatrix)
+        throw new access.HttpError(403, "You are not allowed to remove employees. Tick Remove for your level in the Approval Matrix.");
+      if (!fromSheet && !isGlobalHrA && !isLocationHrA && !isTechEdA)
         throw new access.HttpError(403, "Only Global HR, assigned Location HR, or Tech-Ed can change an Exceptional Appraisal Sheet.");
       const wantedIds = [...new Set((Array.isArray(body.empIds) ? body.empIds : [body.empId]).map((value) => String(value || "").trim().toLowerCase()).filter(Boolean))];
       if (!wantedIds.length) throw new ApiError("Employee ID is required.", 400);
@@ -20620,8 +20634,10 @@ async function routeRequest(req, res, identity, resource, a) {
       ]);
       const inMyScope = (empKey) => {
         const master = mastersAll.find((row) => String(row.emp_id || row.employee_id || "").trim().toLowerCase() === empKey);
-        if (!master) return isGlobalHrA;
-        return isGlobalHrA ||
+        // Finance or a named approver sees every employee; Location HR stays in its location.
+        const wholeCycle = isGlobalHrA || (byMatrix && !isLocationHrA);
+        if (!master) return wholeCycle;
+        return wholeCycle ||
           (isLocationHrA && locationAliases(a?.assignedLocation || a?.scope?.location || identity.location || "", locationsAll)
             .has(normalizedLocationValue(employeeLocationName(master, locationsAll)))) ||
           (isTechEdA && (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master))));
@@ -20806,7 +20822,8 @@ async function routeRequest(req, res, identity, resource, a) {
     const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
     const isTechEd = a?.role === "techEd" || techEdUser;
     const defaultRole = !isTechEd && (isGlobalHr || isLocationHr || isFinanceController(identity.user, a));
-    return sendJson(res, 200, { success: true, data: { approver: Boolean(mine) && (listed || (!levels.length && defaultRole)) } });
+    const canRemove = isTechEd || matrixAllowsRemove(levels, mine);
+    return sendJson(res, 200, { success: true, data: { approver: Boolean(mine) && (listed || (!levels.length && defaultRole)), canRemove } });
   }
 
   // Exceptional requests are stored independently from Annual payroll data.
@@ -24047,6 +24064,9 @@ module.exports = async function payrollCycleApi(req, res) {
       resource === "exceptional-employees" && (method === "GET" || method === "POST");
     const exceptionalDataCall =
       resource === "exceptional-data" && (method === "GET" || method === "POST");
+    // Whether this login is an approver / may Remove on the Exceptional Appraisal Sheet.
+    const exceptionalApproverCall =
+      resource === "exceptional-approver" && method === "GET";
     // Dashboard settings are private to the signed-in login (handleDashSettings).
     const dashSettingsCall =
       resource === "dashsettings" && (method === "GET" || method === "POST");
@@ -24075,7 +24095,7 @@ module.exports = async function payrollCycleApi(req, res) {
     // (a bare `return routeRequest(...)` left them as unhandled rejections).
     if (resource === "session")
       return await routeRequest(req, res, identity, resource, a);
-    if (exceptionalRequestCall || exceptionalEmployeeCall || exceptionalDataCall)
+    if (exceptionalRequestCall || exceptionalEmployeeCall || exceptionalDataCall || exceptionalApproverCall)
       return await routeRequest(req, res, identity, resource, a);
     if (myNotesCall) return await routeRequest(req, res, identity, resource, a);
     if (dashSettingsCall)
