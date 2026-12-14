@@ -47,7 +47,7 @@ const PANEL_RIGHT = 8;
 const PANEL_BOTTOM = 12;
 const PANEL_GAP = 6; // space left between the sheet card and the panel
 
-// While the employee panel is open, the sheet card is stretched to exactly the panel's height
+// The sheet card always fills the viewport down to the bottom margin; while the employee panel is open it is stretched to exactly the panel's height
 // (same top, same bottom) and its right edge stops PANEL_GAP px short of the panel. Both are measured
 // from the sheet's real position, so they stay aligned whatever the header above it is doing.
 function useDockedSheet(open) {
@@ -55,10 +55,6 @@ function useDockedSheet(open) {
   const [dock, setDock] = useState(null);
 
   useLayoutEffect(() => {
-    if (!open) {
-      setDock(null);
-      return undefined;
-    }
     let frame = 0;
     const measure = () => {
       frame = 0;
@@ -73,7 +69,7 @@ function useDockedSheet(open) {
       const height = Math.max(320, viewH - PANEL_BOTTOM - top);
       const pStyle = getComputedStyle(parent);
       const parentRight = parent.getBoundingClientRect().right - (parseFloat(pStyle.paddingRight) || 0) - (parseFloat(pStyle.borderRightWidth) || 0);
-      const marginRight = Math.max(0, Math.round(parentRight - (panelLeft - PANEL_GAP)));
+      const marginRight = open ? Math.max(0, Math.round(parentRight - (panelLeft - PANEL_GAP))) : 0;
       setDock((prev) => (prev && prev.top === top && prev.height === height && prev.marginRight === marginRight ? prev : { top, height, marginRight }));
     };
     const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
@@ -701,7 +697,7 @@ export function ExceptionalSheetPage() {
           <div
             ref={dockedSheetRef}
             className={sheetDock ? "exc-docked min-w-0" : "min-w-0"}
-            style={sheetDock ? { height: sheetDock.height, marginRight: sheetDock.marginRight } : selectedEmployee ? { marginRight: "min(38vw, 336px)" } : undefined}
+            style={sheetDock ? { height: sheetDock.height, marginRight: sheetDock.marginRight } : undefined}
           >
           <ExceptionalTableTools tableKey={`${tab}-${rows.length}-${(data.bonuses || []).length}`}>
           <ExceptionalBonusView

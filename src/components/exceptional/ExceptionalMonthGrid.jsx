@@ -166,7 +166,7 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
       {headFilter(key)}
     </span>
   );
-  const pager = usePagination(filtered, 10);
+  const pager = usePagination(filtered);
 
   const monthTotals = {};
   FY_MONTHS.forEach((month) => { monthTotals[month] = 0; });

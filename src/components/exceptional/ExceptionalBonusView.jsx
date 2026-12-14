@@ -744,7 +744,7 @@ function ExceptionalAppraisalGrid({
   // Open on the selected employee's page (e.g. coming back from the Detailed Screen after
   // "Save & Next" moved to someone on page 2).
   const anchorIndex = selectedEmpKey ? filteredEmployees.findIndex((employee) => keyOf(employee) === selectedEmpKey) : -1;
-  const pager = usePagination(filteredEmployees, 25, { anchorIndex });
+  const pager = usePagination(filteredEmployees, 20, { anchorIndex });
 
   // Nobody selected yet (or the selected person is not on this sheet): select the employee that
   // was open on the Detailed Screen, otherwise the first one.
