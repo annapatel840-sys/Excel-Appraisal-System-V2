@@ -260,7 +260,7 @@ export function useExceptionalSendFlow({ budget, onSend }) {
                       ? <span className="text-slate-500">Loading route…</span>
                       : route.length
                         ? route.map((step, index) => (
-                            <div key={index} className="whitespace-nowrap">{step.label} · {step.name} <span className="text-[11.5px] text-slate-500">{step.email}</span></div>
+                            <div key={index} className="whitespace-nowrap">{index + 1}. {step.label}</div>
                           ))
                         : <span className="text-[#B42318]">{matrixError || "No approval route is configured in the Approval Matrix."}</span>}
                   </td>
