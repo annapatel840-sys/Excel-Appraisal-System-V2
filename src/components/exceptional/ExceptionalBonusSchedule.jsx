@@ -18,7 +18,7 @@ export function ExceptionalBonusSchedule({ employee }) {
       <div className="grid grid-cols-1 gap-3 p-3 lg:grid-cols-2">
         {[
           {code:"PB",label:"Performance Bonus",amount:Number(employee.allocatedPBAmount || employee.newPBToBeOffered || 0),month:String(employee.monthPB || employee.pbMonth || ""),count:Number(employee.newPBInstallment || employee.pbInstallment || 1)},
-          {code:"RB",label:"Retention Bonus",amount:Number(employee.newRB || employee.retentionBonus || 0),month:String(employee.monthRB || employee.rbMonth || ""),count:Number(employee.rbInstallment || 1)},
+          {code:"RB",label:"Retention Bonus",amount:Number(employee.newRB || employee.retentionBonus || 0),month:String(employee.monthRB || employee.rbMonth || ""),count:null},
         ].map((bonus) => {
           const schedule=bonus.month ? [{month:bonus.month,amount:bonus.amount}] : [];
           return <div key={bonus.code} className="overflow-hidden rounded-md border" style={{borderColor:LINE}}>
