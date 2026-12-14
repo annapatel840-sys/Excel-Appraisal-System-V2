@@ -129,7 +129,6 @@ export function ExceptionalSheetPage() {
   const [employeeHistory, setEmployeeHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
-  const [showExceptionalHistory, setShowExceptionalHistory] = useState(false);
   const [historyReload, setHistoryReload] = useState(0);
   const [exceptionalPanelWidth, setExceptionalPanelWidth] = useState(320);
   const [sending, setSending] = useState(false);
