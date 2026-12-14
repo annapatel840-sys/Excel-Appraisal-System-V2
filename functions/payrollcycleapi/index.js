@@ -20103,15 +20103,17 @@ async function routeRequest(req, res, identity, resource, a) {
       // cycle year; a prior Exceptional cycle wins over that year's Annual
       // when loading the following year's Exceptional cycle.
       const cycleYear = (item) => {
-        const dated = item?.end_date || item?.close_date || item?.effective_date || "";
-        const datedYear = dated ? new Date(dated).getFullYear() : 0;
-        if (Number.isFinite(datedYear) && datedYear > 0) return datedYear;
         const name = String(item?.name || item?.cycle_name || item?.appraisal_cycle_name || "");
         const years = [...name.matchAll(/(?:19|20)\d{2}|\b\d{2}\b/g)].map((match) => {
           const value = Number(match[0]);
           return value < 100 ? 2000 + value : value;
         });
-        return years.length ? Math.max(...years) : 0;
+        // Cycle names carry the business year (for example 2026-27); prefer
+        // that over the calendar year of a later close date.
+        if (years.length) return Math.max(...years);
+        const dated = item?.end_date || item?.close_date || item?.effective_date || "";
+        const datedYear = dated ? new Date(dated).getFullYear() : 0;
+        return Number.isFinite(datedYear) && datedYear > 0 ? datedYear : 0;
       };
       const processRank = (item) =>
         String(cycleProcessOf(item)).toLowerCase() === "exceptional" ? 1 : 0;
