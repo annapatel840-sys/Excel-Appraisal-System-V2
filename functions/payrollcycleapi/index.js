@@ -24160,19 +24160,8 @@ module.exports = async function payrollCycleApi(req, res) {
         ? { dryRun: true, enforced: false, scope: { all: false } }
         : await checkAccess(req);
 
-    // These routes either need only the authenticated Catalyst user or
-    // already load Employee_Master as part of their own scoped data read.
-    // Avoid an extra Employee_Master-by-email ZCQL round-trip before routing:
-    // it was delaying metadata and Exceptional requests and could cause the
-    // Catalyst gateway to return 408 under concurrent screen loads.
-    const profileLoadedByRoute =
-      cycleMetadataRead ||
-      exceptionalRequestCall ||
-      exceptionalEmployeeCall ||
-      exceptionalDataCall ||
-      exceptionalApproverCall;
     const identity = await requireIdentity(req, {
-      includeEmployeeProfile: resource !== "session" && !profileLoadedByRoute,
+      includeEmployeeProfile: resource !== "session",
     });
     if (!identity)
       return sendJson(res, 401, {
