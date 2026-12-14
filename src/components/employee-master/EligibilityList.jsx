@@ -867,7 +867,12 @@ const TABS = [
   ["list", "Eligibility List"],
   ["ne", "Not Eligible"],
   ["act", "Action Needed"],
+  ["exc", "Exceptional"],
 ];
+
+// Annual employees moved to the Exceptional cycle are saved as Not Eligible with the reason "Exceptional".
+const isExceptionalMove = (e) =>
+  e._eff?.decision === "Not Eligible" && String(e._eff?.reason ?? e.eligibleReason ?? "").trim().toLowerCase() === "exceptional";
 
 export function EligibilityList({
   employees: rawEmployees,
@@ -913,7 +918,7 @@ export function EligibilityList({
   // Existing saved rows are authoritative even if older cycles are missing
   // the criteria-applied flag. Never hide a populated list behind the Criteria tab.
   const hasSavedRows = rawEmployees.length > 0;
-  const visibleTabs = exceptionalCycle ? TABS.filter(([key]) => key !== "crit") : TABS;
+  const visibleTabs = exceptionalCycle ? TABS.filter(([key]) => key !== "crit" && key !== "exc") : TABS;
   const [tab, setTab] = useState(exceptionalCycle || criteriaApplied || hasSavedRows ? "list" : "crit");
   const tabTouched = useRef(false);
   const pickTab = (next) => {
@@ -959,7 +964,8 @@ export function EligibilityList({
   const searchPre = useCallback(
     (e) => {
       if (tab === "list" && !e._eff.eligible) return false;
-      if (tab === "ne" && e._eff.decision !== "Not Eligible") return false;
+      if (tab === "ne" && (e._eff.decision !== "Not Eligible" || isExceptionalMove(e))) return false;
+      if (tab === "exc" && !isExceptionalMove(e)) return false;
       if (tab === "act" && !needsAction(e)) return false;
       const term = (search || "").trim().toLowerCase();
       if (!term) return true;
@@ -985,7 +991,7 @@ export function EligibilityList({
     [locationFilteredEmployees],
   );
   const eligibleCount = counted.filter((e) => e._eff.eligible).length;
-  const notEligibleCount = counted.filter((e) => e._eff.decision === "Not Eligible").length;
+  const notEligibleCount = counted.filter((e) => e._eff.decision === "Not Eligible" && !isExceptionalMove(e)).length;
   const needActionCount = counted.filter(needsAction).length;
   const pendingDelegation = counted.filter((e) => e._eff.nextStep === "Delegation").length;
   const actionTabCount = needActionCount;
@@ -1385,8 +1391,10 @@ export function EligibilityList({
                 emptyText={
                   tab === "act"
                     ? "No employees need action."
-                    : tab === "ne"
-                      ? "No Not Eligible employees."
+                    : tab === "exc"
+                      ? "No employees have been moved to the Exceptional cycle."
+                      : tab === "ne"
+                        ? "No Not Eligible employees."
                       : "No eligibility records found."
                 }
               />

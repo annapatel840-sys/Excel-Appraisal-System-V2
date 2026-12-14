@@ -20277,6 +20277,11 @@ async function routeRequest(req, res, identity, resource, a) {
       getAllRows(tables.eligibility),
       getAllRows(tables.employees),
     ]);
+    const annualCycleIds = new Map(
+      cycles
+        .filter((item) => String(cycleProcessOf(item)).toLowerCase() !== "exceptional" && item.status.toLowerCase() === "active" && !item.archived && !item.hidden)
+        .map((item) => [String(item.id), item]),
+    );
     const referenceId = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
     const alreadyOnThisCycle = (master) => {
       const empId = String(master.emp_id || master.employee_id || "").trim().toLowerCase();
@@ -20306,13 +20311,24 @@ async function routeRequest(req, res, identity, resource, a) {
     const visible = masters.filter((master) =>
       String(master.emp_status || master.status || "").trim().toLowerCase() === "active" &&
       inCycleLocation(cycle, master, locations) &&
-      !alreadyOnThisCycle(master) &&
       !hasOtherOpenExceptionalRequest(master) &&
       (isGlobalHr ||
         (isLocationHr && locationAliases(a?.assignedLocation || a?.scope?.location || identity.location || "", locations)
           .has(normalizedLocationValue(employeeLocationName(master, locations)))) ||
         (isTechEd && (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))))
     );
+    // Employees who are still Eligible in an open Annual cycle ("Annual Active").
+    const annualCycleOf = (master) => {
+      const empId = String(master.emp_id || master.employee_id || "").trim().toLowerCase();
+      const masterId = String(master.ROWID || master.rowid || "").trim();
+      const hit = eligibilityRows.find((row) =>
+        annualCycleIds.has(referenceId(row.appraisal_cycle_id || row.cycle_id)) &&
+        eligibilityStatusOf(row) === "Eligible" &&
+        (String(row.emp_id || row.emp_ID || row.employee_id || "").trim().toLowerCase() === empId ||
+          lookupReferenceValues(row.employee_master_id).includes(masterId)),
+      );
+      return hit ? annualCycleIds.get(referenceId(hit.appraisal_cycle_id || hit.cycle_id)) : null;
+    };
     visible.sort((left, right) => String(left.emp_name || left.name || "").localeCompare(String(right.emp_name || right.name || "")));
     return sendJson(res, 200, {
       success: true,
@@ -20325,6 +20341,9 @@ async function routeRequest(req, res, identity, resource, a) {
         doj: String(master.joining_date || master.date_of_join || master.doj || ""),
         status: String(master.emp_status || master.status || "Active"),
         workStatus: String(master.work_status || master.employment_status || master.employee_status || ""),
+        inExceptionalCycle: alreadyOnThisCycle(master),
+        annualActive: Boolean(annualCycleOf(master)),
+        annualCycleName: String(annualCycleOf(master)?.name || ""),
       })),
     });
   }
@@ -20354,12 +20373,18 @@ async function routeRequest(req, res, identity, resource, a) {
     const isTechEd = a?.role === "techEd" || techEdUser;
     if (!isGlobalHr && !isLocationHr && !isTechEd) throw new access.HttpError(403, "Only Global HR, assigned Location HR, or Tech-Ed can add employees to an Exceptional Appraisal Sheet.");
 
-    const [masters, locations, exceptionalRows, exceptionalColumns] = await Promise.all([
+    const [masters, locations, exceptionalRows, exceptionalColumns, eligibilityRows] = await Promise.all([
       getAllRows(tables.employeeMaster),
       getAllRows(tables.locations),
       getAllRows(tables.exceptionalAppraisalSheet),
       tables.exceptionalAppraisalSheet.getAllColumns(),
+      getAllRows(tables.eligibility),
     ]);
+    const annualCycleIds = new Set(
+      cycles
+        .filter((item) => String(cycleProcessOf(item)).toLowerCase() !== "exceptional" && item.status.toLowerCase() === "active" && !item.archived && !item.hidden)
+        .map((item) => String(item.id)),
+    );
     const masterByEmpId = new Map(
       masters.map((master) => [
         String(master.emp_id || master.employee_id || "").trim().toLowerCase(),
@@ -20377,6 +20402,7 @@ async function routeRequest(req, res, identity, resource, a) {
     const alreadyAdded = [];
     const unavailable = [];
     const inserts = [];
+    const annualMoves = [];
     for (const empId of requestedIds) {
       const master = masterByEmpId.get(empId.toLowerCase());
       if (!master) { unavailable.push(empId); continue; }
@@ -20415,10 +20441,39 @@ async function routeRequest(req, res, identity, resource, a) {
       const payload = Object.fromEntries(Object.entries(values)
         .filter(([key, value]) => availableColumns.has(key) && value !== undefined && value !== null));
       inserts.push(payload);
+      // Still Eligible in an open Annual cycle: it has to leave that cycle (see below).
+      eligibilityRows
+        .filter((row) =>
+          annualCycleIds.has(referenceId(row.appraisal_cycle_id || row.cycle_id)) &&
+          eligibilityStatusOf(row) === "Eligible" &&
+          (String(row.emp_id || row.emp_ID || row.employee_id || "").trim().toLowerCase() === empId.toLowerCase() ||
+            lookupReferenceValues(row.employee_master_id).includes(masterId)))
+        .forEach((row) => annualMoves.push({ empId, row }));
     }
     if (unavailable.length) throw new ApiError("These employees are inactive, outside your assigned location/team, or unavailable: " + unavailable.join(", "), 403);
+    if (annualMoves.length && body.confirmAnnualRemoval !== true)
+      throw new ApiError(
+        "These employees are active in an Annual cycle: " + [...new Set(annualMoves.map((item) => item.empId))].join(", ") +
+          ". Confirm that they should be removed from the Annual cycle and moved to this Exceptional cycle.",
+        409,
+      );
     for (let index = 0; index < inserts.length; index += 100) {
       await tables.exceptionalAppraisalSheet.insertRows(inserts.slice(index, index + 100));
+    }
+    // Moving to Exceptional: the Annual eligibility row becomes Not Eligible with the reason "Exceptional"
+    // (it then shows under the Exceptional tab of that cycle's Eligibility List).
+    const movedAt = nowLocal();
+    for (const { row } of annualMoves) {
+      await tables.eligibility.updateRow({
+        ROWID: rowId(row),
+        eligibility_status: "Not Eligible",
+        eligibility_reason: "Exceptional",
+        eligibility_source: "System",
+        change_tag: "Changed",
+        evaluated_at: movedAt,
+        updated_by: String(actor || "System").slice(0, 60),
+        eligibility_updated_at: movedAt,
+      });
     }
     const added = inserts.map((row) => row.emp_id);
     return sendJson(res, 200, {
@@ -20426,6 +20481,7 @@ async function routeRequest(req, res, identity, resource, a) {
       data: {
         added,
         alreadyAdded,
+        movedFromAnnual: [...new Set(annualMoves.map((item) => item.empId))],
         message: inserts.length
           ? inserts.length + " employee(s) added to the Exceptional Appraisal Sheet."
           : "All selected employees are already on this Exceptional Appraisal Sheet.",

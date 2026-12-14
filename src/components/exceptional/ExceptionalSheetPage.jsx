@@ -137,6 +137,8 @@ export function ExceptionalSheetPage() {
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState([]);
   const [loadingEmployees, setLoadingEmployees] = useState(false);
   const [addingEmployees, setAddingEmployees] = useState(false);
+  const [addSearch, setAddSearch] = useState("");
+  const [annualConfirm, setAnnualConfirm] = useState(null); // employee waiting for "remove from Annual cycle?" answer
   const canAddEmployees = !role.includes("compmanager") && (role.includes("hr") || isTechEd);
 
   const openAddEmployee = useCallback(async () => {
@@ -144,6 +146,8 @@ export function ExceptionalSheetPage() {
     setAddEmployeeOpen(true);
     setLoadingEmployees(true);
     setSelectedEmployeeIds([]);
+    setAddSearch("");
+    setAnnualConfirm(null);
     try {
       const result = await payrollCycleRequest("exceptional-employees", {
         fresh: true,
@@ -158,6 +162,14 @@ export function ExceptionalSheetPage() {
       setLoadingEmployees(false);
     }
   }, [cycleId, canAddEmployees]);
+
+  // Filters while typing: any part of the name or the ID matches.
+  const visibleAddEmployees = useMemo(() => {
+    const term = addSearch.trim().toLowerCase();
+    if (!term) return availableEmployees;
+    return availableEmployees.filter((employee) =>
+      String(employee.name || "").toLowerCase().includes(term) || String(employee.empId || "").toLowerCase().includes(term));
+  }, [availableEmployees, addSearch]);
 
   const loadExceptionalData = useCallback(async () => {
     if (!cycleId) {
@@ -197,7 +209,12 @@ export function ExceptionalSheetPage() {
     try {
       await payrollCycleRequest("exceptional-employees", {
         method: "POST",
-        body: { cycleId, employeeIds: selectedEmployeeIds },
+        body: {
+          cycleId,
+          employeeIds: selectedEmployeeIds,
+          // Only sent after the person answered Yes to "remove from the Annual cycle?" for each such employee.
+          confirmAnnualRemoval: availableEmployees.some((employee) => employee.annualActive && selectedEmployeeIds.includes(employee.empId)),
+        },
       });
       showNotice(selectedEmployeeIds.length + " employee(s) added to the Exceptional Appraisal Sheet.");
       setAddEmployeeOpen(false);
@@ -208,7 +225,7 @@ export function ExceptionalSheetPage() {
     } finally {
       setAddingEmployees(false);
     }
-  }, [cycleId, selectedEmployeeIds, addingEmployees, loadExceptionalData]);
+  }, [cycleId, selectedEmployeeIds, availableEmployees, addingEmployees, loadExceptionalData]);
 
   useEffect(() => {
     loadExceptionalData();
@@ -737,23 +754,76 @@ export function ExceptionalSheetPage() {
               <DialogHeader>
                 <DialogTitle className="text-[#12304F]">Add Employees to Exceptional Cycle</DialogTitle>
               </DialogHeader>
-              <div className="max-h-[55vh] space-y-2 overflow-y-auto rounded-md border border-[#d9dee7] p-2">
+              <input
+                type="search"
+                value={addSearch}
+                onChange={(event) => setAddSearch(event.target.value)}
+                placeholder="Search employee by name or ID"
+                aria-label="Search employee by name or ID"
+                className="h-9 w-full rounded-md border border-[#d9dee7] bg-white px-3 text-sm outline-none focus:border-[#12304F]"
+              />
+              <div className="max-h-[50vh] space-y-2 overflow-y-auto rounded-md border border-[#d9dee7] p-2">
                 {loadingEmployees ? (
                   <p className="p-6 text-center text-sm text-slate-500">Loading active employees…</p>
-                ) : availableEmployees.length ? availableEmployees.map((employee) => (
-                  <label key={employee.empId} className="flex cursor-pointer items-center gap-3 rounded-md border border-slate-100 px-3 py-2 hover:bg-slate-50">
-                    <input type="checkbox" checked={selectedEmployeeIds.includes(employee.empId)} onChange={(event) => setSelectedEmployeeIds((current) => event.target.checked ? [...current, employee.empId] : current.filter((id) => id !== employee.empId))} />
-                    <span className="min-w-0 flex-1">
-                      <span className="block text-sm font-semibold text-[#12304F]">{employee.empId} - {employee.name}</span>
-                      <span className="block text-xs text-slate-500">{employee.designation} · {employee.location}</span>
-                    </span>
-                    <span className="text-[11px] text-emerald-700">{employee.status}</span>
-                  </label>
-                )) : <p className="p-6 text-center text-sm text-slate-500">No active employees available to add for this cycle.</p>}
+                ) : visibleAddEmployees.length ? visibleAddEmployees.map((employee) => {
+                  const exists = Boolean(employee.inExceptionalCycle);
+                  const checked = selectedEmployeeIds.includes(employee.empId);
+                  return (
+                    <label key={employee.empId} className={cn("flex items-center gap-3 rounded-md border border-slate-100 px-3 py-2", exists ? "cursor-not-allowed bg-slate-50 opacity-70" : "cursor-pointer hover:bg-slate-50")}>
+                      <input
+                        type="checkbox"
+                        disabled={exists}
+                        checked={checked}
+                        onChange={(event) => {
+                          if (!event.target.checked) {
+                            setSelectedEmployeeIds((current) => current.filter((id) => id !== employee.empId));
+                          } else if (employee.annualActive) {
+                            setAnnualConfirm(employee);
+                          } else {
+                            setSelectedEmployeeIds((current) => [...current, employee.empId]);
+                          }
+                        }}
+                      />
+                      <span className="min-w-0 flex-1">
+                        <span className="block text-sm font-semibold text-[#12304F]">{employee.empId} - {employee.name}</span>
+                        <span className="block text-xs text-slate-500">{employee.designation} · {employee.location}</span>
+                      </span>
+                      {exists ? (
+                        <span className="text-[11px] font-semibold text-slate-500">Exist in the Exceptional Cycle</span>
+                      ) : employee.annualActive ? (
+                        <span className="text-[11px] font-semibold text-amber-700">Annual Active</span>
+                      ) : (
+                        <span className="text-[11px] text-emerald-700">{employee.status}</span>
+                      )}
+                    </label>
+                  );
+                }) : <p className="p-6 text-center text-sm text-slate-500">{availableEmployees.length ? "No employee matches your search." : "No active employees available to add for this cycle."}</p>}
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="text-xs text-slate-500">{selectedEmployeeIds.length} selected</span>
                 <button type="button" disabled={!selectedEmployeeIds.length || addingEmployees || loadingEmployees} onClick={addSelectedEmployees} className="h-9 rounded-md bg-[#12304F] px-4 text-xs font-semibold text-white disabled:opacity-50">{addingEmployees ? "Adding…" : "Add Selected Employees"}</button>
+              </div>
+            </DialogContent>
+          </Dialog>
+          <Dialog open={Boolean(annualConfirm)} onOpenChange={(open) => { if (!open) setAnnualConfirm(null); }}>
+            <DialogContent className="sm:max-w-[440px]">
+              <DialogHeader>
+                <DialogTitle className="text-[#12304F]">Move to Exceptional cycle?</DialogTitle>
+              </DialogHeader>
+              <p className="text-sm text-slate-600">
+                Are you sure you want to remove {annualConfirm ? annualConfirm.empId + " - " + annualConfirm.name : "this employee"} from the active Annual cycle and put them in the Exceptional cycle?
+              </p>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setAnnualConfirm(null)} className="h-9 rounded-md border border-[#d9dee7] bg-white px-4 text-xs font-semibold text-[#12304F] hover:bg-slate-50">No</button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const id = annualConfirm?.empId;
+                    if (id) setSelectedEmployeeIds((current) => (current.includes(id) ? current : [...current, id]));
+                    setAnnualConfirm(null);
+                  }}
+                  className="h-9 rounded-md bg-[#12304F] px-4 text-xs font-semibold text-white hover:bg-[#1b466e]"
+                >Yes</button>
               </div>
             </DialogContent>
           </Dialog>
