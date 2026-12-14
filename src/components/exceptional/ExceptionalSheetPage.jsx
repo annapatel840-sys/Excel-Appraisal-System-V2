@@ -34,7 +34,6 @@ import { approverRoleOf, canReview, computeExceptionalBudget, exceptionalDeltaOf
 import { submitExceptionalForApproval, useExceptionalSendFlow } from "./ExceptionalSendDialogs";
 
 const BASE_TABS = ["Appraisal Sheet", "Consolidated", "PB", "RB"];
-const PANEL_TABS = ["Info", "Insights", "Feedback", "Config"];
 const money = (value) =>
   new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(
     Number(value) || 0,
@@ -127,8 +126,6 @@ export function ExceptionalSheetPage() {
   // first one) until someone else is clicked. It is separate from the side panel above, which
   // only opens when a row is clicked.
   const [activeEmployee, setActiveEmployee] = useState(null);
-  const [panelTab, setPanelTab] = useState("Info");
-  const [showEmployeeHistory, setShowEmployeeHistory] = useState(false);
   const [employeeHistory, setEmployeeHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
@@ -819,7 +816,6 @@ export function ExceptionalSheetPage() {
             onOpenChange={(open) => {
               if (!open) {
                 setSelectedEmployee(null);
-                setShowEmployeeHistory(false);
               }
             }}
           >
