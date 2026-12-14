@@ -14861,6 +14861,7 @@ function payrollValuesFromSheet(row) {
   const hikeAmount = sheetNumber(row, "hike_amount");
   const hikePct = sheetNumber(row, "hike_pct");
   const pb = sheetNumber(row, "allocated_pb_amount");
+  const pbInstallment = sheetNumber(row, "pb_installment");
   const rb = sheetNumber(row, "new_rb");
   const joining = sheetNumber(row, "joining_bonus");
   const targetNext = sheetNumber(row, "target_pb_next_year");
@@ -14878,6 +14879,8 @@ function payrollValuesFromSheet(row) {
     values.performance_bonus = Math.round(pb);
     values.pb_to_be_paid = pb;
   }
+  // Preserve this cycle's PB installment separately from the prior-cycle PB month.
+  if (pbInstallment !== null) values.pb_installment = pbInstallment;
   if (rb !== null) {
     values.retention_bonus = Math.round(rb);
     values.rb_to_be_paid = rb;
@@ -17522,6 +17525,7 @@ const PAYROLL_FIELD_KEYS = {
   payrollMaster_month_rb: ["rbMonth", "month_rb"],
   payrollMaster_pb_to_be_paid: ["pbPaid", "pb_to_be_paid"],
   payrollMaster_month_pb: ["pbMonth", "month_pb"],
+  payrollMaster_pb_installment: ["pbInstallment", "pb_installment"],
   payrollMaster_tb_to_be_paid: ["tbPaid", "tb_to_be_paid"],
   payrollMaster_month_tb: ["tbMonth", "month_tb"],
 };
@@ -17615,6 +17619,7 @@ function mapPayroll(
     rbMonth: text("month_rb"),
     pbPaid: num("pb_to_be_paid"),
     pbMonth: text("month_pb"),
+    pbInstallment: num("pb_installment"),
     tbPaid: num("tb_to_be_paid"),
     tbMonth: text("month_tb"),
     cycleId: cycle?.id || "",
