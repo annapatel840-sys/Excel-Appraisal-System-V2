@@ -2418,7 +2418,9 @@ async function enrichPreviousAppraisalValues(
       cycleYearOf(cycle) !== "" &&
       cycleYearOf(cycle) === currentYear;
     // Only archived payroll cycles are eligible history sources:
-    // same-year archived New Joiner wins; otherwise latest archived Annual.
+    // same-year archived New Joiner wins; otherwise use the latest applicable
+    // previous cycle, whether Annual or Exceptional. Do not prefer an older
+    // Annual cycle over a newer Exceptional cycle.
     if (isPreviousCycle(cycle, rank) || sameYearNewJoinerCycle) {
       const candidates = bonusHistoryCandidatesByEmployee.get(empKey) || [];
       candidates.push({
@@ -2474,13 +2476,6 @@ async function enrichPreviousAppraisalValues(
     const priorCycles = candidates.filter((item) =>
       isPreviousCycle(item.cycle, item.rank),
     );
-    const annual = priorCycles
-      .filter((item) => isAnnualCycle(item.cycle))
-      .sort(
-        (a, b) =>
-          b.rank - a.rank ||
-          b.rowTime.localeCompare(a.rowTime, undefined, { numeric: true }),
-      )[0];
     const latestPrior = priorCycles
       .slice()
       .sort(
@@ -2488,7 +2483,10 @@ async function enrichPreviousAppraisalValues(
           b.rank - a.rank ||
           b.rowTime.localeCompare(a.rowTime, undefined, { numeric: true }),
       )[0];
-    const selected = annual || latestPrior;
+    // Historical values must come from the immediately preceding applicable
+    // cycle. Annual is not a preferred source: a newer Exceptional cycle must
+    // win when it precedes the current cycle.
+    const selected = latestPrior;
     if (selected) bonusPayrollByEmployee.set(empKey, selected);
   });
 
