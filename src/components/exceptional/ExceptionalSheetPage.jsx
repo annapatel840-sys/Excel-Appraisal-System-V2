@@ -132,6 +132,7 @@ export function ExceptionalSheetPage() {
   const [employeeHistory, setEmployeeHistory] = useState([]);
   const [historyLoading, setHistoryLoading] = useState(false);
   const [historyError, setHistoryError] = useState("");
+  const [exceptionalPanelWidth, setExceptionalPanelWidth] = useState(320);
   const [sending, setSending] = useState(false);
   const [withdrawingEmployeeKey, setWithdrawingEmployeeKey] = useState("");
   const [addEmployeeOpen, setAddEmployeeOpen] = useState(false);
@@ -487,6 +488,22 @@ export function ExceptionalSheetPage() {
   const selectedRB = getExceptionalBonusSummary(selectedEmployeeData, "RB");
   const totalNewBonus = selectedPB.newAmount + selectedRB.newAmount;
   const totalPaidBonus = selectedPB.paid + selectedRB.paid;
+  const selectedHistory = useMemo(
+    () => employeeHistory.map((item) => ({
+      ...item,
+      cycleName: item.cycleName || item.cycle_name || item.appraisal_cycle_name || item.appraisal_cycle || item.appraisal_year || "",
+      cycleType: item.cycleType || item.cycle_type || item.appraisal_cycle_type || "",
+      year: item.year || item.appraisal_year || item.fy_year || "",
+      newBasePay: Number(item.newBasePay ?? item.new_base_pay ?? 0) || 0,
+      basePay: Number(item.basePay ?? item.base_pay ?? item.current_base_pay ?? 0) || 0,
+      hikeAmount: Number(item.hikeAmount ?? item.hike_amount ?? 0) || 0,
+      performanceBonus: Number(item.performanceBonus ?? item.performance_bonus ?? 0) || 0,
+      retentionBonus: Number(item.retentionBonus ?? item.retention_bonus ?? 0) || 0,
+      targetPB: Number(item.targetPB ?? item.target_pb ?? item.target_performance_bonus ?? 0) || 0,
+      newCTC: Number(item.newCTC ?? item.new_ctc ?? item.total_CTC_with_rewards ?? 0) || 0,
+    })),
+    [employeeHistory],
+  );
 
   const allEmployees = useMemo(
     () => buildExceptionalEmployees(rows, { appraisal: data.appraisal, bonuses: data.bonuses, historyBonuses: data.historyBonuses, previousCycle: data.previousCycle, requests }),
@@ -811,13 +828,13 @@ export function ExceptionalSheetPage() {
               onInteractOutside={(event) => {
                 if (event.target?.closest?.("[data-history-toggle], table")) event.preventDefault();
               }}
-              style={sheetDock ? { top: sheetDock.top, height: sheetDock.height, maxHeight: sheetDock.height } : undefined}
-              className="fixed right-2 top-[162px] left-auto flex h-[calc(100dvh-174px)] max-h-[calc(100dvh-174px)] w-[min(38vw,320px)] max-w-[320px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl"
+              style={{ ...(sheetDock ? { top: sheetDock.top, height: sheetDock.height, maxHeight: sheetDock.height } : {}), width: exceptionalPanelWidth, maxWidth: exceptionalPanelWidth }}
+              className="fixed right-2 top-[162px] left-auto flex h-[calc(100dvh-174px)] max-h-[calc(100dvh-174px)] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl"
             >
               <ExceptionalSidePanel
                 employee={selectedEmployeeData}
                 rows={allEmployees}
-                priorCycles={employeeHistory}
+                priorCycles={selectedHistory}
                 feedbackItems={[]}
                 currentCycleName={currentCycleName}
                 live={{ pb: selectedPB.newAmount, rb: selectedRB.newAmount }}
@@ -842,9 +859,9 @@ export function ExceptionalSheetPage() {
                 }}
                 stageText={selectedAppraisal.appraisal_status || selectedRequest.request_status || "Draft · not sent"}
                 focusKind="none"
-                width={320}
+                width={exceptionalPanelWidth}
                 maxWidth={320}
-                onWidthChange={() => {}}
+                onWidthChange={setExceptionalPanelWidth}
                 onClose={() => setSelectedEmployee(null)}
               />
             </DialogContent>
