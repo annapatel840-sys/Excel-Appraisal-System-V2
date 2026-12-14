@@ -2600,7 +2600,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                         : `Total Experience: ${yrs(employee.totalExperience)}`,
                       hid("wissenExperience")
                         ? null
-                        : `Wissen Experience: ${yrs(employee.wissenExperience)}`,
+                        : `Here: ${yrs(employee.wissenExperience)}`,
                       hid("reportingManager")
                         ? null
                         : `Reports to ${dash(employee.reportingManager)}`,
