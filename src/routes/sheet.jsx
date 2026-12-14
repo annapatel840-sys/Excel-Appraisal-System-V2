@@ -831,7 +831,7 @@ import {
 } from "@/lib/appraisal-filters";
 
 import { exportToExcel } from "@/lib/export-excel";
-import { manualEditedEmpIds } from "@/lib/dashboard-overview";
+import { isManualEditEntry, manualEditedEmpIds } from "@/lib/dashboard-overview";
 import { useAccess } from "@/lib/access-store";
 import { useSettings } from "@/lib/settings-store";
 import { NotificationBell, useNoticeItems } from "@/components/appraisal/NotificationBell";
@@ -1292,16 +1292,34 @@ export function SheetPage({
                     if (!newest || !newest.empIds.length) {
                       return;
                     }
-                    // The saved last edit can point at an employee who is not in this list (another
-                    // cycle / location / login, or a removed row). Keep the ones that are here; if
-                    // none are, use the newest audited edit of an employee who is.
-                    const inList = new Set(appraisalRows.map((row) => String(row.empId || "").trim().toLowerCase()));
-                    const here = (ids) => ids.filter((id) => inList.has(String(id || "").trim().toLowerCase()));
+                    // The saved last edit can point at an employee who is no longer in the Annual
+                    // list (moved to the Exceptional cycle, another cycle / location / login, or a
+                    // removed row). Keep only the ones still here. If none are, walk the edit
+                    // history newest-first and jump to the latest edit made to an employee who IS
+                    // still in the Annual list.
+                    const normId = (value) => String(value || "").trim().toLowerCase();
+                    const baseId = (value) => {
+                      const id = normId(value);
+                      return id.includes(":") ? id.slice(0, id.lastIndexOf(":")) : id;
+                    };
+                    const inList = new Set(appraisalRows.map((row) => normId(row.empId)));
+                    const isHere = (id) => inList.has(normId(id)) || inList.has(baseId(id));
+                    const here = (ids) => ids.filter(isHere);
                     let target = { ...newest, empIds: here(newest.empIds) };
                     if (!target.empIds.length) {
-                      const entry = audit.find((item) => inList.has(String(item.empId || "").trim().toLowerCase()));
+                      const atMs = (item) => {
+                        const ms = Date.parse(item?.at || "");
+                        return Number.isFinite(ms) ? ms : 0;
+                      };
+                      const newestFirst = [...audit]
+                        .filter((item) => String(item?.empId || "").trim() && isHere(item.empId))
+                        .sort((a, b) => atMs(b) - atMs(a));
+                      // Prefer a real edit (inline / detail screen / bulk) over import, status etc.
+                      const entry =
+                        newestFirst.find((item) => isManualEditEntry(item) || /^bulk/i.test(String(item.source || ""))) ||
+                        newestFirst[0];
                       if (!entry) {
-                        setLastEditedTargets(newest.empIds); // grid shows its own notice
+                        showNotice("No edited employee from the Annual list was found.");
                         return;
                       }
                       const batch = String(entry.batchId || "");
