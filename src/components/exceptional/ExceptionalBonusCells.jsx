@@ -56,11 +56,20 @@ const firstUnpaidMonth = (summary) =>
       record.payment_month,
   )?.payment_month || "";
 
-export function ExceptionalBonusCurrent({ summary }) {
-  const agreed = (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
+// `amount` / `installment` (optional) come from the employee's last closed cycle
+// in Payroll_Data (pb_to_be_paid / rb_to_be_paid, pb_installment). When they are
+// not given, the original Exceptional-records numbers are shown as before.
+export function ExceptionalBonusCurrent({ summary, amount = null, installment = null }) {
+  const agreed =
+    amount !== null && amount !== undefined
+      ? Number(amount) || 0
+      : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
   const paid = Number(summary?.paid) || 0;
   const pending = Math.max(0, agreed - paid);
-  const count = countOf(summary);
+  const count =
+    installment !== null && installment !== undefined && installment !== ""
+      ? installment
+      : countOf(summary);
   return (
     <div style={{ display: "flex", gap: 6 }}>
       <Cell flex="1 1 0" note={"Paid " + inr(paid) + " · Pending " + inr(pending)}>

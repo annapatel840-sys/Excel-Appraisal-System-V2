@@ -465,6 +465,26 @@ const normalizeHistoryRecordRaw = (record) => {
     joiningBonus: Number(record?.joining_bonus) || 0,
     allocatedPB: Number(record?.allocated_pb) || 0,
     performanceBonus: Number(record?.performance_bonus) || 0,
+    // Payroll_Data.pb_installment: PB instalment of that closed cycle.
+    // Payroll_Data.pb_to_be_paid / rb_to_be_paid; null when the column is empty.
+    pbToBePaid:
+      record?.pb_to_be_paid !== null &&
+      record?.pb_to_be_paid !== undefined &&
+      String(record.pb_to_be_paid).trim() !== ""
+        ? Number(record.pb_to_be_paid) || 0
+        : null,
+    rbToBePaid:
+      record?.rb_to_be_paid !== null &&
+      record?.rb_to_be_paid !== undefined &&
+      String(record.rb_to_be_paid).trim() !== ""
+        ? Number(record.rb_to_be_paid) || 0
+        : null,
+    pbInstallment:
+      record?.pb_installment !== null &&
+      record?.pb_installment !== undefined &&
+      String(record.pb_installment).trim() !== ""
+        ? String(record.pb_installment).trim()
+        : "",
     retentionBonus:
       record?.retention_bonus !== null &&
       record?.retention_bonus !== undefined &&
@@ -2893,7 +2913,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.performanceBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent summary={exceptionalPBSummary} />}
+                            prev={<ExceptionalBonusCurrent summary={exceptionalPBSummary} amount={last?.pbToBePaid ?? null} installment={last?.pbInstallment || null} />}
                             diff={<ExceptionalBonusDiff summary={exceptionalPBSummary} />}
                           >
                             <ExceptionalBonusProposed
@@ -2943,7 +2963,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                                   value={dashPrev(last?.performanceBonus)}
                                 />
                                 <ReadOnlyInput
-                                  value={payFloors.pbMonth || "—"}
+                                  value={last?.pbInstallment || "—"}
                                 />
                               </div>
                             }
@@ -3080,7 +3100,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.retentionBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent summary={exceptionalRBSummary} />}
+                            prev={<ExceptionalBonusCurrent summary={exceptionalRBSummary} amount={last?.rbToBePaid ?? null} />}
                             diff={<ExceptionalBonusDiff summary={exceptionalRBSummary} />}
                           >
                             <ExceptionalBonusProposed
