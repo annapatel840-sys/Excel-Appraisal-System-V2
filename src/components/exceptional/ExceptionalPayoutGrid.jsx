@@ -227,12 +227,14 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
   return (
     <div className="flex min-h-0 flex-col rounded-xl border border-[#e5e7eb] bg-white">
       <div className="flex flex-wrap items-center gap-3 border-b border-[#e5e7eb] px-3 py-2 text-xs text-[#4b5563]">
+        {/* Search removed here: the Appraisal Sheet's search above already filters this tab.
         <input
           value={search}
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search employee (name / ID)"
           className="h-8 w-[200px] rounded-md border border-[#d1d5db] bg-white px-2 text-xs"
         />
+        */}
         <label className="flex items-center gap-1.5">
           Payout month
           <select value={monthFilter} onChange={(e) => setMonthFilter(e.target.value)} className="h-8 rounded-md border border-[#d1d5db] bg-white px-2">
@@ -278,7 +280,7 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
         >
           Export payroll file
         </button>
-        {notice && <span role="status" className="text-[#b54708]">{notice}</span>}
+        {notice && !uploadOpen && <span role="status" className="text-[#b54708]">{notice}</span>}
       </div>
       <div ref={scrollRef} className="exc-scroll max-h-[calc(100dvh-310px)] min-h-[320px] overflow-auto">
         <table className="table-fixed border-separate border-spacing-0" style={{ width: tableWidth, minWidth: tableWidth }}>
@@ -401,7 +403,9 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
         {cycleName} · green paid, blue due, amber short, grey on hold · “New … hold” is the new amount in this request; it is not in the totals until approved
       </ExceptionalPager>
       {uploadOpen ? (
-        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0f1f33]/45 p-4" role="dialog" aria-modal="true" aria-label="Upload paid file">
+        /* Original: z-[80] sat BELOW the sticky table headers (z-[90]), so the headers and filter buttons showed through/over the dialog.
+        <div className="fixed inset-0 z-[80] flex items-center justify-center bg-[#0f1f33]/45 p-4" role="dialog" aria-modal="true" aria-label="Upload paid file"> */
+        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-[#0f1f33]/45 p-4" role="dialog" aria-modal="true" aria-label="Upload paid file">
           <div className="w-full max-w-[520px] rounded-2xl bg-white p-6 shadow-2xl">
             <h3 className="text-[17px] font-extrabold text-[#102a43]">Upload paid file</h3>
             <p className="mt-2 text-[13px] text-slate-600">
@@ -409,9 +413,15 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
               <b>Emp ID, Type, Month, Amount Paid, Note</b><br />
               e.g. EMP002, PB, Feb, 75000, Paid with payroll
             </p>
-            <input ref={fileRef} type="file" accept=".csv,text/csv" className="mt-4 block w-full text-sm" />
+            <input
+              ref={fileRef}
+              type="file"
+              accept=".csv,text/csv"
+              className="mt-4 block w-full rounded-md border border-dashed border-[#9fb3c8] bg-[#f7f9fc] p-2 text-[13px] text-slate-600 file:mr-3 file:cursor-pointer file:rounded-md file:border file:border-[#17365d] file:bg-white file:px-3 file:py-1.5 file:text-[13px] file:font-semibold file:text-[#17365d] hover:file:bg-[#eef4fb]"
+            />
+            {notice ? <p role="status" className="mt-2 text-[12px] text-[#b54708]">{notice}</p> : null}
             <div className="mt-4 flex justify-end gap-2">
-              <button type="button" onClick={() => setUploadOpen(false)} className="h-9 rounded-md border border-[#17365d] bg-white px-4 text-[13px] font-bold text-[#17365d]">Cancel</button>
+              <button type="button" onClick={() => { setUploadOpen(false); setNotice(""); }} className="h-9 rounded-md border border-[#17365d] bg-white px-4 text-[13px] font-bold text-[#17365d]">Cancel</button>
               <button
                 type="button"
                 className="h-9 rounded-md border border-[#17365d] bg-[#17365d] px-4 text-[13px] font-bold text-white"
