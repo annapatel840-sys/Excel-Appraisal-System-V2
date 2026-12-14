@@ -27,6 +27,7 @@ import {
 } from "./ExceptionalBonusView";
 import { techEdOwnerForLogin, useBudget } from "@/lib/budget-store";
 import { ExceptionalBudgetBar } from "./ExceptionalBudgetBar";
+import { ExceptionalSidePanel } from "./ExceptionalSidePanel";
 import { ExceptionalApprovalPending } from "./ExceptionalApprovalPending";
 import { ReviewButtons, useExceptionalReview } from "./ExceptionalReview";
 import { approverRoleOf, canReview, computeExceptionalBudget, exceptionalDeltaOf } from "./exceptional-status";
@@ -295,7 +296,7 @@ export function ExceptionalSheetPage() {
 
   useEffect(() => {
     const empId = selectedEmployee?.empId || selectedEmployee?.emp_id;
-    if (!empId || !showEmployeeHistory) return undefined;
+    if (!empId) return undefined;
     let cancelled = false;
     setHistoryLoading(true);
     setHistoryError("");
@@ -316,7 +317,7 @@ export function ExceptionalSheetPage() {
       })
       .finally(() => { if (!cancelled) setHistoryLoading(false); });
     return () => { cancelled = true; };
-  }, [selectedEmployee?.empId, selectedEmployee?.emp_id, showEmployeeHistory, currentCycleName]);
+  }, [selectedEmployee?.empId, selectedEmployee?.emp_id, currentCycleName]);
 
   const saveExceptionalRecord = useCallback(
     async (recordType, record) => {
@@ -610,20 +611,6 @@ export function ExceptionalSheetPage() {
           + Add employee
         </button>
       ) : null}
-      historyToggleAction={() => {
-        if (!selectedEmployee) {
-          if (!activeEmployee) {
-            showNotice("Select an employee to view their appraisal history.");
-            return;
-          }
-          setSelectedEmployee(activeEmployee);
-          setPanelTab("Info");
-          setShowEmployeeHistory(true);
-          return;
-        }
-        setShowEmployeeHistory((open) => !open);
-      }}
-      historyToggleActive={showEmployeeHistory}
       gridProps={{ exceptionalMode: true }}
       budgetBar={<ExceptionalBudgetBar budget={exceptionalBudget} loading={budgetLoading} />}
       renderBody={(grid, { rows }) => (
@@ -817,442 +804,47 @@ export function ExceptionalSheetPage() {
               }
             }}
           >
-            <DialogContent hideOverlay onInteractOutside={(event) => { if (event.target?.closest?.("[data-history-toggle], table")) event.preventDefault(); }} style={sheetDock ? { top: sheetDock.top, height: sheetDock.height, maxHeight: sheetDock.height } : undefined} className="fixed right-2 top-[162px] left-auto flex h-[calc(100dvh-174px)] max-h-[calc(100dvh-174px)] w-[min(38vw,320px)] max-w-[320px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
-              <DialogHeader className="shrink-0 border-b border-[#d9dee7] bg-white px-4 py-3 text-left">
-                <DialogTitle className="text-base font-bold text-[#12304F]">
-                  {selectedEmployee?.name ||
-                    selectedEmployee?.employee_name ||
-                    "Employee Information"}{" "}
-                  <span className="text-sm text-[#14A37F]">
-                    {selectedEmployee?.empId || selectedEmployee?.emp_id}
-                  </span>
-                </DialogTitle>
-                <div className="flex items-center gap-2">
-                  <p className="min-w-0 truncate text-xs text-slate-500">
-                    {selectedEmployee?.designation || "—"}
-                  </p>
-
-                </div>
-              </DialogHeader>
-              {!showEmployeeHistory && (
-                <div className="flex shrink-0 gap-1 border-b border-[#d9dee7] bg-white px-2 py-2">
-                  {PANEL_TABS.map((name) => (
-                    <button
-                      key={name}
-                      type="button"
-                      onClick={() => setPanelTab(name)}
-                      className={cn(
-                        "border-b-2 px-2.5 py-2 text-xs font-semibold",
-                        panelTab === name ? "border-[#12304F] text-[#12304F]" : "border-transparent text-slate-500",
-                      )}
-                    >
-                      {name}
-                    </button>
-                  ))}
-                </div>
-              )}
-              {showEmployeeHistory ? (
-                <div className="min-h-0 flex-1 overflow-y-auto bg-white p-3 text-xs">
-                  <h3 className="mb-3 font-semibold text-[#12304F]">Appraisal history · {selectedEmployee?.empId || selectedEmployee?.emp_id}</h3>
-                  {historyLoading ? <p className="py-6 text-center text-slate-500">Loading appraisal history…</p> :
-                    historyError ? <p role="alert" className="rounded-md bg-rose-50 p-3 text-rose-700">{historyError}</p> :
-                    employeeHistory.length ? (
-                      <div className="space-y-2">
-                        {employeeHistory.map((item, index) => (
-                          <div key={item.ROWID || item.rowid || index} className="rounded-lg border border-[#e2e8f0] p-3">
-                            <div className="flex items-start justify-between gap-2">
-                              <b className="text-[#12304F]">{item.cycleName || item.cycle_name || item.appraisal_cycle || item.appraisal_year || "Previous appraisal"}</b>
-                              <span className="text-[10px] text-slate-500">{item.year || item.appraisal_year || ""}</span>
-                            </div>
-                            <div className="mt-2 grid grid-cols-2 gap-2">
-                              <InfoRow label="Designation" value={item.designation || item.new_title} />
-                              <InfoRow label="Base Pay" value={item.basePay || item.currentBasePay || item.base_pay || item.current_base_pay} />
-                              <InfoRow label="New Base Pay" value={item.newBasePay || item.new_base_pay || item.new_ctc} />
-                              <InfoRow label="Hike Amount" value={item.hikeAmount || item.hike_amount} />
-                              <InfoRow label="Target PB" value={item.targetPB || item.target_pb} />
-                              <InfoRow label="Status" value={item.status || item.appraisal_status} />
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    ) : <p className="py-6 text-center text-slate-500">No previous appraisal history is available for this employee.</p>}
-                </div>
-              ) : (
-                <>
-                  <div className="min-h-0 flex-1 grid grid-cols-2 content-start gap-2 overflow-y-auto bg-white p-3 text-sm [&>:not([data-card])]:col-span-2">
-                {panelTab === "Info" && (
-                  <>
-                    <p className="text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
-                      Key facts
-                    </p>
-                    {(selectedPB.due > 0 || selectedRB.due > 0) && (
-                      <div className="rounded-md border border-amber-200 bg-amber-50 px-3 py-2 text-xs text-amber-800">
-                        Outstanding annual bonus due: PB {money(selectedPB.due)}{" "}
-                        · RB {money(selectedRB.due)}
-                      </div>
-                    )}
-                    <InfoRow
-                      label="Appraisal Status"
-                      value={selectedAppraisal.appraisal_status || "Draft"}
-                    />
-                    <InfoRow
-                      label="Request Status"
-                      value={selectedRequest.request_status || "Not submitted"}
-                    />
-                    <InfoRow label="Reason" value={selectedAppraisal.reason} />
-                    <InfoRow
-                      label="Offer CTC"
-                      value={selectedAppraisal.offer_ctc}
-                    />
-                    <p className="pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
-                      Employee details
-                    </p>
-                    <InfoRow
-                      label="Designation"
-                      value={
-                        selectedEmployee?.designation ||
-                        selectedAppraisal.designation
-                      }
-                    />
-                    <InfoRow
-                      label="Location"
-                      value={
-                        selectedEmployee?.location ||
-                        selectedEmployee?.workLocation ||
-                        selectedEmployee?.work_location
-                      }
-                    />
-                    <InfoRow
-                      label="Source of Hire"
-                      value={
-                        selectedEmployee?.sourceOfHire ||
-                        selectedEmployee?.source_of_hire
-                      }
-                    />
-                    <InfoRow
-                      label="Date of Joining"
-                      value={
-                        selectedEmployee?.dateOfJoin ||
-                        selectedEmployee?.date_of_join ||
-                        selectedEmployee?.joiningDate ||
-                        selectedEmployee?.joining_date
-                      }
-                    />
-                    <InfoRow
-                      label="Appraiser Tech-ED"
-                      value={
-                        selectedEmployee?.appraiserTechED ||
-                        selectedEmployee?.appraiser_tech_ed
-                      }
-                    />
-                    <InfoRow
-                      label="Comp. Manager"
-                      value={
-                        selectedEmployee?.compManager ||
-                        selectedEmployee?.comp_manager
-                      }
-                    />
-                    <InfoRow
-                      label="Wissen Experience"
-                      value={
-                        selectedEmployee?.wissenExperience ||
-                        selectedEmployee?.wissen_experience
-                      }
-                    />
-                    <InfoRow
-                      label="Total Experience"
-                      value={
-                        selectedEmployee?.totalExperience ||
-                        selectedEmployee?.total_experience
-                      }
-                    />
-                    <InfoRow
-                      label="Manager Rating"
-                      value={
-                        selectedEmployee?.managerRating ||
-                        selectedEmployee?.manager_rating
-                      }
-                    />
-                    <InfoRow
-                      label="Client Rating"
-                      value={
-                        selectedEmployee?.clientRating ||
-                        selectedEmployee?.client_rating
-                      }
-                    />
-                    <InfoRow
-                      label="RR%"
-                      value={
-                        selectedEmployee?.rrPercent ||
-                        selectedEmployee?.rr_percent
-                      }
-                    />
-                    <InfoRow
-                      label="Gross Margin"
-                      value={
-                        selectedEmployee?.grossMargin ||
-                        selectedEmployee?.gross_margin
-                      }
-                    />
-                    <InfoRow
-                      label="Current Annual Base Pay"
-                      value={
-                        selectedEmployee?.currentAnnualBasePay ||
-                        selectedEmployee?.current_annual_base_pay
-                      }
-                    />
-                    <InfoRow
-                      label="Previous Total Rewards"
-                      value={
-                        selectedEmployee?.previousAppraisalTotalCtcWithRewards ||
-                        selectedEmployee?.previous_appraisal_total_ctc_with_rewards
-                      }
-                    />
-                    <p className="pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
-                      Exceptional appraisal
-                    </p>
-                    <InfoRow
-                      label="Hike Amount"
-                      value={selectedAppraisal.hike_amount}
-                    />
-                    <InfoRow
-                      label="Hike Percentage"
-                      value={selectedAppraisal.hike_percentage}
-                    />
-                    <InfoRow
-                      label="Effective Date"
-                      value={selectedAppraisal.effective_date}
-                    />
-                    <InfoRow
-                      label="New Base Salary"
-                      value={selectedAppraisal.new_base_salary}
-                    />
-                    <InfoRow
-                      label="Target PB Next Year"
-                      value={selectedAppraisal.target_pb_next_year}
-                    />
-                    <InfoRow
-                      label="New Title"
-                      value={selectedAppraisal.new_title}
-                    />
-                    <p className="pt-2 text-[10px] font-bold uppercase tracking-[0.14em] text-slate-500">
-                      Budget impact
-                    </p>
-                    <InfoRow label="PB Delta" value={money(selectedPB.delta)} />
-                    <InfoRow label="RB Delta" value={money(selectedRB.delta)} />
-                    <InfoRow
-                      label="Total Exceptional Budget Delta"
-                      value={money(
-                        (Number(selectedAppraisal.hike_amount) || 0) +
-                          selectedPB.delta +
-                          selectedRB.delta,
-                      )}
-                    />
-                  </>
-                )}
-                {panelTab === "Insights" && (
-                  <>
-                    <div className="grid grid-cols-2 gap-2">
-                      <Metric
-                        label="PB New"
-                        value={money(selectedPB.newAmount)}
-                      />
-                      <Metric
-                        label="RB New"
-                        value={money(selectedRB.newAmount)}
-                      />
-                      <Metric
-                        label="Total New Bonus"
-                        value={money(totalNewBonus)}
-                      />
-                      <Metric
-                        label="Total Paid Bonus"
-                        value={money(totalPaidBonus)}
-                      />
-                      <Metric label="PB Due" value={money(selectedPB.due)} />
-                      <Metric label="RB Due" value={money(selectedRB.due)} />
-                      <Metric
-                        label="PB Delta"
-                        value={money(selectedPB.delta)}
-                      />
-                      <Metric
-                        label="RB Delta"
-                        value={money(selectedRB.delta)}
-                      />
-                      <Metric
-                        label="Hike Amount"
-                        value={money(selectedAppraisal.hike_amount)}
-                      />
-                      <Metric
-                        label="Total Budget Delta"
-                        value={money(
-                          (Number(selectedAppraisal.hike_amount) || 0) +
-                            selectedPB.delta +
-                            selectedRB.delta,
-                        )}
-                      />
-                    </div>
-                    <div className="space-y-2 rounded-md border border-[#e2e8f0] bg-white p-3">
-                      <p className="text-xs font-semibold text-[#12304F]">
-                        PB · saved cycle figures
-                      </p>
-                      <InfoRow
-                        label="Committed this FY"
-                        value={money(selectedPB.committed)}
-                      />
-                      <InfoRow
-                        label="Annual"
-                        value={money(selectedPB.annual)}
-                      />
-                      <InfoRow
-                        label="Paid actual"
-                        value={money(selectedPB.paid)}
-                      />
-                      <InfoRow
-                        label="New this request"
-                        value={money(selectedPB.newAmount)}
-                      />
-                      <p className="pt-2 text-xs font-semibold text-[#12304F]">
-                        RB · saved cycle figures
-                      </p>
-                      <InfoRow
-                        label="Committed this FY"
-                        value={money(selectedRB.committed)}
-                      />
-                      <InfoRow
-                        label="Annual"
-                        value={money(selectedRB.annual)}
-                      />
-                      <InfoRow
-                        label="Paid actual"
-                        value={money(selectedRB.paid)}
-                      />
-                      <InfoRow
-                        label="New this request"
-                        value={money(selectedRB.newAmount)}
-                      />
-                      <InfoRow
-                        label="Retention period (months)"
-                        value={selectedRB.retention}
-                      />
-                      <InfoRow
-                        label="Repay if leaves"
-                        value={selectedRB.repay ? "Yes" : "No"}
-                      />
-                    </div>
-                    <p className="text-xs text-slate-500">
-                      All insights are calculated from saved Exceptional
-                      appraisal and bonus records for this employee and cycle.
-                    </p>
-                  </>
-                )}
-                {panelTab === "Feedback" && (
-                  <>
-                    <InfoRow
-                      label="Manager Rating"
-                      value={
-                        selectedEmployee?.managerRating ||
-                        selectedEmployee?.manager_rating
-                      }
-                    />
-                    <InfoRow
-                      label="Client Rating"
-                      value={
-                        selectedEmployee?.clientRating ||
-                        selectedEmployee?.client_rating
-                      }
-                    />
-                    <InfoRow
-                      label="Manager Feedback"
-                      value={
-                        selectedEmployee?.managerFeedback ||
-                        selectedEmployee?.manager_feedback
-                      }
-                    />
-                    <InfoRow
-                      label="Client Manager Feedback"
-                      value={
-                        selectedEmployee?.clientManagerFeedback ||
-                        selectedEmployee?.client_manager_feedback
-                      }
-                    />
-                    <InfoRow
-                      label="Interview Count"
-                      value={
-                        selectedEmployee?.interviewCount ||
-                        selectedEmployee?.interview_count
-                      }
-                    />
-                    <p className="text-xs text-slate-500">
-                      Exceptional cycles do not require an Annual Feedback
-                      upload. This panel displays only feedback and ratings
-                      already available in the employee data.
-                    </p>
-                  </>
-                )}
-                {panelTab === "Config" && (
-                  <>
-                    <InfoRow
-                      label="Request Status"
-                      value={
-                        selectedRequest.request_status || "No request record"
-                      }
-                    />
-                    <InfoRow
-                      label="Approval Step"
-                      value={selectedRequest.approval_step || "Not assigned"}
-                    />
-                    <InfoRow
-                      label="Approval Assignee"
-                      value={
-                        selectedRequest.approval_assignee_name ||
-                        (String(
-                          selectedRequest.approval_chain || "",
-                        ).toUpperCase() === "GLOBAL_HR"
-                          ? "Global HR"
-                          : selectedRequest.approval_chain
-                            ? "Assigned Location HR"
-                            : "Not configured")
-                      }
-                    />
-                    <p className="text-xs text-slate-500">
-                      The supplied Exceptional tables do not contain a
-                      configurable approval-matrix schema. This panel displays
-                      the live routing stored in Exceptional_Appraisal_Requests
-                      and does not invent approver names or thresholds.
-                    </p>
-                  </>
-                )}
-                  </div>
-                </>
-              )}
-              <div className="flex shrink-0 items-center justify-between gap-3 border-t border-[#d9dee7] bg-white px-4 py-3">
-                <span className="text-[11px] text-slate-500">
-                  {selectedRequest.request_status || "Request not submitted"}
-                </span>
-                {canReviewHere && selectedEmployeeData && canReview({ requestRecord: selectedRequest }) && (
-                  <ReviewButtons employee={selectedEmployeeData} onReview={reviewForRow} disabled={reviewing} />
-                )}
-                {isTechEd && !readOnly && (
-                  <button
-                    type="button"
-                    disabled={
-                      sending ||
-                      !selectedAppraisal.emp_id ||
-                      (String(selectedRequest.request_status || "").trim() !== "" &&
-                        !["approved", "sent back"].includes(
-                          String(selectedRequest.request_status || "")
-                            .trim()
-                            .toLowerCase(),
-                        ))
-                    }
-                    onClick={() => openApprovalForEmployee(selectedEmployeeData)}
-                    className="rounded-md bg-[#14A3A3] px-4 py-2 text-xs font-semibold text-white hover:bg-[#108b8b] disabled:opacity-50"
-                  >
-                    {sending ? "Sending…" : "Send for Approval"}
-                  </button>
-                )}
-              </div>
+            <DialogContent
+              hideOverlay
+              onInteractOutside={(event) => {
+                if (event.target?.closest?.("[data-history-toggle], table")) event.preventDefault();
+              }}
+              style={sheetDock ? { top: sheetDock.top, height: sheetDock.height, maxHeight: sheetDock.height } : undefined}
+              className="fixed right-2 top-[162px] left-auto flex h-[calc(100dvh-174px)] max-h-[calc(100dvh-174px)] w-[min(38vw,320px)] max-w-[320px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl"
+            >
+              <ExceptionalSidePanel
+                employee={selectedEmployeeData}
+                rows={allEmployees}
+                priorCycles={employeeHistory}
+                feedbackItems={[]}
+                currentCycleName={currentCycleName}
+                live={{ pb: selectedPB.newAmount, rb: selectedRB.newAmount }}
+                liveHike={Number(selectedAppraisal.hike_amount) || 0}
+                liveTpn={Number(selectedAppraisal.target_pb_next_year) || 0}
+                ctc={{
+                  last: Number(employeeHistory[0]?.newCTC || employeeHistory[0]?.new_ctc) || 0,
+                  now: Number(selectedEmployeeData?.currentAnnualBasePay) || 0,
+                }}
+                budget={{
+                  allocated: allocatedBudget,
+                  used: (Number(selectedAppraisal.hike_amount) || 0) + selectedPB.newAmount + selectedRB.newAmount,
+                }}
+                audit={[]}
+                budgetCtx={{}}
+                onViewBudget={() => {}}
+                pbSummary={selectedPB}
+                rbSummary={selectedRB}
+                approvalEmployee={{
+                  appraisalRecord: selectedAppraisal,
+                  requestRecord: selectedRequest,
+                }}
+                stageText={selectedAppraisal.appraisal_status || selectedRequest.request_status || "Draft · not sent"}
+                focusKind="none"
+                width={320}
+                maxWidth={320}
+                onWidthChange={() => {}}
+                onClose={() => setSelectedEmployee(null)}
+              />
             </DialogContent>
           </Dialog>
           {sendFlow.dialog}
