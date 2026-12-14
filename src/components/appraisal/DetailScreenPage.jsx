@@ -1968,21 +1968,11 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   // The employee as the calculations should see it.
   const calcEmployee = useMemo(() => {
     if (!employee) return employee;
-    // Exceptional appraisal rows may not carry current_annual_base_pay.
-    // The Current column already uses the immediately preceding cycle's
-    // New Base Pay, so use that same value as the calculation baseline.
-    const previousCycleBase = exceptionalMode
-      ? Number(priorCycles[0]?.newBasePay) || 0
-      : 0;
-    const currentBase =
-      Number(exceptionBase) > 0
-        ? Number(exceptionBase)
-        : Number(employee.currentAnnualBasePay) > 0
-          ? Number(employee.currentAnnualBasePay)
-          : previousCycleBase;
-    if (Number(employee.currentAnnualBasePay) === currentBase) return employee;
-    return { ...employee, currentAnnualBasePay: currentBase };
-  }, [employee, exceptionBase, exceptionalMode, priorCycles]);
+    if (exceptionBase === null) return employee;
+    if (Number(employee.currentAnnualBasePay) === exceptionBase)
+      return employee;
+    return { ...employee, currentAnnualBasePay: exceptionBase };
+  }, [employee, exceptionBase]);
 
   const derived = useMemo(() => {
     if (!calcEmployee) return null;
@@ -2333,15 +2323,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
         if (key === "newRB") bonusFields.rb_new_amount = Number(value) || 0;
       });
       if (fields.hikeAmount !== undefined && fields.hikeAmount !== null) {
-        const base = Number(baseNow) || 0;
-        const hike = Number(fields.hikeAmount) || 0;
-        appraisalFields.new_base_salary = base + hike;
-        // Keep the committed value visible while the Exceptional API refreshes.
-        setDraft({
-          baseStr: fmt(base + hike),
-          hikeStr: fmt(hike),
-          pctStr: (base ? (hike / base) * 100 : 0).toFixed(2),
-        });
+        appraisalFields.new_base_salary = (Number(baseNow) || 0) + (Number(fields.hikeAmount) || 0);
       }
       try {
         if (Object.keys(appraisalFields).length) {
@@ -2702,7 +2684,15 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                   }}
                 >
                   {(() => {
-                    const last = normalPrior[0];
+                    // Exceptional view: one previous column = the employee's most
+                    // recent closed cycle (Annual or Exceptional, whichever is
+                    // newest). Annual view keeps the last normal cycle plus its
+                    // newer Exceptional columns.
+                    // Original (kept for reference):
+                    // const last = normalPrior[0];
+                    const last = exceptionalMode
+                      ? priorCycles[0]
+                      : normalPrior[0];
                     // Exception cycles NEWER than the current (last normal)
                     // cycle, oldest first: each gets its own column between
                     // Current and Proposed. Older exceptions (before the last
@@ -2710,10 +2700,18 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                     const lastAt = last
                       ? priorCycles.indexOf(last)
                       : priorCycles.length;
-                    const excRecs = priorCycles
-                      .slice(0, lastAt)
-                      .filter(isExceptionRecord)
-                      .reverse();
+                    // Original (kept for reference): separate Exceptional
+                    // column(s) between Current and Proposed.
+                    // const excRecs = priorCycles
+                    //   .slice(0, lastAt)
+                    //   .filter(isExceptionRecord)
+                    //   .reverse();
+                    const excRecs = exceptionalMode
+                      ? []
+                      : priorCycles
+                          .slice(0, lastAt)
+                          .filter(isExceptionRecord)
+                          .reverse();
                     const excVal = (v) => fmt(v); // preserve numeric zero as 0, not a missing-value dash
                     const excEach = (render) =>
                       excRecs.map((rec, i) => (
@@ -2781,7 +2779,12 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                         }}
                       >
                         <FieldHead>Description</FieldHead>
-                        <FieldHead>Current</FieldHead>
+                        {/* Original: <FieldHead>Current</FieldHead> */}
+                        <FieldHead>
+                          {exceptionalMode && last?.cycleName
+                            ? last.cycleName
+                            : "Current"}
+                        </FieldHead>
                         {excRecs.map((rec, i) => (
                           <FieldHead key={`h-${rec.cycleName}-${i}`} exc>
                             {rec.cycleName}
@@ -2856,7 +2859,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                                     onLive={liveHikeAmount}
                                     onCommit={(v) => {
                                       handleHikeAmountChange(v);
-                                      if (!exceptionalMode) clearDraft(HIKE_DRAFT_KEYS);
+                                      clearDraft(HIKE_DRAFT_KEYS);
                                     }}
                                     edited={isEdited("hikeAmount")}
                                     invalid={!!hikeErr}
@@ -2884,7 +2887,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                                     onLive={liveHikePct}
                                     onCommit={(v) => {
                                       handleHikePctChange(v);
-                                      if (!exceptionalMode) clearDraft(HIKE_DRAFT_KEYS);
+                                      clearDraft(HIKE_DRAFT_KEYS);
                                     }}
                                     edited={isEdited("hikeAmount")}
                                     invalid={!!hikeErr}
