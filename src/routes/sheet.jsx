@@ -786,7 +786,7 @@
 //   );
 // }
 
-import { startTransition, useEffect, useMemo, useRef, useState } from "react";
+import { cloneElement, startTransition, useEffect, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   Download,
@@ -1581,7 +1581,12 @@ export function SheetPage({
             }}
           />
           );
-          return renderBody ? renderBody(grid, { rows: filtered }) : grid;
+          const historyGrid = renderBody
+            ? cloneElement(grid, { historyOnly: true })
+            : null;
+          return renderBody
+            ? renderBody(grid, { rows: filtered, showHistory, setShowHistory, historyGrid })
+            : grid;
           })()}
         </div>
       </AppShell>
