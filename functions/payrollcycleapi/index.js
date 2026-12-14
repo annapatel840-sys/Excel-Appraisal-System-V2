@@ -21285,6 +21285,75 @@ async function routeRequest(req, res, identity, resource, a) {
         ? approval.stages[approval.stages.indexOf(approval.current) + 1] || ""
         : "";
       const moveOn = Boolean(nextStage);
+      // Enforce Exceptional budget at the final approval boundary. Earlier
+      // stages do not consume budget; the final HR approval cannot exceed
+      // either the organisation amount or the employee's assigned Tech-Ed cap.
+      if (action === "approve" && isAppraisalApproval && !moveOn) {
+        const cycleRef = String(requestCycle.sourceRowId || requestCycle.id);
+        const sameCycle = (row) => referenceId(row.appraisal_cycle_id) === cycleRef ||
+          referenceId(row.appraisal_cycle_id) === String(requestCycle.id);
+        const [allAppraisals, allBonuses, budgetMasters, budgetDistributions] = await Promise.all([
+          getAllRows(tables.exceptionalAppraisalSheet),
+          getAllRows(tables.exceptionalBonusDetails),
+          getAllRows(adminApp, "Budget_Master"),
+          getAllRows(adminApp, "Budget_Distribution"),
+        ]);
+        const approvedRows = allAppraisals.filter((row) =>
+          sameCycle(row) &&
+          String(row.appraisal_status || "").trim().toLowerCase() === "approved" &&
+          String(row.emp_id || "").trim().toLowerCase() !== String(request.emp_id || "").trim().toLowerCase()
+        );
+        const amountFor = (empId) => {
+          const aggregate = allBonuses.find((row) =>
+            sameCycle(row) &&
+            String(row.emp_id || "").trim().toLowerCase() === String(empId || "").trim().toLowerCase() &&
+            String(row.record_type || "").trim().toUpperCase() === "CONSOLIDATED"
+          );
+          const appraisal = allAppraisals.find((row) =>
+            sameCycle(row) &&
+            String(row.emp_id || "").trim().toLowerCase() === String(empId || "").trim().toLowerCase()
+          );
+          return aggregate ? Number(aggregate.budget_delta) || 0 : Number(appraisal?.hike_amount) || 0;
+        };
+        const candidateAmount = amountFor(request.emp_id);
+        const approvedOrgUtilization = approvedRows.reduce((sum, row) => sum + amountFor(row.emp_id), 0);
+        const cycleBudgetMaster = budgetMasters.find((row) => sameCycle(row));
+        const orgBudget = Number(cycleBudgetMaster?.applied_budget || cycleBudgetMaster?.org_budget_base || 0);
+        const masterOwner = (master?.appraiser_tech_ed || master?.appraiser_tech_ed_id || master?.appraiser_teched || master?.tech_ed_id || "");
+        const ownerValues = new Set([
+          ...lookupReferenceValues(masterOwner),
+          String(masterOwner || "").trim(),
+        ].filter(Boolean).map((value) => String(value).trim().toLowerCase()));
+        const distributionForOwner = budgetDistributions.find((row) => {
+          if (!sameCycle(row)) return false;
+          const rowOwner = row.appraiser_tech_ed_id || row.appraiser_tech_ed || "";
+          const values = [...lookupReferenceValues(rowOwner), String(rowOwner || "").trim()]
+            .map((value) => String(value).trim().toLowerCase()).filter(Boolean);
+          return values.some((value) => ownerValues.has(value));
+        });
+        const techEdBudget = Number(distributionForOwner?.applied_budget || distributionForOwner?.calculated_budget || distributionForOwner?.claculated_budget || 0);
+        const ownerEmpIds = new Set(masters.filter((employee) => {
+          const value = employee.appraiser_tech_ed || employee.appraiser_tech_ed_id || employee.appraiser_teched || employee.tech_ed_id || "";
+          const values = [...lookupReferenceValues(value), String(value || "").trim()]
+            .map((item) => String(item).trim().toLowerCase()).filter(Boolean);
+          return values.some((item) => ownerValues.has(item));
+        }).map((employee) => String(employee.emp_id || employee.employee_id || "").trim().toLowerCase()).filter(Boolean));
+        const approvedTechEdUtilization = approvedRows
+          .filter((row) => ownerEmpIds.has(String(row.emp_id || "").trim().toLowerCase()))
+          .reduce((sum, row) => sum + amountFor(row.emp_id), 0);
+        const formatBudget = (value) => Math.round(value).toLocaleString("en-IN");
+        if (!(orgBudget > 0) || !(techEdBudget > 0)) {
+          throw new ApiError("Exceptional approval blocked: organisation budget or the employee's Tech-Ed allocation is missing. Ask HR to configure the Exceptional Budget first.", 409);
+        }
+        if (approvedOrgUtilization + candidateAmount > orgBudget + 1) {
+          throw new ApiError("Exceptional approval blocked: organisation budget would be exceeded. Remaining: " +
+            formatBudget(Math.max(0, orgBudget - approvedOrgUtilization)) + ".", 409);
+        }
+        if (approvedTechEdUtilization + candidateAmount > techEdBudget + 1) {
+          throw new ApiError("Exceptional approval blocked: this Tech-Ed allocation would be exceeded. Remaining: " +
+            formatBudget(Math.max(0, techEdBudget - approvedTechEdUtilization)) + ".", 409);
+        }
+      }
       const nextStatus = moveOn ? "In approval" : action === "approve" ? "Approved" : action === "reject" ? "Rejected" : "Sent back";
       const history = parseJson(request.history);
       const verb = action === "send_back" ? "Sent back" : action === "reject" ? "Rejected" : "Approved";
