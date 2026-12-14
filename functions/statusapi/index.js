@@ -38,7 +38,15 @@ module.exports = async (req, res) => {
     const userApp = catalyst.initialize(req);
     const adminApp = catalyst.initialize(req, { scope: "admin" });
     const a = await access.check(userApp, adminApp);
-    access.guard(a, () => access.requireScreen(a, "employeeMaster", req.method === "GET" ? "view" : "edit"));
+    // Reading the approval route is allowed for anyone who works on appraisals (the Tech-ED sees it
+    // in the Send for approval pop-up); everything else on this API stays HR Operations only.
+    const matrixRead = req.method === "GET" && String(req.url).includes("view=matrix");
+    access.guard(a, () => {
+      if (!matrixRead) return access.requireScreen(a, "employeeMaster", req.method === "GET" ? "view" : "edit");
+      for (const key of ["employeeMaster", "appraisalSheet", "detailScreen"]) {
+        try { return access.requireScreen(a, key, "view"); } catch (err) { if (key === "detailScreen") throw err; }
+      }
+    });
     if (req.method === "POST") {
       const { steps, remove, levels } = await readBody(req);
       if (Array.isArray(levels)) {
