@@ -644,7 +644,17 @@ const lastRemarkOf = (request) => {
 };
 const approverOf = (employee) => {
   const request = employee.requestRecord || {};
-  if (requestStatusOf(employee) !== "in approval") return "";
+  const requestStatus = requestStatusOf(employee);
+  if (requestStatus !== "in approval") {
+    const appraisalStatus = appraisalStatusOf(employee);
+    if (requestStatus === "rejected" || appraisalStatus === "Rejected") return "Approval Rejected";
+    if (requestStatus === "approved" || appraisalStatus === "Approved") return "Approval Completed";
+    // Nothing sent yet (Draft), or the request was pulled back before any decision.
+    if (!requestStatus || appraisalStatus === "Draft" || appraisalStatus === "Withdrawn") {
+      return "Approval process yet to start";
+    }
+    return ""; // sent back / cancelled: unchanged
+  }
   // The stage the request is waiting at right now, e.g. "Finance Controller · Rajesh S".
   if (request.current_approver) return request.current_approver;
   return (
