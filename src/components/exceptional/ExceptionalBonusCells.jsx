@@ -59,7 +59,7 @@ const firstUnpaidMonth = (summary) =>
 // `amount` / `installment` (optional) come from the employee's last closed cycle
 // in Payroll_Data (pb_to_be_paid / rb_to_be_paid, pb_installment). When they are
 // not given, the original Exceptional-records numbers are shown as before.
-export function ExceptionalBonusCurrent({ summary, amount = null, installment = null }) {
+export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, installment = null }) {
   const agreed =
     amount !== null && amount !== undefined
       ? Number(amount) || 0
@@ -75,9 +75,11 @@ export function ExceptionalBonusCurrent({ summary, amount = null, installment = 
       <Cell flex="1 1 0" note={"Paid " + inr(paid) + " · Pending " + inr(pending)}>
         <ReadBox>{inr(agreed)}</ReadBox>
       </Cell>
-      <Cell width={56} note="Inst.">
-        <ReadBox center>{count || "—"}</ReadBox>
-      </Cell>
+      {kind === "PB" ? (
+        <Cell width={56} note="Inst.">
+          <ReadBox center>{count || "—"}</ReadBox>
+        </Cell>
+      ) : null}
     </div>
   );
 }
@@ -221,9 +223,11 @@ export function ExceptionalBonusProposed({
         <Cell width={82} note={"Unpaid" + (unpaidMonth ? " · " + unpaidMonth : "")}>
           <ReadBox>{inr(unpaid)}</ReadBox>
         </Cell>
-        <Cell width={50} note="Inst.">
-          <ReadBox center>{instalments || "—"}</ReadBox>
-        </Cell>
+        {kind === "PB" ? (
+          <Cell width={50} note="Inst.">
+            <ReadBox center>{instalments || "—"}</ReadBox>
+          </Cell>
+        ) : null}
         <Cell flex="1 1 0" note={"New " + kind}>
           {newInput}
         </Cell>
