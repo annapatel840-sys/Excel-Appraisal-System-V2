@@ -3297,16 +3297,18 @@ export function AppraisalGrid({
   // ============================================================
 
   useEffect(() => {
-    if (showHistory) {
+    // The normal Annual sheet scrolls its own panel into view. The Exceptional
+    // sheet mounts this same panel inside a fixed-height bottom viewport, so
+    // scrolling the document here would push it below the visible screen.
+    if (showHistory && !historyOnly) {
       requestAnimationFrame(() => {
         const historyPanel = document.getElementById("history-panel");
-
         if (historyPanel) {
           historyPanel.scrollIntoView({ behavior: "smooth", block: "end" });
         }
       });
     }
-  }, [showHistory]);
+  }, [showHistory, historyOnly]);
 
   useEffect(
     () => () => {
