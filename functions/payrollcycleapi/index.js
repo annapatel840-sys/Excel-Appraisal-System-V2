@@ -20153,14 +20153,14 @@ async function routeRequest(req, res, identity, resource, a) {
           String(row.record_type || "").trim().toUpperCase() === "CONSOLIDATED" &&
           approvedEmployees.has(String(row.emp_id || "").trim().toLowerCase()),
         );
-        const aggregateKeys = new Set();
+        const aggregateTypes = new Set();
         priorAggregates.forEach((row) => {
           const empKey = String(row.emp_id || "").trim().toLowerCase();
-          aggregateKeys.add(empKey);
           for (const type of ["PB", "RB"]) {
             const prefix = type.toLowerCase();
             const committed = Number(row[prefix + "_new_amount"]) || 0;
             if (committed <= 0) continue;
+            aggregateTypes.add(empKey + "::" + type);
             const paid = Math.max(0, Number(row[prefix + "_paid_amount"]) || 0);
             const due = Math.max(0, Number(row[prefix + "_due_amount"]) || committed - paid);
             historyBonuses.push({
@@ -20188,7 +20188,7 @@ async function routeRequest(req, res, identity, resource, a) {
             priorCycleRefs.has(referenceId(row.appraisal_cycle_id)) &&
             ["PB", "RB"].includes(String(row.record_type || "").trim().toUpperCase()) &&
             approvedEmployees.has(String(row.emp_id || "").trim().toLowerCase()) &&
-            !aggregateKeys.has(String(row.emp_id || "").trim().toLowerCase()),
+            !aggregateTypes.has(String(row.emp_id || "").trim().toLowerCase() + "::" + String(row.record_type || "").trim().toUpperCase()),
           )
           .forEach((row, index) => {
             const amount = Math.max(0, Number(row.new_request_amount || row.installment_amount || row.committed_amount || 0));
