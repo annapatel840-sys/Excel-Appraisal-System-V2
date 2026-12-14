@@ -3100,7 +3100,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.retentionBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent summary={exceptionalRBSummary} amount={last?.rbToBePaid ?? null} />}
+                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalRBSummary} amount={last?.rbToBePaid ?? null} />}
                             diff={<ExceptionalBonusDiff summary={exceptionalRBSummary} />}
                           >
                             <ExceptionalBonusProposed
