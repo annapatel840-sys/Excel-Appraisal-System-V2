@@ -5195,16 +5195,31 @@ export function AppraisalGrid({
       <style>{GRID_STYLES}</style>
       {historyOnly && (
         <style>{`
-          .appraisal-history-only > div:first-of-type {
+          /* The History panel is nested several wrappers below gridRootRef.
+             Do not assume it is a direct child: hide the grid's other content
+             and pin the real panel to the compact history-only viewport. */
+          .appraisal-history-only {
+            display: block !important;
+            position: relative !important;
             width: 100% !important;
-            min-width: 0 !important;
-            flex: 1 1 auto !important;
+            height: 190px !important;
+            min-height: 0 !important;
           }
-          .appraisal-history-only > div:first-of-type > :not(#history-panel) {
-            display: none !important;
+          .appraisal-history-only * {
+            visibility: hidden !important;
           }
-          .appraisal-history-only > div:not(:first-of-type) {
-            display: none !important;
+          .appraisal-history-only #history-panel,
+          .appraisal-history-only #history-panel * {
+            visibility: visible !important;
+          }
+          .appraisal-history-only #history-panel {
+            display: block !important;
+            position: absolute !important;
+            inset: 0 !important;
+            width: 100% !important;
+            height: 190px !important;
+            min-height: 0 !important;
+            z-index: 5 !important;
           }
         `}</style>
       )}
