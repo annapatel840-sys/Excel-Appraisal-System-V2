@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { cloneElement, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { SheetPage } from "@/routes/sheet";
 import { NotesPopover } from "@/components/appraisal/AppraisalGrid";
@@ -630,8 +630,26 @@ export function ExceptionalSheetPage() {
       ) : null}
       gridProps={{ exceptionalMode: true }}
       budgetBar={<ExceptionalBudgetBar budget={exceptionalBudget} loading={budgetLoading} />}
-      renderBody={(grid, { rows }) => (
-        <>
+      renderBody={(grid, { rows, showHistory, setShowHistory, historyGrid }) => {
+        const historyEmp = activeEmployee
+          ? {
+              ...activeEmployee,
+              id: "exceptional-history-" + String(activeEmployee.empId || activeEmployee.emp_id || ""),
+              empId: String(activeEmployee.empId || activeEmployee.emp_id || ""),
+              name: activeEmployee.name || activeEmployee.employee_name || "",
+              currentAnnualBasePay: Number(activeEmployee.currentAnnualBasePay ?? activeEmployee.current_annual_base_pay ?? activeEmployee.current_base_pay ?? 0) || 0,
+            }
+          : null;
+        const exceptionalHistoryGrid = historyGrid
+          ? cloneElement(historyGrid, {
+              rows: historyEmp ? [historyEmp] : [],
+              historyEmployee: historyEmp,
+              showHistory: true,
+              setShowHistory,
+            })
+          : null;
+        return (
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {dataError && (
             <div
               role="alert"
@@ -640,7 +658,7 @@ export function ExceptionalSheetPage() {
               {dataError}
             </div>
           )}
-          <div className="flex flex-wrap items-end gap-1 border-b border-[#d9dee7]">
+          <div className="flex shrink-0 flex-wrap items-end gap-1 border-b border-[#d9dee7]">
             {TABS.map((name) => (
               <button
                 key={name}
@@ -681,8 +699,8 @@ export function ExceptionalSheetPage() {
           {sheetDock && <style>{DOCKED_SHEET_CSS}</style>}
           <div
             ref={dockedSheetRef}
-            className={sheetDock ? "exc-docked min-w-0" : "min-w-0"}
-            style={sheetDock ? { height: sheetDock.height, marginRight: sheetDock.marginRight } : undefined}
+            className={cn("min-h-0 min-w-0 flex-1 overflow-auto", sheetDock && "exc-docked")}
+            style={sheetDock ? { height: sheetDock.height, marginRight: sheetDock.marginRight, flex: "0 0 auto" } : undefined}
           >
           <ExceptionalTableTools tableKey={`${tab}-${rows.length}-${(data.bonuses || []).length}`}>
           <ExceptionalBonusView
@@ -713,9 +731,14 @@ export function ExceptionalSheetPage() {
           />
           </ExceptionalTableTools>
           </div>
-
-        </>
-      )}
+          {showHistory && (
+            <div className="h-[190px] min-h-[190px] shrink-0 overflow-hidden border-t border-[#173b63] bg-white">
+              {exceptionalHistoryGrid}
+            </div>
+          )}
+        </div>
+        );
+      }}
       overlays={
         <>
           {reviewDialog}
