@@ -1,6 +1,7 @@
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 
-import { loadMatrix, readStore, STORE_KEYS } from "@/components/employee-master/exceptionalConfigStore";
+import { readStore, STORE_KEYS, titleCase } from "@/components/employee-master/exceptionalConfigStore";
+import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import {
   buildExceptionalAggregateRecord,
@@ -117,21 +118,30 @@ function openMonths() {
   return out;
 }
 
-// Approval route from HR Operations > Approval Matrix ("Counter Offer" flow):
-// every level that applies to this request's Delta, in order.
-function routeFromMatrix(delta) {
-  try {
-    const matrix = loadMatrix();
-    const flow = matrix.flows["Counter Offer"] || Object.values(matrix.flows)[0];
-    return (flow?.levels || [])
-      .filter((level) => !level.th || (Number(delta) || 0) >= (Number(level.val) || 0))
-      .map((level) => {
-        const people = level.who === "named" ? [level] : level.people || [];
-        return { label: level.label, name: people.map((p) => p.name).join(", ") || level.role || "", email: people.map((p) => p.email).filter(Boolean).join(", ") };
-      });
-  } catch {
-    return [];
-  }
+// Approval route = the levels saved in HR Operations > Approval Matrix (Approval_Matrix table,
+// "Counter Offer" flow), read live from the server. A level with a threshold only applies
+// when the request's amount reaches it.
+async function fetchMatrixLevels() {
+  const url = new URL(catalystFunctionUrl("statusapi"));
+  url.searchParams.set("view", "matrix");
+  const response = await catalystFetch(url);
+  const body = await response.json().catch(() => null);
+  if (!response.ok || !body?.success) throw new Error(body?.message || "HTTP " + response.status);
+  return Array.isArray(body.data) ? body.data : [];
+}
+
+function routeFromLevels(levels, { delta, hike }) {
+  return (levels || [])
+    .filter((level) => {
+      if (!level.th) return true;
+      const basis = level.on === "hk" ? hike : delta;
+      return (Number(basis) || 0) >= (Number(level.val) || 0);
+    })
+    .map((level) => {
+      const emails = level.who === "named" ? [level.email].filter(Boolean) : (level.emails || []).filter(Boolean);
+      const name = level.who === "named" ? level.name : level.role;
+      return { label: titleCase(level.label), name: titleCase(name || ""), email: emails.join(", ") };
+    });
 }
 
 const OVERLAY = "fixed inset-0 z-[80] flex items-center justify-center bg-[#0f1f33]/45 p-4";
@@ -146,7 +156,19 @@ export function useExceptionalSendFlow({ budget, onSend }) {
   const [effective, setEffective] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [matrixLevels, setMatrixLevels] = useState(null); // null = loading
+  const [matrixError, setMatrixError] = useState("");
   const months = useMemo(openMonths, []);
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    let alive = true;
+    setMatrixLevels(null);
+    setMatrixError("");
+    fetchMatrixLevels()
+      .then((levels) => { if (alive) setMatrixLevels(levels); })
+      .catch((err) => { if (alive) { setMatrixLevels([]); setMatrixError(err?.message || "Unable to read the Approval Matrix."); } });
+    return () => { alive = false; };
+  }, [isOpen]);
   const reasons = useMemo(() => {
     const list = readStore(STORE_KEYS.config, null)?.reasons;
     return Array.isArray(list) && list.length ? list : DEFAULT_REASONS;
@@ -194,12 +216,12 @@ export function useExceptionalSendFlow({ budget, onSend }) {
     const after = used + delta;
     const over = allocated > 0 && after > allocated;
     const tile = "rounded-lg border border-[#e1e8f0] px-4 py-3";
-    const route = routeFromMatrix(delta);
+    const route = routeFromLevels(matrixLevels, { delta, hike: target.hike });
     const monthOptions = effective && !months.some((m) => m.value === effective)
       ? [{ value: effective, label: effective.slice(0, 7) }, ...months]
       : months;
     dialog = (
-      <div className={OVERLAY} role="dialog" aria-modal="true" aria-label="Send for approval">
+      <div className={OVERLAY} role="dialog" aria-modal="true" aria-label="Send for approval" style={{ fontFamily: 'Inter, "Segoe UI", Arial, sans-serif' }}>
         <div className="max-h-[92vh] w-full max-w-[1000px] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
           <h3 className="text-[17px] font-extrabold text-[#102a43]">Send for approval · {name}</h3>
           <p className="mt-1 text-[12.5px] text-slate-500">Set when each hike takes effect and check the route. Each approver is emailed when the request reaches them. The Delta is reserved from the Exceptional budget when you send, and released only if it is rejected or withdrawn.</p>
@@ -234,11 +256,13 @@ export function useExceptionalSendFlow({ budget, onSend }) {
                   </td>
                   <td className="px-3 py-2 text-right font-extrabold text-[#B54708]">{signed(delta)}</td>
                   <td className="px-3 py-2">
-                    {route.length
-                      ? route.map((step, index) => (
-                          <div key={index} className="whitespace-nowrap">{step.label} · {step.name} <span className="text-[11.5px] text-slate-500">{step.email}</span></div>
-                        ))
-                      : target.route || "HR approver"}
+                    {matrixLevels === null
+                      ? <span className="text-slate-500">Loading route…</span>
+                      : route.length
+                        ? route.map((step, index) => (
+                            <div key={index} className="whitespace-nowrap">{step.label} · {step.name} <span className="text-[11.5px] text-slate-500">{step.email}</span></div>
+                          ))
+                        : <span className="text-[#B42318]">{matrixError || "No approval route is configured in the Approval Matrix."}</span>}
                   </td>
                   <td className="px-3 py-2">
                     {justification.trim()
@@ -249,7 +273,7 @@ export function useExceptionalSendFlow({ budget, onSend }) {
               </tbody>
             </table>
           </div>
-          <div className="mt-3 grid gap-3 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
+          <div className="mt-3 grid items-stretch gap-3 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
             <div>
               <label className="block text-[13px] font-semibold text-[#102a43]">Reason
                 <select value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-[#cfd8e3] bg-white px-3 text-[14px] font-normal">
@@ -267,8 +291,8 @@ export function useExceptionalSendFlow({ budget, onSend }) {
                 ) : null}
               </div>
             </div>
-            <label className="block text-[13px] font-semibold text-[#102a43]">Justification <small className="font-semibold text-[#B42318]">required</small>
-              <textarea value={justification} onChange={(e) => setJustification(e.target.value)} rows={5} className="mt-1 w-full rounded-lg border border-[#cfd8e3] p-2 text-[14px] font-normal" />
+            <label className="flex min-h-0 flex-col text-[13px] font-semibold text-[#102a43]"><span>Justification <small className="font-semibold text-[#B42318]">required</small></span>
+              <textarea value={justification} onChange={(e) => setJustification(e.target.value)} className="mt-1 w-full flex-1 resize-none rounded-lg border border-[#cfd8e3] p-2 text-[14px] font-normal" />
             </label>
           </div>
           {error ? <p className="mt-2 text-[12.5px] font-semibold text-[#B42318]">{error}</p> : null}
