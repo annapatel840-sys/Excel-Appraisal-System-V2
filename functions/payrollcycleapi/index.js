@@ -21600,8 +21600,32 @@ async function routeRequest(req, res, identity, resource, a) {
       // either the organisation amount or the employee's assigned Tech-Ed cap.
       if (action === "approve" && isAppraisalApproval && !moveOn) {
         const cycleRef = String(requestCycle.sourceRowId || requestCycle.id);
-        const sameCycle = (row) => referenceId(row.appraisal_cycle_id) === cycleRef ||
-          referenceId(row.appraisal_cycle_id) === String(requestCycle.id);
+        // Budget rows hold the cycle as its ID or as its name (the Budget Master screen accepts both).
+        const cycleNameKey = String(requestCycle.name || "").trim().toLowerCase();
+        const sameCycle = (row) => lookupReferenceValues(row.appraisal_cycle_id).some((value) => {
+          const text = String(value || "").trim();
+          return text === cycleRef || text === String(requestCycle.id) || (cycleNameKey && text.toLowerCase() === cycleNameKey);
+        });
+        const amountOf = (value) => Number(String(value ?? "").replace(/[₹,\s]/g, "")) || 0;
+        // Every spelling of a Tech-Ed ("74008...", "EMP002", "EMP002 - Ashok Kumar", "Ashok Kumar").
+        const ownerAliases = (value) => {
+          const out = new Set();
+          const add = (item) => {
+            const text = String(item || "").trim().toLowerCase();
+            if (!text) return;
+            out.add(text);
+            text.split(/\s+-\s+/).forEach((part) => part.trim() && out.add(part.trim()));
+          };
+          [...lookupReferenceValues(value), String(typeof value === "object" ? "" : value || "")].forEach(add);
+          const known = masters.find((employee) =>
+            [employee.ROWID, employee.rowid, employee.emp_id, employee.employee_id]
+              .some((id) => id !== undefined && id !== null && out.has(String(id).trim().toLowerCase())));
+          if (known) {
+            [known.ROWID, known.rowid, known.emp_id, known.employee_id, known.emp_name, known.name,
+              (known.emp_id || known.employee_id) + " - " + (known.emp_name || known.name || "")].forEach(add);
+          }
+          return out;
+        };
         const [allAppraisals, allBonuses, budgetMasters, budgetDistributions] = await Promise.all([
           getAllRows(tables.exceptionalAppraisalSheet),
           getAllRows(tables.exceptionalBonusDetails),
@@ -21628,25 +21652,19 @@ async function routeRequest(req, res, identity, resource, a) {
         const candidateAmount = amountFor(request.emp_id);
         const approvedOrgUtilization = approvedRows.reduce((sum, row) => sum + amountFor(row.emp_id), 0);
         const cycleBudgetMaster = budgetMasters.find((row) => sameCycle(row));
-        const orgBudget = Number(cycleBudgetMaster?.applied_budget || cycleBudgetMaster?.org_budget_base || 0);
+        const orgBudget = amountOf(cycleBudgetMaster?.applied_budget) || amountOf(cycleBudgetMaster?.org_budget_base);
         const masterOwner = (master?.appraiser_tech_ed || master?.appraiser_tech_ed_id || master?.appraiser_teched || master?.tech_ed_id || "");
-        const ownerValues = new Set([
-          ...lookupReferenceValues(masterOwner),
-          String(masterOwner || "").trim(),
-        ].filter(Boolean).map((value) => String(value).trim().toLowerCase()));
+        const ownerValues = ownerAliases(masterOwner);
         const distributionForOwner = budgetDistributions.find((row) => {
           if (!sameCycle(row)) return false;
           const rowOwner = row.appraiser_tech_ed_id || row.appraiser_tech_ed || "";
-          const values = [...lookupReferenceValues(rowOwner), String(rowOwner || "").trim()]
-            .map((value) => String(value).trim().toLowerCase()).filter(Boolean);
-          return values.some((value) => ownerValues.has(value));
+          return [...ownerAliases(rowOwner)].some((value) => ownerValues.has(value));
         });
-        const techEdBudget = Number(distributionForOwner?.applied_budget || distributionForOwner?.calculated_budget || distributionForOwner?.claculated_budget || 0);
+        const techEdBudget = amountOf(distributionForOwner?.applied_budget) ||
+          amountOf(distributionForOwner?.calculated_budget) || amountOf(distributionForOwner?.claculated_budget);
         const ownerEmpIds = new Set(masters.filter((employee) => {
           const value = employee.appraiser_tech_ed || employee.appraiser_tech_ed_id || employee.appraiser_teched || employee.tech_ed_id || "";
-          const values = [...lookupReferenceValues(value), String(value || "").trim()]
-            .map((item) => String(item).trim().toLowerCase()).filter(Boolean);
-          return values.some((item) => ownerValues.has(item));
+          return [...ownerAliases(value)].some((item) => ownerValues.has(item));
         }).map((employee) => String(employee.emp_id || employee.employee_id || "").trim().toLowerCase()).filter(Boolean));
         const approvedTechEdUtilization = approvedRows
           .filter((row) => ownerEmpIds.has(String(row.emp_id || "").trim().toLowerCase()))
