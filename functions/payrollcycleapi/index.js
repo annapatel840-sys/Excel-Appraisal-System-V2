@@ -20098,127 +20098,11 @@ async function routeRequest(req, res, identity, resource, a) {
     };
 
     if (req.method === "GET") {
-      // Resolve the immediately preceding completed appraisal cycle by cycle
-      // year and process order. Annual is before Exceptional within the same
-      // cycle year; a prior Exceptional cycle wins over that year's Annual
-      // when loading the following year's Exceptional cycle.
-      const cycleYear = (item) => {
-        const name = String(item?.name || item?.cycle_name || item?.appraisal_cycle_name || "");
-        const years = [...name.matchAll(/(?:19|20)\d{2}|\b\d{2}\b/g)].map((match) => {
-          const value = Number(match[0]);
-          return value < 100 ? 2000 + value : value;
-        });
-        // Cycle names carry the business year (for example 2026-27); prefer
-        // that over the calendar year of a later close date.
-        if (years.length) return Math.max(...years);
-        const dated = item?.end_date || item?.close_date || item?.effective_date || "";
-        const datedYear = dated ? new Date(dated).getFullYear() : 0;
-        return Number.isFinite(datedYear) && datedYear > 0 ? datedYear : 0;
-      };
-      const processRank = (item) =>
-        String(cycleProcessOf(item)).toLowerCase() === "exceptional" ? 1 : 0;
-      const currentYear = cycleYear(cycle);
-      const priorCycle = cycles
-        .filter((item) => {
-          if (String(item.id) === String(cycle.id) || item.archived === false && !["closed", "archived"].includes(String(item.status || "").toLowerCase())) return false;
-          const process = String(cycleProcessOf(item)).toLowerCase();
-          if (!["annual", "exceptional"].includes(process)) return false;
-          if (!["closed", "archived"].includes(String(item.status || "").toLowerCase()) && !item.archived) return false;
-          const year = cycleYear(item);
-          if (!year || !currentYear) return false;
-          if (year < currentYear) return true;
-          return year === currentYear &&
-            String(cycleProcessOf(cycle)).toLowerCase() === "exceptional" &&
-            process === "annual";
-        })
-        .sort((left, right) =>
-          cycleYear(right) - cycleYear(left) ||
-          processRank(right) - processRank(left) ||
-          String(right.end_date || right.close_date || right.effective_date || right.start_date || "")
-            .localeCompare(String(left.end_date || left.close_date || left.effective_date || left.start_date || "")),
-        )[0] || null;
-
-      const historyBonuses = [];
-      if (priorCycle) {
-        const priorCycleRefs = new Set([String(priorCycle.id), String(priorCycle.sourceRowId || priorCycle.id)]);
-        const approvedEmployees = new Set(
-          appraisalRows
-            .filter((row) =>
-              priorCycleRefs.has(referenceId(row.appraisal_cycle_id)) &&
-              String(row.appraisal_status || "").trim().toLowerCase() === "approved",
-            )
-            .map((row) => String(row.emp_id || "").trim().toLowerCase())
-            .filter(Boolean),
-        );
-        const priorAggregates = bonusRows.filter((row) =>
-          priorCycleRefs.has(referenceId(row.appraisal_cycle_id)) &&
-          String(row.record_type || "").trim().toUpperCase() === "CONSOLIDATED" &&
-          approvedEmployees.has(String(row.emp_id || "").trim().toLowerCase()),
-        );
-        const aggregateTypes = new Set();
-        priorAggregates.forEach((row) => {
-          const empKey = String(row.emp_id || "").trim().toLowerCase();
-          for (const type of ["PB", "RB"]) {
-            const prefix = type.toLowerCase();
-            const committed = Number(row[prefix + "_new_amount"]) || 0;
-            if (committed <= 0) continue;
-            aggregateTypes.add(empKey + "::" + type);
-            const paid = Math.max(0, Number(row[prefix + "_paid_amount"]) || 0);
-            const due = Math.max(0, Number(row[prefix + "_due_amount"]) || committed - paid);
-            historyBonuses.push({
-              emp_id: row.emp_id,
-              record_type: type,
-              bonus_type: type,
-              source: "Prior-cycle commitment",
-              committed_amount: committed,
-              eligible_amount: committed,
-              installment_amount: due,
-              paid_amount: paid,
-              due_amount: due,
-              payment_status: due <= 0 ? "Paid" : paid > 0 ? "Short" : "Due",
-              payment_month: "",
-              historical_cycle_id: String(priorCycle.sourceRowId || priorCycle.id),
-              historical_cycle_name: String(priorCycle.name || priorCycle.cycle_name || ""),
-            });
-          }
-        });
-        // Older records may not have a consolidated row. In that case use the
-        // approved PB/RB instalments and preserve each instalment as a separate
-        // commitment so paid and due values are not lost.
-        bonusRows
-          .filter((row) =>
-            priorCycleRefs.has(referenceId(row.appraisal_cycle_id)) &&
-            ["PB", "RB"].includes(String(row.record_type || "").trim().toUpperCase()) &&
-            approvedEmployees.has(String(row.emp_id || "").trim().toLowerCase()) &&
-            !aggregateTypes.has(String(row.emp_id || "").trim().toLowerCase() + "::" + String(row.record_type || "").trim().toUpperCase()),
-          )
-          .forEach((row, index) => {
-            const amount = Math.max(0, Number(row.new_request_amount || row.installment_amount || row.committed_amount || 0));
-            if (amount <= 0) return;
-            const paid = Math.max(0, Number(row.paid_amount) || (String(row.payment_status || "").toLowerCase() === "paid" ? amount : 0));
-            const due = Math.max(0, Number(row.due_amount ?? amount - paid));
-            historyBonuses.push({
-              ...row,
-              record_type: String(row.record_type).trim().toUpperCase(),
-              bonus_type: String(row.bonus_type || row.record_type).trim().toUpperCase(),
-              source: "Prior-cycle commitment " + String(row.installment_no || index + 1),
-              committed_amount: amount,
-              eligible_amount: amount,
-              installment_amount: amount,
-              paid_amount: paid,
-              due_amount: due,
-              historical_cycle_id: String(priorCycle.sourceRowId || priorCycle.id),
-              historical_cycle_name: String(priorCycle.name || priorCycle.cycle_name || ""),
-            });
-          });
-      }
       return sendJson(res, 200, {
         success: true,
         data: {
           appraisal: appraisalRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
           bonuses: bonusRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
-          historyBonuses: historyBonuses.filter((row) => inVisibleScope(row)),
-          previousCycle: priorCycle ? { id: String(priorCycle.id), name: String(priorCycle.name || priorCycle.cycle_name || ""), process: String(cycleProcessOf(priorCycle)) } : null,
         },
       });
     }
@@ -20386,12 +20270,13 @@ async function routeRequest(req, res, identity, resource, a) {
     if (!isTechEd && !isGlobalHr && !isLocationHr)
       throw new access.HttpError(403, "Only Tech-Ed, Location HR, or Global HR can access Exceptional employee selection.");
     
-    const [masters, locations, exceptionalRequests, eligibilityRows, sheetRows] = await Promise.all([
+    const [masters, locations, exceptionalRequests, eligibilityRows, sheetRows, exceptionalSheetRows] = await Promise.all([
       getAllRows(tables.employeeMaster),
       getAllRows(tables.locations),
       getAllRows(tables.exceptionalRequests),
       getAllRows(tables.eligibility),
       getAllRows(tables.employees),
+      getAllRows(tables.exceptionalAppraisalSheet),
     ]);
     const annualCycleIds = new Map(
       cycles
@@ -20414,7 +20299,14 @@ async function routeRequest(req, res, identity, resource, a) {
         sheetFieldValues(row, "emp_master_row_id", "employee_master_row_id", "employee_master_id", "emp_master_id", "emp_id", "employee_id", "emp_code")
           .some((value) => [empId, masterId.toLowerCase()].includes(String(value).trim().toLowerCase()))
       );
-      return eligibilityMatch || sheetMatch;
+      // The Exceptional Appraisal Sheet itself (this is where added employees are stored).
+      const exceptionalRef = String(cycle.sourceRowId || cycle.id);
+      const exceptionalSheetMatch = exceptionalSheetRows.some((row) => {
+        const rowCycle = referenceId(row.appraisal_cycle_id);
+        return (rowCycle === exceptionalRef || rowCycle === String(cycle.id)) &&
+          (String(row.emp_id || "").trim().toLowerCase() === empId || referenceId(row.employee_id) === masterId);
+      });
+      return eligibilityMatch || sheetMatch || exceptionalSheetMatch;
     };
     const hasOtherOpenExceptionalRequest = (master) => exceptionalRequests.some((request) => {
       if (String(request.emp_id || "").trim().toLowerCase() !== String(master.emp_id || master.employee_id || "").trim().toLowerCase()) return false;
@@ -20598,10 +20490,6 @@ async function routeRequest(req, res, identity, resource, a) {
         new_base_salary: 0,
         target_pb_next_year: 0,
         new_title: "",
-        // Keep the Employee Master Tech-ED ownership on the Exceptional line.
-        // HR additions inherit the employee's assigned Tech-ED; Tech-ED
-        // additions are already restricted to their own Employee Master team.
-        appraiser_tech_ed: String(master.appraiser_tech_ed || "").trim(),
         appraisal_status: "Draft",
         created_by: String(actor).slice(0, 50),
         updated_by: String(actor).slice(0, 50),
