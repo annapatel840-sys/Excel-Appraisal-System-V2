@@ -156,6 +156,15 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
     { key: "exc_pbrb_eligible", label: "Eligible", kind: "number", get: (entry) => totalsOf(entry).eligible },
     { key: "exc_pbrb_paid", label: "Paid", kind: "number", get: (entry) => totalsOf(entry).paid },
     { key: "exc_pbrb_due", label: "Yet to be paid", kind: "number", get: (entry) => totalsOf(entry).due },
+    ...FY_MONTHS.map((month) => ({
+      key: "exc_pbrb_m_" + month,
+      label: labels[month],
+      kind: "number",
+      get: (entry) => {
+        const cells = entry.rows.map((row) => row.cells[month]).filter(Boolean);
+        return cells.length ? cells.reduce((sum, cell) => sum + cell.amount, 0) : null;
+      },
+    })),
   ];
   const tf = useTableFilters(allRows, filterColumns);
   const filtered = tf.rows;
@@ -231,7 +240,7 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
               <th className={HEAD + " z-[90]"} style={{ left: SRC_LEFT, borderRight: "2px solid #b8c4d6", boxShadow: FROZEN_SHADOW_L }}>{headCell("Source", "source")}</th>
               <th className={HEAD}>{headCell("Eligible", "eligible")}</th>
               {FY_MONTHS.map((month, index) => (
-                <th key={month} className={HEAD + " text-center"} style={index === currentIndex ? { background: "#e3ecfa", color: "#1d3b5c" } : undefined}>{labels[month]}</th>
+                <th key={month} className={HEAD + " text-center"} style={index === currentIndex ? { background: "#e3ecfa", color: "#1d3b5c" } : undefined}>{headCell(labels[month], "m_" + month)}</th>
               ))}
               <th className={HEAD + " z-[90] text-right"} style={{ right: PAID_RIGHT, borderLeft: "2px solid #b8c4d6" }}>{headCell("Paid", "paid")}</th>
               <th className={HEAD + " z-[90] text-right"} style={{ right: 0, boxShadow: FROZEN_SHADOW_R }}>{headCell("Yet to be paid", "due")}</th>

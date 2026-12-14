@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
-import { useExceptionalTableFilters } from "./ExceptionalTableTools";
-import { EMP_COL_WIDTH, FROZEN_SHADOW, GROUP_ROW_HEIGHT, GridColgroup, HeadContent, THEAD_CLASS } from "./exceptionalGridUi";
+import { useTableFilters } from "@/components/employee-master/FilterableTable";
+import { EMP_COL_WIDTH, FROZEN_SHADOW, GROUP_ROW_HEIGHT, GridColgroup, GridColumnFilter, HeadContent, THEAD_CLASS } from "./exceptionalGridUi";
 import { appraisalStatusOf } from "./exceptional-status";
 
 const FY_MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
@@ -160,11 +160,35 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [allRows, monthFilter, typeFilter, statusFilter, search],
   );
-  const filteredRows = useExceptionalTableFilters(
-    scopedRows,
-    (row, key) => (key === "employee" ? [row.employee.empId, row.employee.name, row.employee.designation].join(" ") : ""),
-    (row, key) => (key === "employee" ? row.employee.empId + " - " + row.employee.name : undefined),
-  );
+  // Same header filter as the PB / RB and Appraisal Sheet tabs (funnel + Excel-style menu, text / number filters, sort).
+  const coveredOf = (row) =>
+    row.lines.some((line) => line.source === "Exceptional request")
+      ? "Annual + Exceptional"
+      : row.lines.some((line) => /joiner|offer|committed/i.test(line.source))
+        ? "New joiner offer"
+        : "Annual";
+  const liveSum = (row, predicate = () => true) =>
+    row.lines.filter((line) => line.status !== "Hold" && predicate(line)).reduce((sum, line) => sum + line.amount, 0);
+  const filterColumns = [
+    { key: "exc_pay_employee", label: "Employee", kind: "text", get: (row) => row.employee.empId + " - " + row.employee.name },
+    { key: "exc_pay_covered", label: "Covered by", kind: "text", get: coveredOf },
+    ...groups.flatMap((group) => [
+      ...group.months.map((month) => ({
+        key: "exc_pay_" + group.type + "_" + month,
+        label: group.type + " " + month,
+        kind: "number",
+        get: (row) => {
+          const items = row.lines.filter((line) => line.type === group.type && line.month === month && line.status !== "Hold");
+          return items.length ? items.reduce((sum, line) => sum + line.amount, 0) : null;
+        },
+      })),
+      { key: "exc_pay_" + group.type + "_total", label: group.type + " total", kind: "number", get: (row) => liveSum(row, (line) => line.type === group.type) },
+    ]),
+    { key: "exc_pay_total", label: "Total", kind: "number", get: (row) => liveSum(row) },
+  ];
+  const tf = useTableFilters(scopedRows, filterColumns);
+  const filteredRows = tf.rows;
+  const headFilter = (key) => <GridColumnFilter tf={tf} col={filterColumns.find((col) => col.key === "exc_pay_" + key)} />;
   const pager = usePagination(filteredRows);
 
   const sumOf = (items, predicate = () => true) => items.filter(predicate).reduce((sum, line) => sum + line.amount, 0);
@@ -277,26 +301,26 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
             </tr>
             <tr>
               <th className={HEAD_CELL + " sticky left-0 z-[90]"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 56, boxShadow: FROZEN_SHADOW }}>
-                <HeadContent label="Employee" sub="Emp ID - Name · Designation" filterKey="employee" minHeight={56} />
+                <HeadContent label="Employee" sub="Emp ID - Name · Designation" filter={headFilter("employee")} minHeight={56} />
               </th>
               <th className={HEAD_CELL + " sticky z-[60]"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 56 }}>
-                <HeadContent label="Covered by" minHeight={56} />
+                <HeadContent label="Covered by" filter={headFilter("covered")} minHeight={56} />
               </th>
               {groups.map((group) => [
                 ...group.months.map((month) => {
                   const monthTotal = sumOf(everyLine, (l) => l.type === group.type && l.month === month && l.status !== "Hold");
                   return (
                     <th key={group.type + month} className={HEAD_CELL + " sticky z-[60] text-right"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 56 }}>
-                      <HeadContent label={month} sub={fmt(monthTotal)} align="right" minHeight={56} />
+                      <HeadContent label={month} sub={fmt(monthTotal)} align="right" filter={headFilter(group.type + "_" + month)} minHeight={56} />
                     </th>
                   );
                 }),
                 <th key={group.type + "-total"} className={HEAD_CELL + " sticky z-[60] bg-[#F3F6FA] text-right"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 56 }}>
-                  <HeadContent label={group.type + " total"} align="right" minHeight={56} />
+                  <HeadContent label={group.type + " total"} align="right" filter={headFilter(group.type + "_total")} minHeight={56} />
                 </th>,
               ])}
               <th className={HEAD_CELL + " sticky z-[60] bg-[#F3F6FA] text-right"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 56 }}>
-                <HeadContent label="Total" align="right" minHeight={56} />
+                <HeadContent label="Total" align="right" filter={headFilter("total")} minHeight={56} />
               </th>
             </tr>
           </thead>
@@ -307,11 +331,7 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
             {pager.pageRows.map((row, rowIndex) => {
               const bg = rowIndex % 2 ? "#E8EDF4" : "#ffffff";
               const rowTotal = sumOf(counted(row.lines));
-              const covered = row.lines.some((line) => line.source === "Exceptional request")
-                ? "Annual + Exceptional"
-                : row.lines.some((line) => /joiner|offer|committed/i.test(line.source))
-                  ? "New joiner offer"
-                  : "Annual";
+              const covered = coveredOf(row);
               return (
                 <tr key={row.employee.empId} style={{ background: bg }}>
                   <td className={CELL + " sticky left-0 z-30 text-left"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW }}>
