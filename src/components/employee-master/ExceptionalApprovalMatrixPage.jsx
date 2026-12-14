@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Info } from "lucide-react";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { getAdminState } from "@/lib/access-admin-api";
 import {
@@ -112,6 +113,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
     return () => { alive = false; };
   }, []);
   const [showBlueprint, setShowBlueprint] = useState(false);
+  const [infoOpen, setInfoOpen] = useState(false);
   const [error, setError] = useState("");
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -243,26 +245,32 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
   const last = (saved.log || []).slice(-1)[0];
 
   return (
-    <div className="space-y-4 p-1 font-sans">
+    <div className="space-y-4 p-1" style={{ fontFamily: 'Inter, "Segoe UI", Arial, sans-serif' }}>
       <div className="flex flex-wrap items-center gap-4">
-        <h3 className="text-base font-bold text-[#12304F]">Approval Matrix · Blueprint</h3>
-        <label className="flex items-center gap-2 text-sm font-semibold text-slate-600">
-          Process
-          <select className={inputCls} value={process} onChange={() => {}}>
-            {processes.map((p) => <option key={p}>{p}</option>)}
-          </select>
-        </label>
-        <label className="flex items-center gap-2 text-sm font-semibold text-slate-600">
-          Starts
-          <select
-            className={inputCls}
-            disabled={readOnly}
-            value="send"
-            onChange={(e) => patchFlow((f) => { f.trigger = e.target.value; })}
+        <div
+          className="relative flex items-center gap-2"
+          onMouseEnter={() => setInfoOpen(true)}
+          onMouseLeave={() => setInfoOpen(false)}
+        >
+          <h3 className="text-base font-bold text-[#12304F]">Approval Matrix · Exceptional Process</h3>
+          <button
+            type="button"
+            aria-label="How the approval matrix works"
+            aria-expanded={infoOpen}
+            onClick={() => setInfoOpen((open) => !open)}
+            onFocus={() => setInfoOpen(true)}
+            onBlur={() => setInfoOpen(false)}
+            className="flex size-5 items-center justify-center rounded-full text-slate-500 hover:text-[#12304F]"
           >
-            {Object.entries(TRIGGERS).filter(([k]) => k === "send").map(([k, label]) => <option key={k} value={k}>{label}</option>)}
-          </select>
-        </label>
+            <Info size={16} />
+          </button>
+          {infoOpen && (
+            <div role="tooltip" className="absolute left-0 top-full z-50 mt-1 w-[420px] max-w-[90vw] rounded-lg border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-600 shadow-lg">
+              Levels run top to bottom. A request goes to every level whose threshold applies; each approver is emailed when it reaches them.
+              Approve moves it to the next level · Send back returns it to the Tech-ED, who resends to the same approver · Reject ends it.
+            </div>
+          )}
+        </div>
         {last && <span className={`ml-auto ${hint}`}>Last changed by {last.by} · {last.at}</span>}
       </div>
 
@@ -274,10 +282,6 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
       {!viewOnly && loadError && !tableReady && (
         <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{loadError}</div>
       )}
-      <p className={hint}>
-        Levels run top to bottom. A request goes to every level whose threshold applies; each approver is emailed when it reaches them.
-        Approve moves it to the next level · Send back returns it to the Tech-ED, who resends to the same approver · Reject ends it.
-      </p>
 
       {/* Levels */}
       <div className="overflow-x-auto rounded-lg border border-slate-200">
