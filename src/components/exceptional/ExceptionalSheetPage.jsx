@@ -827,6 +827,15 @@ export function ExceptionalSheetPage() {
               style={{ ...(sheetDock ? { top: sheetDock.top, height: sheetDock.height, maxHeight: sheetDock.height } : {}), width: exceptionalPanelWidth, maxWidth: exceptionalPanelWidth }}
               className="fixed right-2 top-[162px] left-auto flex h-[calc(100dvh-174px)] max-h-[calc(100dvh-174px)] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl"
             >
+              {historyLoading ? (
+                <div className="shrink-0 border-b border-[#d9dee7] bg-slate-50 px-3 py-2 text-[11px] text-slate-600">
+                  Loading employee history…
+                </div>
+              ) : historyError ? (
+                <div role="alert" className="shrink-0 border-b border-rose-200 bg-rose-50 px-3 py-2 text-[11px] text-rose-700">
+                  {historyError}
+                </div>
+              ) : null}
               <ExceptionalSidePanel
                 employee={selectedEmployeeData}
                 rows={allEmployees}
