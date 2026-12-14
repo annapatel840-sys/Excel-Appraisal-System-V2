@@ -20328,6 +20328,10 @@ async function routeRequest(req, res, identity, resource, a) {
       const techEd = resolvePersonForPanel(
         master.appraiser_tech_ed ?? master.appraiser_tech_ed1 ?? row.appraiser_tech_ed,
       );
+      const reportingManager = resolvePersonForPanel(
+        master.reporting_manager ?? master.reporting_manager_id ??
+          row.reporting_manager ?? row.reporting_manager_id,
+      );
       return {
         ...master,
         ...row,
@@ -20338,6 +20342,8 @@ async function routeRequest(req, res, identity, resource, a) {
         comp_manager_display: compManager,
         appraiser_tech_ed: techEd,
         appraiser_tech_ed_appraisal_sheet: techEd,
+        reporting_manager: reportingManager || master.reporting_manager || row.reporting_manager || "",
+        reporting_manager_display: reportingManager,
         wissen_experience: master.wissen_experience ?? row.wissen_experience,
         total_experience: master.total_experience ?? row.total_experience,
         date_of_join: master.date_of_join || master.joining_date || row.date_of_join || "",
