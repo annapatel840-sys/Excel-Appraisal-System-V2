@@ -91,8 +91,7 @@ function useDockedSheet(open) {
 }
 
 const DOCKED_SHEET_CSS = `
-.exc-docked > * { display: flex; flex-direction: column; height: 100%; min-height: 0; }
- .exc-docked > .exc-docked-main { display: flex; flex-direction: column; flex: 1 1 auto; height: auto; min-height: 0; }
+.exc-docked > .exc-docked-main { display: flex; flex-direction: column; flex: 1 1 auto; height: auto; min-height: 0; }
  .exc-docked-main > * { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
 .exc-docked .exc-scroll { max-height: none !important; flex: 1 1 auto; min-height: 0; }
 `;
