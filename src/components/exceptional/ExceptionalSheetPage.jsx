@@ -29,7 +29,8 @@ import { techEdOwnerForLogin, useBudget } from "@/lib/budget-store";
 import { ExceptionalBudgetBar } from "./ExceptionalBudgetBar";
 import { ExceptionalApprovalPending } from "./ExceptionalApprovalPending";
 import { ReviewButtons, useExceptionalReview } from "./ExceptionalReview";
-import { approverRoleOf, canReview, computeExceptionalBudget } from "./exceptional-status";
+import { approverRoleOf, canReview, computeExceptionalBudget, exceptionalDeltaOf } from "./exceptional-status";
+import { submitExceptionalForApproval, useExceptionalSendFlow } from "./ExceptionalSendDialogs";
 
 const BASE_TABS = ["Appraisal Sheet", "Consolidated", "PB", "RB"];
 const PANEL_TABS = ["Info", "Insights", "Feedback", "Config"];
@@ -132,7 +133,6 @@ export function ExceptionalSheetPage() {
   const [historyError, setHistoryError] = useState("");
   const [sending, setSending] = useState(false);
   const [withdrawingEmployeeKey, setWithdrawingEmployeeKey] = useState("");
-  const [approvalConfirmOpen, setApprovalConfirmOpen] = useState(false);
   const [addEmployeeOpen, setAddEmployeeOpen] = useState(false);
   const [availableEmployees, setAvailableEmployees] = useState([]);
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState([]);
@@ -548,126 +548,57 @@ export function ExceptionalSheetPage() {
   }, [pendingOnly, pendingForMe.length]);
   const canReviewHere = (isHr || Boolean(approverRoleOf(access.role, access.roleLabel, catalystUser?.role))) && !isTechEd && !readOnlyCycle;
 
-  const openApprovalForEmployee = (row) => {
-    setSelectedEmployee(row);
-    setPanelTab("Info");
-    setApprovalConfirmOpen(true);
-  };
-
-  const sendForApproval = async () => {
-    if (!selectedEmployeeData || !cycleId) return;
-    setSending(true);
-    try {
-      const empId = selectedEmployeeData.empId || selectedEmployeeData.emp_id;
-      const pb = getExceptionalBonusSummary(selectedEmployeeData, "PB");
-      const rb = getExceptionalBonusSummary(selectedEmployeeData, "RB");
-      const scheduleRows = [];
-      if (!pb.requestRecords.length && pb.newAmount > 0) {
-        scheduleRows.push({
-          emp_id: empId,
-          record_type: "PB",
-          bonus_type: "PB",
-          source: "Exceptional request",
-          installment_no: 1,
-          payment_month:
-            pb.annualRecords.find(
-              (record) =>
-                !["paid", "completed", "settled"].includes(
-                  String(record.payment_status || "").toLowerCase(),
-                ) && record.payment_month,
-            )?.payment_month ||
-            selectedEmployeeData.monthPB ||
-            "",
-          installment_amount: pb.newAmount,
-          new_request_amount: pb.newAmount,
-          payment_status: "Pending",
-        });
-      }
-      if (!rb.requestRecords.length && rb.newAmount > 0) {
-        scheduleRows.push({
-          emp_id: empId,
-          record_type: "RB",
-          bonus_type: "RB",
-          source: "Exceptional request",
-          installment_no: 1,
-          payment_month:
-            rb.annualRecords.find(
-              (record) =>
-                !["paid", "completed", "settled"].includes(
-                  String(record.payment_status || "").toLowerCase(),
-                ) && record.payment_month,
-            )?.payment_month ||
-            selectedEmployeeData.monthRB ||
-            "",
-          installment_amount: rb.newAmount,
-          new_request_amount: rb.newAmount,
-          payment_status: "Pending",
-          retention_period_months: rb.retention || 0,
-          repay_if_leaves: rb.repay,
-        });
-      }
-      const pbDelta = Math.max(
-        0,
-        pb.paid + pb.newAmount - (pb.committed + pb.annual),
-      );
-      const rbDelta = Math.max(
-        0,
-        rb.paid + rb.newAmount - (rb.committed + rb.annual),
-      );
-      const hike = Number(selectedAppraisal.hike_amount) || 0;
-      await payrollCycleRequest("exceptional-data", {
-        method: "POST",
-        body: {
+  // Same single-step "Send for approval" pop-up as the Detailed Screen.
+  const sendFlow = useExceptionalSendFlow({
+    budget: exceptionalBudget,
+    onSend: async (info, details) => {
+      if (!cycleId) return;
+      const key = empKey(info.employee);
+      setSending(true);
+      try {
+        await submitExceptionalForApproval({
           cycleId,
-          recordType: "BONUS",
-          records: [
-            ...scheduleRows,
-            {
-              emp_id: empId,
-              record_type: "CONSOLIDATED",
-              bonus_type: "PB/RB",
-              source: "Exceptional request",
-              ...(pb.hasCommittedSource
-                ? { pb_committed_this_fy: pb.committed }
-                : {}),
-              ...(pb.hasAnnualSource ? { pb_annual_amount: pb.annual } : {}),
-              ...(pb.hasPaidSource ? { pb_paid_amount: pb.paid } : {}),
-              ...(pb.hasDueSource ? { pb_due_amount: pb.due } : {}),
-              pb_new_amount: pb.newAmount,
-              pb_delta: pbDelta,
-              ...(rb.hasCommittedSource
-                ? { rb_committed_this_fy: rb.committed }
-                : {}),
-              ...(rb.hasAnnualSource ? { rb_annual_amount: rb.annual } : {}),
-              ...(rb.hasPaidSource ? { rb_paid_amount: rb.paid } : {}),
-              ...(rb.hasDueSource ? { rb_due_amount: rb.due } : {}),
-              rb_new_amount: rb.newAmount,
-              rb_delta: rbDelta,
-              total_to_be_paid_this_fy: pb.committed + rb.committed,
-              total_paid_amount: pb.paid + rb.paid,
-              total_new_bonus: pb.newAmount + rb.newAmount,
-              total_bonus_delta: pbDelta + rbDelta,
-              hike_amount: hike,
-              budget_delta: hike + pbDelta + rbDelta,
-            },
-          ],
-        },
-      });
-      await payrollCycleRequest("exceptional-requests", {
-        method: "POST",
-        body: { action: "submit_appraisal", cycleId, empId },
-      });
-      showNotice("Exceptional appraisal sent to the assigned HR approver.");
-      await loadExceptionalData();
-      setApprovalConfirmOpen(false);
-      setSelectedEmployee(null);
-    } catch (error) {
-      showNotice(
-        error?.message || "Unable to send this appraisal for approval.",
-      );
-    } finally {
-      setSending(false);
-    }
+          employee: info.employee,
+          data,
+          request: requestsByEmployee.get(key) || {},
+          details: { ...details, offer: info.offer },
+        });
+        showNotice("Exceptional appraisal sent to the assigned HR approver.");
+        await loadExceptionalData();
+        setSelectedEmployee(null);
+      } catch (error) {
+        showNotice(error?.message || "Unable to send this appraisal for approval.");
+        throw error;
+      } finally {
+        setSending(false);
+      }
+    },
+  });
+  const openApprovalForEmployee = (row) => {
+    if (!row) return;
+    const key = empKey(row);
+    const request = requestsByEmployee.get(key) || {};
+    const appraisalRecord = data.appraisal.find((item) => empKey(item) === key) || {};
+    const bonusRecords = data.bonuses.filter((item) => empKey(item) === key);
+    const full = {
+      ...(rows.find((item) => empKey(item) === key) || {}),
+      ...row,
+      empId: row.empId || row.emp_id,
+      name: row.name || row.employee_name,
+      appraisalRecord,
+      bonusRecords,
+      requestRecord: request,
+    };
+    sendFlow.open({
+      employee: full,
+      delta: exceptionalDeltaOf(full, getExceptionalBonusSummary),
+      hike: Number(appraisalRecord.hike_amount) || 0,
+      offer: Number(appraisalRecord.offer_ctc) || 0,
+      lastYearCtc: 0,
+      route: request.approval_assignee_name
+        ? "HR · " + request.approval_assignee_name
+        : String(request.approval_chain || "").toUpperCase() === "GLOBAL_HR" ? "Global HR" : "Assigned Location HR",
+    });
   };
 
   return (
@@ -1315,7 +1246,7 @@ export function ExceptionalSheetPage() {
                             .toLowerCase(),
                         ))
                     }
-                    onClick={() => setApprovalConfirmOpen(true)}
+                    onClick={() => openApprovalForEmployee(selectedEmployeeData)}
                     className="rounded-md bg-[#14A3A3] px-4 py-2 text-xs font-semibold text-white hover:bg-[#108b8b] disabled:opacity-50"
                   >
                     {sending ? "Sending…" : "Send for Approval"}
@@ -1324,69 +1255,7 @@ export function ExceptionalSheetPage() {
               </div>
             </DialogContent>
           </Dialog>
-          <Dialog
-            open={approvalConfirmOpen}
-            onOpenChange={setApprovalConfirmOpen}
-          >
-            <DialogContent className="max-w-md">
-              <DialogHeader>
-                <DialogTitle className="text-base font-semibold text-[#12304F]">
-                  Send Exceptional Appraisal for Approval
-                </DialogTitle>
-              </DialogHeader>
-              <p className="text-sm text-slate-600">
-                Submit the saved appraisal and PB/RB bonus details for{" "}
-                {selectedEmployee?.name ||
-                  selectedEmployee?.employee_name ||
-                  selectedEmployee?.empId ||
-                  "this employee"}{" "}
-                to the approval route already assigned to this Exceptional
-                request?
-              </p>
-              <div className="rounded-md border border-slate-200 bg-slate-50 p-3 text-xs">
-                <p>
-                  <strong>Appraisal status:</strong>{" "}
-                  {selectedAppraisal.appraisal_status || "Draft"}
-                </p>
-                <p>
-                  <strong>Hike amount:</strong>{" "}
-                  {money(selectedAppraisal.hike_amount)}
-                </p>
-                <p>
-                  <strong>PB new:</strong> {money(selectedPB.newAmount)}
-                </p>
-                <p>
-                  <strong>RB new:</strong> {money(selectedRB.newAmount)}
-                </p>
-                <p>
-                  <strong>Approver:</strong>{" "}
-                  {selectedRequest.approval_assignee_name ||
-                    (String(
-                      selectedRequest.approval_chain || "",
-                    ).toUpperCase() === "GLOBAL_HR"
-                      ? "Global HR"
-                      : "Assigned Location HR")}
-                </p>
-              </div>
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setApprovalConfirmOpen(false)}
-                  className="rounded-md border border-slate-300 px-3 py-2 text-xs font-semibold text-slate-700"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  disabled={sending}
-                  onClick={sendForApproval}
-                  className="rounded-md bg-[#14A3A3] px-4 py-2 text-xs font-semibold text-white disabled:opacity-50"
-                >
-                  {sending ? "Sending…" : "Confirm & Send"}
-                </button>
-              </div>
-            </DialogContent>
-          </Dialog>
+          {sendFlow.dialog}
         </>
       }
     />
