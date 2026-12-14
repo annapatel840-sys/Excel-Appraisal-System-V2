@@ -20239,9 +20239,9 @@ async function routeRequest(req, res, identity, resource, a) {
     const [appraisalRows, bonusRows, masters, locations, payrollRows] = await Promise.all([
       getAllRows(tables.exceptionalAppraisalSheet),
       getAllRows(tables.exceptionalBonusDetails),
-      getAllRows(tables.employeeMaster),
+      readTableFast(tables, "employeeMaster"),
       getAllRows(tables.locations),
-      getAllRows(tables.payroll),
+      readTableFast(tables, "payroll"),
     ]);
     const cycleRef = String(cycle.sourceRowId || cycle.id);
     const cycleMatches = (row) => referenceId(row.appraisal_cycle_id) === cycleRef || referenceId(row.appraisal_cycle_id) === String(cycle.id);
@@ -20910,9 +20910,9 @@ async function routeRequest(req, res, identity, resource, a) {
     const referenceId = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
     const [rows, cycleRows, locationRows, masters] = await Promise.all([
       getAllRows(tables.exceptionalRequests),
-      getAllRows(tables.cycles),
+      readTableFast(tables, "cycles"),
       getAllRows(tables.locations),
-      getAllRows(tables.employeeMaster),
+      readTableFast(tables, "employeeMaster"),
     ]);
     const cycles = cycleRows.map(normalizeCycle);
     const cycleById = new Map(cycles.map((item) => [String(item.id), item]));
@@ -22185,7 +22185,7 @@ async function routeRequest(req, res, identity, resource, a) {
         body.cycleId || body.appraisal_cycle_id || "",
       ).trim();
       if (!cycleId) throw new ApiError("Appraisal cycle is required.", 400);
-      const cycles = (await getAllRows(tables.cycles)).map(normalizeCycle);
+      const cycles = (await readTableFast(tables, "cycles")).map(normalizeCycle);
       const cycle = cycles.find((item) => item.id === cycleId);
       if (!cycle)
         throw new ApiError("The selected appraisal cycle was not found.", 404);
@@ -23146,7 +23146,7 @@ async function routeRequest(req, res, identity, resource, a) {
     }
     const [, action, id] = resource.split("/");
     const body = await readBody(req);
-    const cycleRows = await getAllRows(tables.cycles);
+    const cycleRows = await readTableFast(tables, "cycles");
     const cycles = cycleRows.map(normalizeCycle);
     const existing = cycles.find((cycle) => cycle.id === id);
     if (a?.role === "locationHr") {
