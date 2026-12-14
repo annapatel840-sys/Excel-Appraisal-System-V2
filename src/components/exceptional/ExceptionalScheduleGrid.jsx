@@ -212,7 +212,7 @@ export function ExceptionalScheduleGrid({ employees = [], kind, cycleName, getSu
 
   return (
     <div className="flex min-h-0 flex-col rounded-xl border border-[#e5e7eb] bg-white">
-      <div className="max-h-[calc(100dvh-262px)] min-h-[320px] overflow-auto">
+      <div className="exc-scroll max-h-[calc(100dvh-262px)] min-h-[320px] overflow-auto">
         <table className={"w-full border-separate border-spacing-0 " + (isRB ? "min-w-[1740px]" : "min-w-[1600px]")}>
           <thead>
             <tr>

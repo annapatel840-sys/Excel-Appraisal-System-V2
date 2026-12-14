@@ -785,7 +785,7 @@ function ExceptionalAppraisalGrid({
   return (
     <div className="flex min-h-0 flex-col overflow-hidden rounded-[12px] border border-[#e5e7eb] bg-white" style={{ fontFamily: INTER }}>
       <style>{SELECT_CSS}</style>
-      <div ref={scrollRef} className="max-h-[calc(100dvh-262px)] min-h-[320px] overflow-auto">
+      <div ref={scrollRef} className="exc-scroll max-h-[calc(100dvh-262px)] min-h-[320px] overflow-auto">
         <table className="w-full min-w-[2000px] table-fixed border-separate border-spacing-0" style={{ fontFamily: INTER }}>
           <thead className="sticky top-0 z-[100]">
             <tr style={{ height: 46 }}>

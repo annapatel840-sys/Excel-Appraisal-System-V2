@@ -218,7 +218,7 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
         ))}
         <span className="ml-auto text-[#6b7385]">FY · hover a cell for details{canRecordPayment ? " · click a cell to record payment" : ""}</span>
       </div>
-      <div className="max-h-[calc(100dvh-300px)] min-h-[260px] overflow-auto">
+      <div className="exc-scroll max-h-[calc(100dvh-300px)] min-h-[260px] overflow-auto">
         <table className="table-fixed border-separate border-spacing-0 text-xs" style={{ width: 230 + 196 + 112 + 12 * 76 + 112 + 124 }}>
           <colgroup>
             <col style={{ width: 230 }} /><col style={{ width: 196 }} /><col style={{ width: 112 }} />

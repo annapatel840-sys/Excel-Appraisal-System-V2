@@ -216,7 +216,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
 
   return (
     <div className="flex min-h-0 flex-col overflow-hidden rounded-[12px] border border-[#e5e7eb] bg-white">
-      <div className="max-h-[calc(100dvh-262px)] min-h-[320px] overflow-auto">
+      <div className="exc-scroll max-h-[calc(100dvh-262px)] min-h-[320px] overflow-auto">
         <table className="table-fixed border-separate border-spacing-0" style={{ width: TABLE_WIDTH, minWidth: TABLE_WIDTH }}>
           <GridColgroup widths={COLUMN_WIDTHS} />
           <thead className={THEAD_CLASS}>

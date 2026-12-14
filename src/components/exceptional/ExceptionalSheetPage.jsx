@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { SheetPage } from "@/routes/sheet";
 import { NotesPopover } from "@/components/appraisal/AppraisalGrid";
@@ -42,6 +42,63 @@ const empKey = (row) =>
     .trim()
     .toLowerCase();
 
+// Panel geometry shared by the docked sheet and the side panel (px).
+const PANEL_RIGHT = 8;
+const PANEL_BOTTOM = 12;
+const PANEL_GAP = 6; // space left between the sheet card and the panel
+
+// While the employee panel is open, the sheet card is stretched to exactly the panel's height
+// (same top, same bottom) and its right edge stops PANEL_GAP px short of the panel. Both are measured
+// from the sheet's real position, so they stay aligned whatever the header above it is doing.
+function useDockedSheet(open) {
+  const sheetRef = useRef(null);
+  const [dock, setDock] = useState(null);
+
+  useLayoutEffect(() => {
+    if (!open) {
+      setDock(null);
+      return undefined;
+    }
+    let frame = 0;
+    const measure = () => {
+      frame = 0;
+      const el = sheetRef.current;
+      const parent = el?.parentElement;
+      if (!el || !parent) return;
+      const viewW = document.documentElement.clientWidth;
+      const viewH = window.innerHeight;
+      const panelW = Math.min(viewW * 0.38, 320);
+      const panelLeft = viewW - PANEL_RIGHT - panelW;
+      const top = Math.max(8, Math.round(el.getBoundingClientRect().top));
+      const height = Math.max(320, viewH - PANEL_BOTTOM - top);
+      const pStyle = getComputedStyle(parent);
+      const parentRight = parent.getBoundingClientRect().right - (parseFloat(pStyle.paddingRight) || 0) - (parseFloat(pStyle.borderRightWidth) || 0);
+      const marginRight = Math.max(0, Math.round(parentRight - (panelLeft - PANEL_GAP)));
+      setDock((prev) => (prev && prev.top === top && prev.height === height && prev.marginRight === marginRight ? prev : { top, height, marginRight }));
+    };
+    const schedule = () => { if (!frame) frame = requestAnimationFrame(measure); };
+    measure();
+    window.addEventListener("resize", schedule);
+    window.addEventListener("scroll", schedule, true);
+    const observer = typeof ResizeObserver === "function" ? new ResizeObserver(schedule) : null;
+    if (observer && sheetRef.current?.parentElement) observer.observe(sheetRef.current.parentElement);
+    return () => {
+      if (frame) cancelAnimationFrame(frame);
+      window.removeEventListener("resize", schedule);
+      window.removeEventListener("scroll", schedule, true);
+      observer?.disconnect();
+    };
+  }, [open]);
+
+  return { sheetRef, dock };
+}
+
+const DOCKED_SHEET_CSS = `
+.exc-docked > * { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.exc-docked > * > * { flex: 1 1 auto; min-height: 0; }
+.exc-docked .exc-scroll { max-height: none !important; flex: 1 1 auto; min-height: 0; }
+`;
+
 export function ExceptionalSheetPage() {
   const { readOnlyCycle, cycleId, rows = [] } = useAppraisal();
   const access = useAccess();
@@ -66,6 +123,7 @@ export function ExceptionalSheetPage() {
   const [isMatrixApprover, setIsMatrixApprover] = useState(false);
   const [dataError, setDataError] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState(null);
+  const { sheetRef: dockedSheetRef, dock: sheetDock } = useDockedSheet(Boolean(selectedEmployee));
   // The highlighted row of the Appraisal Sheet: the employee opened on the Detailed Screen (or the
   // first one) until someone else is clicked. It is separate from the side panel above, which
   // only opens when a row is clicked.
@@ -639,7 +697,13 @@ export function ExceptionalSheetPage() {
               {notesOpen && <NotesPopover contextLabel={currentCycleName} />}
             </div>
           </div>
-          <ExceptionalTableTools tableKey={`${tab}-${rows.length}-${(data.bonuses || []).length}`} style={selectedEmployee ? { marginRight: "min(38vw, 336px)" } : undefined}>
+          {sheetDock && <style>{DOCKED_SHEET_CSS}</style>}
+          <div
+            ref={dockedSheetRef}
+            className={sheetDock ? "exc-docked min-w-0" : "min-w-0"}
+            style={sheetDock ? { height: sheetDock.height, marginRight: sheetDock.marginRight } : selectedEmployee ? { marginRight: "min(38vw, 336px)" } : undefined}
+          >
+          <ExceptionalTableTools tableKey={`${tab}-${rows.length}-${(data.bonuses || []).length}`}>
           <ExceptionalBonusView
             rows={rows}
             tab={tab}
@@ -666,6 +730,7 @@ export function ExceptionalSheetPage() {
             canRecordPayment={canReviewHere}
           />
           </ExceptionalTableTools>
+          </div>
         </>
       )}
       overlays={
@@ -706,7 +771,7 @@ export function ExceptionalSheetPage() {
               }
             }}
           >
-            <DialogContent hideOverlay onInteractOutside={(event) => { if (event.target?.closest?.("[data-history-toggle], table")) event.preventDefault(); }} className="fixed right-2 top-[162px] left-auto flex h-[calc(100dvh-174px)] max-h-[calc(100dvh-174px)] w-[min(38vw,320px)] max-w-[320px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
+            <DialogContent hideOverlay onInteractOutside={(event) => { if (event.target?.closest?.("[data-history-toggle], table")) event.preventDefault(); }} style={sheetDock ? { top: sheetDock.top, height: sheetDock.height, maxHeight: sheetDock.height } : undefined} className="fixed right-2 top-[162px] left-auto flex h-[calc(100dvh-174px)] max-h-[calc(100dvh-174px)] w-[min(38vw,320px)] max-w-[320px] translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-xl border border-[#d9dee7] p-0 shadow-xl sm:rounded-xl">
               <DialogHeader className="shrink-0 border-b border-[#d9dee7] bg-white px-4 py-3 text-left">
                 <DialogTitle className="text-base font-bold text-[#12304F]">
                   {selectedEmployee?.name ||
