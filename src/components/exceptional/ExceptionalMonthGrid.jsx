@@ -138,7 +138,15 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
   const [popover, setPopover] = useState(null);
 
   const allRows = useMemo(
-    () => employees.map((employee) => ({ employee, rows: sourceRows(employee, kind, getSummary, currentIndex) })).filter((entry) => entry.rows.length),
+    () => employees.map((employee) => {
+      const rows = sourceRows(employee, kind, getSummary, currentIndex);
+      // Keep every employee added to the Exceptional Appraisal Sheet visible
+      // on PB/RB even before a bonus schedule has been entered.
+      if (!rows.length) {
+        rows.push({ src: "No " + kind + " records yet", cells: {}, empty: true });
+      }
+      return { employee, rows };
+    }),
     [employees, kind, getSummary, currentIndex],
   );
   // Same header filter as the Appraisal Sheet tab (funnel + Excel-style menu, text / number filters, sort).
