@@ -688,7 +688,7 @@ function ExceptionalAppraisalGrid({
     ["newTitle", "New Title", ""],
     ["delta", "Delta", "from Exceptional budget"],
     ["justification", "Justification", ""],
-    ["lastRemark", "Last Remark", ""],
+    ["lastRemark", "Comp. Manager Remark", ""],
   ];
   const requestPaid = (summary) => summary.requestRecords.reduce((sum, item) => sum + paidAmountOf(item), 0);
   const requestPending = (summary) => {
