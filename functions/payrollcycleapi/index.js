@@ -20434,6 +20434,10 @@ async function routeRequest(req, res, identity, resource, a) {
         new_base_salary: 0,
         target_pb_next_year: 0,
         new_title: "",
+        // Keep the Employee Master Tech-ED ownership on the Exceptional line.
+        // HR additions inherit the employee's assigned Tech-ED; Tech-ED
+        // additions are already restricted to their own Employee Master team.
+        appraiser_tech_ed: String(master.appraiser_tech_ed || "").trim(),
         appraisal_status: "Draft",
         created_by: String(actor).slice(0, 50),
         updated_by: String(actor).slice(0, 50),
