@@ -2779,7 +2779,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                           hid("newBaseSalary")
                         ) && (
                           <FieldRow
-                            label="Base Pay"
+                            label="Annual Base Pay"
                             hidePrev={hid("newBaseSalary")}
                             exc={excEach((rec) => (
                               <>
