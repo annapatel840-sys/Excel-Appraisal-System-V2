@@ -47,7 +47,17 @@ function sourceRows(employee, kind, getSummary, currentIndex) {
   const rows = [];
   const fromRecords = (records, src) => {
     const cells = {};
+    const eligibleBySource = new Map();
     records.forEach((record) => {
+      const source = String(record.source || src);
+      const eligibleValue = [
+        record.committed_amount,
+        record.eligible_amount,
+        record.annual_amount,
+        record.due_amount,
+        record.installment_amount,
+      ].map(Number).find((value) => Number.isFinite(value) && value > 0) || 0;
+      eligibleBySource.set(source, Math.max(eligibleBySource.get(source) || 0, eligibleValue));
       const month = monthKey(record.payment_month);
       if (!month) return;
       const amount = amountOf(record);
@@ -61,10 +71,11 @@ function sourceRows(employee, kind, getSummary, currentIndex) {
       cell.state = cell.paid >= cell.amount ? "paid" : cell.paid > 0 ? "part" : state;
       cells[month] = cell;
     });
-    if (Object.keys(cells).length) rows.push({ src, cells });
+    const eligible = [...eligibleBySource.values()].reduce((sum, value) => sum + value, 0);
+    if (Object.keys(cells).length || eligible > 0) rows.push({ src, cells, eligible });
   };
-  fromRecords(summary.annualRecords, "Annual 2026-27");
-  fromRecords(summary.committedRecords, "Committed (new joiner)");
+  fromRecords(summary.annualRecords, "For this year");
+  fromRecords(summary.committedRecords, "Committed this FY");
   const appraisal = appraisalStatusOf(employee);
   const requestState = appraisal === "Approved" ? "due" : appraisal === "In approval" ? "inappr" : appraisal === "Draft" || appraisal === "Sent back" ? "draft" : "";
   if (requestState) {
@@ -76,7 +87,7 @@ function sourceRows(employee, kind, getSummary, currentIndex) {
       cells[month] = { amount: (cells[month]?.amount || 0) + amount, paid: 0, state: requestState };
     });
     if (Object.keys(cells).length) {
-      rows.push({ src: "Exceptional · " + (employee.requestRecord?.request_reason || employee.appraisalRecord?.reason || "this request"), cells, request: true });
+      rows.push({ src: "Exceptional · " + (employee.requestRecord?.request_reason || employee.appraisalRecord?.reason || "this request"), cells, eligible: 0, request: true });
     }
   }
   return rows;
@@ -140,10 +151,17 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
   const allRows = useMemo(
     () => employees.map((employee) => {
       const rows = sourceRows(employee, kind, getSummary, currentIndex);
-      // Keep every employee added to the Exceptional Appraisal Sheet visible
-      // on PB/RB even before a bonus schedule has been entered.
+      // The Eligible column is sourced from the prior-cycle / committed bonus
+      // ledger, not from the uploaded payout file. It remains visible even if
+      // no payment month has been scheduled for that employee yet.
       if (!rows.length) {
-        rows.push({ src: "No " + kind + " records yet", cells: {}, empty: true });
+        const summary = getSummary(employee, kind);
+        rows.push({
+          src: "No " + kind + " records yet",
+          cells: {},
+          eligible: (Number(summary.committed) || 0) + (Number(summary.annual) || 0),
+          empty: true,
+        });
       }
       return { employee, rows };
     }),
@@ -153,9 +171,12 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
   const totalsOf = (entry) => {
     let eligible = 0;
     let paid = 0;
-    entry.rows.forEach((row) => FY_MONTHS.forEach((month) => {
-      if (row.cells[month]) { eligible += row.cells[month].amount; paid += row.cells[month].paid; }
-    }));
+    entry.rows.forEach((row) => {
+      eligible += Number(row.eligible) || 0;
+      FY_MONTHS.forEach((month) => {
+        if (row.cells[month]) paid += row.cells[month].paid;
+      });
+    });
     return { eligible, paid, due: eligible - paid };
   };
   const filterColumns = [
@@ -190,7 +211,8 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
   let totalEligible = 0;
   let totalPaid = 0;
   filtered.forEach((entry) => entry.rows.forEach((row) => {
-    FY_MONTHS.forEach((month) => { if (row.cells[month]) { monthTotals[month] += row.cells[month].amount; totalEligible += row.cells[month].amount; totalPaid += row.cells[month].paid; } });
+    totalEligible += Number(row.eligible) || 0;
+    FY_MONTHS.forEach((month) => { if (row.cells[month]) { monthTotals[month] += row.cells[month].amount; totalPaid += row.cells[month].paid; } });
   }));
 
   const openRecord = (event, entry, row, month) => {
@@ -272,7 +294,8 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
                 ...entry.rows.map((row, rowIndex) => {
                   let eligible = 0;
                   let paid = 0;
-                  FY_MONTHS.forEach((month) => { if (row.cells[month]) { eligible += row.cells[month].amount; paid += row.cells[month].paid; } });
+                  eligible = Number(row.eligible) || 0;
+                  FY_MONTHS.forEach((month) => { if (row.cells[month]) paid += row.cells[month].paid; });
                   employeeEligible += eligible;
                   employeePaid += paid;
                   const top = rowIndex === 0 ? { borderTop: "2px solid #b8c4d6" } : undefined;
