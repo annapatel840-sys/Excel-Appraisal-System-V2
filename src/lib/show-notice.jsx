@@ -102,4 +102,8 @@ export function showNotice(message) {
   root = createRoot(host);
   root.render(<Notice message={String(message ?? "")} />);
   document.addEventListener("keydown", onKey, true);
+  // Success notices dismiss automatically; users do not need to click X.
+  window.setTimeout(() => {
+    if (host && root) close();
+  }, 2200);
 }
