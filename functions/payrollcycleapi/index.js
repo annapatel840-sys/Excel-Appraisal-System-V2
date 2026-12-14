@@ -20101,7 +20101,7 @@ async function routeRequest(req, res, identity, resource, a) {
     if (req.method === "GET") {
       const cycleYear = (item) => {
         const name = String(item?.name || item?.cycle_name || item?.appraisal_cycle_name || "");
-        const years = [...name.matchAll(/(?:19|20)\\d{2}|\\b\\d{2}\\b/g)].map((match) => {
+        const years = [...name.matchAll(/(?:19|20)\d{2}|\b\d{2}\b/g)].map((match) => {
           const value = Number(match[0]);
           return value < 100 ? 2000 + value : value;
         });
