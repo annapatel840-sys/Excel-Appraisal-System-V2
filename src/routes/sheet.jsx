@@ -1288,9 +1288,32 @@ export function SheetPage({
                   onClick={async () => {
                     // Read the latest first (a Tech-Ed's copy in the account too).
                     const fresh = await resolveLastEdit().catch(() => null);
-                    const target = newestLastEdit(fresh, lastEdit);
-                    if (!target || !target.empIds.length) {
+                    const newest = newestLastEdit(fresh, lastEdit);
+                    if (!newest || !newest.empIds.length) {
                       return;
+                    }
+                    // The saved last edit can point at an employee who is not in this list (another
+                    // cycle / location / login, or a removed row). Keep the ones that are here; if
+                    // none are, use the newest audited edit of an employee who is.
+                    const inList = new Set(appraisalRows.map((row) => String(row.empId || "").trim().toLowerCase()));
+                    const here = (ids) => ids.filter((id) => inList.has(String(id || "").trim().toLowerCase()));
+                    let target = { ...newest, empIds: here(newest.empIds) };
+                    if (!target.empIds.length) {
+                      const entry = audit.find((item) => inList.has(String(item.empId || "").trim().toLowerCase()));
+                      if (!entry) {
+                        setLastEditedTargets(newest.empIds); // grid shows its own notice
+                        return;
+                      }
+                      const batch = String(entry.batchId || "");
+                      const bulk = /^bulk/i.test(String(entry.source || "")) && Boolean(batch);
+                      target = {
+                        source: bulk ? "BULK" : "SHEET",
+                        batchId: bulk ? batch : "",
+                        at: entry.at || "",
+                        empIds: bulk
+                          ? [...new Set(here(audit.filter((item) => String(item.batchId || "") === batch).map((item) => String(item.empId || "").trim())))]
+                          : [String(entry.empId).trim()],
+                      };
                     }
                     setLastEdit(target);
                     setFilters({});
