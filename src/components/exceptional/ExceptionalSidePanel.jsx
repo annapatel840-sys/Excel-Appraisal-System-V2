@@ -317,7 +317,7 @@ function ExceptionalSidePanelView({
           </div>
           <div>
             <em>Tech-ED</em>
-            {show(String(employee.appraiserTechED || "").replace(/^EMP\d+ - /, ""))}
+            {show(employee.appraiserTechED)}
           </div>
         </div>
       ) : null}
