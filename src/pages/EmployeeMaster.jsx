@@ -6687,7 +6687,9 @@ export function EmployeeMaster() {
       addEligibilityAudit({
         empId: selectedEmpId,
         employeeName: selectedEmployee.name || master?.name || "",
-        oldValue: "Not in list",
+        oldValue: eligibilityEmployees.some(
+          (employee) => normalizeEmpId(employee.empId) === normalizeEmpId(selectedEmpId),
+        ) ? "Not Eligible" : "Not in list",
         newValue: "Eligible",
       });
     }

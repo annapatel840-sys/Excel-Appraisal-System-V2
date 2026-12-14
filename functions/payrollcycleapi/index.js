@@ -13387,6 +13387,109 @@ async function requirePayrollTables(adminApp) {
 // readBack (optional): receives the Employee_Master and Eligibility_List rows
 // this sync read, plus whether it wrote anything, so a caller can reuse them
 // instead of reading both tables again when nothing changed.
+/* ---------- Annual <-> Exceptional ---------- */
+function isOpenCycle(cycle) {
+  return (
+    String(cycle.status || "").trim().toLowerCase() === "active" &&
+    !cycle.archived &&
+    !cycle.hidden
+  );
+}
+
+// Employee IDs (lower case) on an open Exceptional cycle: on its Appraisal
+// Sheet, or Eligible on its Eligibility List.
+function openExceptionalEmpIds(cycles, sheetRows, eligibilityRows) {
+  const open = cycles.filter(
+    (cycle) =>
+      isOpenCycle(cycle) &&
+      String(cycleProcessOf(cycle)).toLowerCase() === "exceptional",
+  );
+  const sheetRefs = new Set(
+    open.flatMap((cycle) => [String(cycle.sourceRowId || cycle.id), String(cycle.id)]),
+  );
+  const listRefs = new Set(open.map((cycle) => String(cycle.id)));
+  const key = (row) => String(row.emp_id || "").trim().toLowerCase();
+  return new Set(
+    [
+      ...sheetRows.filter((row) => sheetRefs.has(referenceId(row.appraisal_cycle_id))),
+      ...eligibilityRows.filter(
+        (row) =>
+          listRefs.has(referenceId(row.appraisal_cycle_id)) &&
+          eligibilityStatusOf(row) === "Eligible",
+      ),
+    ]
+      .map(key)
+      .filter(Boolean),
+  );
+}
+
+// An employee added to an Exceptional cycle who is not Eligible in the Annual
+// cycle is listed under that cycle's Exceptional tab (Not Eligible, reason
+// "Exceptional"). Eligible rows are left alone: moving those needs confirmation.
+async function showInAnnualExceptionalTab(
+  tables,
+  { cycles, masters, locations, eligibilityRows, actor },
+) {
+  const annualCycles = cycles.filter(
+    (cycle) =>
+      isOpenCycle(cycle) &&
+      String(cycleProcessOf(cycle)).toLowerCase() !== "exceptional",
+  );
+  for (const cycle of annualCycles) {
+    const cycleRows = eligibilityRows.filter(
+      (row) => referenceId(row.appraisal_cycle_id) === String(cycle.id),
+    );
+    let listGenerated = null;
+    for (const master of masters) {
+      const masterId = String(master.ROWID || master.rowid || "").trim();
+      const empId = String(master.emp_id || master.employee_id || "").trim();
+      const mine = cycleRows.filter(
+        (row) =>
+          String(row.emp_id || "").trim().toLowerCase() === empId.toLowerCase() ||
+          lookupReferenceValues(row.employee_master_id).includes(masterId),
+      );
+      const now = nowLocal();
+      const values = {
+        eligibility_status: "Not Eligible",
+        eligibility_reason: "Exceptional",
+        eligibility_source: "System",
+        evaluated_at: now,
+        updated_by: String(actor || "System").slice(0, 60),
+        eligibility_updated_at: now,
+      };
+      if (mine.length) {
+        for (const row of mine) {
+          if (eligibilityStatusOf(row) === "Eligible") continue;
+          if (
+            eligibilityStatusOf(row) === "Not Eligible" &&
+            String(row.eligibility_reason || "") === "Exceptional"
+          ) continue;
+          await tables.eligibility.updateRow({
+            ROWID: rowId(row),
+            ...values,
+            change_tag: "Changed",
+          });
+        }
+        continue;
+      }
+      // Employees who fail Apply Criteria have no row: add one, but only to an
+      // Annual list that has been generated for their location.
+      if (String(cycleProcessOf(cycle)).toLowerCase() !== "annual") continue;
+      if (!inCycleLocation(cycle, master, locations)) continue;
+      if (listGenerated === null)
+        listGenerated = await eligibilityCriteriaWasApplied(tables, cycle.id, eligibilityRows);
+      if (!listGenerated) continue;
+      await tables.eligibility.insertRow({
+        appraisal_cycle_id: cycle.id,
+        employee_master_id: masterId,
+        emp_id: empId,
+        ...values,
+        change_tag: "New",
+      });
+    }
+  }
+}
+
 async function syncEligibilityRows(tables, cycle, actor = "", readBack = null) {
   if (!cycle?.id)
     throw new ApiError(
@@ -13972,6 +14075,14 @@ async function applyEligibilityCriteria(tables, body, actor) {
       .filter((row) => String(row.appraisal_cycle_id || "") === cycleId)
       .map((row) => [String(row.employee_master_id || ""), row]),
   );
+  const onExceptional =
+    String(cycleProcessOf(cycle)).toLowerCase() === "annual"
+      ? openExceptionalEmpIds(
+          cycles,
+          await getAllRows(tables.exceptionalAppraisalSheet),
+          allEligibility,
+        )
+      : new Set();
 
   const now = nowLocal();
   const toInsert = [];
@@ -14076,6 +14187,33 @@ async function applyEligibilityCriteria(tables, body, actor) {
 
     const name = String(master.emp_name || master.name || "");
     const decision = reasons.length ? "Not Eligible" : "Eligible";
+    if (onExceptional.has(empId.toLowerCase())) {
+      // Already moved to the Exceptional cycle: stays that way.
+      if (
+        existing &&
+        eligibilityStatusOf(existing) === "Not Eligible" &&
+        String(existing.eligibility_reason || "") === "Exceptional"
+      ) continue;
+      // Fails the criteria but is on the Exceptional cycle: list, do not drop.
+      if (reasons.length) {
+        excluded += 1;
+        const values = {
+          appraisal_cycle_id: cycleId,
+          employee_master_id: masterId,
+          emp_id: empId,
+          eligibility_status: "Not Eligible",
+          eligibility_reason: "Exceptional",
+          eligibility_source: "System",
+          change_tag: existing ? "Changed" : "New",
+          evaluated_at: now,
+          updated_by: String(actor || "System").slice(0, 60),
+          eligibility_updated_at: now,
+        };
+        if (existing) toUpdate.push({ ROWID: rowId(existing), ...values });
+        else toInsert.push(values);
+        continue;
+      }
+    }
     if (reasons.length) {
       excluded += 1;
       // Employees who fail setup criteria must not be inserted into the
@@ -14441,6 +14579,18 @@ async function saveEligibilityRow(tables, body, actor) {
   const saved = existing
     ? await tables.eligibility.updateRow(row)
     : await tables.eligibility.insertRow(row);
+  if (
+    eligible === "Eligible" &&
+    String(cycleProcessOf(cycle)).toLowerCase() === "exceptional"
+  ) {
+    await showInAnnualExceptionalTab(tables, {
+      cycles,
+      masters: [master],
+      locations,
+      eligibilityRows: rows,
+      actor,
+    });
+  }
   return shapeEligibilityRow({ ...row, ...(saved || {}) }, master);
 }
 
@@ -20461,11 +20611,12 @@ async function routeRequest(req, res, identity, resource, a) {
         (!onlyCycleId || String(item.id) === onlyCycleId));
       const refIdOf = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
       const cycleRefs = new Set(openExceptional.flatMap((item) => [String(item.sourceRowId || item.id), String(item.id)]));
-      const [sheetRows, bonusRowsAll, mastersAll, locationsAll] = await Promise.all([
+      const [sheetRows, bonusRowsAll, mastersAll, locationsAll, listRowsAll] = await Promise.all([
         getAllRows(tables.exceptionalAppraisalSheet),
         getAllRows(tables.exceptionalBonusDetails),
         getAllRows(tables.employeeMaster),
         getAllRows(tables.locations),
+        getAllRows(tables.eligibility),
       ]);
       const inMyScope = (empKey) => {
         const master = mastersAll.find((row) => String(row.emp_id || row.employee_id || "").trim().toLowerCase() === empKey);
@@ -20476,11 +20627,14 @@ async function routeRequest(req, res, identity, resource, a) {
           (isTechEdA && (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master))));
       };
       const mineRows = sheetRows.filter((row) => cycleRefs.has(refIdOf(row.appraisal_cycle_id)) && wantedIds.includes(String(row.emp_id || "").trim().toLowerCase()) && inMyScope(String(row.emp_id || "").trim().toLowerCase()));
+      const listCycleIds = new Set(openExceptional.map((item) => String(item.id)));
+      const mineListRows = listRowsAll.filter((row) => listCycleIds.has(refIdOf(row.appraisal_cycle_id)) && eligibilityStatusOf(row) === "Eligible" && wantedIds.includes(String(row.emp_id || "").trim().toLowerCase()) && inMyScope(String(row.emp_id || "").trim().toLowerCase()));
+      const memberIds = [...new Set([...mineRows, ...mineListRows].map((row) => String(row.emp_id || "")))];
       if (exceptionalAction === "membership") {
-        return sendJson(res, 200, { success: true, data: { onExceptional: [...new Set(mineRows.map((row) => String(row.emp_id || "")))] } });
+        return sendJson(res, 200, { success: true, data: { onExceptional: memberIds } });
       }
-      if (!mineRows.length) return sendJson(res, 200, { success: true, data: { removed: [], message: "Employee is not on an Exceptional cycle." } });
-      const locked = mineRows.find((row) => ["pending approval", "approved"].includes(String(row.appraisal_status || "").trim().toLowerCase()));
+      if (!memberIds.length) return sendJson(res, 200, { success: true, data: { removed: [], message: "Employee is not on an Exceptional cycle." } });
+      const locked = mineRows.find((row) => ["pending approval", "in approval", "approved"].includes(String(row.appraisal_status || "").trim().toLowerCase()));
       if (locked)
         throw new ApiError(String(locked.emp_id) + " is " + String(locked.appraisal_status).trim() + " in the Exceptional cycle. Withdraw or send it back before removing the employee.", 409);
       const bonusToDelete = bonusRowsAll.filter((row) => cycleRefs.has(refIdOf(row.appraisal_cycle_id)) && wantedIds.includes(String(row.emp_id || "").trim().toLowerCase()));
@@ -20488,7 +20642,8 @@ async function routeRequest(req, res, identity, resource, a) {
       if (paid) throw new ApiError(String(paid.emp_id) + " already has a paid bonus in the Exceptional cycle and cannot be removed.", 409);
       for (const row of bonusToDelete) await tables.exceptionalBonusDetails.deleteRow(rowId(row));
       for (const row of mineRows) await tables.exceptionalAppraisalSheet.deleteRow(rowId(row));
-      return sendJson(res, 200, { success: true, data: { removed: [...new Set(mineRows.map((row) => String(row.emp_id || "")))] } });
+      for (const row of mineListRows) await tables.eligibility.deleteRow(rowId(row));
+      return sendJson(res, 200, { success: true, data: { removed: memberIds } });
     }
     const cycleId = String(body.cycleId || body.cycle_id || "").trim();
     const requestedIds = Array.isArray(body.employeeIds)
@@ -20543,6 +20698,7 @@ async function routeRequest(req, res, identity, resource, a) {
     const unavailable = [];
     const inserts = [];
     const annualMoves = [];
+    const chosenMasters = [];
     for (const empId of requestedIds) {
       const master = masterByEmpId.get(empId.toLowerCase());
       if (!master) { unavailable.push(empId); continue; }
@@ -20554,6 +20710,7 @@ async function routeRequest(req, res, identity, resource, a) {
         (isTechEd && (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master))));
       if (!active || !inLocation || !inRoleScope) { unavailable.push(empId); continue; }
       const masterId = String(master.ROWID || master.rowid || "").trim();
+      chosenMasters.push(master);
       const exists = exceptionalRows.some((row) =>
         referenceId(row.appraisal_cycle_id) === cycleRef &&
         (referenceId(row.employee_id) === masterId ||
@@ -20615,6 +20772,14 @@ async function routeRequest(req, res, identity, resource, a) {
         eligibility_updated_at: movedAt,
       });
     }
+    // Not Eligible in the Annual cycle: show under its Exceptional tab too.
+    await showInAnnualExceptionalTab(tables, {
+      cycles,
+      masters: chosenMasters,
+      locations,
+      eligibilityRows,
+      actor,
+    });
     const added = inserts.map((row) => row.emp_id);
     return sendJson(res, 200, {
       success: true,

@@ -1145,6 +1145,11 @@ export function EligibilityList({
   }, [counted, employees, masterEmployees]);
 
   const listedIds = useMemo(() => new Set(employees.map((e) => e.empId)), [employees]);
+  // Employees under the Exceptional tab can still be added back to the Annual cycle.
+  const annualListedIds = useMemo(
+    () => new Set(employees.filter((e) => !isExceptionalMove(e)).map((e) => e.empId)),
+    [employees],
+  );
 
   // Rule 13: adding an employee prompts Generate Delegation
   const handleAdd = async (payload) => {
@@ -1497,7 +1502,7 @@ export function EligibilityList({
       {addOpen && !exceptionalCycle && (
         <AddEmployeeModal
           masterEmployees={masterEmployees}
-          listedIds={listedIds}
+          listedIds={annualListedIds}
           onAdd={handleAdd}
           onClose={() => setAddOpen(false)}
         />
