@@ -682,9 +682,22 @@ export function ExceptionalSheetPage() {
             </div>
           </div>
           {sheetDock && <style>{DOCKED_SHEET_CSS}</style>}
+          {showExceptionalHistory && (
+            <style>{`
+              .exc-history-open .exc-scroll {
+                max-height: calc(100dvh - 430px) !important;
+                min-height: 150px !important;
+              }
+              .exc-history-open .exc-history-rows {
+                max-height: 112px;
+                overflow-y: auto;
+                overflow-x: auto;
+              }
+            `}</style>
+          )}
           <div
             ref={dockedSheetRef}
-            className={sheetDock ? "exc-docked min-w-0" : "min-w-0"}
+            className={cn(sheetDock ? "exc-docked min-w-0" : "min-w-0", showExceptionalHistory && "exc-history-open")}
             style={sheetDock ? { height: sheetDock.height, marginRight: sheetDock.marginRight } : undefined}
           >
           <ExceptionalTableTools tableKey={`${tab}-${rows.length}-${(data.bonuses || []).length}`}>
@@ -717,7 +730,7 @@ export function ExceptionalSheetPage() {
           </ExceptionalTableTools>
           </div>
           {showExceptionalHistory && (
-            <section id="history-panel" className="mt-2 shrink-0 overflow-hidden border-t border-[#173b63] bg-white" style={{ fontFamily: "Arial, sans-serif", height: "min(260px, 30vh)", minHeight: 190 }}>
+            <section id="history-panel" className="mt-2 shrink-0 overflow-hidden border-t border-[#173b63] bg-white" style={{ fontFamily: "Arial, sans-serif", height: 150, minHeight: 150, width: selectedEmployee ? `calc(100% - ${exceptionalPanelWidth + 16}px)` : "100%", transition: "width 180ms ease" }}>
               <div className="flex h-9 items-center justify-between bg-[#173b63] px-3 text-white">
                 <div className="flex min-w-0 items-center gap-2">
                   <span className="text-[13px] font-bold">History{activeEmployee ? " - " + (activeEmployee.name || activeEmployee.employee_name || activeEmployee.empId || activeEmployee.emp_id) : ""}</span>
@@ -725,7 +738,7 @@ export function ExceptionalSheetPage() {
                 </div>
                 <button type="button" onClick={() => setShowExceptionalHistory(false)} className="flex size-6 items-center justify-center rounded text-white hover:bg-white/10" aria-label="Close history">×</button>
               </div>
-              <div className="h-[calc(100%-36px)] overflow-auto">
+              <div className="exc-history-rows h-[calc(100%-36px)] overflow-auto">
                 {!activeEmployee ? <div className="flex h-full items-center justify-center px-3 text-center text-[12px] text-slate-500">Select an employee to view previous-year appraisal history.</div> : historyLoading ? <div className="flex h-full items-center justify-center px-3 text-center text-[12px] text-slate-500">Loading appraisal history...</div> : historyError ? <div className="flex h-full flex-col items-center justify-center gap-1 px-3 text-center text-red-500"><span>Unable to load appraisal history.</span><span className="text-[11px] text-slate-400">{historyError}</span><button type="button" onClick={() => setHistoryReload((n) => n + 1)} className="mt-1 rounded border border-[#cbd5e1] bg-white px-2.5 py-1 text-[11px] font-medium text-slate-600 hover:bg-slate-100">Retry</button></div> : (
                   <table className="w-full border-collapse" style={{ tableLayout: "fixed" }}>
                     <thead><tr className="bg-[#eef2f7]">{["Appraisal Cycle Name","Designation","Current Base Pay","Joining Bonus","Performance Bonus","Retention Bonus","Hike Amount","Total Bonus","Total CTC with Rewards","Target PB","New Base Pay"].map((label) => <th key={label} className="sticky top-0 border-r border-b border-[#cbd5e1] bg-[#eef2f7] px-1.5 py-1.5 text-center text-[11px] font-bold leading-tight text-[#24364d]">{label}</th>)}</tr></thead>
