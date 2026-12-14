@@ -20072,11 +20072,12 @@ async function routeRequest(req, res, identity, resource, a) {
       throw new access.HttpError(403, "The Finance Controller can review Exceptional appraisals but cannot edit them.");
     }
 
-    const [appraisalRows, bonusRows, masters, locations] = await Promise.all([
+    const [appraisalRows, bonusRows, masters, locations, payrollRows] = await Promise.all([
       getAllRows(tables.exceptionalAppraisalSheet),
       getAllRows(tables.exceptionalBonusDetails),
       getAllRows(tables.employeeMaster),
       getAllRows(tables.locations),
+      getAllRows(tables.payroll),
     ]);
     const cycleRef = String(cycle.sourceRowId || cycle.id);
     const cycleMatches = (row) => referenceId(row.appraisal_cycle_id) === cycleRef || referenceId(row.appraisal_cycle_id) === String(cycle.id);
@@ -20098,11 +20099,89 @@ async function routeRequest(req, res, identity, resource, a) {
     };
 
     if (req.method === "GET") {
+      const cycleYear = (item) => {
+        const name = String(item?.name || item?.cycle_name || item?.appraisal_cycle_name || "");
+        const years = [...name.matchAll(/(?:19|20)\\d{2}|\\b\\d{2}\\b/g)].map((match) => {
+          const value = Number(match[0]);
+          return value < 100 ? 2000 + value : value;
+        });
+        if (years.length) return Math.max(...years);
+        const date = item?.end_date || item?.close_date || item?.effective_date || "";
+        const year = date ? new Date(date).getFullYear() : 0;
+        return Number.isFinite(year) ? year : 0;
+      };
+      const processRank = (item) => String(cycleProcessOf(item)).toLowerCase() === "exceptional" ? 1 : 0;
+      const currentYear = cycleYear(cycle);
+      const priorCycle = cycles
+        .filter((item) => {
+          if (String(item.id) === String(cycle.id)) return false;
+          if (!["closed", "archived"].includes(String(item.status || "").toLowerCase()) && !item.archived) return false;
+          const process = String(cycleProcessOf(item)).toLowerCase();
+          if (!["annual", "exceptional"].includes(process)) return false;
+          const year = cycleYear(item);
+          return year > 0 && currentYear > 0 &&
+            (year < currentYear || (year === currentYear &&
+              String(cycleProcessOf(cycle)).toLowerCase() === "exceptional" && process === "annual"));
+        })
+        .sort((left, right) =>
+          cycleYear(right) - cycleYear(left) ||
+          processRank(right) - processRank(left) ||
+          String(right.end_date || right.close_date || right.effective_date || "")
+            .localeCompare(String(left.end_date || left.close_date || left.effective_date || "")),
+        )[0] || null;
+
+      const historyBonuses = [];
+      if (priorCycle) {
+        const priorIds = new Set([String(priorCycle.id), String(priorCycle.sourceRowId || priorCycle.id)]);
+        const priorName = String(priorCycle.name || priorCycle.cycle_name || "").trim().toLowerCase();
+        const priorPayroll = payrollRows.filter((row) => {
+          const id = referenceId(row.appraisal_cycle_id || row.cycle_id || "");
+          const name = String(row.appraisal_cycle_name || row.cycle_name || row.appraisal_year || row.cycle || "").trim().toLowerCase();
+          return priorIds.has(id) || Boolean(priorName && name === priorName);
+        });
+        const commitments = new Map();
+        priorPayroll.forEach((row) => {
+          const empId = String(row.emp_id || row.employee_id || row.emp_ID || "").trim();
+          if (!empId) return;
+          const key = empId.toLowerCase();
+          const item = commitments.get(key) || { emp_id: empId, pb: 0, rb: 0 };
+          item.pb = Math.max(item.pb, Number(row.pb_to_be_paid ?? row.pbToBePaid ?? row.pb_paid ?? 0) || 0);
+          item.rb = Math.max(item.rb, Number(row.rb_to_be_paid ?? row.rbToBePaid ?? row.rb_paid ?? 0) || 0);
+          commitments.set(key, item);
+        });
+        for (const item of commitments.values()) {
+          for (const [type, amount] of [["PB", item.pb], ["RB", item.rb]]) {
+            if (amount <= 0) continue;
+            historyBonuses.push({
+              emp_id: item.emp_id,
+              record_type: type,
+              bonus_type: type,
+              source: "Prior payroll",
+              annual_amount: amount,
+              committed_amount: 0,
+              eligible_amount: amount,
+              installment_amount: amount,
+              paid_amount: 0,
+              due_amount: amount,
+              payment_status: "Due",
+              historical_cycle_id: String(priorCycle.sourceRowId || priorCycle.id),
+              historical_cycle_name: String(priorCycle.name || priorCycle.cycle_name || ""),
+            });
+          }
+        }
+      }
+      const visibleHistory = historyBonuses.filter(inVisibleScope);
       return sendJson(res, 200, {
         success: true,
         data: {
           appraisal: appraisalRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
           bonuses: bonusRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
+          historyBonuses: visibleHistory,
+          previousCycle: priorCycle ? {
+            id: String(priorCycle.id),
+            name: String(priorCycle.name || priorCycle.cycle_name || ""),
+            process: String(cycleProcessOf(priorCycle)),
+          } : null,
         },
       });
     }
