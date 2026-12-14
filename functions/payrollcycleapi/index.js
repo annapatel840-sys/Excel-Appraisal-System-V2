@@ -21000,6 +21000,13 @@ async function routeRequest(req, res, identity, resource, a) {
       return Boolean(cycle) && String(cycleProcessOf(cycle)).toLowerCase() === "exceptional";
     }));
     const masterByEmpId = new Map(masters.map((row) => [String(row.emp_id || "").trim().toLowerCase(), row]));
+    const masterByEmail = new Map();
+    masters.forEach((row) => {
+      [row.email_id, row.email].forEach((value) => {
+        const key = String(value || "").trim().toLowerCase();
+        if (key && !masterByEmail.has(key)) masterByEmail.set(key, row);
+      });
+    });
     visible = visible.map((row) => {
       const master = masterByEmpId.get(String(row.emp_id || "").trim().toLowerCase());
       let requestData = {};
@@ -21035,6 +21042,21 @@ async function routeRequest(req, res, identity, resource, a) {
           ? { ...approval, stage_labels: Object.fromEntries(approval.stages.map((key) => [key, stageName(approval, key)])) }
           : null,
         can_review: canReview,
+        // "Global HR · Name": the label of the stage the request is waiting at, and who is on it.
+        current_approver: (() => {
+          if (!waiting || !approval?.current) return "";
+          const label = stageName(approval, approval.current) || "";
+          const emails = approval.approvers?.[approval.current] || [];
+          const names = emails.length
+            ? emails.map((email) => {
+                const person = masterByEmail.get(String(email).trim().toLowerCase());
+                return String(person?.emp_name || person?.name || "").trim() || email;
+              })
+            : approval.current === "location_hr" && approvalKey && approvalKey !== "global_hr"
+              ? [String(approver?.emp_name || approver?.name || "").trim()]
+              : [];
+          return [label, names.filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+        })(),
         employee_name: master?.emp_name || master?.name || row.emp_id || "",
         submitted_by_name: String(requestData.techEdName || "").trim(),
         approval_assignee_name: approvalKey === "global_hr"
@@ -21583,8 +21605,8 @@ async function routeRequest(req, res, identity, resource, a) {
         const [allAppraisals, allBonuses, budgetMasters, budgetDistributions] = await Promise.all([
           getAllRows(tables.exceptionalAppraisalSheet),
           getAllRows(tables.exceptionalBonusDetails),
-          getAllRows(adminApp, "Budget_Master"),
-          getAllRows(adminApp, "Budget_Distribution"),
+          getAllRows(tables.datastore.table("Budget_Master")),
+          getAllRows(tables.datastore.table("Budget_Distribution")),
         ]);
         const approvedRows = allAppraisals.filter((row) =>
           sameCycle(row) &&

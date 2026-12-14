@@ -645,6 +645,8 @@ const lastRemarkOf = (request) => {
 const approverOf = (employee) => {
   const request = employee.requestRecord || {};
   if (requestStatusOf(employee) !== "in approval") return "";
+  // The stage the request is waiting at right now, e.g. "Finance Controller · Rajesh S".
+  if (request.current_approver) return request.current_approver;
   return (
     request.approval_assignee_name ||
     (String(request.approval_chain || "").toUpperCase() === "GLOBAL_HR"
