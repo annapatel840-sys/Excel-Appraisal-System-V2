@@ -313,7 +313,7 @@ function ExceptionalSidePanelView({
         <div className="xp-ip">
           <div>
             <em>Comp. Manager</em>
-            {show(employee.compManager)}
+            {show(employee.appraiserTechED || employee.compManager)}
           </div>
           <div>
             <em>Tech-ED</em>
