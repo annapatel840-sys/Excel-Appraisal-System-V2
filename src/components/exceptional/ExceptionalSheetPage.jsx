@@ -732,7 +732,13 @@ export function ExceptionalSheetPage() {
           </ExceptionalTableTools>
           </div>
           {showHistory && (
-            <div className="h-[190px] min-h-[190px] shrink-0 overflow-hidden border-t border-[#173b63] bg-white">
+            <div
+              className="h-[190px] min-h-[190px] shrink-0 overflow-hidden border-t border-[#173b63] bg-white"
+              style={{
+                width: selectedEmployee ? `calc(100% - ${exceptionalPanelWidth + 16}px)` : "100%",
+                transition: "width 180ms ease",
+              }}
+            >
               {exceptionalHistoryGrid}
             </div>
           )}
