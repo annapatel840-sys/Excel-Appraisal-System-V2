@@ -24,7 +24,7 @@ export function ExceptionalBonusSchedule({ employee }) {
           return <div key={bonus.code} className="overflow-hidden rounded-md border" style={{borderColor:LINE}}>
             <div className="flex items-center justify-between bg-[#eef3f3] px-3 py-2"><b className="text-[12px]" style={{color:INK}}>{bonus.label} ({bonus.code})</b><b className="text-[12px] tabular-nums" style={{color:INK}}>{inr(bonus.amount)}</b></div>
             <div className="overflow-x-auto"><table className="w-full text-[11px]"><thead><tr className="text-left" style={{color:MUTED}}><th className="px-3 py-2">Month</th><th className="px-3 py-2 text-right">Instalment</th>{bonus.code === "PB" ? <th className="px-3 py-2 text-right">Instalments</th> : null}</tr></thead>
-              <tbody>{schedule.map((item)=> <tr key={item.month} className="border-t" style={{borderColor:LINE}}><td className="px-3 py-2">{item.month}</td><td className="px-3 py-2 text-right tabular-nums">{inr(item.amount)}</td><td className="px-3 py-2 text-right" style={{color:MUTED}}>{bonus.count || "—"}</td></tr>)}</tbody>
+              <tbody>{schedule.map((item)=> <tr key={item.month} className="border-t" style={{borderColor:LINE}}><td className="px-3 py-2">{item.month}</td><td className="px-3 py-2 text-right tabular-nums">{inr(item.amount)}</td>{bonus.code === "PB" ? <td className="px-3 py-2 text-right" style={{color:MUTED}}>{bonus.count || "—"}</td> : null}</tr>)}</tbody>
             </table></div>
             {!bonus.month && <p className="px-3 pb-2 text-[10px]" style={{color:MUTED}}>No payment month is saved for this bonus yet. Add it in the Appraisal Sheet PB/RB tab.</p>}
           </div>;
