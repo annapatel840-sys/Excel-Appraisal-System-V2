@@ -1968,11 +1968,21 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   // The employee as the calculations should see it.
   const calcEmployee = useMemo(() => {
     if (!employee) return employee;
-    if (exceptionBase === null) return employee;
-    if (Number(employee.currentAnnualBasePay) === exceptionBase)
-      return employee;
-    return { ...employee, currentAnnualBasePay: exceptionBase };
-  }, [employee, exceptionBase]);
+    // Exceptional appraisal rows may not carry current_annual_base_pay.
+    // The Current column already uses the immediately preceding cycle's
+    // New Base Pay, so use that same value as the calculation baseline.
+    const previousCycleBase = exceptionalMode
+      ? Number(priorCycles[0]?.newBasePay) || 0
+      : 0;
+    const currentBase =
+      Number(exceptionBase) > 0
+        ? Number(exceptionBase)
+        : Number(employee.currentAnnualBasePay) > 0
+          ? Number(employee.currentAnnualBasePay)
+          : previousCycleBase;
+    if (Number(employee.currentAnnualBasePay) === currentBase) return employee;
+    return { ...employee, currentAnnualBasePay: currentBase };
+  }, [employee, exceptionBase, exceptionalMode, priorCycles]);
 
   const derived = useMemo(() => {
     if (!calcEmployee) return null;
@@ -2323,7 +2333,15 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
         if (key === "newRB") bonusFields.rb_new_amount = Number(value) || 0;
       });
       if (fields.hikeAmount !== undefined && fields.hikeAmount !== null) {
-        appraisalFields.new_base_salary = (Number(baseNow) || 0) + (Number(fields.hikeAmount) || 0);
+        const base = Number(baseNow) || 0;
+        const hike = Number(fields.hikeAmount) || 0;
+        appraisalFields.new_base_salary = base + hike;
+        // Keep the committed value visible while the Exceptional API refreshes.
+        setDraft({
+          baseStr: fmt(base + hike),
+          hikeStr: fmt(hike),
+          pctStr: (base ? (hike / base) * 100 : 0).toFixed(2),
+        });
       }
       try {
         if (Object.keys(appraisalFields).length) {
@@ -2838,7 +2856,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                                     onLive={liveHikeAmount}
                                     onCommit={(v) => {
                                       handleHikeAmountChange(v);
-                                      clearDraft(HIKE_DRAFT_KEYS);
+                                      if (!exceptionalMode) clearDraft(HIKE_DRAFT_KEYS);
                                     }}
                                     edited={isEdited("hikeAmount")}
                                     invalid={!!hikeErr}
@@ -2866,7 +2884,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                                     onLive={liveHikePct}
                                     onCommit={(v) => {
                                       handleHikePctChange(v);
-                                      clearDraft(HIKE_DRAFT_KEYS);
+                                      if (!exceptionalMode) clearDraft(HIKE_DRAFT_KEYS);
                                     }}
                                     edited={isEdited("hikeAmount")}
                                     invalid={!!hikeErr}
