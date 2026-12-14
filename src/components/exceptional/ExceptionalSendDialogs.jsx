@@ -98,6 +98,8 @@ const DEFAULT_REASONS = [
   "Market correction",
   "Promotion / scope change",
 ];
+// Title Case for display, including text after "(" ("Retention Risk (No Offer Yet)").
+const tc = (text) => titleCase(text).replace(/\(([a-z])/g, (_, c) => "(" + c.toUpperCase());
 const MONTH_NAMES = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // Months from the current one to the end of the financial year (April-March).
@@ -221,15 +223,15 @@ export function useExceptionalSendFlow({ budget, onSend }) {
       ? [{ value: effective, label: effective.slice(0, 7) }, ...months]
       : months;
     dialog = (
-      <div className={OVERLAY} role="dialog" aria-modal="true" aria-label="Send for approval" style={{ fontFamily: 'Inter, "Segoe UI", Arial, sans-serif' }}>
+      <div className={OVERLAY} role="dialog" aria-modal="true" aria-label="Send for Approval" style={{ fontFamily: 'Inter, "Segoe UI", Arial, sans-serif' }}>
         <div className="max-h-[92vh] w-full max-w-[1000px] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
-          <h3 className="text-[17px] font-extrabold text-[#102a43]">Send for approval · {name}</h3>
+          <h3 className="text-[17px] font-extrabold text-[#102a43]">Send for Approval · {empId ? empId + " - " : ""}{name}</h3>
           <p className="mt-1 text-[12.5px] text-slate-500">Set when each hike takes effect and check the route. Each approver is emailed when the request reaches them. The Delta is reserved from the Exceptional budget when you send, and released only if it is rejected or withdrawn.</p>
           <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
-            <div className={tile}><div className="text-[11px] font-bold uppercase text-slate-500">Utilised before</div><div className="text-[20px] font-extrabold text-[#102a43]">{inr(used)}</div><div className="text-[11px] text-slate-500">{allocated ? ((used / allocated) * 100).toFixed(1) : "0.0"}%</div></div>
-            <div className={tile}><div className="text-[11px] font-bold uppercase text-slate-500">This request</div><div className="text-[20px] font-extrabold text-[#102a43]">{signed(delta)}</div></div>
-            <div className={tile + (over ? " border-[#B42318]" : "")}><div className="text-[11px] font-bold uppercase text-slate-500">Utilised after</div><div className="text-[20px] font-extrabold text-[#102a43]">{inr(after)}</div><div className="text-[11px] text-slate-500">{allocated ? ((after / allocated) * 100).toFixed(1) : "0.0"}% of {inr(allocated)}</div></div>
-            <div className={tile}><div className="text-[11px] font-bold uppercase text-slate-500">Remaining after</div><div className={"text-[20px] font-extrabold " + (over ? "text-[#B42318]" : "text-[#102a43]")}>{allocated - after < 0 ? "-" : ""}{inr(Math.abs(allocated - after))}</div></div>
+            <div className={tile}><div className="text-[11px] font-bold text-slate-500">Utilised Before</div><div className="text-[20px] font-extrabold text-[#102a43]">{inr(used)}</div><div className="text-[11px] text-slate-500">{allocated ? ((used / allocated) * 100).toFixed(1) : "0.0"}%</div></div>
+            <div className={tile}><div className="text-[11px] font-bold text-slate-500">This Request</div><div className="text-[20px] font-extrabold text-[#102a43]">{signed(delta)}</div></div>
+            <div className={tile + (over ? " border-[#B42318]" : "")}><div className="text-[11px] font-bold text-slate-500">Utilised After</div><div className="text-[20px] font-extrabold text-[#102a43]">{inr(after)}</div><div className="text-[11px] text-slate-500">{allocated ? ((after / allocated) * 100).toFixed(1) : "0.0"}% of {inr(allocated)}</div></div>
+            <div className={tile}><div className="text-[11px] font-bold text-slate-500">Remaining After</div><div className={"text-[20px] font-extrabold " + (over ? "text-[#B42318]" : "text-[#102a43]")}>{allocated - after < 0 ? "-" : ""}{inr(Math.abs(allocated - after))}</div></div>
           </div>
           {over ? <p className="mt-2 text-[12.5px] font-bold text-[#B42318]">This goes over the Exceptional budget. Approvers will see it flagged.</p> : null}
           <div className="mt-3 overflow-x-auto rounded-lg border border-[#c9d8ec]">
@@ -238,26 +240,26 @@ export function useExceptionalSendFlow({ budget, onSend }) {
                 <tr>
                   <th className="px-3 py-2 text-left">Employee</th>
                   <th className="px-3 py-2 text-right">Hike Amount</th>
-                  <th className="px-3 py-2 text-left">Effective date</th>
+                  <th className="px-3 py-2 text-left">Effective Date</th>
                   <th className="px-3 py-2 text-right">Delta</th>
-                  <th className="px-3 py-2 text-left">Approval route</th>
+                  <th className="px-3 py-2 text-left">Approval Route</th>
                   <th className="px-3 py-2 text-left">Justification</th>
                 </tr>
               </thead>
               <tbody>
                 <tr className="bg-white">
-                  <td className="px-3 py-2"><b>{empId} - {name}</b><div className="text-[11.5px] text-slate-500">{reason || "Reason not picked"}</div></td>
+                  <td className="px-3 py-2"><b>{empId} - {name}</b><div className="text-[11.5px] text-slate-500">{reason ? tc(reason) : "Reason Not Picked"}</div></td>
                   <td className="px-3 py-2 text-right">{inr(target.hike)}</td>
                   <td className="px-3 py-2">
                     <select value={effective} onChange={(e) => setEffective(e.target.value)} className="h-9 w-[130px] rounded-md border border-[#cfd8e3] bg-white px-2">
-                      <option value="">Select month</option>
+                      <option value="">Select Month</option>
                       {monthOptions.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
                     </select>
                   </td>
                   <td className="px-3 py-2 text-right font-extrabold text-[#B54708]">{signed(delta)}</td>
                   <td className="px-3 py-2">
                     {matrixLevels === null
-                      ? <span className="text-slate-500">Loading route…</span>
+                      ? <span className="text-slate-500">Loading Route…</span>
                       : route.length
                         ? route.map((step, index) => (
                             <div key={index} className="whitespace-nowrap">{index + 1}. {step.label}</div>
@@ -277,8 +279,8 @@ export function useExceptionalSendFlow({ budget, onSend }) {
             <div>
               <label className="block text-[13px] font-semibold text-[#102a43]">Reason
                 <select value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-[#cfd8e3] bg-white px-3 text-[14px] font-normal">
-                  <option value="">Pick a reason</option>
-                  {reasons.map((item) => <option key={item} value={item}>{item}</option>)}
+                  <option value="">Pick a Reason</option>
+                  {reasons.map((item) => <option key={item} value={item}>{tc(item)}</option>)}
                 </select>
               </label>
               <div className="mt-2 rounded-lg border border-[#e1e8f0] bg-[#f6f8fb] p-3">
@@ -286,7 +288,7 @@ export function useExceptionalSendFlow({ budget, onSend }) {
                 <div className="text-[18px] font-extrabold text-[#102a43]">{inr(offer)}</div>
                 {last ? (
                   <div className="text-[12px] text-slate-600">
-                    Total rewards hike {signed(rise)} · <b className="text-[#15803D]">{((rise / last) * 100).toFixed(1)}%</b> over last year’s {inr(last)}
+                    Total Rewards Hike {signed(rise)} · <b className="text-[#15803D]">{((rise / last) * 100).toFixed(1)}%</b> Over Last Year’s {inr(last)}
                   </div>
                 ) : null}
               </div>
@@ -298,7 +300,7 @@ export function useExceptionalSendFlow({ budget, onSend }) {
           {error ? <p className="mt-2 text-[12.5px] font-semibold text-[#B42318]">{error}</p> : null}
           <div className="mt-4 flex justify-end gap-2">
             <button type="button" className={BTN} onClick={close} disabled={busy}>Cancel</button>
-            <button type="button" className={BTN_P} onClick={confirm} disabled={busy}>{busy ? "Sending…" : "Send for approval"}</button>
+            <button type="button" className={BTN_P} onClick={confirm} disabled={busy}>{busy ? "Sending…" : "Send for Approval"}</button>
           </div>
         </div>
       </div>
