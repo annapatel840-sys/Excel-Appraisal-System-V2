@@ -716,7 +716,7 @@ function ExceptionalAppraisalGrid({
     { key: "exc_newTitle", label: "New Title", kind: "text", get: (employee) => employee.appraisalRecord?.new_title || "" },
     { key: "exc_delta", label: "Delta", kind: "number", get: (employee) => exceptionalDeltaOf(employee, getSummary) },
     { key: "exc_justification", label: "Justification", kind: "text", get: (employee) => employee.requestRecord?.justification || "" },
-    { key: "exc_lastRemark", label: "Last Remark", kind: "text", get: (employee) => lastRemarkOf(employee.requestRecord) || "" },
+    { key: "exc_lastRemark", label: "Comp. Manager Remark", kind: "text", get: (employee) => lastRemarkOf(employee.requestRecord) || "" },
     { key: "exc_status", label: "Action", kind: "text", get: (employee) => appraisalStatusOf(employee) },
   ];
   const tf = useTableFilters(employees, filterColumns);
