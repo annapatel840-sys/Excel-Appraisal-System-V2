@@ -120,22 +120,25 @@ export function getExceptionalBonusSummary(row, kind) {
   );
   const hasValue = (value) =>
     value !== undefined && value !== null && value !== "";
-  const fallbackDue =
-    Number(row?.[prefix + "ToBePaid"] ?? row?.[prefix + "_to_be_paid"]) || 0;
-  const fallbackAnnual =
-    Number(
-      row?.[
-        type === "PB"
-          ? "previousYearPerformanceBonus"
-          : "previousYearRetentionBonus"
-      ] ??
+  const previousExceptional = String(row?.previousCycle?.process || "").trim().toLowerCase() === "exceptional";
+  const fallbackDue = previousExceptional
+    ? 0
+    : Number(row?.[prefix + "ToBePaid"] ?? row?.[prefix + "_to_be_paid"]) || 0;
+  const fallbackAnnual = previousExceptional
+    ? 0
+    : Number(
         row?.[
           type === "PB"
-            ? "previous_year_performance_bonus"
-            : "previous_year_retention_bonus"
+            ? "previousYearPerformanceBonus"
+            : "previousYearRetentionBonus"
         ] ??
-        0,
-    ) || fallbackDue;
+          row?.[
+            type === "PB"
+              ? "previous_year_performance_bonus"
+              : "previous_year_retention_bonus"
+          ] ??
+          0,
+      ) || fallbackDue;
   const aggregateAnnual = hasValue(aggregate[prefix + "_annual_amount"])
     ? Number(aggregate[prefix + "_annual_amount"]) || 0
     : 0;
@@ -918,7 +921,7 @@ function ExceptionalAppraisalGrid({
 // Build the Exceptional employee list from both the shared employee rows and
 // the cycle's own Exceptional_Appraisal_Sheet records. Newly added Exceptional
 // employees may not exist in the Annual Appraisal Sheet rows supplied by SheetPage.
-export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses = [], historyBonuses = [], requests = [] } = {}) {
+export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses = [], historyBonuses = [], previousCycle = null, requests = [] } = {}) {
   const requestByEmployee = new Map();
   [...requests]
     .sort((a, b) => Date.parse(b.created_at || b.CREATEDTIME || 0) - Date.parse(a.created_at || a.CREATEDTIME || 0))
@@ -970,6 +973,7 @@ export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses =
     appraisalRecord: appraisalByEmployee.get(key) || {},
     bonusRecords: bonusByEmployee.get(key) || [],
     requestRecord: requestByEmployee.get(key) || {},
+    previousCycle,
   }));
 }
 
@@ -997,7 +1001,7 @@ export function ExceptionalBonusView({
   const historyBonuses = Array.isArray(data.historyBonuses) ? data.historyBonuses : [];
   const requests = Array.isArray(data.requests) ? data.requests : [];
   const employees = useMemo(() => {
-    const all = buildExceptionalEmployees(rows, { appraisal, bonuses, historyBonuses, requests });
+    const all = buildExceptionalEmployees(rows, { appraisal, bonuses, historyBonuses, previousCycle: data.previousCycle || null, requests });
     return onlyEmpKeys ? all.filter((employee) => onlyEmpKeys.has(keyOf(employee))) : all;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rows, data.appraisal, data.bonuses, data.historyBonuses, data.requests, onlyEmpKeys]);
