@@ -918,7 +918,7 @@ function ExceptionalAppraisalGrid({
 // Build the Exceptional employee list from both the shared employee rows and
 // the cycle's own Exceptional_Appraisal_Sheet records. Newly added Exceptional
 // employees may not exist in the Annual Appraisal Sheet rows supplied by SheetPage.
-export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses = [], requests = [] } = {}) {
+export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses = [], historyBonuses = [], requests = [] } = {}) {
   const requestByEmployee = new Map();
   [...requests]
     .sort((a, b) => Date.parse(b.created_at || b.CREATEDTIME || 0) - Date.parse(a.created_at || a.CREATEDTIME || 0))
@@ -934,7 +934,7 @@ export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses =
   });
 
   const bonusByEmployee = new Map();
-  bonuses.forEach((record) => {
+  [...historyBonuses, ...bonuses].forEach((record) => {
     const key = keyOf(record);
     if (!key) return;
     if (!bonusByEmployee.has(key)) bonusByEmployee.set(key, []);
@@ -994,12 +994,13 @@ export function ExceptionalBonusView({
 }) {
   const appraisal = Array.isArray(data.appraisal) ? data.appraisal : [];
   const bonuses = Array.isArray(data.bonuses) ? data.bonuses : [];
+  const historyBonuses = Array.isArray(data.historyBonuses) ? data.historyBonuses : [];
   const requests = Array.isArray(data.requests) ? data.requests : [];
   const employees = useMemo(() => {
-    const all = buildExceptionalEmployees(rows, { appraisal, bonuses, requests });
+    const all = buildExceptionalEmployees(rows, { appraisal, bonuses, historyBonuses, requests });
     return onlyEmpKeys ? all.filter((employee) => onlyEmpKeys.has(keyOf(employee))) : all;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, data.appraisal, data.bonuses, data.requests, onlyEmpKeys]);
+  }, [rows, data.appraisal, data.bonuses, data.historyBonuses, data.requests, onlyEmpKeys]);
 
   const saveAppraisal = (row, field, value) =>
     onSave?.("APPRAISAL", { emp_id: row.empId, [field]: value });
