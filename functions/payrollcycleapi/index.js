@@ -21652,8 +21652,14 @@ async function routeRequest(req, res, identity, resource, a) {
           .filter((row) => ownerEmpIds.has(String(row.emp_id || "").trim().toLowerCase()))
           .reduce((sum, row) => sum + amountFor(row.emp_id), 0);
         const formatBudget = (value) => Math.round(value).toLocaleString("en-IN");
-        if (!(orgBudget > 0) || !(techEdBudget > 0)) {
-          throw new ApiError("Exceptional approval blocked: organisation budget or the employee's Tech-Ed allocation is missing. Ask HR to configure the Exceptional Budget first.", 409);
+        if (!(orgBudget > 0)) {
+          throw new ApiError("Exceptional approval blocked: no Exceptional budget (Budget Master) found for cycle " +
+            (requestCycle.name || requestCycle.id) + " (looked for cycle ID " + cycleRef + "). Ask HR to configure the Exceptional Budget first.", 409);
+        }
+        if (!(techEdBudget > 0)) {
+          throw new ApiError("Exceptional approval blocked: no Tech-Ed allocation (Budget Distribution) found for " +
+            (String(masterOwner || "").trim() || "this employee's Tech-Ed (the employee has no Appraiser Tech-ED in Employee Master)") +
+            " in cycle " + (requestCycle.name || requestCycle.id) + ". Ask HR to allocate the Exceptional budget to this Tech-Ed.", 409);
         }
         if (approvedOrgUtilization + candidateAmount > orgBudget + 1) {
           throw new ApiError("Exceptional approval blocked: organisation budget would be exceeded. Remaining: " +
