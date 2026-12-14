@@ -137,6 +137,8 @@ export function ExceptionalSheetPage() {
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState([]);
   const [loadingEmployees, setLoadingEmployees] = useState(false);
   const [addingEmployees, setAddingEmployees] = useState(false);
+  const [removeTarget, setRemoveTarget] = useState(null);
+  const [removing, setRemoving] = useState(false);
   const [addSearch, setAddSearch] = useState("");
   const [annualConfirm, setAnnualConfirm] = useState(null); // employee waiting for "remove from Annual cycle?" answer
   const canAddEmployees = !role.includes("compmanager") && (role.includes("hr") || isTechEd);
@@ -202,6 +204,26 @@ export function ExceptionalSheetPage() {
     } finally {
     }
   }, [cycleId]);
+
+  const removeFromExceptional = useCallback(async () => {
+    const target = removeTarget;
+    if (!cycleId || !target || removing) return;
+    setRemoving(true);
+    try {
+      await payrollCycleRequest("exceptional-employees", {
+        method: "POST",
+        body: { action: "remove", cycleId, empId: target.empId },
+      });
+      showNotice(target.empId + " was removed from the Exceptional cycle.");
+      setRemoveTarget(null);
+      if (selectedEmployee && String(selectedEmployee.empId || selectedEmployee.emp_id) === String(target.empId)) setSelectedEmployee(null);
+      await loadExceptionalData();
+    } catch (error) {
+      showNotice(error?.message || "Unable to remove this employee from the Exceptional cycle.");
+    } finally {
+      setRemoving(false);
+    }
+  }, [cycleId, removeTarget, removing, selectedEmployee, loadExceptionalData]);
 
   const addSelectedEmployees = useCallback(async () => {
     if (!cycleId || !selectedEmployeeIds.length || addingEmployees) return;
@@ -734,6 +756,7 @@ export function ExceptionalSheetPage() {
               isTechEd && !readOnly ? openApprovalForEmployee : undefined
             }
             onWithdraw={isTechEd && !readOnly ? withdrawForEmployee : undefined}
+            onRemove={canAddEmployees && !readOnly ? setRemoveTarget : undefined}
             withdrawingKey={withdrawingEmployeeKey}
             onReview={canReviewHere ? reviewForRow : undefined}
             selectedEmpKey={activeEmployee ? empKey(activeEmployee) : ""}
@@ -802,6 +825,20 @@ export function ExceptionalSheetPage() {
               <div className="flex items-center justify-between pt-2">
                 <span className="text-xs text-slate-500">{selectedEmployeeIds.length} selected</span>
                 <button type="button" disabled={!selectedEmployeeIds.length || addingEmployees || loadingEmployees} onClick={addSelectedEmployees} className="h-9 rounded-md bg-[#12304F] px-4 text-xs font-semibold text-white disabled:opacity-50">{addingEmployees ? "Adding…" : "Add Selected Employees"}</button>
+              </div>
+            </DialogContent>
+          </Dialog>
+          <Dialog open={Boolean(removeTarget)} onOpenChange={(open) => { if (!open && !removing) setRemoveTarget(null); }}>
+            <DialogContent className="sm:max-w-[460px]">
+              <DialogHeader>
+                <DialogTitle className="text-[#12304F]">Remove from Exceptional cycle?</DialogTitle>
+              </DialogHeader>
+              <p className="text-sm text-slate-600">
+                {removeTarget ? removeTarget.empId + " - " + removeTarget.name : "This employee"} is active only in the Exceptional cycle. Do you want to remove them from the Exceptional cycle?
+              </p>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" disabled={removing} onClick={() => setRemoveTarget(null)} className="h-9 rounded-md border border-[#d9dee7] bg-white px-4 text-xs font-semibold text-[#12304F] hover:bg-slate-50 disabled:opacity-50">No</button>
+                <button type="button" disabled={removing} onClick={removeFromExceptional} className="h-9 rounded-md bg-[#B42318] px-4 text-xs font-semibold text-white hover:bg-[#912018] disabled:opacity-50">{removing ? "Removing…" : "Yes"}</button>
               </div>
             </DialogContent>
           </Dialog>

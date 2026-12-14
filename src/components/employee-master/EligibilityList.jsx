@@ -662,6 +662,7 @@ import { AddEmployeeModal } from "./AddEmployeeModal";
 import { usePanel } from "./panelStore";
 import { useScreenFields } from "@/lib/access-store";
 import { fmtDoj } from "@/lib/employee-master-utils";
+import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { exportRowsToExcel, pickExportRows } from "@/lib/table-export";
 import { LocationMasterControl } from "./LocationMasterControl";
 
@@ -1076,9 +1077,35 @@ export function EligibilityList({
     }
   };
 
+  // Setting someone moved to the Exceptional cycle back to Eligible: when they are still on that cycle,
+  // ask first, because it removes them from the Exceptional cycle (the parent does the removal on save).
+  const [exceptionalWarn, setExceptionalWarn] = useState(null); // { target, names }
+  const requestChange = async (target) => {
+    const list = Array.isArray(target) ? target : [target];
+    const toEligible = Array.isArray(target) ? target.preset === "Yes" : !target._eff?.eligible;
+    const moved = toEligible ? list.filter(isExceptionalMove) : [];
+    if (!moved.length) {
+      onChangeEligibility(target);
+      return;
+    }
+    try {
+      const result = await payrollCycleRequest("exceptional-employees", {
+        method: "POST",
+        body: { action: "membership", empIds: moved.map((e) => e.empId) },
+      });
+      const onExceptional = (result?.onExceptional || result?.data?.onExceptional || []).map((id) => String(id).toLowerCase());
+      const names = moved.filter((e) => onExceptional.includes(String(e.empId).toLowerCase())).map((e) => `${e.empId} - ${e.name}`);
+      if (names.length) setExceptionalWarn({ target, names });
+      else onChangeEligibility(target);
+    } catch {
+      // Could not check: the removal step on save still protects the data, so carry on.
+      onChangeEligibility(target);
+    }
+  };
+
   const bulk = (preset) => {
     if (!selectedRows.length) return;
-    onChangeEligibility(Object.assign([...selectedRows], { preset }));
+    requestChange(Object.assign([...selectedRows], { preset }));
   };
 
   const showSetEligible = selectedRows.some((e) => !e._eff.eligible);
@@ -1155,6 +1182,35 @@ export function EligibilityList({
 
   return (
     <div className="em-eligibility-list">
+      {exceptionalWarn && (
+        <div className="em-modal-overlay" onMouseDown={(event) => { if (event.target === event.currentTarget) setExceptionalWarn(null); }}>
+          <div className="em-modal em-small-modal">
+            <div className="em-modal-header">
+              <div>
+                <strong>Remove from Exceptional cycle?</strong>
+                <span>{exceptionalWarn.names.join(", ")}</span>
+              </div>
+            </div>
+            <div className="em-modal-body">
+              <p style={{ margin: 0, fontSize: 13 }}>
+                Adding {exceptionalWarn.names.length > 1 ? "these employees" : "this employee"} to the Annual cycle will remove {exceptionalWarn.names.length > 1 ? "them" : "them"} from the Exceptional cycle. Do you want to continue?
+              </p>
+            </div>
+            <div className="em-modal-footer">
+              <button type="button" className="em-btn em-btn-ghost" onClick={() => setExceptionalWarn(null)}>No</button>
+              <button
+                type="button"
+                className="em-btn em-btn-primary"
+                onClick={() => {
+                  const { target } = exceptionalWarn;
+                  setExceptionalWarn(null);
+                  onChangeEligibility(target);
+                }}
+              >Yes</button>
+            </div>
+          </div>
+        </div>
+      )}
       {/* ================= HEADER ================= */}
       <div className="em-eligibility-header">
         <div className="em-eligibility-stats">
@@ -1382,7 +1438,7 @@ export function EligibilityList({
                     <button
                       type="button"
                       className="emx-mini"
-                      onClick={() => onChangeEligibility(e)}
+                      onClick={() => requestChange(e)}
                     >
                       {e._eff.eligible ? "Set Not Eligible" : "Set Eligible"}
                     </button>

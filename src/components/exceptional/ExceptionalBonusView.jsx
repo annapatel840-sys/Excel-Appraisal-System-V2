@@ -671,6 +671,7 @@ function ExceptionalAppraisalGrid({
   onSelectDefault,
   onSendForApproval,
   onWithdraw,
+  onRemove,
   onReview,
   withdrawingKey = "",
   busy = false,
@@ -891,6 +892,11 @@ function ExceptionalAppraisalGrid({
                         </button>
                       )}
                       {onReview && canReview(employee) && <ReviewButtons employee={employee} onReview={onReview} disabled={busy} />}
+                      {onRemove && status !== "In approval" && status !== "Approved" && (
+                        <button type="button" disabled={busy} onClick={() => onRemove(employee)} className={PILL + " !border-[#B42318] !text-[#B42318] hover:!bg-[#FEF2F2]"}>
+                          Remove
+                        </button>
+                      )}
                     </div>
                   </td>
                 </tr>
@@ -987,6 +993,7 @@ export function ExceptionalBonusView({
   onEmployeeOpen,
   onSendForApproval,
   onWithdraw,
+  onRemove,
   onReview,
   withdrawingKey = "",
   selectedEmpKey = "",
@@ -1136,6 +1143,7 @@ export function ExceptionalBonusView({
         onSelectDefault={onSelectDefault}
         onSendForApproval={onSendForApproval}
         onWithdraw={onWithdraw}
+        onRemove={onRemove}
         onReview={onReview}
         withdrawingKey={withdrawingKey}
         busy={busy}

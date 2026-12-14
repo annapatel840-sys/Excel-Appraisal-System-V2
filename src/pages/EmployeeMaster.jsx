@@ -6735,6 +6735,18 @@ export function EmployeeMaster() {
         );
       }
 
+      // An employee moved to the Exceptional cycle (reason "Exceptional") who is made Eligible again
+      // leaves the Exceptional cycle first. Nothing is saved if that removal is refused.
+      if (
+        normalizedEligible === "Yes" &&
+        String(existingEmployee?.eligibleReason || "").trim().toLowerCase() === "exceptional"
+      ) {
+        await payrollCycleRequest("exceptional-employees", {
+          method: "POST",
+          body: { action: "remove", empId },
+        });
+      }
+
       await updateEmployeeEligibility(
         empId,
         normalizedEligible,

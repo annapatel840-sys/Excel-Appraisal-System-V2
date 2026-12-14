@@ -20466,6 +20466,54 @@ async function routeRequest(req, res, identity, resource, a) {
 
   if (resource === "exceptional-employees" && req.method === "POST") {
     const body = await readBody(req);
+    // Remove an employee from the Exceptional cycle(s), or ask which active Exceptional cycles hold them.
+    //   { action: "membership", empIds: [...] }  -> { onExceptional: [empId, ...] }
+    //   { action: "remove", empId, cycleId? }    -> deletes the Exceptional sheet / bonus rows (only while not in approval / approved)
+    const exceptionalAction = String(body.action || "").trim().toLowerCase();
+    if (exceptionalAction === "membership" || exceptionalAction === "remove") {
+      const isGlobalHrA = a?.role === "hr" || isHR(identity.user);
+      const isLocationHrA = a?.role === "locationHr" || roleName(identity.user) === "location hr";
+      const isTechEdA = a?.role === "techEd" || techEdUser;
+      if (!isGlobalHrA && !isLocationHrA && !isTechEdA)
+        throw new access.HttpError(403, "Only Global HR, assigned Location HR, or Tech-Ed can change an Exceptional Appraisal Sheet.");
+      const wantedIds = [...new Set((Array.isArray(body.empIds) ? body.empIds : [body.empId]).map((value) => String(value || "").trim().toLowerCase()).filter(Boolean))];
+      if (!wantedIds.length) throw new ApiError("Employee ID is required.", 400);
+      const onlyCycleId = String(body.cycleId || body.cycle_id || "").trim();
+      const allCycles = (await getAllRows(tables.cycles)).map(normalizeCycle);
+      const openExceptional = allCycles.filter((item) =>
+        String(cycleProcessOf(item)).toLowerCase() === "exceptional" && item.status.toLowerCase() === "active" && !item.archived && !item.hidden &&
+        (!onlyCycleId || String(item.id) === onlyCycleId));
+      const refIdOf = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
+      const cycleRefs = new Set(openExceptional.flatMap((item) => [String(item.sourceRowId || item.id), String(item.id)]));
+      const [sheetRows, bonusRowsAll, mastersAll, locationsAll] = await Promise.all([
+        getAllRows(tables.exceptionalAppraisalSheet),
+        getAllRows(tables.exceptionalBonusDetails),
+        getAllRows(tables.employeeMaster),
+        getAllRows(tables.locations),
+      ]);
+      const inMyScope = (empKey) => {
+        const master = mastersAll.find((row) => String(row.emp_id || row.employee_id || "").trim().toLowerCase() === empKey);
+        if (!master) return isGlobalHrA;
+        return isGlobalHrA ||
+          (isLocationHrA && locationAliases(a?.assignedLocation || a?.scope?.location || identity.location || "", locationsAll)
+            .has(normalizedLocationValue(employeeLocationName(master, locationsAll)))) ||
+          (isTechEdA && (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master))));
+      };
+      const mineRows = sheetRows.filter((row) => cycleRefs.has(refIdOf(row.appraisal_cycle_id)) && wantedIds.includes(String(row.emp_id || "").trim().toLowerCase()) && inMyScope(String(row.emp_id || "").trim().toLowerCase()));
+      if (exceptionalAction === "membership") {
+        return sendJson(res, 200, { success: true, data: { onExceptional: [...new Set(mineRows.map((row) => String(row.emp_id || "")))] } });
+      }
+      if (!mineRows.length) return sendJson(res, 200, { success: true, data: { removed: [], message: "Employee is not on an Exceptional cycle." } });
+      const locked = mineRows.find((row) => ["pending approval", "approved"].includes(String(row.appraisal_status || "").trim().toLowerCase()));
+      if (locked)
+        throw new ApiError(String(locked.emp_id) + " is " + String(locked.appraisal_status).trim() + " in the Exceptional cycle. Withdraw or send it back before removing the employee.", 409);
+      const bonusToDelete = bonusRowsAll.filter((row) => cycleRefs.has(refIdOf(row.appraisal_cycle_id)) && wantedIds.includes(String(row.emp_id || "").trim().toLowerCase()));
+      const paid = bonusToDelete.find((row) => String(row.payment_status || "").trim().toLowerCase() === "paid" || row.paid_date);
+      if (paid) throw new ApiError(String(paid.emp_id) + " already has a paid bonus in the Exceptional cycle and cannot be removed.", 409);
+      for (const row of bonusToDelete) await tables.exceptionalBonusDetails.deleteRow(rowId(row));
+      for (const row of mineRows) await tables.exceptionalAppraisalSheet.deleteRow(rowId(row));
+      return sendJson(res, 200, { success: true, data: { removed: [...new Set(mineRows.map((row) => String(row.emp_id || "")))] } });
+    }
     const cycleId = String(body.cycleId || body.cycle_id || "").trim();
     const requestedIds = Array.isArray(body.employeeIds)
       ? [...new Set(body.employeeIds.map((value) => String(value || "").trim()).filter(Boolean))]
