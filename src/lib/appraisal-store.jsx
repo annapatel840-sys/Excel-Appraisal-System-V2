@@ -391,7 +391,7 @@
 //     designation: String(employee.designation || ""),
 //     sourceOfHire: String(employee.source_of_hire || ""),
 
-//     reportingManager: String(employee.reporting_manager || ""),
+//     reportingManager: String(employee.reporting_manager_display || employee.reporting_manager_name || employee.reporting_manager || ""),
 //     compManager: String(employee.comp_manager || ""),
 //     // The server sends comp_manager_display already checked against Employee
 //     // Master ("ID - Name", or blank when not a real employee). Use it as is.
