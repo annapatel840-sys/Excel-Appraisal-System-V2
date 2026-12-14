@@ -157,6 +157,8 @@ export function useExceptionalSendFlow({ budget, onSend }) {
   const [justification, setJustification] = useState("");
   const [effective, setEffective] = useState("");
   const [error, setError] = useState("");
+  const [fieldErrors, setFieldErrors] = useState({}); // { reason, effective, justification }
+  const [blinkKey, setBlinkKey] = useState(0); // bumps on every failed click so the messages blink once
   const [busy, setBusy] = useState(false);
   const [matrixLevels, setMatrixLevels] = useState(null); // null = loading
   const [matrixError, setMatrixError] = useState("");
@@ -185,14 +187,22 @@ export function useExceptionalSendFlow({ budget, onSend }) {
     setJustification(String(request.justification || ""));
     setEffective(String(request.effective_date || record.effective_date || "").slice(0, 10));
     setError("");
+    setFieldErrors({});
     setIsOpen(true);
   }, []);
-  const close = () => { setIsOpen(false); setTarget(null); setError(""); };
+  const close = () => { setIsOpen(false); setTarget(null); setError(""); setFieldErrors({}); };
 
   const confirm = async () => {
-    if (!reason) { setError("Pick a reason."); return; }
-    if (!effective) { setError("Pick the effective date."); return; }
-    if (!justification.trim()) { setError("Add a justification."); return; }
+    const missing = {};
+    if (!reason) missing.reason = "Pick a reason.";
+    if (!effective) missing.effective = "Pick the effective date.";
+    if (!justification.trim()) missing.justification = "Add a justification.";
+    if (Object.keys(missing).length) {
+      setFieldErrors(missing);
+      setBlinkKey((k) => k + 1);
+      return;
+    }
+    setFieldErrors({});
     setError("");
     setBusy(true);
     try {
@@ -218,6 +228,11 @@ export function useExceptionalSendFlow({ budget, onSend }) {
     const after = used + delta;
     const over = allocated > 0 && after > allocated;
     const tile = "rounded-lg border border-[#e1e8f0] px-4 py-3";
+    const clear = (field) => setFieldErrors((prev) => (prev[field] ? { ...prev, [field]: undefined } : prev));
+    const msg = (field) => fieldErrors[field]
+      ? <span key={blinkKey} className="exc-blink text-[12px] font-semibold text-[#B42318]">{fieldErrors[field]}</span>
+      : null;
+    const bad = (field) => (fieldErrors[field] ? " !border-[#B42318]" : "");
     const route = routeFromLevels(matrixLevels, { delta, hike: target.hike });
     const monthOptions = effective && !months.some((m) => m.value === effective)
       ? [{ value: effective, label: effective.slice(0, 7) }, ...months]
@@ -225,6 +240,7 @@ export function useExceptionalSendFlow({ budget, onSend }) {
     dialog = (
       <div className={OVERLAY} role="dialog" aria-modal="true" aria-label="Send for Approval" style={{ fontFamily: 'Inter, "Segoe UI", Arial, sans-serif' }}>
         <div className="max-h-[92vh] w-full max-w-[1000px] overflow-y-auto rounded-2xl bg-white p-6 shadow-2xl">
+          <style>{".exc-blink{display:inline-block;animation:excBlink .7s ease-in-out 1}@keyframes excBlink{0%{opacity:1}30%{opacity:0}60%{opacity:1}80%{opacity:.2}100%{opacity:1}}"}</style>
           <h3 className="text-[17px] font-extrabold text-[#102a43]">Send for Approval · {empId ? empId + " - " : ""}{name}</h3>
           <p className="mt-1 text-[12.5px] text-slate-500">Set when each hike takes effect and check the route. Each approver is emailed when the request reaches them. The Delta is reserved from the Exceptional budget when you send, and released only if it is rejected or withdrawn.</p>
           <div className="mt-3 grid grid-cols-2 gap-2 md:grid-cols-4">
@@ -251,10 +267,11 @@ export function useExceptionalSendFlow({ budget, onSend }) {
                   <td className="px-3 py-2"><b>{empId} - {name}</b><div className="text-[11.5px] text-slate-500">{reason ? tc(reason) : "Reason Not Picked"}</div></td>
                   <td className="px-3 py-2 text-right">{inr(target.hike)}</td>
                   <td className="px-3 py-2">
-                    <select value={effective} onChange={(e) => setEffective(e.target.value)} className="h-9 w-[130px] rounded-md border border-[#cfd8e3] bg-white px-2">
+                    <select value={effective} onChange={(e) => { setEffective(e.target.value); clear("effective"); }} className={"h-9 w-[130px] rounded-md border border-[#cfd8e3] bg-white px-2" + bad("effective")}>
                       <option value="">Select Month</option>
                       {monthOptions.map((m) => <option key={m.value} value={m.value}>{m.label}</option>)}
                     </select>
+                    <div className="mt-1">{msg("effective")}</div>
                   </td>
                   <td className="px-3 py-2 text-right font-extrabold text-[#B54708]">{signed(delta)}</td>
                   <td className="px-3 py-2">
@@ -277,8 +294,8 @@ export function useExceptionalSendFlow({ budget, onSend }) {
           </div>
           <div className="mt-3 grid items-stretch gap-3 md:grid-cols-[minmax(0,320px)_minmax(0,1fr)]">
             <div>
-              <label className="block text-[13px] font-semibold text-[#102a43]">Reason
-                <select value={reason} onChange={(e) => setReason(e.target.value)} className="mt-1 h-10 w-full rounded-lg border border-[#cfd8e3] bg-white px-3 text-[14px] font-normal">
+              <label className="block text-[13px] font-semibold text-[#102a43]"><span className="flex items-baseline gap-2">Reason {msg("reason")}</span>
+                <select value={reason} onChange={(e) => { setReason(e.target.value); clear("reason"); }} className={"mt-1 h-10 w-full rounded-lg border border-[#cfd8e3] bg-white px-3 text-[14px] font-normal" + bad("reason")}>
                   <option value="">Pick a Reason</option>
                   {reasons.map((item) => <option key={item} value={item}>{tc(item)}</option>)}
                 </select>
@@ -293,8 +310,8 @@ export function useExceptionalSendFlow({ budget, onSend }) {
                 ) : null}
               </div>
             </div>
-            <label className="flex min-h-0 flex-col text-[13px] font-semibold text-[#102a43]"><span>Justification <small className="font-semibold text-[#B42318]">required</small></span>
-              <textarea value={justification} onChange={(e) => setJustification(e.target.value)} className="mt-1 w-full flex-1 resize-none rounded-lg border border-[#cfd8e3] p-2 text-[14px] font-normal" />
+            <label className="flex min-h-0 flex-col text-[13px] font-semibold text-[#102a43]"><span className="flex items-baseline gap-2">Justification <small className="font-semibold text-[#B42318]">Required</small> {msg("justification")}</span>
+              <textarea value={justification} onChange={(e) => { setJustification(e.target.value); clear("justification"); }} className={"mt-1 w-full flex-1 resize-none rounded-lg border border-[#cfd8e3] p-2 text-[14px] font-normal" + bad("justification")} />
             </label>
           </div>
           {error ? <p className="mt-2 text-[12.5px] font-semibold text-[#B42318]">{error}</p> : null}
