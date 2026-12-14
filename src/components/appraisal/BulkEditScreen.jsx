@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import BulkOperations from "@/components/appraisal/BulkEditPage";
+import BulkEditExceptionalNotice from "@/components/appraisal/BulkEditExceptionalNotice";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { useAccess } from "@/lib/access-store";
 import { isAllLocations, matchesCycleLocation, cycleLocationOf, useSelectedLocation } from "@/lib/location-store";
-import { matchesCycleType, useSelectedCycleType } from "@/lib/cycle-type-store";
+import { canonicalCycleType, matchesCycleType, useSelectedCycleType } from "@/lib/cycle-type-store";
 import "@/styles/bulk-edit-screen.css";
 
 const isActiveCycle = (cycle) =>
@@ -70,6 +71,15 @@ export default function BulkEditScreen() {
     () => pickCycle(cycles, selectedLocation, selectedCycleType),
     [cycles, selectedLocation, selectedCycleType],
   );
+
+  // Bulk Edit is not offered for the Exceptional cycle: show the notice instead of the screen.
+  if (canonicalCycleType(selectedCycleType) === "Exceptional") {
+    return (
+      <section className="bulk-edit-screen">
+        <BulkEditExceptionalNotice />
+      </section>
+    );
+  }
 
   return (
     <section className="bulk-edit-screen">
