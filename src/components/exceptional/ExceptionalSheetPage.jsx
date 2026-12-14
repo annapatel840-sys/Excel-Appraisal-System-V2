@@ -194,6 +194,8 @@ export function ExceptionalSheetPage() {
       setData({
         appraisal: Array.isArray(result?.appraisal) ? result.appraisal : [],
         bonuses: Array.isArray(result?.bonuses) ? result.bonuses : [],
+        historyBonuses: Array.isArray(result?.historyBonuses) ? result.historyBonuses : [],
+        previousCycle: result?.previousCycle || null,
       });
       setRequests(Array.isArray(requestRows) ? requestRows : []);
     } catch (error) {
@@ -475,7 +477,7 @@ export function ExceptionalSheetPage() {
   const totalPaidBonus = selectedPB.paid + selectedRB.paid;
 
   const allEmployees = useMemo(
-    () => buildExceptionalEmployees(rows, { appraisal: data.appraisal, bonuses: data.bonuses, requests }),
+    () => buildExceptionalEmployees(rows, { appraisal: data.appraisal, bonuses: data.bonuses, historyBonuses: data.historyBonuses, previousCycle: data.previousCycle, requests }),
     [rows, data, requests],
   );
   // Budget Master amount: the Org amount for HR, the own Tech-ED allocation
