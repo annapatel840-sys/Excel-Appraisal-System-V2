@@ -20405,25 +20405,45 @@ async function routeRequest(req, res, identity, resource, a) {
           const empId = String(row.emp_id || row.employee_id || row.emp_ID || "").trim();
           if (!empId) return;
           const key = empId.toLowerCase();
-          const item = commitments.get(key) || { emp_id: empId, pb: 0, rb: 0 };
-          item.pb = Math.max(item.pb, Number(row.pb_to_be_paid ?? row.pbToBePaid ?? row.pb_paid ?? 0) || 0);
-          item.rb = Math.max(item.rb, Number(row.rb_to_be_paid ?? row.rbToBePaid ?? row.rb_paid ?? 0) || 0);
+          const item = commitments.get(key) || {
+            emp_id: empId,
+            pbAnnual: 0, pbDue: 0, pbMonth: "",
+            rbAnnual: 0, rbDue: 0, rbMonth: "",
+          };
+          const pbAnnual = Number(row.performance_bonus ?? row.performanceBonus ?? 0) || 0;
+          const pbDue = Number(row.pb_to_be_paid ?? row.pbToBePaid ?? row.pb_paid ?? 0) || 0;
+          const rbAnnual = Number(row.retention_bonus ?? row.retentionBonus ?? 0) || 0;
+          const rbDue = Number(row.rb_to_be_paid ?? row.rbToBePaid ?? row.rb_paid ?? 0) || 0;
+          if (pbAnnual >= item.pbAnnual) {
+            item.pbAnnual = pbAnnual;
+            item.pbMonth = String(row.month_pb || row.monthPB || item.pbMonth || "");
+          }
+          item.pbDue = Math.max(item.pbDue, pbDue);
+          if (rbAnnual >= item.rbAnnual) {
+            item.rbAnnual = rbAnnual;
+            item.rbMonth = String(row.month_rb || row.monthRB || item.rbMonth || "");
+          }
+          item.rbDue = Math.max(item.rbDue, rbDue);
           commitments.set(key, item);
         });
         for (const item of commitments.values()) {
-          for (const [type, amount] of [["PB", item.pb], ["RB", item.rb]]) {
-            if (amount <= 0) continue;
+          for (const [type, annualAmount, dueAmount, paymentMonth] of [
+            ["PB", item.pbAnnual, item.pbDue, item.pbMonth],
+            ["RB", item.rbAnnual, item.rbDue, item.rbMonth],
+          ]) {
+            if (annualAmount <= 0 && dueAmount <= 0) continue;
             historyBonuses.push({
               emp_id: item.emp_id,
               record_type: type,
               bonus_type: type,
               source: "Prior payroll",
-              annual_amount: amount,
+              annual_amount: annualAmount || dueAmount,
               committed_amount: 0,
-              eligible_amount: amount,
-              installment_amount: amount,
+              eligible_amount: annualAmount || dueAmount,
+              installment_amount: dueAmount || annualAmount,
               paid_amount: 0,
-              due_amount: amount,
+              due_amount: dueAmount || annualAmount,
+              payment_month: paymentMonth,
               payment_status: "Due",
               historical_cycle_id: String(priorCycle.sourceRowId || priorCycle.id),
               historical_cycle_name: String(priorCycle.name || priorCycle.cycle_name || ""),
