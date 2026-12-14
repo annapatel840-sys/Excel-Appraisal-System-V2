@@ -2483,9 +2483,17 @@ async function enrichPreviousAppraisalValues(
           b.rank - a.rank ||
           b.rowTime.localeCompare(a.rowTime, undefined, { numeric: true }),
       )[0];
-    // Exceptional uses the immediately preceding applicable cycle,
-    // whether Annual or Exceptional. Preserve the established Annual-cycle
-    // source preference so this correction cannot change Annual behaviour.
+    // For Exceptional, use the immediately preceding applicable cycle,
+    // whether Annual or Exceptional. For Annual, retain the existing
+    // preference for the latest prior Annual payroll row, falling back to
+    // the latest applicable prior cycle when no Annual row exists.
+    const annual = priorCycles
+      .filter((item) => isAnnualCycle(item.cycle))
+      .sort(
+        (a, b) =>
+          b.rank - a.rank ||
+          b.rowTime.localeCompare(a.rowTime, undefined, { numeric: true }),
+      )[0];
     const selected = currentIsExceptional ? latestPrior : annual || latestPrior;
     if (selected) bonusPayrollByEmployee.set(empKey, selected);
   });
