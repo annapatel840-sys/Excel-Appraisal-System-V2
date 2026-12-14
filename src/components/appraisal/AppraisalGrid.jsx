@@ -5187,6 +5187,7 @@ export function AppraisalGrid({
       )}
       style={{
         height: historyOnly ? "190px" : fitHeight ? `${fitHeight}px` : "calc(100vh - 126px)",
+        flexDirection: historyOnly ? "column" : "row",
         isolation: "isolate",
         fontFamily: APPRAISAL_FONT,
       }}
