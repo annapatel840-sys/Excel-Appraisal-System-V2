@@ -2266,6 +2266,8 @@ export function AppraisalGrid({
   onRequest,
   exceptionalMode = false,
   onEmployeeOpen,
+  historyOnly = false,
+  historyEmployee = null,
 }) {
   const { updateCell, updateLinkedCells, bulkUpdate, modified, readOnlyCycle } =
     useAppraisal();
@@ -3021,6 +3023,12 @@ export function AppraisalGrid({
 
   // Select the first employee by default so the panel is never empty.
   // If the person was already open in the Detailed Screen, start on them.
+  useEffect(() => {
+    if (historyEmployee?.empId) {
+      setHistoryRow(historyEmployee);
+    }
+  }, [historyEmployee?.empId, historyEmployee?.id]);
+
   useEffect(() => {
     if (!historyRow && rows.length > 0) {
       const shared = getSelectedEmpId().toLowerCase();
@@ -5172,15 +5180,31 @@ export function AppraisalGrid({
       ref={gridRootRef}
       className={cn(
         "relative flex min-h-0 w-full flex-row overflow-hidden rounded-[12px] border border-[#e5e7eb] bg-white",
+        historyOnly && "appraisal-history-only flex-col",
         viewPrefs.density === "compact" && "appraisal-compact",
       )}
       style={{
-        height: fitHeight ? `${fitHeight}px` : "calc(100vh - 126px)",
+        height: historyOnly ? "190px" : fitHeight ? `${fitHeight}px` : "calc(100vh - 126px)",
         isolation: "isolate",
         fontFamily: APPRAISAL_FONT,
       }}
     >
       <style>{GRID_STYLES}</style>
+      {historyOnly && (
+        <style>{`
+          .appraisal-history-only > div:first-of-type {
+            width: 100% !important;
+            min-width: 0 !important;
+            flex: 1 1 auto !important;
+          }
+          .appraisal-history-only > div:first-of-type > :not(#history-panel) {
+            display: none !important;
+          }
+          .appraisal-history-only > div:not(:first-of-type) {
+            display: none !important;
+          }
+        `}</style>
+      )}
 
       {/* Sheet message popup: replaces the browser alert, same font and colours as the sheet */}
       {designationPopupMessage &&
@@ -5648,8 +5672,8 @@ export function AppraisalGrid({
               fontFamily: APPRAISAL_FONT,
               // Kept short so more Appraisal Sheet rows stay visible; the
               // history table scrolls inside the panel.
-              height: "min(260px, 30vh)",
-              minHeight: 190,
+              height: historyOnly ? "190px" : "min(260px, 30vh)",
+              minHeight: historyOnly ? 0 : 190,
             }}
           >
             <div className="flex h-9 items-center justify-between bg-[#173b63] px-3 text-white">
