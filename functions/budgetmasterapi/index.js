@@ -10813,27 +10813,18 @@ async function calculateBudgetBases(
       // Match the Appraisal Sheet filter exactly: a cycle-specific Eligibility_List
       // decision wins; when no decision exists, use the same Active + explicit/fallback
       // eligibility rule as employeesapi so Org Base includes exactly displayed staff.
-      // Eligibility_List is the live membership source for this cycle:
-      // approved additions/removals there must immediately change the budget roster.
-      // Fall back to the Appraisal_Sheet eligibility field only for legacy rows
-      // that have no matching cycle-specific Eligibility_List record.
-      // The generated Appraisal_Sheet row is authoritative for this cycle.
-      // Employee_Master may be stale after eligibility/cycle generation.
-      const employeeStatus = String(
-        employee.status || employee.master_status || "",
-      )
-        .trim()
-        .toLowerCase();
-      const active = !employeeStatus || employeeStatus === "active";
-      const eligible =
-        active &&
-        (cycleEligibility ? cycleEligibility.eligible : employee.eligible);
+      // The generated Appraisal_Sheet is the operational roster displayed
+      // by the Appraisal Sheet page. Do not re-apply a later Eligibility_List
+      // decision here: that can exclude a row still visible in the sheet and
+      // make Budget Master / Tech-Ed consumption lower than the Sheet total.
+      // Keep the same Active + Eligible filter used by src/routes/sheet.jsx.
+      const employeeStatus = String(employee.status || "").trim().toLowerCase();
+      const active = employeeStatus === "active";
+      const eligible = active && Boolean(employee.eligible);
       return {
         ...employee,
         eligible,
-        eligible_status: cycleEligibility
-          ? cycleEligibility.status
-          : employee.eligible_status,
+        eligible_status: employee.eligible_status,
         base,
         previous_appraisal_total_ctc_with_rewards: base,
         Previous_Appraisal_total_CTC_with_rewards: base,
