@@ -196,10 +196,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
       employee.requestRecord?.request_status || "Not submitted",
       ...PB.map(([, , key]) => pb[key]),
       ...PB.map(([, , key]) => rb[key]),
-      pb.committed + rb.committed,
-      pb.paid + rb.paid,
-      pb.newAmount + rb.newAmount,
-      bonusDelta,
+      ...allGetters.map((get) => get(employee)),
       hike,
       hike + bonusDelta,
     ];
