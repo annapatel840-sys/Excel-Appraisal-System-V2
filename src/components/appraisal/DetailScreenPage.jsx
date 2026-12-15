@@ -60,6 +60,7 @@ import { APPROVAL_STAGE_LABEL, canReview, canonicalStatus, currentStageOf } from
 import { ExceptionalBonusCurrent, ExceptionalBonusProposed, ExceptionalBonusDiff } from "@/components/exceptional/ExceptionalBonusCells";
 import { useColumnResize } from "@/lib/use-column-resize";
 import { useSelectedLocation } from "@/lib/location-store";
+import { useSelectedCycleType } from "@/lib/cycle-type-store";
 import { useIsTechEdLogin, useRemoteDetailNotes } from "@/lib/my-notes-api";
 import { DetailSidePanel, PANEL_MIN_W } from "./DetailSidePanel";
 import { ExceptionalSidePanel } from "@/components/exceptional/ExceptionalSidePanel";
@@ -1480,6 +1481,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   } = useAppraisal();
   const cachedAudit = useDeferredValue(audit);
   const budgetContext = useBudget();
+  const [selectedCycleType] = useSelectedCycleType();
 
   // Detailed Screen reads the already-loaded Appraisal Sheet roster directly.
   // Do not defer this data: the selected employee must resolve from the current
@@ -2443,9 +2445,34 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     () => ({ pb: livePB, rb: liveRB }),
     [livePB, liveRB],
   );
+  // Every employee's Budget tab reports the organisation-level Budget Master
+  // figures, never the selected employee's or visible team's contribution.
+  // Tech-Ed-specific allocation remains available on the Tech-Ed Distribution
+  // screen; the employee side panel always shows the Org utilisation ratio.
+  const orgBudgetMaster = useMemo(() => {
+    const masters = Array.isArray(budgetContext.budgetMasterRows)
+      ? budgetContext.budgetMasterRows
+      : [];
+    const cycleId = String(budgetContext.activeBudgetCycleId || "").trim();
+    return (
+      masters.find(
+        (master) => String(master.appraisal_cycle_id || "").trim() === cycleId,
+      ) || (!cycleId && masters.length === 1 ? masters[0] : null)
+    );
+  }, [budgetContext.budgetMasterRows, budgetContext.activeBudgetCycleId]);
+  const orgBudgetAllocated = useMemo(() => {
+    const exceptional = String(selectedCycleType || "").trim().toLowerCase() === "exceptional";
+    const amount = exceptional
+      ? Number(orgBudgetMaster?.org_budget_base) || Number(orgBudgetMaster?.applied_budget)
+      : Number(orgBudgetMaster?.applied_budget ?? orgBudgetMaster?.updated_budget);
+    return Number.isFinite(amount) ? amount : 0;
+  }, [orgBudgetMaster, selectedCycleType]);
+  const orgBudgetUtilized = Number(
+    orgBudgetMaster?.budget_utilized ?? orgBudgetMaster?.total_utilization ?? 0,
+  ) || 0;
   const panelBudget = useMemo(
-    () => ({ allocated: budgetAllocated, used: budgetConsumed }),
-    [budgetAllocated, budgetConsumed],
+    () => ({ allocated: orgBudgetAllocated, used: orgBudgetUtilized }),
+    [orgBudgetAllocated, orgBudgetUtilized],
   );
   const closePanel = useCallback(() => setCardOpen(false), []);
 
