@@ -20514,7 +20514,7 @@ async function routeRequest(req, res, identity, resource, a) {
             const key = empId.toLowerCase() + "|" + type;
             if (aggregateKeys.has(key)) return;
             const item = grouped.get(key) || {
-              emp_id: empId, type, amount: 0, paid: 0, due: 0, month: "",
+              emp_id: empId, type, amount: 0, paid: 0, due: null, month: "",
             };
             item.amount += amount;
             item.paid += Number(row.paid_amount) ||
