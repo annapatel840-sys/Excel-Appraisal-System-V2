@@ -538,7 +538,7 @@ export function ExceptionalSheetPage() {
     const master = budgetMasterRows.find(
       (item) => String(item.appraisal_cycle_id || "") === cycleKey,
     );
-    const num = (value) => Number(String(value ?? "").replace(/[₹,\\s]/g, "")) || 0;
+    const num = (value) => Number(String(value ?? "").replace(/[₹,\s]/g, "")) || 0;
     return {
       allocated: num(master?.org_budget_base) || num(master?.applied_budget),
       used: num(master?.budget_utilized ?? master?.total_utilization),
