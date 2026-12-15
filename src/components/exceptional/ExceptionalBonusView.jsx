@@ -219,11 +219,6 @@ export function getExceptionalBonusSummary(row, kind) {
         0),
     0,
   );
-  const committed = committedRecords.length
-    ? committedFromDetails
-    : hasValue(aggregate[prefix + "_committed_this_fy"])
-      ? Number(aggregate[prefix + "_committed_this_fy"]) || 0
-      : committedFromDetails;
   const annual = storedAnnualRecords.length
     ? annualFromDetails
     : hasValue(aggregate[prefix + "_annual_amount"])
@@ -231,20 +226,22 @@ export function getExceptionalBonusSummary(row, kind) {
       : isNewJoinerSource
         ? 0
         : fallbackAnnual;
-  // Bonus Payout Upload writes the actual paid_amount values to the PB/RB
-  // detail rows. Do not let a stale CONSOLIDATED snapshot override those
-  // payment records.
-  const paid = paidFromDetails;
-  // One due calculation for both Annual and committed balances:
-  // committed + latest Annual amount - actual payout-upload payments.
-  const due = Math.max(0, committed + annual - paid);
-  const annualPaidForThisYear = annualPaid;
   const newAmount =
     newFromDetails > 0
       ? newFromDetails
       : hasValue(aggregate[prefix + "_new_amount"])
         ? Number(aggregate[prefix + "_new_amount"]) || 0
         : 0;
+  // Committed this FY includes the previous-cycle commitment, the latest
+  // Annual amount, and the current Exceptional request amount.
+  // This produces 20,000 for a 15,000 Annual amount + 5,000 Exceptional request.
+  const committed = committedFromDetails + annual + newAmount;
+  // Bonus Payout Upload writes actual paid_amount values to PB/RB detail rows.
+  const paid = paidFromDetails;
+  // Remaining balance is the committed FY amount plus the Annual baseline,
+  // less actual payout-upload payments.
+  const due = Math.max(0, committed + annual - paid);
+  const annualPaidForThisYear = annualPaid;
   const delta = Math.max(0, paid + newAmount - (committed + annual));
   const committedMonth =
     committedRecords.find((record) => record.payment_month)?.payment_month ||
