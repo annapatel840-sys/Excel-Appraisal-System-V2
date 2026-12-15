@@ -338,11 +338,7 @@ function ExceptionalSidePanelView({
           <InfoTab
             {...sharedProps}
             flags={flags}
-            budget={budget}
             rows={rows}
-            audit={audit}
-            budgetCtx={budgetCtx}
-            onViewBudget={onViewBudget}
             approvalEmployee={approvalEmployee}
             stageText={stageText}
           />
