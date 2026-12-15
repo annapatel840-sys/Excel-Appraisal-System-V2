@@ -123,9 +123,11 @@ function openMonths() {
 // Approval route = the levels saved in HR Operations > Approval Matrix (Approval_Matrix table,
 // "Counter Offer" flow), read live from the server. A level with a threshold only applies
 // when the request's amount reaches it.
-async function fetchMatrixLevels() {
+async function fetchMatrixLevels(trigger) {
   const url = new URL(catalystFunctionUrl("statusapi"));
   url.searchParams.set("view", "matrix");
+  // The route belongs to whoever starts the request: Tech-ED by default, else the Approval Matrix trigger tab (e.g. Location HR).
+  url.searchParams.set("trigger", trigger || "Tech-ED");
   const response = await catalystFetch(url);
   const body = await response.json().catch(() => null);
   if (!response.ok || !body?.success) throw new Error(body?.message || "HTTP " + response.status);
@@ -150,7 +152,7 @@ const OVERLAY = "fixed inset-0 z-[80] flex items-center justify-center bg-[#0f1f
 const BTN = "h-9 rounded-md border border-[#17365d] bg-white px-4 text-[13px] font-bold text-[#17365d] hover:bg-[#eef4fb]";
 const BTN_P = "h-9 rounded-md border border-[#17365d] bg-[#17365d] px-4 text-[13px] font-bold text-white hover:bg-[#102a43] disabled:opacity-50";
 
-export function useExceptionalSendFlow({ budget, onSend }) {
+export function useExceptionalSendFlow({ budget, onSend, trigger = "Tech-ED" }) {
   const [isOpen, setIsOpen] = useState(false);
   const [target, setTarget] = useState(null);
   const [reason, setReason] = useState("");
@@ -168,11 +170,11 @@ export function useExceptionalSendFlow({ budget, onSend }) {
     let alive = true;
     setMatrixLevels(null);
     setMatrixError("");
-    fetchMatrixLevels()
+    fetchMatrixLevels(trigger)
       .then((levels) => { if (alive) setMatrixLevels(levels); })
       .catch((err) => { if (alive) { setMatrixLevels([]); setMatrixError(err?.message || "Unable to read the Approval Matrix."); } });
     return () => { alive = false; };
-  }, [isOpen]);
+  }, [isOpen, trigger]);
   const reasons = useMemo(() => {
     const list = readStore(STORE_KEYS.config, null)?.reasons;
     return Array.isArray(list) && list.length ? list : DEFAULT_REASONS;

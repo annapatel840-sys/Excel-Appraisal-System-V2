@@ -588,6 +588,7 @@ export function ExceptionalSheetPage() {
   // Same single-step "Send for approval" pop-up as the Detailed Screen.
   const sendFlow = useExceptionalSendFlow({
     budget: exceptionalBudget,
+    trigger: matrixTrigger || "Tech-ED",
     onSend: async (info, details) => {
       if (!cycleId) return;
       const key = empKey(info.employee);

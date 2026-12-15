@@ -403,6 +403,7 @@ export function ExceptionalDetailPage() {
 
   const sendFlow = useExceptionalSendFlow({
     budget: budgetFigures,
+    trigger: matrixTrigger || "Tech-ED",
     onSend: (info, details) => sendForApproval(info.employee, { ...details, offer: info.offer }),
   });
   const requestSend = useCallback((activeEmployee, extra = {}) => {
