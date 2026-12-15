@@ -245,7 +245,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useAppraisal } from "@/lib/appraisal-store";
-import { onlyMyTechEdTeam } from "./techEdTeam";
+import { onlyMyTechEdTeam, useEmployeeMasterRows } from "./techEdTeam";
 import { matchesCycleLocation, useSelectedLocation } from "@/lib/location-store";
 import { useAccess } from "@/lib/access-store";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
@@ -322,7 +322,8 @@ function ExceptionalRequestsContent() {
     .filter((row) => !["rejected", "withdrawn", "cancelled"].includes(norm(row.request_status)))
     .map((row) => norm(row.emp_id))), [requests]);
   // Tech-ED: only the employees whose Tech-ED is this login.
-  const team = useMemo(() => (isTechEd ? onlyMyTechEdTeam(employees, user, rosterRows) : employees), [isTechEd, employees, user, rosterRows]);
+  const masterTechEd = useEmployeeMasterRows(isTechEd); // Employee Master: Appraiser Tech-ED
+  const team = useMemo(() => (isTechEd ? onlyMyTechEdTeam(employees, user, rosterRows, masterTechEd.rows) : employees), [isTechEd, employees, user, rosterRows, masterTechEd.rows]);
   const candidates = useMemo(() => team.filter((row) => {
     const term = norm(search);
     return !existingEmpIds.has(norm(row.empId)) &&

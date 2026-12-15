@@ -26,7 +26,7 @@ import {
   getExceptionalBonusSummary,
 } from "./ExceptionalBonusView";
 import { techEdOwnerForLogin, useBudget } from "@/lib/budget-store";
-import { onlyMyTechEdTeam } from "./techEdTeam";
+import { onlyMyTechEdTeam, useEmployeeMasterRows } from "./techEdTeam";
 import { ExceptionalBudgetBar } from "./ExceptionalBudgetBar";
 import { ExceptionalSidePanel } from "./ExceptionalSidePanel";
 import { ExceptionalApprovalPending } from "./ExceptionalApprovalPending";
@@ -171,9 +171,10 @@ export function ExceptionalSheetPage() {
 
   // Filters while typing: any part of the name or the ID matches.
   // A Tech-ED login sees only the employees whose Tech-ED is that login; everyone else sees all.
+  const masterTechEd = useEmployeeMasterRows(isTechEd && addEmployeeOpen); // Employee Master: Appraiser Tech-ED
   const addableEmployees = useMemo(
-    () => (isTechEd ? onlyMyTechEdTeam(availableEmployees, catalystUser, rows) : availableEmployees),
-    [isTechEd, availableEmployees, catalystUser, rows],
+    () => (isTechEd ? onlyMyTechEdTeam(availableEmployees, catalystUser, rows, masterTechEd.rows) : availableEmployees),
+    [isTechEd, availableEmployees, catalystUser, rows, masterTechEd.rows],
   );
   const visibleAddEmployees = useMemo(() => {
     const term = addSearch.trim().toLowerCase();
@@ -795,7 +796,7 @@ export function ExceptionalSheetPage() {
                 className="h-9 w-full rounded-md border border-[#d9dee7] bg-white px-3 text-sm outline-none focus:border-[#12304F]"
               />
               <div className="max-h-[50vh] space-y-2 overflow-y-auto rounded-md border border-[#d9dee7] p-2">
-                {loadingEmployees ? (
+                {loadingEmployees || (isTechEd && !masterTechEd.rows && !masterTechEd.failed) ? (
                   <p className="p-6 text-center text-sm text-slate-500">Loading active employees…</p>
                 ) : visibleAddEmployees.length ? visibleAddEmployees.map((employee) => {
                   const exists = Boolean(employee.inExceptionalCycle);
