@@ -12010,6 +12010,11 @@ function ExceptionalBudgetPage() {
       setError("Enter a valid allocation amount (zero or greater).");
       return false;
     }
+    const alreadyUtilized = numberValue(row.total_utilization ?? row.budget_utilized);
+    if (value + 0.5 < alreadyUtilized) {
+      setError("The allocation cannot be lower than the amount already utilised (" + money(alreadyUtilized) + ").");
+      return false;
+    }
     if (otherAllocated + value > savedOrgBudget + 0.5) {
       setError("This change exceeds the Org budget. Reduce the amount or increase the Org Budget Base Amount first.");
       return false;
@@ -12046,7 +12051,7 @@ function ExceptionalBudgetPage() {
           <div className="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Org Budget Base Amount</div>
           {canEdit ? (
             <div className="mt-2 flex gap-2">
-              <input aria-label="Org budget amount" type="number" min="0" value={orgAmount} onChange={(e) => setOrgAmount(e.target.value)} className="h-9 min-w-0 flex-1 rounded-md border border-[#CBD5E1] bg-white px-2 text-[13px]" placeholder="Enter amount" />
+              <input aria-label="Org budget amount" type="number" min="0" value={orgAmount} onChange={(e) => { setOrgAmount(e.target.value); setError(""); }} className="h-9 min-w-0 flex-1 rounded-md border border-[#CBD5E1] bg-white px-2 text-[13px]" placeholder="Enter amount" />
               <button type="button" onClick={saveOrgBudget} disabled={saving || loading} className="h-9 rounded-md bg-[#102A43] px-3 text-[12px] font-semibold text-white disabled:opacity-50">{saving ? "Saving…" : "Save"}</button>
             </div>
           ) : <div className="mt-2 text-[20px] font-bold">{money(master?.org_budget_base ?? master?.applied_budget)}</div>}
@@ -12064,11 +12069,11 @@ function ExceptionalBudgetPage() {
         <div className="mb-4 rounded-lg border border-[#D5DFEB] p-3">
           <div className="mb-2 text-[13px] font-bold text-[#102A43]">Add Tech-Ed Allocation</div>
           <div className="grid grid-cols-1 gap-2 md:grid-cols-[minmax(220px,1fr)_220px_auto]">
-            <select value={techEdChoice} onChange={(e) => setTechEdChoice(e.target.value)} className="h-9 rounded-md border border-[#CBD5E1] bg-white px-2 text-[12px]">
+            <select value={techEdChoice} onChange={(e) => { setTechEdChoice(e.target.value); setError(""); }} className="h-9 rounded-md border border-[#CBD5E1] bg-white px-2 text-[12px]">
               <option value="">Select Tech-Ed</option>
               {availableOwners.map((owner, index) => <option key={ownerValue(owner) || index} value={ownerValue(owner)}>{ownerLabel(owner)}</option>)}
             </select>
-            <input type="number" min="0" value={newAmount} onChange={(e) => setNewAmount(e.target.value)} placeholder="Allocation amount" className="h-9 rounded-md border border-[#CBD5E1] px-2 text-[12px]" />
+            <input type="number" min="0" value={newAmount} onChange={(e) => { setNewAmount(e.target.value); setError(""); }} placeholder="Allocation amount" className="h-9 rounded-md border border-[#CBD5E1] px-2 text-[12px]" />
             <button type="button" onClick={addTechEd} disabled={saving || !activeBudgetCycleId || !orgBudgetSaved || orgRemaining <= 0} className="h-9 rounded-md bg-[#2F6FED] px-4 text-[12px] font-semibold text-white disabled:opacity-50">Add Tech-ED</button>
           </div>
         </div>
