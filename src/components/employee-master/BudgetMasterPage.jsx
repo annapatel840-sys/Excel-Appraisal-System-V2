@@ -11968,7 +11968,7 @@ function ExceptionalBudgetPage() {
         appraisal_cycle_id: activeBudgetCycleId, budget_percentage: 0,
         org_budget_base: value, calculated_budget: value, applied_budget: value,
         budget_utilized: Number(master?.budget_utilized) || 0,
-      }, "master");
+      }, "master", false);
       await reload();
       setSuccess("Org budget amount saved.");
     } catch (e) {
@@ -11990,7 +11990,7 @@ function ExceptionalBudgetPage() {
         appraisal_cycle_id: activeBudgetCycleId, appraiser_tech_ed_id: techEdId,
         percentage: null, budget_base: value, calculated_budget: value,
         applied_budget: value, total_utilization: 0,
-      }, "distribution");
+      }, "distribution", false);
       await reload();
       setTechEdChoice(""); setNewAmount("");
       setSuccess("Tech-Ed allocation added.");
@@ -12020,7 +12020,7 @@ function ExceptionalBudgetPage() {
         budget_base: value,
         calculated_budget: value,
         applied_budget: value,
-      }, "distribution");
+      }, "distribution", false);
       await reload();
       setSuccess("Tech-Ed allocation updated.");
       return true;
