@@ -206,7 +206,8 @@ export function getExceptionalBonusSummary(row, kind) {
     (sum, record) => sum + (Number(record.paid_amount) || 0),
     0,
   );
-  const paidFromDetails = annualPaid + committedPaid + uploadedPaid;
+  // Current-cycle paid values come only from the explicit payout upload.
+  const paidFromDetails = uploadedPaid;
   const annualFromDetails =
     sumDistinctSource(annualRecords, "annual_amount", "due_amount") ||
     annualRecords.reduce(
@@ -244,20 +245,21 @@ export function getExceptionalBonusSummary(row, kind) {
       : hasValue(aggregate[prefix + "_new_amount"])
         ? Number(aggregate[prefix + "_new_amount"]) || 0
         : 0;
-  // Committed this FY includes the previous-cycle commitment, the latest
-  // Annual amount, and the current Exceptional request amount.
-  // This produces 20,000 for a 15,000 Annual amount + 5,000 Exceptional request.
+  // Committed this FY = previous-cycle bonus + the previous-cycle amount still
+  // to be paid. The latest Annual bonus remains a separate "For This Year" value.
+  const priorCycleToBePaid = sumDistinctSource(annualRecords, "due_amount", "due_amount");
   const previousCommitted = committedRecords.length
     ? committedFromDetails
-    : Number(aggregate[prefix + "_committed_this_fy"]) || committedFromDetails;
-  const committed = previousCommitted + annual + newAmount;
-  // Bonus Payout Upload writes actual paid_amount values to PB/RB detail rows.
+    : annualRecords.length
+      ? 0
+      : Number(aggregate[prefix + "_committed_this_fy"]) || 0;
+  const committed = previousCommitted + annual + priorCycleToBePaid;
   const paid = paidFromDetails;
-  // Remaining balance is the committed FY amount plus the Annual baseline,
-  // less actual payout-upload payments.
-  // `committed` already includes `annual`; adding it again double-counted it.
-  const due = Math.max(0, committed - paid);
-  const annualPaidForThisYear = annualPaid;
+  const due = Math.max(0, committed + annual - paid);
+  const annualPaidForThisYear = 0;
+  const approvedNewAmount = appraisalStatusOf(row) === "Approved" ? newAmount : 0;
+  const thisYear = annual + approvedNewAmount;
+  // Keep the agreed positive-only delta calculation.
   const delta = Math.max(0, paid + newAmount - (committed + annual));
   const committedMonth =
     committedRecords.find((record) => record.payment_month)?.payment_month ||
@@ -327,6 +329,7 @@ export function getExceptionalBonusSummary(row, kind) {
     newAmount,
     delta,
     thisYearRequest: annualPaidForThisYear + newAmount,
+    thisYear,
     hasCommittedSource,
     hasAnnualSource,
     hasPaidSource,
@@ -743,8 +746,8 @@ function ExceptionalAppraisalGrid({
     { key: "exc_reason", label: "Reason / Offer CTC", kind: "text", get: (employee) => [employee.appraisalRecord?.reason || "", employee.appraisalRecord?.offer_ctc == null ? "" : String(employee.appraisalRecord.offer_ctc)].filter(Boolean).join(" ") },
     { key: "exc_approver", label: "Current Approver", kind: "text", get: (employee) => approverOf(employee) },
     { key: "exc_hike", label: "Hike Amount", kind: "number", get: (employee) => Number(employee.appraisalRecord?.hike_amount) || 0 },
-    { key: "exc_pb", label: "PB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "PB").newAmount) || 0 },
-    { key: "exc_rb", label: "RB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "RB").newAmount) || 0 },
+    { key: "exc_pb", label: "PB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "PB").thisYear) || 0 },
+    { key: "exc_rb", label: "RB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "RB").thisYear) || 0 },
     { key: "exc_targetPB", label: "Target PB for Next Year", kind: "number", get: (employee) => numberOrBlank(employee.appraisalRecord?.target_pb_next_year) },
     { key: "exc_newTitle", label: "New Title", kind: "text", get: (employee) => employee.appraisalRecord?.new_title || "" },
     { key: "exc_delta", label: "Delta", kind: "number", get: (employee) => exceptionalDeltaOf(employee, getSummary) },
