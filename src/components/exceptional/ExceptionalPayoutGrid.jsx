@@ -37,46 +37,21 @@ const CELL = "border-b border-r border-[#dde3ec] px-3 py-2 align-top text-xs fon
 
 // One dated payment line: { type, month, amount, status, source }
 function linesFor(employee, getSummary) {
-  const appraisalApproved = appraisalStatusOf(employee) === "Approved";
   const out = [];
   TYPES.forEach(([type]) => {
     const summary = getSummary(employee, type);
-    const payoutsByMonth = new Map();
     (summary.payoutRecords || []).forEach((record) => {
       const month = monthKey(record.payment_month);
-      if (!month) return;
-      const previous = payoutsByMonth.get(month) || 0;
-      payoutsByMonth.set(month, previous + (Number(record.paid_amount) || 0));
-    });
-    const scheduleByMonth = new Map();
-    [...summary.committedRecords, ...summary.annualRecords, ...summary.requestRecords].forEach((record) => {
-      const month = monthKey(record.payment_month);
-      if (!month) return;
-      const scheduled = Number(record.installment_amount) || Number(record.due_amount) || Number(record.annual_amount) || Number(record.new_request_amount) || 0;
-      if (!scheduled) return;
-      const previous = scheduleByMonth.get(month) || { scheduled: 0, request: false, paidInSource: false, source: record.source || "Annual" };
-      previous.scheduled += scheduled;
-      previous.request = previous.request || /exceptional|request/i.test(String(record.source || ""));
-      previous.paidInSource = previous.paidInSource || isPaidRecord(record);
-      if (previous.source === "Annual" && record.source) previous.source = record.source;
-      scheduleByMonth.set(month, previous);
-    });
-    const allMonths = new Set([...scheduleByMonth.keys(), ...payoutsByMonth.keys()]);
-    allMonths.forEach((month) => {
-      const schedule = scheduleByMonth.get(month);
-      const scheduled = schedule?.scheduled || 0;
-      const paid = payoutsByMonth.get(month) || 0;
-      const status = paid > 0
-        ? paid >= scheduled && scheduled > 0 ? "Paid" : scheduled > 0 ? "Short" : "Paid"
-        : schedule?.request && !appraisalApproved
-          ? "Hold"
-          : schedule?.paidInSource ? "Paid" : "Due";
-      const amount = paid > 0 ? paid : scheduled;
-      if (!amount) return;
+      const paid = Number(record.paid_amount) || 0;
+      if (!month || paid <= 0) return;
       out.push({
-        type, month, amount, status,
-        source: schedule?.source || "Bonus Payout Upload",
-        scheduled, paid,
+        type,
+        month,
+        amount: paid,
+        status: "Paid",
+        source: "Bonus Payout Upload",
+        scheduled: 0,
+        paid,
       });
     });
   });
