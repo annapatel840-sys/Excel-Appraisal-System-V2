@@ -20441,11 +20441,11 @@ async function routeRequest(req, res, identity, resource, a) {
       // Build the history sources explicitly before reading them.
       // The immediately previous cycle supplies committed history; the
       // latest Annual cycle separately supplies the current-year baseline.
-      const historySources = [];
+      const exceptionalHistorySources = [];
       const addedHistoryCycleIds = new Set();
       if (priorCycle) {
         const id = String(priorCycle.id || priorCycle.sourceRowId || "");
-        historySources.push({
+        exceptionalHistorySources.push({
           cycle: priorCycle,
           kind: String(cycleProcessOf(priorCycle)).toLowerCase() === "exceptional"
             ? "committed"
@@ -20456,12 +20456,12 @@ async function routeRequest(req, res, identity, resource, a) {
       if (annualSourceCycle) {
         const id = String(annualSourceCycle.id || annualSourceCycle.sourceRowId || "");
         if (!id || !addedHistoryCycleIds.has(id)) {
-          historySources.push({ cycle: annualSourceCycle, kind: "annual" });
+          exceptionalHistorySources.push({ cycle: annualSourceCycle, kind: "annual" });
           if (id) addedHistoryCycleIds.add(id);
         }
       }
 
-      for (const sourceInfo of historySources) {
+      for (const sourceInfo of exceptionalHistorySources) {
         const sourceCycle = sourceInfo.cycle;
         const sourceIds = sourceCycleIds(sourceCycle);
         const sourceName = String(sourceCycle.name || sourceCycle.cycle_name || "").trim().toLowerCase();
