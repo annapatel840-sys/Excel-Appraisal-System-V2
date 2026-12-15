@@ -20588,6 +20588,12 @@ async function routeRequest(req, res, identity, resource, a) {
             .map(enrichExceptionalAppraisalRow),
           bonuses: bonusRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
           historyBonuses: visibleHistory,
+          // Bonus_Details rows of the previous closed cycle: feeds the Detailed
+          // Screen's previous-cycle panel (paid / pending / committed / Inst.).
+          previousBonuses: priorCycle
+            ? bonusRows.filter((row) =>
+                sourceCycleIds(priorCycle).has(referenceId(row.appraisal_cycle_id)) && inVisibleScope(row))
+            : [],
           previousCycle: priorCycle ? {
             id: String(priorCycle.id),
             name: String(priorCycle.name || priorCycle.cycle_name || ""),
