@@ -157,9 +157,10 @@ function ExceptionalSidePanelView({
       if (has(master.doj)) out.doj = master.doj;
       if (has(master.orgExp)) out.wissenExperience = master.orgExp;
       if (has(master.totalExp)) out.totalExperience = master.totalExp;
-      // Last Appraisal Month and Year, and the Tech-ED (ⓘ card), from Employee Master.
+      // Last Appraisal Month and Year, and the Tech-ED/BU Head Name (ⓘ card), from Employee Master.
       if (has(master.lastAppraisal)) out.lastAppraisalDate = master.lastAppraisal;
-      const techEd = master.rawEmployee?.appraiser_tech_ed || master.appraiser || master.superManager;
+      const techEd =
+        master.rawEmployee?.tech_ed_bu_head_name || master.rawEmployee?.tech_ed_name || master.rawEmployee?.appraiser_tech_ed || master.appraiser || master.superManager;
       if (has(techEd)) out.appraiserTechED = techEd;
     }
     // Feedback & Rating: the newest row that has each value (rows come newest first).

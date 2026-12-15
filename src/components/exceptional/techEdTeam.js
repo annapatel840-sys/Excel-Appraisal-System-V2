@@ -6,8 +6,8 @@ import { fetchAllEmployeeMasterEmployees } from "@/lib/employee-master-data";
  * Exceptional cycle, Tech-ED login: "Add employee" lists only the employees whose
  * Tech-ED is this login. HR and every other login keep the full list.
  *
- * The Tech-ED of an employee is the "Appraiser Tech-ED" column of Employee Master
- * (appraiser_tech_ed, else tech_ed_name). It is a plain id / name / email or
+ * The Tech-ED of an employee is the "Tech-ED/BU Head Name" column of Employee Master
+ * (tech_ed_bu_head_name, else tech_ed_name, else appraiser_tech_ed). It is a plain id / name / email or
  * "EMPxxxx - Name". If Employee Master cannot be read for this login, the Tech-ED
  * is taken from the candidate itself or from the login's own Appraisal roster row.
  * An employee with no Tech-ED known is left out for a Tech-ED login.
@@ -30,9 +30,15 @@ function ownedBy(techEd, identities) {
 }
 
 const fromRow = (row) =>
-  first(row?.appraiserTechED, row?.appraiser_tech_ed, row?.appraiserTechEd, row?.techEd, row?.tech_ed, row?.tech_ed_name);
+  first(row?.techEdBuHeadName, row?.tech_ed_bu_head_name, row?.appraiserTechED, row?.appraiser_tech_ed, row?.appraiserTechEd, row?.techEd, row?.tech_ed, row?.tech_ed_name);
 const fromMaster = (row) =>
-  first(row?.rawEmployee?.appraiser_tech_ed, row?.rawEmployee?.tech_ed_name, row?.appraiser, row?.superManager);
+  first(
+    row?.rawEmployee?.tech_ed_bu_head_name,
+    row?.rawEmployee?.tech_ed_name,
+    row?.rawEmployee?.appraiser_tech_ed,
+    row?.appraiser,
+    row?.superManager,
+  );
 
 // Employee Master, read once per page load; a failed read is not kept so the next open retries.
 let masterRead = null;
