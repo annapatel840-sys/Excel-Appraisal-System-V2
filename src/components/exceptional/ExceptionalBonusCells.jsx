@@ -221,18 +221,19 @@ export function ExceptionalBonusProposed({
   newAmount = 0,
   prevAmount = null,
   prevInstallment = null,
+  prevSummary = null,
 }) {
   const [mode, setMode] = useState("m");
   const [open, setOpen] = useState(false);
   const agreed = (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
   // Original: const unpaid = Math.max(0, agreed - (Number(summary?.paid) || 0));
   // Now: same figure as the previous-cycle panel's "Pending".
-  const unpaid = pendingOf(summary, prevAmount); // = Bonus_Details pb/rb_due_amount
+  const unpaid = pendingOf(prevSummary || summary, prevAmount); // = Bonus_Details pb/rb_due_amount
   const unpaidMonth = firstUnpaidMonth(summary);
   const selected = months.map(shortMonth).filter(Boolean);
   // Original: const instalments = selected.length || (newAmount > 0 ? 1 : 0);
   // Now: PB Inst. comes from the previous cycle's Inst. (pb_installment) when available.
-  const prevInst = Number(summary?.ledger?.installmentNo ?? prevInstallment) || 0; // Bonus_Details.installment_no
+  const prevInst = Number((prevSummary || summary)?.ledger?.installmentNo ?? prevInstallment) || 0; // Bonus_Details.installment_no
   const instalments = prevInst || selected.length || (newAmount > 0 ? 1 : 0);
   const share = selected.length ? newAmount / selected.length : 0;
   const pill = (active) => ({

@@ -1739,6 +1739,19 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   const exceptionalRBSummary = useMemo(() => exceptionalMode
     ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalBonusRecords }, "RB")
     : null, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalBonusRecords]);
+  // Previous closed cycle's Bonus_Details rows -> previous-cycle panel + Unpaid/Inst.
+  // Falls back to the current cycle's rows when the previous cycle has none.
+  const exceptionalPrevBonusRecords = useMemo(() => {
+    if (!exceptionalMode || !baseEmployee) return [];
+    const key = String(baseEmployee.empId || "").trim().toLowerCase();
+    return (exceptionalData.previousBonuses || []).filter((record) => String(record.emp_id || "").trim().toLowerCase() === key);
+  }, [exceptionalMode, exceptionalData.previousBonuses, baseEmployee?.empId]);
+  const exceptionalPrevPBSummary = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.length
+    ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalPrevBonusRecords }, "PB")
+    : exceptionalPBSummary, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPrevBonusRecords, exceptionalPBSummary]);
+  const exceptionalPrevRBSummary = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.length
+    ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalPrevBonusRecords }, "RB")
+    : exceptionalRBSummary, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPrevBonusRecords, exceptionalRBSummary]);
   const exceptionalPBMonth = exceptionalPBSummary?.requestRecords[0]?.payment_month ||
     exceptionalPBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || baseEmployee?.monthPB || "";
   const exceptionalRBMonth = exceptionalRBSummary?.requestRecords[0]?.payment_month ||
@@ -2961,12 +2974,13 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.performanceBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent summary={exceptionalPBSummary} /* Original (Payroll_Data): amount={last?.pbToBePaid ?? null} installment={last?.pbInstallment || null} */ />}
+                            prev={<ExceptionalBonusCurrent summary={exceptionalPrevPBSummary} /* Original (Payroll_Data): amount={last?.pbToBePaid ?? null} installment={last?.pbInstallment || null} */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalPBSummary} />}
                           >
                             <ExceptionalBonusProposed
                               kind="PB"
                               summary={exceptionalPBSummary}
+                              prevSummary={exceptionalPrevPBSummary}
                               /* Original (Payroll_Data): prevAmount={last?.pbToBePaid ?? null} prevInstallment={last?.pbInstallment || null} */
                               newAmount={Number(livePB) || 0}
                               month={employee.monthPB || ""}
@@ -3149,12 +3163,13 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.retentionBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalRBSummary} /* Original (Payroll_Data): amount={last?.rbToBePaid ?? null} */ />}
+                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalPrevRBSummary} /* Original (Payroll_Data): amount={last?.rbToBePaid ?? null} */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalRBSummary} />}
                           >
                             <ExceptionalBonusProposed
                               kind="RB"
                               summary={exceptionalRBSummary}
+                              prevSummary={exceptionalPrevRBSummary}
                               /* Original (Payroll_Data): prevAmount={last?.rbToBePaid ?? null} */
                               newAmount={Number(liveRB) || 0}
                               month={employee.monthRB || ""}

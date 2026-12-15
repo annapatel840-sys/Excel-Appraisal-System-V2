@@ -198,6 +198,7 @@ export function ExceptionalSheetPage() {
         appraisal: Array.isArray(result?.appraisal) ? result.appraisal : [],
         bonuses: Array.isArray(result?.bonuses) ? result.bonuses : [],
         historyBonuses: Array.isArray(result?.historyBonuses) ? result.historyBonuses : [],
+        previousBonuses: Array.isArray(result?.previousBonuses) ? result.previousBonuses : [],
         previousCycle: result?.previousCycle || null,
       });
       setRequests(Array.isArray(requestRows) ? requestRows : []);
@@ -403,10 +404,8 @@ export function ExceptionalSheetPage() {
             (recordType === "APPRAISAL" ? "appraisal" : "bonus") +
             " details saved.",
         );
-        return true;
       } catch (error) {
         showNotice(error?.message || "Unable to save Exceptional data.");
-        return false;
       }
     },
     [cycleId, readOnly, loadExceptionalData, data, rows],
