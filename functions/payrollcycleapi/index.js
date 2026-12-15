@@ -20473,6 +20473,29 @@ async function routeRequest(req, res, identity, resource, a) {
             sourceIds.has(referenceId(row.appraisal_cycle_id || row.cycle_id || "")),
           );
           const grouped = new Map();
+          const aggregateKeys = new Set();
+          // The consolidated row carries the final archived PB/RB totals,
+          // including the annual baseline and any approved Exceptional change.
+          priorExceptionalRows.forEach((row) => {
+            if (String(row.record_type || "").trim().toUpperCase() !== "CONSOLIDATED") return;
+            const empId = businessEmployeeId(row.emp_id || row.employee_id);
+            if (!empId) return;
+            for (const type of ["PB", "RB"]) {
+              const prefix = type.toLowerCase();
+              const amount =
+                Number(row[prefix + "_committed_this_fy"]) ||
+                (Number(row[prefix + "_annual_amount"]) || 0) +
+                (Number(row[prefix + "_new_amount"]) || 0);
+              if (amount <= 0) continue;
+              const paid = Number(row[prefix + "_paid_amount"]) || 0;
+              const due = Number(row[prefix + "_due_amount"]) || Math.max(0, amount - paid);
+              const key = empId.toLowerCase() + "|" + type;
+              grouped.set(key, { emp_id: empId, type, amount, paid, due, month: "" });
+              aggregateKeys.add(key);
+            }
+          });
+          // Older Exceptional cycles may not have a consolidated row. In that
+          // case, fall back to their installment/request rows without double counting.
           priorExceptionalRows.forEach((row) => {
             const type = String(row.record_type || "").trim().toUpperCase();
             if (!["PB", "RB"].includes(type)) return;
@@ -20489,8 +20512,9 @@ async function routeRequest(req, res, identity, resource, a) {
             const empId = businessEmployeeId(row.emp_id || row.employee_id);
             if (!empId) return;
             const key = empId.toLowerCase() + "|" + type;
+            if (aggregateKeys.has(key)) return;
             const item = grouped.get(key) || {
-              emp_id: empId, type, amount: 0, paid: 0, month: "",
+              emp_id: empId, type, amount: 0, paid: 0, due: 0, month: "",
             };
             item.amount += amount;
             item.paid += Number(row.paid_amount) ||
@@ -20508,7 +20532,7 @@ async function routeRequest(req, res, identity, resource, a) {
               eligible_amount: item.amount,
               installment_amount: item.amount,
               paid_amount: item.paid,
-              due_amount: Math.max(0, item.amount - item.paid),
+              due_amount: Number.isFinite(item.due) && item.due >= 0 ? item.due : Math.max(0, item.amount - item.paid),
               payment_month: item.month,
               payment_status: item.paid >= item.amount ? "Paid" : "Due",
               historical_cycle_id: String(sourceCycle.sourceRowId || sourceCycle.id),
