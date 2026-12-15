@@ -157,18 +157,21 @@ function ExceptionalSidePanelView({
       if (has(master.doj)) out.doj = master.doj;
       if (has(master.orgExp)) out.wissenExperience = master.orgExp;
       if (has(master.totalExp)) out.totalExperience = master.totalExp;
+      // Last Appraisal Month and Year, and the Tech-ED (ⓘ card), from Employee Master.
+      if (has(master.lastAppraisal)) out.lastAppraisalDate = master.lastAppraisal;
+      const techEd = master.rawEmployee?.appraiser_tech_ed || master.appraiser || master.superManager;
+      if (has(techEd)) out.appraiserTechED = techEd;
     }
     // Feedback & Rating: the newest row that has each value (rows come newest first).
     const latest = (field) => (feedback || []).map((it) => it[field]).find((v) => has(v) && Number(v) !== 0 && v !== "0");
-    const latestText = (field) => (feedback || []).map((it) => it[field]).find((v) => has(v));
     const mr = latest("mr");
     const rr = latest("rr");
     const gm = latest("gm");
-    const cm = latestText("cm");
+    const cr = latest("cr");
     if (has(mr)) out.managerRating = mr;
     if (has(rr)) out.rrPercent = rr;
     if (has(gm)) out.grossMargin = gm;
-    if (has(cm)) out.clientManager = cm;
+    if (has(cr)) out.clientRating = cr;
     return out;
   }, [employeeProp, master, feedback]);
   const [rules, setRules] = useState(loadRules);
@@ -436,7 +439,7 @@ function InfoTab({
     ["Manager Rating (last cycle)", employee.managerRating, "rating"],
     ["RR% (last cycle)", employee.rrPercent, "rr"],
     ["Gross Margin (last cycle)", employee.grossMargin, "grossMargin"],
-    ["Client Manager", employee.clientManager, "clientManager"],
+    ["Client Rating", employee.clientRating, "clientRating"],
     ["Last Appraisal", employee.lastAppraisalDate, "lastAppraisal"],
   ];
 
