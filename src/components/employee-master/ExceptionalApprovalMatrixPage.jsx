@@ -4,7 +4,7 @@ import "./employee-master-ui.css";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { getAdminState } from "@/lib/access-admin-api";
 import {
-  EMAIL_RE, ROW_ROLES, STORE_KEYS, TH_ON, TRIGGERS, TX_DEFAULT, TX_NAMES,
+  EMAIL_RE, ROW_ROLES, STORE_KEYS, TH_ON, TRIGGERS,
   clone, defaultFlow, loadMatrix, makeLevel, readStore, requestTypeNames, stamp, titleCase, writeStore,
 } from "./exceptionalConfigStore";
 
@@ -12,7 +12,6 @@ import {
  * HR Operations › Exceptional › Approval matrix
  * For each request type: the approval levels (top to bottom), who approves,
  * the threshold that decides whether a level applies, and the actions allowed.
- * Also the shared Roles list, and what each action asks for (the Blueprint).
  */
 
 const inr = (n) => Number(n || 0).toLocaleString("en-IN");
@@ -68,16 +67,6 @@ const thText = (v) => {
   const name = (TH_ON.find((x) => x[0] === v.on) || [0, v.on])[1];
   return `${name} above ${v.type === "pct" ? `${+v.val || 0}% of Current Annual Base Pay` : inr(+v.val || 0)}`;
 };
-
-// The Blueprint for one trigger: "starter" is whoever sends the request (the trigger), so the wording follows the tab.
-const txFields = (starter) => ({
-  send: { who: starter, during: [["eff", "Effective date"], ["just", "Justification"]], to: "With the first level that applies", after: [["emailNext", "Email the next approver"], ["reserve", "Reserve the Delta from the Exceptional budget"]] },
-  resend: { who: starter, during: [["eff", "Effective date"], ["just", "Justification"]], to: "With the level that sent it back", after: [["emailNext", "Email the next approver"]] },
-  approve: { who: "The approver at the level", during: [["remark", "Remark"]], to: "With the next level, or Approved after the last", after: [["emailNext", "Email the next approver"], ["emailTE", `Email the ${starter}`]] },
-  back: { who: "The approver at the level", during: [["remark", "Remark"]], to: `Sent back (to the ${starter})`, after: [["emailTE", `Email the ${starter}`]] },
-  reject: { who: "The approver at the level", during: [["reason", "Reason"]], to: "Rejected (end)", after: [["emailTE", `Email the ${starter}`], ["release", "Release the reserved budget", true]] },
-  withdraw: { who: starter, during: [["reason", "Reason"]], to: "Withdrawn (end)", after: [["emailNext", "Email the next approver"], ["release", "Release the reserved budget", true]] },
-});
 
 // Same order as the Access screen: role override, Catalyst role, then Delegation.
 function roleKeyOf(p, access, roles) {
@@ -152,7 +141,6 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
     })();
     return () => { alive = false; };
   }, []);
-  const [showBlueprint, setShowBlueprint] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false); // the Audit side panel
   const [auditInfo, setAuditInfo] = useState(false); // the (i) beside the Audit title
@@ -164,8 +152,6 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
   const triggers = Object.keys(levelsBy);
   const levels = levelsBy[activeTrigger] || [];
   const isDefaultTrigger = sameTrigger(activeTrigger, DEFAULT_TRIGGER);
-  const tx = flow.txBy?.[activeTrigger] || (isDefaultTrigger ? flow.tx : null) || TX_DEFAULT;
-  const blueprint = txFields(activeTrigger);
   const roles = (access?.roles || []).filter((r) => !r.retired);
   const roleNames = roles.map((r) => r.label);
 
@@ -176,12 +162,8 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
       f.levelsBy = f.levelsBy || { [DEFAULT_TRIGGER]: f.levels || [] };
       f.levelsBy[activeTrigger] = f.levelsBy[activeTrigger] || [];
       f.levels = f.levelsBy[activeTrigger]; // the editors below work on the active trigger's list
-      f.txBy = f.txBy || { [DEFAULT_TRIGGER]: f.tx || clone(TX_DEFAULT) }; // Blueprint ticks, one set per trigger
-      f.txBy[activeTrigger] = f.txBy[activeTrigger] || clone(TX_DEFAULT);
-      f.tx = f.txBy[activeTrigger];
       fn(f);
       f.levels = f.levelsBy[DEFAULT_TRIGGER] || [];
-      f.tx = f.txBy[DEFAULT_TRIGGER] || f.tx;
       next.flows[process] = f;
       return next;
     });
@@ -303,7 +285,6 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
       const n = clone(m);
       const f = n.flows[process];
       delete f.levelsBy[activeTrigger];
-      if (f.txBy) delete f.txBy[activeTrigger];
       return n;
     };
     setSaved((m) => drop(m));
@@ -313,18 +294,10 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
   };
   const addLevel = () => patchFlow((f) => { const level = makeLevel("", ""); f.levels.push(level); setEditing(level.id); });
 
-  // Save / Discard now cover only what is not in the table (the Blueprint tick-boxes).
+  // Save / Discard apply to unsaved edits on the page; levels themselves are written to the table by Done / Remove / Move.
   const save = () => {
     const next = clone(draft);
     next.flows[process].trigger = "send";
-    const was = saved.flows[process]?.txBy || {};
-    const now = next.flows[process]?.txBy || {};
-    Object.keys(now).forEach((t) => {
-      const before = was[t] ?? (sameTrigger(t, DEFAULT_TRIGGER) ? saved.flows[process]?.tx : TX_DEFAULT);
-      if (JSON.stringify(now[t]) !== JSON.stringify(before)) {
-        next.log = [...(next.log || []), { at: stamp(), by: actor, what: `Updated ${t} Blueprint settings` }].slice(-100);
-      }
-    });
     writeStore(STORE_KEYS.matrix, next);
     setSaved(next);
     setDraft(clone(next));
@@ -424,6 +397,9 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
         <div className="rounded-md border border-red-200 bg-red-50 px-3 py-2 text-xs text-red-700">{loadError}</div>
       )}
 
+      {/* Levels table + Audit panel side by side, so the panel lines up with the table */}
+      <div className="flex items-start gap-3">
+      <div className="min-w-0 flex-1 space-y-4">
       {/* Levels */}
       <div className="shrink-0 overflow-x-auto rounded-lg border border-slate-200">
         <table className="w-full min-w-[1000px] border-collapse text-sm">
@@ -527,16 +503,6 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
             + Add Level
           </button>
           <InfoTip label="When levels are saved">Levels Are Saved to the Approval Matrix Table as Soon as You Click Done, Remove or Move One.</InfoTip>
-        </div>
-      )}
-
-      {/* Blueprint: what each action asks for and does */}
-      <div className="flex items-center gap-3 pt-2">
-        <button type="button" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-[#12304F] hover:bg-slate-50" onClick={() => setShowBlueprint((s) => !s)}>
-          {showBlueprint ? "Hide Blueprint" : "Show Blueprint"}
-        </button>
-        <InfoTip label="About the Blueprint">How a Request Moves, and What Each Action Asks For.</InfoTip>
-        {!readOnly && (
           <div className="ml-auto flex items-center gap-2">
             {error && <span className="mr-2 text-sm text-red-600">{error}</span>}
             {(dirty || editing) && (
@@ -546,32 +512,52 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
               </>
             )}
           </div>
-        )}
-      </div>
-      {showBlueprint && (
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {Object.entries(blueprint).map(([k, t]) => (
-            <div key={k} className="rounded-lg border border-slate-200 p-3">
-              <div className="mb-2 text-sm font-bold text-[#12304F]">{TX_NAMES[k]}</div>
-              <div className={hint}>Who: {t.who}</div>
-              <div className="mt-2 text-xs font-bold text-slate-600">Must Enter</div>
-              {t.during.map(([f, label]) => (
-                <label key={f} className="flex items-center gap-1.5 text-xs">
-                  <input type="checkbox" disabled={readOnly} checked={!!tx[k]?.[f]} onChange={(e) => patchFlow((fl) => { fl.tx[k][f] = e.target.checked; })} />
-                  {label}
-                </label>
-              ))}
-              <div className="mt-2 text-xs font-bold text-slate-600">After · Status Becomes: <span className="font-normal">{t.to}</span></div>
-              {t.after.map(([f, label, lock]) => (
-                <label key={f} className="flex items-center gap-1.5 text-xs">
-                  <input type="checkbox" disabled={readOnly || lock} checked={lock ? true : !!tx[k]?.[f]} onChange={(e) => patchFlow((fl) => { fl.tx[k][f] = e.target.checked; })} />
-                  {label}
-                </label>
-              ))}
-            </div>
-          ))}
         </div>
       )}
+      </div>
+    {auditOpen && (
+      <aside className="emx-panel" style={{ alignSelf: "flex-start", position: "sticky", top: 0, height: "auto", maxHeight: "calc(100vh - 220px)" }}>
+        <div className="emx-ph" style={{ borderBottom: "1px solid #E5E7EB", padding: "12px 14px" }}>
+          <div
+            className="relative flex items-center gap-1.5"
+            onMouseEnter={() => setAuditInfo(true)}
+            onMouseLeave={() => setAuditInfo(false)}
+          >
+            <b style={{ fontSize: 15 }}>Audit</b>
+            <button
+              type="button"
+              aria-label="About the audit"
+              aria-expanded={auditInfo}
+              onClick={() => setAuditInfo((open) => !open)}
+              onFocus={() => setAuditInfo(true)}
+              onBlur={() => setAuditInfo(false)}
+              style={{ display: "flex", alignItems: "center" }}
+            >
+              <Info size={15} />
+            </button>
+            {auditInfo && (
+              <div role="tooltip" className="absolute left-0 top-full z-50 mt-1 w-[230px] rounded-lg border border-slate-200 bg-white p-2.5 text-xs font-medium leading-relaxed text-slate-600 shadow-lg">
+                Every change to the approval levels: who made it and when.
+              </div>
+            )}
+          </div>
+          <button type="button" onClick={() => setAuditOpen(false)} aria-label="Fold the panel" title="Fold the panel">✕</button>
+        </div>
+        <div className="emx-pbody">
+          {audit.length ? audit.map((x, i) => {
+            const part = auditParts(x.what);
+            return (
+              <div className="emx-aud" key={i}>
+                <div className="a1">{part.text}</div>
+                {part.trigger ? <div className="a2">Trigger: <b style={{ color: "#102A43" }}>{part.trigger}</b></div> : null}
+                <div className="a2">{whoTitle(x.by)} · {x.at}</div>
+              </div>
+            );
+          }) : <div className="emx-note">No entries to show here.</div>}
+        </div>
+      </aside>
+    )}
+      </div>
 
       {/* Manual Roles list, commented out for now: roles and people now come from Access.
       <div className="pt-2">
@@ -611,48 +597,6 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
 
     </div>
 
-    {auditOpen && (
-      <aside className="emx-panel" style={{ alignSelf: "flex-start", position: "sticky", top: 0, maxHeight: "calc(100vh - 190px)" }}>
-        <div className="emx-ph" style={{ borderBottom: "1px solid #E5E7EB", padding: "12px 14px" }}>
-          <div
-            className="relative flex items-center gap-1.5"
-            onMouseEnter={() => setAuditInfo(true)}
-            onMouseLeave={() => setAuditInfo(false)}
-          >
-            <b style={{ fontSize: 15 }}>Audit</b>
-            <button
-              type="button"
-              aria-label="About the audit"
-              aria-expanded={auditInfo}
-              onClick={() => setAuditInfo((open) => !open)}
-              onFocus={() => setAuditInfo(true)}
-              onBlur={() => setAuditInfo(false)}
-              style={{ display: "flex", alignItems: "center" }}
-            >
-              <Info size={15} />
-            </button>
-            {auditInfo && (
-              <div role="tooltip" className="absolute left-0 top-full z-50 mt-1 w-[230px] rounded-lg border border-slate-200 bg-white p-2.5 text-xs font-medium leading-relaxed text-slate-600 shadow-lg">
-                Every change to the approval levels and Blueprint settings: who made it and when.
-              </div>
-            )}
-          </div>
-          <button type="button" onClick={() => setAuditOpen(false)} aria-label="Fold the panel" title="Fold the panel">✕</button>
-        </div>
-        <div className="emx-pbody">
-          {audit.length ? audit.map((x, i) => {
-            const part = auditParts(x.what);
-            return (
-              <div className="emx-aud" key={i}>
-                <div className="a1">{part.text}</div>
-                {part.trigger ? <div className="a2">Trigger: <b style={{ color: "#102A43" }}>{part.trigger}</b></div> : null}
-                <div className="a2">{whoTitle(x.by)} · {x.at}</div>
-              </div>
-            );
-          }) : <div className="emx-note">No entries to show here.</div>}
-        </div>
-      </aside>
-    )}
     {!auditOpen && (
       <button type="button" className="emx-panel-tab" onClick={() => setAuditOpen(true)} title="Open the audit" aria-label="Open the audit">
         Audit ›
