@@ -5,8 +5,8 @@
 // const CELL = "border-b border-r border-[#dce3ec] px-3 py-2 text-right text-xs tabular-nums";
 // const GROUP = "border-b-2 bg-[#dfe8f3] px-3 py-2 text-left text-[11px] font-bold text-[#12304F]";
 // const PB = [
-//   ["Committed this FY", "new joiners, from offer", "committed"],
-//   ["For This Year", "Annual", "annual"],
+//   ["Committed this FY", "Previous-cycle bonus + to be paid", "committed"],
+//   ["For This Year", "Latest archived cycle", "annual"],
 //   ["Paid", "actual", "paid"],
 //   ["Due", "Annual, not paid", "due"],
 //   ["New", "this request", "newAmount"],
@@ -145,8 +145,8 @@ const PB = [
   ["Delta", "over budgeted", "delta"],
 ];
 const ALL = [
-  ["Committed this FY", "Previous-cycle commitment", "committed"],
-  ["For This Year", "Most recent Annual cycle", "annual"],
+  ["Committed this FY", "Previous-cycle bonus + to be paid", "committed"],
+  ["For This Year", "Latest archived cycle", "annual"],
   ["Paid", "actual from Bonus Payout Upload", "paid"],
   ["Due", "Committed + For This Year - Paid", "due"],
 ];
