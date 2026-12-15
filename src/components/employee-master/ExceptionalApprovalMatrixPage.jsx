@@ -18,6 +18,31 @@ import {
 const inr = (n) => Number(n || 0).toLocaleString("en-IN");
 const inputCls = "h-9 rounded-md border border-slate-300 bg-white px-2.5 text-sm text-slate-800 disabled:bg-slate-50 disabled:text-slate-500";
 const hint = "text-xs text-slate-500";
+
+// (i) icon with a small pop-up: opens on hover, focus or click.
+function InfoTip({ label, children }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className="relative inline-flex items-center" onMouseEnter={() => setOpen(true)} onMouseLeave={() => setOpen(false)}>
+      <button
+        type="button"
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => setOpen((o) => !o)}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        className="flex size-5 items-center justify-center rounded-full text-slate-500 hover:text-[#12304F]"
+      >
+        <Info size={16} />
+      </button>
+      {open && (
+        <span role="tooltip" className="absolute left-0 top-full z-50 mt-1 w-[280px] rounded-lg border border-slate-200 bg-white p-2.5 text-xs font-medium leading-relaxed text-slate-600 shadow-lg">
+          {children}
+        </span>
+      )}
+    </span>
+  );
+}
 const thCls = "px-3 py-2 text-left text-xs font-bold text-slate-500";
 
 function Seg({ value, options, onChange, disabled }) {
@@ -501,7 +526,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
           <button type="button" disabled={busy || !!editing} className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-[#12304F] hover:bg-slate-50 disabled:opacity-50" onClick={addLevel}>
             + Add Level
           </button>
-          <span className={hint}>Levels are saved to the Approval Matrix table as soon as you click Done, remove or move one.</span>
+          <InfoTip label="When levels are saved">Levels Are Saved to the Approval Matrix Table as Soon as You Click Done, Remove or Move One.</InfoTip>
         </div>
       )}
 
@@ -510,7 +535,18 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
         <button type="button" className="rounded-md border border-slate-300 px-3 py-1.5 text-sm font-semibold text-[#12304F] hover:bg-slate-50" onClick={() => setShowBlueprint((s) => !s)}>
           {showBlueprint ? "Hide Blueprint" : "Show Blueprint"}
         </button>
-        <span className={hint}>· how a request moves, and what each action asks for.</span>
+        <InfoTip label="About the Blueprint">How a Request Moves, and What Each Action Asks For.</InfoTip>
+        {!readOnly && (
+          <div className="ml-auto flex items-center gap-2">
+            {error && <span className="mr-2 text-sm text-red-600">{error}</span>}
+            {(dirty || editing) && (
+              <>
+                <button type="button" onClick={discard} className="rounded-md border border-slate-300 px-4 py-1.5 text-sm font-semibold text-[#12304F]">Discard Changes</button>
+                <button type="button" disabled={!dirty || !!editing || busy} onClick={save} className="rounded-md bg-[#14A3A3] px-4 py-1.5 text-sm font-semibold text-white disabled:opacity-50">Save</button>
+              </>
+            )}
+          </div>
+        )}
       </div>
       {showBlueprint && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
@@ -573,13 +609,6 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
       </div>
       */}
 
-      {!readOnly && (
-        <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
-          {error && <span className="mr-auto text-sm text-red-600">{error}</span>}
-          <button type="button" disabled={!dirty && !editing} onClick={discard} className="rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-[#12304F] disabled:opacity-50">Discard Changes</button>
-          <button type="button" disabled={!dirty || !!editing || busy} onClick={save} className="rounded-md bg-[#14A3A3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Save</button>
-        </div>
-      )}
     </div>
 
     {auditOpen && (
