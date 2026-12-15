@@ -317,7 +317,6 @@ export function useDistributionBudget() {
     employeeRows = [],
     techEdOwners = [],
     activeBudgetCycleId = "",
-    totals: sharedBudgetTotals,
     budgetAuditLog = [],
     loading: budgetLoading,
     error: budgetError,
