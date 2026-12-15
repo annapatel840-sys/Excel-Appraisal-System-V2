@@ -11824,19 +11824,31 @@ function HRAuditTrail() {
 function ExceptionalTechEdBudgetView() {
   const user = useCatalystUser();
   const { budgetDistributionRows = [], techEdOwners = [], activeBudgetCycleId = "", loading, error } = useBudget();
+  const userAliases = [
+    user?.empId, user?.emp_id, user?.employee_id, user?.employeeId,
+    user?.id, user?.row_id, user?.ROWID, user?.user_id, user?.userId,
+    user?.email, user?.email_id, user?.name, user?.display_name,
+    [user?.first_name, user?.last_name].filter(Boolean).join(" "),
+  ].map((value) => String(value || "").trim().toLowerCase()).filter(Boolean);
   const owner = techEdOwnerForLogin(techEdOwners, user, (item) =>
     [item?.employee_id, item?.row_id, item?.ROWID, item?.assignment, item?.name, item?.email, item?.email_id]
       .filter(Boolean)
-      .some((value) => String(value).trim().toLowerCase() === String(user?.empId || user?.emp_id || user?.email || user?.name || "").trim().toLowerCase()),
+      .some((value) => userAliases.includes(String(value).trim().toLowerCase())),
   );
   const identities = [
-    user?.empId, user?.emp_id, user?.employee_id, user?.employeeId,
+    ...userAliases,
     owner?.employee_id, owner?.row_id, owner?.ROWID, owner?.assignment, owner?.name,
+    owner?.email, owner?.email_id,
   ].map((value) => String(value || "").trim().toLowerCase()).filter(Boolean);
   const row = budgetDistributionRows.find((item) => {
     if (String(item.appraisal_cycle_id || "") !== String(activeBudgetCycleId)) return false;
-    const raw = String(item.appraiser_tech_ed_id || item.tech_ed_id || "").trim().toLowerCase();
-    return identities.some((identity) => raw === identity || raw.split(/\s+-\s+/).includes(identity));
+    const rowAliases = [
+      item.appraiser_tech_ed_id, item.tech_ed_id, item.tech_ed, item.appraiser_tech_ed,
+    ].flatMap((value) => {
+      const raw = String(value || "").trim().toLowerCase();
+      return raw ? [raw, ...raw.split(/\s+-\s+/)] : [];
+    });
+    return rowAliases.some((alias) => identities.includes(alias));
   }) || null;
   const allocated = Number(row?.applied_budget ?? row?.calculated_budget) || 0;
   const utilised = Number(row?.total_utilization ?? row?.budget_utilized) || 0;
@@ -11888,6 +11900,8 @@ function ExceptionalBudgetPage() {
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
   const [cycleName, setCycleName] = useState("");
+  const [editingAllocationId, setEditingAllocationId] = useState("");
+  const [allocationDraft, setAllocationDraft] = useState("");
 
   useEffect(() => {
     setOrgAmount(master?.org_budget_base !== undefined && master?.org_budget_base !== null
@@ -11988,16 +12002,31 @@ function ExceptionalBudgetPage() {
   const updateAllocation = async (row, raw) => {
     const value = numberValue(raw);
     const otherAllocated = totalAllocated - numberValue(row.applied_budget);
-    if (!orgBudgetSaved) return setError("Save the Org Budget Base Amount before changing Tech-Ed allocations.");
-    if (!String(raw).trim() || value < 0) return setError("Enter a valid allocation amount.");
-    if (otherAllocated + value > savedOrgBudget + 0.5) return setError("The allocation exceeds the Org budget.");
+    if (!orgBudgetSaved) {
+      setError("Save the Org Budget Base Amount before changing Tech-Ed allocations.");
+      return false;
+    }
+    if (!String(raw).trim() || !Number.isFinite(value) || value < 0) {
+      setError("Enter a valid allocation amount (zero or greater).");
+      return false;
+    }
+    if (otherAllocated + value > savedOrgBudget + 0.5) {
+      setError("This change exceeds the Org budget. Reduce the amount or increase the Org Budget Base Amount first.");
+      return false;
+    }
     setSaving(true); setError(""); setSuccess("");
     try {
-      await updateBudget(row.id, { budget_base: value, calculated_budget: value, applied_budget: value }, "distribution");
+      await updateBudget(row.id, {
+        budget_base: value,
+        calculated_budget: value,
+        applied_budget: value,
+      }, "distribution");
       await reload();
       setSuccess("Tech-Ed allocation updated.");
+      return true;
     } catch (e) {
-      setError(e?.message || "Could not update the Tech-Ed allocation.");
+      setError(e?.message || "Could not update the Tech-Ed allocation. Check your access and the selected appraisal cycle.");
+      return false;
     } finally { setSaving(false); }
   };
 
@@ -12068,12 +12097,66 @@ function ExceptionalBudgetPage() {
               return <tr key={row.id} className="odd:bg-white even:bg-[#F8FAFC]">
                 <td className="border-b border-[#E5E7EB] px-3 py-2 font-semibold">{label}</td>
                 <td className="border-b border-[#E5E7EB] px-3 py-2 text-right">
-                  {canEdit ? <input type="number" min="0" defaultValue={allocated} key={row.id + ":" + allocated} onBlur={(e) => { if (numberValue(e.target.value) !== allocated) updateAllocation(row, e.target.value); }} className="h-8 w-36 rounded border border-[#CBD5E1] px-2 text-right" /> : money(allocated)}
+                  {canEdit && editingAllocationId === String(row.id) ? (
+                    <input
+                      aria-label={"Allocation amount for " + label}
+                      type="number"
+                      min="0"
+                      step="0.01"
+                      value={allocationDraft}
+                      onChange={(e) => { setAllocationDraft(e.target.value); setError(""); }}
+                      disabled={saving}
+                      className="h-8 w-36 rounded border border-[#CBD5E1] px-2 text-right"
+                    />
+                  ) : money(allocated)}
                 </td>
                 <td className="border-b border-[#E5E7EB] px-3 py-2 text-right">{money(utilized)}</td>
                 <td className="border-b border-[#E5E7EB] px-3 py-2 text-right font-semibold">{money(remaining)}</td>
                 <td className="border-b border-[#E5E7EB] px-3 py-2 text-right">{allocated > 0 ? ((utilized / allocated) * 100).toFixed(2) + "%" : "0.00%"}</td>
-                {canEdit ? <td className="border-b border-[#E5E7EB] px-3 py-2 text-slate-500">Edit amount</td> : null}
+                {canEdit ? (
+                  <td className="border-b border-[#E5E7EB] px-3 py-2">
+                    {editingAllocationId === String(row.id) ? (
+                      <div className="flex items-center gap-2">
+                        <button
+                          type="button"
+                          disabled={saving || !allocationDraft.trim()}
+                          onClick={async () => {
+                            const saved = await updateAllocation(row, allocationDraft);
+                            if (saved) {
+                              setEditingAllocationId("");
+                              setAllocationDraft("");
+                            }
+                          }}
+                          className="rounded bg-[#102A43] px-3 py-1.5 text-[11px] font-semibold text-white disabled:opacity-50"
+                        >
+                          {saving ? "Saving…" : "Save"}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={saving}
+                          onClick={() => { setEditingAllocationId(""); setAllocationDraft(""); setError(""); }}
+                          className="rounded border border-[#CBD5E1] px-3 py-1.5 text-[11px] font-semibold text-slate-600 disabled:opacity-50"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={saving}
+                        onClick={() => {
+                          setEditingAllocationId(String(row.id));
+                          setAllocationDraft(String(allocated));
+                          setError("");
+                          setSuccess("");
+                        }}
+                        className="rounded border border-[#2F6FED] px-3 py-1.5 text-[11px] font-semibold text-[#1D4ED8] disabled:opacity-50"
+                      >
+                        Edit amount
+                      </button>
+                    )}
+                  </td>
+                ) : null}
               </tr>;
             }) : <tr><td colSpan={canEdit ? 6 : 5} className="px-3 py-8 text-center text-slate-500">{loading ? "Loading Exceptional Budget…" : "No Tech-Ed allocations added for this cycle."}</td></tr>}
           </tbody>
