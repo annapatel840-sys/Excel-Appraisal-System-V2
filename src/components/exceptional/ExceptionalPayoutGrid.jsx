@@ -50,28 +50,30 @@ function linesFor(employee, getSummary) {
       payoutsByMonth.set(month, previous);
     });
     const scheduledMonths = new Set();
-    [...summary.committedRecords, ...summary.annualRecords].forEach((record) => {
+    [...summary.committedRecords, ...summary.annualRecords, ...summary.requestRecords].forEach((record) => {
       const month = monthKey(record.payment_month);
       if (!month) return;
       scheduledMonths.add(month);
-      const scheduled = Number(record.installment_amount) || Number(record.due_amount) || Number(record.annual_amount) || 0;
+      const isRequest = /exceptional|request/i.test(String(record.source || ""));
+      const scheduled = Number(record.installment_amount) || Number(record.due_amount) || Number(record.annual_amount) || Number(record.new_request_amount) || 0;
       if (!scheduled) return;
       const payout = payoutsByMonth.get(month);
       const paid = payout?.paid || 0;
-      const status = paid >= scheduled ? "Paid" : paid > 0 ? "Short" : isPaidRecord(record) ? "Paid" : "Due";
-      out.push({ type, month, amount: payout ? paid : scheduled, status, source: record.source || "Annual", scheduled, paid });
+      const status = paid >= scheduled && paid > 0
+        ? "Paid"
+        : paid > 0
+          ? "Short"
+          : isRequest && !appraisalApproved
+            ? "Hold"
+            : isPaidRecord(record) ? "Paid" : "Due";
+      out.push({
+        type, month, amount: payout ? paid : scheduled, status,
+        source: record.source || "Annual", scheduled, paid,
+      });
     });
     payoutsByMonth.forEach((payout, month) => {
       if (scheduledMonths.has(month) || payout.paid <= 0) return;
       out.push({ type, month, amount: payout.paid, status: "Paid", source: "Bonus Payout Upload", scheduled: 0, paid: payout.paid });
-    });
-    summary.requestRecords.forEach((record) => {
-      const month = monthKey(record.payment_month);
-      if (!month) return;
-      const amount = Number(record.installment_amount) || Number(record.new_request_amount) || 0;
-      if (!amount) return;
-      const status = !appraisalApproved ? "Hold" : isPaidRecord(record) ? "Paid" : "Due";
-      out.push({ type, month, amount, status, source: "Exceptional request" });
     });
   });
   return out;
