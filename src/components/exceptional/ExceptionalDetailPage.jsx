@@ -286,12 +286,37 @@ export function ExceptionalDetailPage() {
     pendingSavesRef.current += 1;
     setSaving(true);
     try {
+      const records = Array.isArray(record.records) ? record.records : [record];
       await payrollCycleRequest("exceptional-data", {
         method: "POST",
-        body: { cycleId, recordType, records: Array.isArray(record.records) ? record.records : [record] },
+        body: { cycleId, recordType, records },
       });
-      await load();
-      showNotice("Exceptional " + (recordType === "APPRAISAL" ? "appraisal" : "bonus") + " details saved.");
+      // Keep the edited value visible immediately; avoid a full detail reload
+      // and success toast for every field change (e.g. New Title).
+      if (recordType === "APPRAISAL") {
+        setData((current) => ({
+          ...current,
+          appraisal: current.appraisal.map((row) =>
+            employeeKey(row) === employeeKey(records[0])
+              ? { ...row, ...records[0] }
+              : row,
+          ),
+        }));
+      } else if (recordType === "BONUS") {
+        setData((current) => ({
+          ...current,
+          bonuses: [
+            ...current.bonuses.filter((row) =>
+              !records.some((saved) =>
+                employeeKey(saved) === employeeKey(row) &&
+                String(saved.bonus_type || saved.type || "").toUpperCase() === String(row.bonus_type || row.type || "").toUpperCase() &&
+                String(saved.payment_month || "") === String(row.payment_month || ""),
+              ),
+            ),
+            ...records,
+          ],
+        }));
+      }
     } catch (error) {
       showNotice(error?.message || "Unable to save Exceptional details.");
       throw error;
