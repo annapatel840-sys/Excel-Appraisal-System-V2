@@ -20438,6 +20438,29 @@ async function routeRequest(req, res, identity, resource, a) {
         return String(master?.emp_id || master?.employee_id || rawValue || "").trim();
       };
 
+      // Build the history sources explicitly before reading them.
+      // The immediately previous cycle supplies committed history; the
+      // latest Annual cycle separately supplies the current-year baseline.
+      const historySources = [];
+      const addedHistoryCycleIds = new Set();
+      if (priorCycle) {
+        const id = String(priorCycle.id || priorCycle.sourceRowId || "");
+        historySources.push({
+          cycle: priorCycle,
+          kind: String(cycleProcessOf(priorCycle)).toLowerCase() === "exceptional"
+            ? "committed"
+            : "annual",
+        });
+        if (id) addedHistoryCycleIds.add(id);
+      }
+      if (annualSourceCycle) {
+        const id = String(annualSourceCycle.id || annualSourceCycle.sourceRowId || "");
+        if (!id || !addedHistoryCycleIds.has(id)) {
+          historySources.push({ cycle: annualSourceCycle, kind: "annual" });
+          if (id) addedHistoryCycleIds.add(id);
+        }
+      }
+
       for (const sourceInfo of historySources) {
         const sourceCycle = sourceInfo.cycle;
         const sourceIds = sourceCycleIds(sourceCycle);
