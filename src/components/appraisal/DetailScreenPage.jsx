@@ -3538,83 +3538,86 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                         {!canSendNow && sendHint ? (
                           <span className="text-[11.5px]" style={{ color: MUTED }}>{sendHint}</span>
                         ) : null}
-                        <button
-                          type="button"
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => onExceptionalSendForApproval(employee, { offer: liveCtc, lastYearCtc: ctcCompare.lastCtc })}
-                          disabled={!canSendNow || exceptionalSaving || exceptionalSending || exceptionalWithdrawing || readOnlyCycle || !detailEditable}
-                          title={canSendNow ? "Send this appraisal for approval" : sendHint}
-                          className="rounded px-3.5 py-[5px] text-[12.5px] font-bold disabled:cursor-not-allowed disabled:opacity-50"
-                          style={{ background: "#17365d", color: "#fff" }}
-                        >
-                          {exceptionalSending ? "Sending…" : reqStatusLc === "sent back" ? "Resend for approval" : "Send for approval"}
-                        </button>
+                        {canSendNow && !readOnlyCycle && detailEditable ? (
+                          <button
+                            type="button"
+                            onMouseDown={(event) => event.preventDefault()}
+                            onClick={() => onExceptionalSendForApproval(employee, { offer: liveCtc, lastYearCtc: ctcCompare.lastCtc })}
+                            disabled={exceptionalSaving || exceptionalSending || exceptionalWithdrawing}
+                            title="Send this appraisal for approval"
+                            className="rounded px-3.5 py-[5px] text-[12.5px] font-bold disabled:cursor-not-allowed disabled:opacity-50"
+                            style={{ background: "#17365d", color: "#fff" }}
+                          >
+                            {exceptionalSending ? "Sending…" : reqStatusLc === "sent back" ? "Resend for approval" : "Send for approval"}
+                          </button>
+                        ) : null}
                       </>
                     )}
                     {exceptionalMode && onExceptionalReview && (
                       <>
-                        {!canReviewNow ? (
+                        {!canReviewNow && !onExceptionalSendForApproval ? (
                           <span className="text-[11.5px]" style={{ color: MUTED }}>{reviewHint}</span>
                         ) : null}
-                        <button
-                          type="button"
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => onExceptionalReview(employee, "send_back")}
-                          disabled={!canReviewNow || exceptionalReviewing || readOnlyCycle}
-                          className="rounded border px-3 py-[5px] text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-                          style={{ borderColor: "#17365d", color: "#17365d", background: "#fff" }}
-                        >
-                          Send back
-                        </button>
-                        <button
-                          type="button"
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => onExceptionalReview(employee, "reject")}
-                          disabled={!canReviewNow || exceptionalReviewing || readOnlyCycle}
-                          className="rounded border px-3 py-[5px] text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
-                          style={{ borderColor: "#B42318", color: "#B42318", background: "#fff" }}
-                        >
-                          Reject
-                        </button>
-                        <button
-                          type="button"
-                          onMouseDown={(event) => event.preventDefault()}
-                          onClick={() => onExceptionalReview(employee, "approve")}
-                          disabled={!canReviewNow || exceptionalReviewing || readOnlyCycle}
-                          className="rounded px-3 py-[5px] text-[12px] font-bold disabled:cursor-not-allowed disabled:opacity-50"
-                          style={{ background: "#15803D", color: "#fff" }}
-                        >
-                          Approve
-                        </button>
+                        {canReviewNow && !readOnlyCycle ? (
+                          <>
+                            <button
+                              type="button"
+                              onMouseDown={(event) => event.preventDefault()}
+                              onClick={() => onExceptionalReview(employee, "send_back")}
+                              disabled={exceptionalReviewing}
+                              className="rounded border px-3 py-[5px] text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                              style={{ borderColor: "#17365d", color: "#17365d", background: "#fff" }}
+                            >
+                              Send back
+                            </button>
+                            <button
+                              type="button"
+                              onMouseDown={(event) => event.preventDefault()}
+                              onClick={() => onExceptionalReview(employee, "reject")}
+                              disabled={exceptionalReviewing}
+                              className="rounded border px-3 py-[5px] text-[12px] font-semibold disabled:cursor-not-allowed disabled:opacity-50"
+                              style={{ borderColor: "#B42318", color: "#B42318", background: "#fff" }}
+                            >
+                              Reject
+                            </button>
+                            <button
+                              type="button"
+                              onMouseDown={(event) => event.preventDefault()}
+                              onClick={() => onExceptionalReview(employee, "approve")}
+                              disabled={exceptionalReviewing}
+                              className="rounded px-3 py-[5px] text-[12px] font-bold disabled:cursor-not-allowed disabled:opacity-50"
+                              style={{ background: "#15803D", color: "#fff" }}
+                            >
+                              Approve
+                            </button>
+                          </>
+                        ) : null}
                       </>
                     )}
-                    {exceptionalMode && onExceptionalWithdraw &&
+                    {exceptionalMode && onExceptionalWithdraw && !readOnlyCycle && detailEditable &&
                       ["in approval", "sent back"].includes(currentExceptionalRequestStatus.toLowerCase()) && (
                         <button
                           type="button"
                           onMouseDown={(event) => event.preventDefault()}
                           onClick={() => onExceptionalWithdraw(employee)}
-                          disabled={exceptionalSaving || exceptionalSending || exceptionalWithdrawing || readOnlyCycle || !detailEditable}
+                          disabled={exceptionalSaving || exceptionalSending || exceptionalWithdrawing}
                           className="rounded border px-3 py-[5px] text-[12px] font-semibold disabled:opacity-50"
                           style={{ borderColor: "#B42318", color: "#B42318", background: "#fff" }}
                         >
                           {exceptionalWithdrawing ? "Withdrawing…" : "Withdraw"}
                         </button>
                       )}
-                    <button
-                      type="button"
-                      onMouseDown={(event) => event.preventDefault()}
-                      onClick={() => goTo(safeIndex - 1)}
-                      disabled={safeIndex <= 0}
-                      className="rounded border px-3 py-[5px] text-[12.5px] font-semibold"
-                      style={{
-                        borderColor: LINE,
-                        background: "#fff",
-                        color: safeIndex <= 0 ? "#9AA7B4" : INK,
-                      }}
-                    >
-                      ‹ Previous
-                    </button>
+                    {safeIndex > 0 ? (
+                      <button
+                        type="button"
+                        onMouseDown={(event) => event.preventDefault()}
+                        onClick={() => goTo(safeIndex - 1)}
+                        className="rounded border px-3 py-[5px] text-[12.5px] font-semibold"
+                        style={{ borderColor: LINE, background: "#fff", color: INK }}
+                      >
+                        ‹ Previous
+                      </button>
+                    ) : null}
                     <button
                       type="button"
                       onMouseDown={(event) => event.preventDefault()}
