@@ -6,13 +6,15 @@
                       (one bulk call each, no read first); returns { ids:{step_name:ROWID} }
    POST {remove}   -> deletes that ROWID. Inactive = is_active:false. ROWIDs stay strings (too big for a JS number).
 
-   Approval Matrix (table Approval_Matrix: process, matrix_data, updated_by; one row per approval level):
-   GET ?view=matrix -> { success, data:[levels in order] }
-   POST {levels}    -> makes the table match this ordered list (insert / update / delete); returns { rowIds } in the same order */
+   Approval Matrix (table Approval_Matrix: process, trigger_name, matrix_data, updated_by; one row per approval level):
+   GET ?view=matrix                 -> { success, data:[levels in order] } for the Tech-ED trigger (the default)
+   GET ?view=matrix&trigger=<name>  -> the levels of that trigger; trigger=all returns every trigger's levels
+   POST {trigger, levels}           -> makes that trigger's rows match this ordered list (insert / update / delete);
+                                       returns { rowIds } in the same order. trigger defaults to Tech-ED. */
 const catalyst = require("zcatalyst-sdk-node");
 const access = require("./accessCore");
 const { guarded } = require("./guard");
-const { PROCESS, encodeLevel, levelsFromRows } = require("./matrixCodec");
+const { PROCESS, cleanTrigger, sameTrigger, encodeLevel, levelsFromRows } = require("./matrixCodec");
 
 const TABLE = "Exceptional_Statuses";
 const MATRIX_TABLE = "Approval_Matrix";
@@ -48,24 +50,25 @@ module.exports = async (req, res) => {
       }
     });
     if (req.method === "POST") {
-      const { steps, remove, levels } = await readBody(req);
+      const { steps, remove, levels, trigger: postTrigger } = await readBody(req);
       if (Array.isArray(levels)) {
         // Approval Matrix page: the full, ordered list of levels. The table is made to match it:
         // levels with a rowId are updated (only if changed), new ones inserted, missing ones deleted.
         if (levels.length > 20) return send(res, 400, { success: false, message: "Too many approval levels (20 at most)." });
+        const trigger = cleanTrigger(postTrigger);
         const wanted = levels.map((level, i) => ({ rowId: /^\d+$/.test(String(level.rowId || "")) ? String(level.rowId) : "", data: encodeLevel(level, i + 1) }));
         const store = adminApp.datastore().table(MATRIX_TABLE);
-        const existing = (await guarded(() => store.getAllRows(), `Reading ${MATRIX_TABLE}`)).filter((r) => r.process === PROCESS);
+        const existing = (await guarded(() => store.getAllRows(), `Reading ${MATRIX_TABLE}`)).filter((r) => r.process === PROCESS && sameTrigger(r.trigger_name, trigger));
         const byId = new Map(existing.map((r) => [String(r.ROWID), r]));
         const by = String(a?.user?.email || "").slice(0, 100);
         const updates = wanted
           .filter((w) => w.rowId && byId.has(w.rowId) && byId.get(w.rowId).matrix_data !== w.data)
-          .map((w) => ({ ROWID: w.rowId, process: PROCESS, matrix_data: w.data, updated_by: by }));
+          .map((w) => ({ ROWID: w.rowId, process: PROCESS, trigger_name: trigger, matrix_data: w.data, updated_by: by }));
         const fresh = wanted.filter((w) => !w.rowId || !byId.has(w.rowId));
         const keep = new Set(wanted.filter((w) => w.rowId && byId.has(w.rowId)).map((w) => w.rowId));
         if (updates.length) await guarded(() => store.updateRows(updates), `Updating ${MATRIX_TABLE}`);
         const added = fresh.length
-          ? await guarded(() => store.insertRows(fresh.map((w) => ({ process: PROCESS, matrix_data: w.data, updated_by: by }))), `Adding to ${MATRIX_TABLE}`)
+          ? await guarded(() => store.insertRows(fresh.map((w) => ({ process: PROCESS, trigger_name: trigger, matrix_data: w.data, updated_by: by }))), `Adding to ${MATRIX_TABLE}`)
           : [];
         fresh.forEach((w, i) => { w.rowId = String(added[i]?.ROWID || ""); });
         for (const r of existing) {
@@ -100,7 +103,8 @@ module.exports = async (req, res) => {
     }
     if (String(req.url).includes("view=matrix")) {
       const rows = await guarded(() => adminApp.datastore().table(MATRIX_TABLE).getAllRows(), `Reading ${MATRIX_TABLE}`);
-      return send(res, 200, { success: true, data: levelsFromRows(rows) });
+      const asked = new URL(String(req.url), "http://local").searchParams.get("trigger");
+      return send(res, 200, { success: true, data: levelsFromRows(rows, asked ? cleanTrigger(asked) : undefined) });
     }
     const found = await guarded(() => adminApp.zcql().executeZCQLQuery(`SELECT * FROM ${TABLE} LIMIT 0, 300`), `Reading ${TABLE}`);
     const data = found

@@ -4,11 +4,15 @@
  * One Approval_Matrix row = one approval level of the "Counter Offer" flow.
  *   process      "Counter Offer"
  *   matrix_data  the level as short JSON (the column is a varchar, so the keys are one letter)
+ *   trigger_name which trigger's approval flow the level belongs to ("Tech-ED" when empty)
  *   updated_by   the email of whoever last saved
  * The order of the levels is the "s" number inside matrix_data.
  */
 
 const PROCESS = "Counter Offer";
+// Which trigger a flow belongs to lives in the trigger_name column (varchar). A row with that column
+// empty (every row saved before the column existed) belongs to the default trigger, Tech-ED.
+const DEFAULT_TRIGGER = "Tech-ED";
 const MAX_DATA = Number(process.env.MATRIX_DATA_MAX) || 255; // length of the matrix_data column
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const ACTS = [["approve", "a"], ["reject", "r"], ["back", "b"], ["remove", "x"]];
@@ -21,6 +25,9 @@ class MatrixError extends Error {
 }
 
 const text = (v, max) => String(v ?? "").trim().slice(0, max);
+const cleanTrigger = (v) => text(v, 60) || DEFAULT_TRIGGER;
+const triggerOf = (row) => cleanTrigger(row.trigger_name);
+const sameTrigger = (a, b) => cleanTrigger(a).toLowerCase() === cleanTrigger(b).toLowerCase();
 
 // UI level -> the text saved in matrix_data.
 function encodeLevel(level, seq) {
@@ -59,6 +66,7 @@ function decodeLevel(row) {
   const acts = String(d.a ?? "arb");
   return {
     rowId: String(row.ROWID ?? ""),
+    trigger: triggerOf(row),
     seq: Number(d.s) || 0,
     label: d.l || "",
     who: d.w === "n" ? "named" : "role",
@@ -74,13 +82,15 @@ function decodeLevel(row) {
   };
 }
 
-// All levels of the flow, in order, from the rows of the table.
-function levelsFromRows(rows) {
+// The levels of one trigger's flow, in order, from the rows of the table.
+// trigger "all" returns every trigger's levels (each level says which trigger it belongs to).
+function levelsFromRows(rows, trigger = DEFAULT_TRIGGER) {
+  const all = String(trigger).toLowerCase() === "all";
   return rows
-    .filter((r) => r.process === PROCESS)
+    .filter((r) => r.process === PROCESS && (all || sameTrigger(r.trigger_name, trigger)))
     .map(decodeLevel)
     .filter(Boolean)
-    .sort((a, b) => a.seq - b.seq);
+    .sort((a, b) => a.trigger.localeCompare(b.trigger) || a.seq - b.seq);
 }
 
-module.exports = { PROCESS, MatrixError, encodeLevel, decodeLevel, levelsFromRows };
+module.exports = { PROCESS, DEFAULT_TRIGGER, cleanTrigger, sameTrigger, MatrixError, encodeLevel, decodeLevel, levelsFromRows };

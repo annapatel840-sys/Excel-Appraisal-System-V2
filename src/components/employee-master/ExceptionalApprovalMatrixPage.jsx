@@ -73,6 +73,8 @@ const matrixUrl = (view) => {
   if (view) url.searchParams.set("view", view);
   return url;
 };
+const DEFAULT_TRIGGER = "Tech-ED"; // rows saved without a trigger belong to this one
+const sameTrigger = (a, b) => String(a || DEFAULT_TRIGGER).toLowerCase() === String(b || DEFAULT_TRIGGER).toLowerCase();
 const toLevel = (row) => makeLevel(row.label, row.role, {
   rowId: row.rowId, who: row.who, name: row.name, email: row.email, th: row.th, on: row.on, type: row.type, val: row.val, acts: row.acts,
   people: (row.emails || []).map((e) => ({ name: e, email: e })),
@@ -83,6 +85,9 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
   const [draft, setDraft] = useState(() => clone(loadMatrix()));
   const processes = ["Counter Offer"];
   const process = processes[0];
+  const [activeTrigger, setActiveTrigger] = useState(DEFAULT_TRIGGER); // the trigger tab being shown
+  const [adding, setAdding] = useState(false); // the Add Trigger picker is open
+  const [pick, setPick] = useState("");
   const [editing, setEditing] = useState(""); // id of the one unfrozen level
   const [access, setAccess] = useState(null); // roles and people from Access
   const [loadError, setLoadError] = useState("");
@@ -96,12 +101,20 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
     let alive = true;
     (async () => {
       try {
-        const response = await catalystFetch(matrixUrl("matrix"));
+        const url = matrixUrl("matrix");
+        url.searchParams.set("trigger", "all"); // every trigger's levels, grouped below
+        const response = await catalystFetch(url);
         const body = await response.json().catch(() => null);
         if (!response.ok || !body?.success) throw new Error(body?.message || `HTTP ${response.status}`);
         if (!alive) return;
         const next = clone(loadMatrix());
-        next.flows[process] = { ...(next.flows[process] || defaultFlow()), levels: body.data.map(toLevel) };
+        const levelsBy = { [DEFAULT_TRIGGER]: [] };
+        body.data.forEach((row) => {
+          const name = row.trigger || DEFAULT_TRIGGER;
+          const key = Object.keys(levelsBy).find((k) => sameTrigger(k, name)) || name;
+          (levelsBy[key] = levelsBy[key] || []).push(toLevel(row));
+        });
+        next.flows[process] = { ...(next.flows[process] || defaultFlow()), levels: levelsBy[DEFAULT_TRIGGER], levelsBy };
         writeStore(STORE_KEYS.matrix, next); // the Send for approval dialog reads this copy
         setSaved(next);
         setDraft(clone(next));
@@ -118,7 +131,10 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
   const flow = draft.flows[process] || defaultFlow();
-  const levels = flow.levels;
+  const levelsBy = flow.levelsBy || { [DEFAULT_TRIGGER]: flow.levels || [] };
+  const triggers = Object.keys(levelsBy);
+  const levels = levelsBy[activeTrigger] || [];
+  const isDefaultTrigger = sameTrigger(activeTrigger, DEFAULT_TRIGGER);
   const roles = (access?.roles || []).filter((r) => !r.retired);
   const roleNames = roles.map((r) => r.label);
 
@@ -126,7 +142,11 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
     setDraft((d) => {
       const next = clone(d);
       const f = next.flows[process] || defaultFlow();
+      f.levelsBy = f.levelsBy || { [DEFAULT_TRIGGER]: f.levels || [] };
+      f.levelsBy[activeTrigger] = f.levelsBy[activeTrigger] || [];
+      f.levels = f.levelsBy[activeTrigger]; // the editors below work on the active trigger's list
       fn(f);
+      f.levels = f.levelsBy[DEFAULT_TRIGGER] || [];
       next.flows[process] = f;
       return next;
     });
@@ -147,7 +167,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
   const validateLevels = (list) => {
     for (let i = 0; i < list.length; i += 1) {
       const v = list[i];
-      const at = `${process} level ${i + 1}`;
+      const at = `${activeTrigger} level ${i + 1}`;
       if (!v.label.trim()) return `${at}: add a level name`;
       if (v.who === "role" && access && !roleNames.includes(v.role)) return `${at}: pick a role`;
       if (v.who === "role" && access && !peopleFor(v.role).some((p) => EMAIL_RE.test(p.email || ""))) return `${at}: no one with this role has an email`;
@@ -174,7 +194,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
     setError("");
     try {
       const response = await catalystFetch(matrixUrl(), {
-        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ levels: payload }),
+        method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ trigger: activeTrigger, levels: payload }),
       });
       const body = await response.json().catch(() => null);
       if (!response.ok || body?.success === false) throw new Error(body?.message || `HTTP ${response.status}`);
@@ -182,7 +202,8 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
       const entry = { at: stamp(), by: actor, what };
       const apply = (m) => {
         const n = clone(m);
-        n.flows[process] = { ...(n.flows[process] || defaultFlow()), trigger: "send", levels: clone(next) };
+        const by = { ...(n.flows[process]?.levelsBy || { [DEFAULT_TRIGGER]: n.flows[process]?.levels || [] }), [activeTrigger]: clone(next) };
+        n.flows[process] = { ...(n.flows[process] || defaultFlow()), trigger: "send", levelsBy: by, levels: by[DEFAULT_TRIGGER] || [] };
         n.log = [...(n.log || []), entry].slice(-100);
         return n;
       };
@@ -202,14 +223,14 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
   // Level actions: each one writes to the table at once.
   const finishLevel = async (i) => {
     const v = levels[i];
-    if (await persist(levels, `${v.rowId ? "Updated" : "Added"} level "${v.label}"`)) setEditing("");
+    if (await persist(levels, `${v.rowId ? "Updated" : "Added"} level "${v.label}" (${activeTrigger})`)) setEditing("");
   };
   const moveLevel = (i, d) => {
     const j = i + d;
     if (j < 0 || j >= levels.length) return;
     const list = [...levels];
     [list[i], list[j]] = [list[j], list[i]];
-    persist(list, `Moved level "${levels[i].label}" ${d < 0 ? "up" : "down"}`);
+    persist(list, `Moved level "${levels[i].label}" ${d < 0 ? "up" : "down"} (${activeTrigger})`);
   };
   const removeLevel = async (i) => {
     const v = levels[i];
@@ -219,7 +240,40 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
       return;
     }
     if (!window.confirm(`Remove level "${v.label}"?`)) return;
-    if (await persist(levels.filter((_, k) => k !== i), `Removed level "${v.label}"`)) setEditing("");
+    if (await persist(levels.filter((_, k) => k !== i), `Removed level "${v.label}" (${activeTrigger})`)) setEditing("");
+  };
+  // Triggers other than Tech-ED: the role names from Access that are not a tab yet.
+  const triggerChoices = roleNames.filter((r) => !triggers.some((t) => sameTrigger(t, r)));
+  const addTrigger = () => {
+    if (!pick) return;
+    const add = (m) => {
+      const n = clone(m);
+      const f = n.flows[process] || defaultFlow();
+      f.levelsBy = { ...(f.levelsBy || { [DEFAULT_TRIGGER]: f.levels || [] }), [pick]: [] };
+      n.flows[process] = f;
+      return n;
+    };
+    setSaved((m) => add(m)); // an empty trigger is not a change to save
+    setDraft((d) => add(d));
+    setActiveTrigger(pick);
+    setAdding(false);
+    setPick("");
+  };
+  const removeTrigger = async () => {
+    if (isDefaultTrigger) return;
+    const count = levels.length;
+    if (!window.confirm(`Remove the "${activeTrigger}" trigger${count ? ` and its ${count} approval level${count === 1 ? "" : "s"}` : ""}?`)) return;
+    if (count && !(await persist([], `Removed trigger "${activeTrigger}"`))) return;
+    const drop = (m) => {
+      const n = clone(m);
+      const f = n.flows[process];
+      delete f.levelsBy[activeTrigger];
+      return n;
+    };
+    setSaved((m) => drop(m));
+    setDraft((d) => drop(d));
+    setActiveTrigger(DEFAULT_TRIGGER);
+    setEditing("");
   };
   const addLevel = () => patchFlow((f) => { const level = makeLevel("", ""); f.levels.push(level); setEditing(level.id); });
 
@@ -252,7 +306,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
           onMouseEnter={() => setInfoOpen(true)}
           onMouseLeave={() => setInfoOpen(false)}
         >
-          <h3 className="text-base font-bold text-[#12304F]">Approval Matrix · Exceptional Process</h3>
+          <h3 className="text-base font-bold text-[#12304F]">Exceptional Process</h3>
           <button
             type="button"
             aria-label="How the approval matrix works"
@@ -269,6 +323,40 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
               Levels run top to bottom. A request goes to every level whose threshold applies; each approver is emailed when it reaches them.
               Approve moves it to the next level · Send back returns it to the Tech-ED, who resends to the same approver · Reject ends it.
             </div>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="text-sm font-bold text-[#12304F]">Triggers:</span>
+          {triggers.map((t) => (
+            <button
+              key={t}
+              type="button"
+              disabled={busy || !!editing}
+              onClick={() => setActiveTrigger(t)}
+              className={`rounded-md border px-3 py-1.5 text-xs font-bold disabled:opacity-60 ${sameTrigger(t, activeTrigger) ? "border-[#12304F] bg-[#12304F] text-white" : "border-slate-300 bg-white text-slate-600 hover:bg-slate-50"}`}
+            >
+              {t}
+            </button>
+          ))}
+          {!readOnly && !adding && (
+            <button type="button" disabled={busy || !!editing} onClick={() => setAdding(true)} className="rounded-md border border-dashed border-slate-400 px-3 py-1.5 text-xs font-bold text-[#12304F] hover:bg-slate-50 disabled:opacity-50">
+              + Add Trigger
+            </button>
+          )}
+          {!readOnly && adding && (
+            <span className="flex items-center gap-1.5">
+              <select className={`${inputCls} h-8 w-44 text-xs`} value={pick} onChange={(e) => setPick(e.target.value)}>
+                <option value="">Select a trigger</option>
+                {triggerChoices.map((r) => <option key={r}>{r}</option>)}
+              </select>
+              <button type="button" disabled={!pick} onClick={addTrigger} className="h-8 rounded-md bg-[#12304F] px-3 text-xs font-bold text-white disabled:opacity-50">Add</button>
+              <button type="button" onClick={() => { setAdding(false); setPick(""); }} className="h-8 rounded-md border border-slate-300 px-3 text-xs font-bold text-slate-600">Cancel</button>
+            </span>
+          )}
+          {!readOnly && !isDefaultTrigger && !adding && (
+            <button type="button" disabled={busy || !!editing} onClick={removeTrigger} className="rounded-md border border-red-300 px-2.5 py-1.5 text-xs font-bold text-red-600 disabled:opacity-50" aria-label={`Remove trigger ${activeTrigger}`}>
+              Remove Trigger
+            </button>
           )}
         </div>
         {last && <span className={`ml-auto ${hint}`}>Last changed by {last.by} · {last.at}</span>}
@@ -373,7 +461,9 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
               </tr>
             ))}
             {!levels.length && (
-              <tr><td colSpan={7} className={`px-3 py-4 ${hint}`}>{tableReady ? "No levels saved: requests follow the default chain Location HR → Finance Controller → HR." : loadError || "Loading the Approval Matrix…"}</td></tr>
+              <tr><td colSpan={7} className={`px-3 py-4 ${hint}`}>{!tableReady ? loadError || "Loading the Approval Matrix…"
+                : isDefaultTrigger ? "No levels saved: requests follow the default chain Location HR → Finance Controller → HR."
+                : `No levels for the ${activeTrigger} trigger yet. The trigger is saved with its first level.`}</td></tr>
             )}
           </tbody>
         </table>

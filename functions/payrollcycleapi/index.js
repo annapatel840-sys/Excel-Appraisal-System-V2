@@ -13058,12 +13058,14 @@ const APPRAISAL_STAGE_LABEL = {
 // Approval levels saved by HR Operations > Approval Matrix (table Approval_Matrix):
 // one row per level, matrix_data = short JSON written by statusapi/matrixCodec.js
 // (s order, l label, e emails, a actions a/r/b, t+y+v threshold).
-async function matrixLevels(app) {
+// trigger = whose flow to read (rows with trigger_name empty belong to "Tech-ED"); leave it out for every trigger's levels.
+async function matrixLevels(app, trigger) {
   const rows = await app.datastore().table("Approval_Matrix").getAllRows().catch((error) => {
     throw new ApiError("Cannot read the Approval_Matrix table: " + error.message, 500);
   });
   return rows
-    .filter((r) => r.process === "Counter Offer")
+    .filter((r) => r.process === "Counter Offer" &&
+      (!trigger || (String(r.trigger_name || "").trim() || "Tech-ED").toLowerCase() === String(trigger).toLowerCase()))
     .map((r) => {
       try {
         const d = JSON.parse(r.matrix_data || "null");
@@ -21233,7 +21235,7 @@ async function routeRequest(req, res, identity, resource, a) {
         techEdEmpId: actorId,
         techEdEmail: actorEmail,
         techEdName: actor,
-        approval: newAppraisalApproval(request.approval_chain, await matrixLevels(adminApp), appraisal),
+        approval: newAppraisalApproval(request.approval_chain, await matrixLevels(adminApp, "Tech-ED"), appraisal),
         appraisal: { ...appraisal },
         bonuses: bonusRows.filter((row) =>
           referenceId(row.appraisal_cycle_id) === String(cycle.sourceRowId || cycle.id) &&
@@ -21366,7 +21368,7 @@ async function routeRequest(req, res, identity, resource, a) {
       if (!reason || !justification) throw new ApiError("Request reason and justification are required.", 400);
       history.push({ action: "Resubmitted", by: actor, at: now, status: "In approval" });
       const restartedApproval = String(requestData.approvalType || "").toUpperCase() === "APPRAISAL"
-        ? newAppraisalApproval(request.approval_chain, await matrixLevels(adminApp), data.appraisal)
+        ? newAppraisalApproval(request.approval_chain, await matrixLevels(adminApp, "Tech-ED"), data.appraisal)
         : null;
       const updated = {
         ROWID: requestId,

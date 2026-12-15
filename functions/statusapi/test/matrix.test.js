@@ -41,7 +41,7 @@ test("read: levels come back in order with the page's field names", async () => 
   assert.deepEqual(r.data.map((l) => l.label), ["HR", "Finance"]);
   assert.equal(r.data[1].th, true);
   assert.equal(r.data[1].val, 300000);
-  assert.deepEqual(r.data[0].acts, { approve: true, reject: true, back: true });
+  assert.deepEqual(r.data[0].acts, { approve: true, reject: true, back: true, remove: false });
 });
 
 test("edit + reorder: only changed rows are updated", async () => {
@@ -69,4 +69,28 @@ test("rejects a level with no approver email, and one too long for the column", 
   assert.equal(long.code, 400);
   assert.match(long.message, /matrix_data column/);
   assert.equal(rows.length, 1);
+});
+
+test("trigger: a second trigger has its own rows and never touches Tech-ED's", async () => {
+  rows = [];
+  await run("POST", "/", { levels: [level()] }); // no trigger -> Tech-ED
+  await run("POST", "/", { trigger: "Location HR", levels: [level({ label: "Finance", emails: ["f@x.com"] })] });
+  assert.deepEqual(rows.map((r) => r.trigger_name), ["Tech-ED", "Location HR"]);
+  assert.deepEqual((await run("GET", "/?view=matrix")).data.map((l) => l.label), ["HR"]); // default read = Tech-ED
+  assert.deepEqual((await run("GET", "/?view=matrix&trigger=Location%20HR")).data.map((l) => l.label), ["Finance"]);
+  const all = (await run("GET", "/?view=matrix&trigger=all")).data;
+  assert.deepEqual(all.map((l) => l.trigger), ["Location HR", "Tech-ED"]);
+  // saving Tech-ED again leaves the other trigger alone
+  const [t] = (await run("GET", "/?view=matrix")).data;
+  await run("POST", "/", { trigger: "Tech-ED", levels: [t, level({ label: "HR Head", emails: ["h@x.com"] })] });
+  assert.equal((await run("GET", "/?view=matrix&trigger=Location%20HR")).data.length, 1);
+  // removing a trigger = saving it with no levels
+  await run("POST", "/", { trigger: "Location HR", levels: [] });
+  assert.deepEqual(rows.map((r) => r.trigger_name), ["Tech-ED", "Tech-ED"]);
+});
+
+test("trigger: rows saved before the column existed count as Tech-ED", async () => {
+  rows = [{ ROWID: "1", process: "Counter Offer", matrix_data: JSON.stringify({ s: 1, l: "Old", w: "r", r: "HR", e: ["o@x.com"], a: "arb" }) }];
+  assert.deepEqual((await run("GET", "/?view=matrix")).data.map((l) => l.label), ["Old"]);
+  assert.equal((await run("GET", "/?view=matrix&trigger=Other")).data.length, 0);
 });
