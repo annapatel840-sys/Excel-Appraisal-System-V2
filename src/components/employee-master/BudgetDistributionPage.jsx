@@ -316,9 +316,9 @@ export function BudgetDistributionPage() {
     budgetAuditLog = [],
   } = useBudget();
  
-  // Total utilised = the Appraisal Sheet's "Consumed (Hikes + Bonuses)": the
-  // Performance Bonus (PB), Retention Bonus (RB) and Hike Amount totals added
-  // together over the same (Active + Eligible) rows the sheet shows.
+  // Keep Appraisal rows for employee/team details. Budget totals themselves
+  // come from budgetmasterapi so Annual and Exceptional cycles use the same
+  // authoritative Org / Tech-Ed utilization figures.
   const { rows: appraisalAll } = useAppraisal();
   const { refreshEmployees } = useAppraisalRefresh();
 
@@ -761,7 +761,7 @@ export function BudgetDistributionPage() {
               </>
             )}
             {shown("utilised") && <div>
-              <div className="label">Total Utilised</div>
+              <div className="label">{isExceptionalCycle ? "Org Utilised" : "Total Utilised"}</div>
               <div className="value">{money(utilised)}</div>
               <div className="sub muted">
                 {!shown("util") || !shown("updated")
@@ -772,9 +772,9 @@ export function BudgetDistributionPage() {
               </div>
             </div>}
             {shown("remaining") && <div>
-              <div className="label">Total Remaining</div>
+              <div className="label">{isExceptionalCycle ? "Org Remaining" : "Total Remaining"}</div>
               <div className="value">{money(remaining)}</div>
-              <div className="sub muted">Updated Budget − Utilised</div>
+              <div className="sub muted">{isExceptionalCycle ? "Org Budget − Utilised" : "Updated Budget − Utilised"}</div>
             </div>}
           </div>
         )}
