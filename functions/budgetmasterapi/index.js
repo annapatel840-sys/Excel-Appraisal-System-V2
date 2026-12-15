@@ -9278,23 +9278,44 @@ async function calculateBudgetBases(
     });
     const countsTowardExceptionalBudget = (employeeId) =>
       COUNTED_EXCEPTIONAL_STATUSES.has(exceptionalStatusByEmployee.get(employeeId) || "draft");
-    const utilizationByEmployee = new Map();
+    // Recalculate each approved employee from the current source fields.
+    // Do not trust Bonus_Details.budget_delta as the sole source: it can be
+    // stale when the hike was saved to Exceptional_Appraisal_Sheet separately.
+    // The approved amount is current hike + current PB delta + current RB delta.
+    const consolidatedByEmployee = new Map();
     exceptionalBonuses.forEach((row) => {
       const cycleRef = cycleReference(row.appraisal_cycle_id).trim().toLowerCase();
       if (!exceptionalAliases.has(cycleRef)) return;
       if (String(row.record_type || "").trim().toUpperCase() !== "CONSOLIDATED") return;
       const employeeId = employeeIdOf(row).toLowerCase();
-      if (!employeeId || !countsTowardExceptionalBudget(employeeId)) return;
-      utilizationByEmployee.set(employeeId, n(row.budget_delta));
+      if (!employeeId) return;
+      consolidatedByEmployee.set(employeeId, row);
     });
-    // If a consolidated bonus row has not been saved yet, retain the appraisal
-    // hike amount as the minimum known Exceptional utilisation.
+    const utilizationByEmployee = new Map();
     exceptionalAppraisals.forEach((row) => {
       const cycleRef = cycleReference(row.appraisal_cycle_id).trim().toLowerCase();
       if (!exceptionalAliases.has(cycleRef)) return;
       const employeeId = employeeIdOf(row).toLowerCase();
-      if (!employeeId || utilizationByEmployee.has(employeeId) || !countsTowardExceptionalBudget(employeeId)) return;
-      utilizationByEmployee.set(employeeId, n(row.hike_amount));
+      if (!employeeId || !countsTowardExceptionalBudget(employeeId)) return;
+      const consolidated = consolidatedByEmployee.get(employeeId);
+      const hike = n(firstValue(row, ["hike_amount", "hikeAmount"]));
+      if (!consolidated) {
+        utilizationByEmployee.set(employeeId, hike);
+        return;
+      }
+      const pbDeltaRaw = firstValue(consolidated, ["pb_delta", "pbDelta"]);
+      const rbDeltaRaw = firstValue(consolidated, ["rb_delta", "rbDelta"]);
+      const totalDeltaRaw = firstValue(consolidated, ["total_bonus_delta", "totalBonusDelta"]);
+      const hasSeparateDeltas =
+        (pbDeltaRaw !== "" && pbDeltaRaw !== null && pbDeltaRaw !== undefined) ||
+        (rbDeltaRaw !== "" && rbDeltaRaw !== null && rbDeltaRaw !== undefined) ||
+        (totalDeltaRaw !== "" && totalDeltaRaw !== null && totalDeltaRaw !== undefined);
+      const bonusDelta = hasSeparateDeltas
+        ? n(totalDeltaRaw !== "" && totalDeltaRaw !== null && totalDeltaRaw !== undefined
+            ? totalDeltaRaw
+            : n(pbDeltaRaw) + n(rbDeltaRaw))
+        : n(firstValue(consolidated, ["budget_delta", "budgetDelta"])) - n(firstValue(consolidated, ["hike_amount", "hikeAmount"]));
+      utilizationByEmployee.set(employeeId, hike + bonusDelta);
     });
     const utilizedByTechEd = new Map();
     for (const [employeeId, utilized] of utilizationByEmployee) {
