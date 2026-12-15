@@ -10,6 +10,7 @@ import {
 } from "@/lib/view-as-store";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { splitStamp } from "@/lib/budget-audit-local";
+import { useSelectedCycleType } from "@/lib/cycle-type-store";
 
 /* ============================================================
    Single source of truth for the Budget Distribution screen's
@@ -303,6 +304,9 @@ export function useDistributionBudget() {
     roleText === "compmgr" ||
     roleText === "compmanager";
   const isCompManagerView = isCompManagerPreview || isCompManagerLogin;
+  const [selectedCycleType] = useSelectedCycleType();
+  const isExceptionalBudgetCycle =
+    String(selectedCycleType || "").trim().toLowerCase() === "exceptional";
   const { selectedCompManager, setSelectedCompManager } =
     useSelectedCompManager();
   const {
@@ -1712,24 +1716,25 @@ export function useDistributionBudget() {
     : Boolean(
         activeCycleId &&
         liveTech &&
-        (liveTech.percentage_is_set === true ||
+        (isExceptionalBudgetCycle ||
+          liveTech.percentage_is_set === true ||
           (liveTech.percentage !== null &&
             liveTech.percentage !== undefined &&
             String(liveTech.percentage).trim() !== "")),
       );
+  // The resolved Budget_Distribution row is the authoritative Tech-Ed
+  // allocation. Read its normalized amounts directly instead of the
+  // role-derived aggregate, which can be scoped differently for Exceptional
+  // fixed-amount cycles and duplicate employee identities.
   const myOriginal = hasLiveAllocation
     ? isCompManagerView
       ? num(selectedManagerNode?.original)
-      : sharedBudgetTotals?.budgetScope === "teched"
-        ? num(sharedBudgetTotals.base)
-        : num(liveTech.calculated_budget)
+      : num(liveTech.calculated_budget ?? liveTech.budget_amount)
     : null;
   const myUpdated = hasLiveAllocation
     ? isCompManagerView
       ? num(selectedManagerNode?.updated)
-      : sharedBudgetTotals?.budgetScope === "teched"
-        ? num(sharedBudgetTotals.updated)
-        : num(liveTech.applied_budget)
+      : num(liveTech.applied_budget ?? liveTech.updated_budget)
     : null;
 
   return {
