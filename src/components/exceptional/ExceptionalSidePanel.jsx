@@ -10,6 +10,8 @@ import {
   PANEL_MIN_W,
   buildInfo,
 } from "@/components/appraisal/DetailSidePanel";
+import { useEmployeeFeedback } from "@/lib/employee-feedback";
+import { useEmployeeMasterInfo } from "./useEmployeeMasterInfo";
 import { ExceptionalApprovalTrail } from "./ExceptionalApprovalTrail";
 import { EXC_PANEL_CSS } from "./exceptionalPanelCss";
 import {
@@ -38,7 +40,7 @@ import {
    The same "Employee Information" panel as the regular Detailed
    Screen, made for an Exceptional request:
 
-     header   : name · ID with an ⓘ card (Comp. Manager, Tech-ED)
+     header   : name · ID with an ⓘ card (Tech-ED)
      Info     : approval, key facts and warnings, employee details,
                 bonus this FY, budget, flags
      Insights : Bonus (this FY by month), Hike, Total Rewards and a
@@ -122,7 +124,7 @@ const Empty = ({ children }) => <div className="rp-info">{children}</div>;
 ============================================================ */
 
 function ExceptionalSidePanelView({
-  employee,
+  employee: employeeProp,
   rows,
   priorCycles,
   feedbackItems,
@@ -142,6 +144,33 @@ function ExceptionalSidePanelView({
   onClose,
 }) {
   const [tab, setTab] = useState("info");
+  // Date of Joining and experience come from Employee Master; ratings come from Feedback & Rating.
+  const master = useEmployeeMasterInfo(employeeProp?.empId);
+  const ownFeedback = useEmployeeFeedback(employeeProp?.empId);
+  const feedback = feedbackItems?.length ? feedbackItems : ownFeedback.items;
+  const employee = useMemo(() => {
+    if (!employeeProp) return employeeProp;
+    const out = { ...employeeProp };
+    const has = (v) => v !== undefined && v !== null && String(v).trim() !== "";
+    // Employee Master: Date of Joining, Org. and Total experience (as on 1st Jan).
+    if (master) {
+      if (has(master.doj)) out.doj = master.doj;
+      if (has(master.orgExp)) out.wissenExperience = master.orgExp;
+      if (has(master.totalExp)) out.totalExperience = master.totalExp;
+    }
+    // Feedback & Rating: the newest row that has each value (rows come newest first).
+    const latest = (field) => (feedback || []).map((it) => it[field]).find((v) => has(v) && Number(v) !== 0 && v !== "0");
+    const latestText = (field) => (feedback || []).map((it) => it[field]).find((v) => has(v));
+    const mr = latest("mr");
+    const rr = latest("rr");
+    const gm = latest("gm");
+    const cm = latestText("cm");
+    if (has(mr)) out.managerRating = mr;
+    if (has(rr)) out.rrPercent = rr;
+    if (has(gm)) out.grossMargin = gm;
+    if (has(cm)) out.clientManager = cm;
+    return out;
+  }, [employeeProp, master, feedback]);
   const [rules, setRules] = useState(loadRules);
   const [view, setView] = useState(loadView);
   const [dragging, setDragging] = useState(false);
@@ -267,8 +296,8 @@ function ExceptionalSidePanelView({
                   type="button"
                   className="xp-ii"
                   aria-expanded={cardOpen}
-                  aria-label="Comp. Manager and Tech-ED"
-                  title="Comp. Manager and Tech-ED"
+                  aria-label="Tech-ED"
+                  title="Tech-ED"
                   onClick={() => setCardOpen((v) => !v)}
                 >
                   ⓘ
@@ -306,10 +335,6 @@ function ExceptionalSidePanelView({
       </div>
       {cardOpen && employee ? (
         <div className="xp-ip">
-          <div>
-            <em>Comp. Manager</em>
-            {show(employee.appraiserTechED || employee.compManager)}
-          </div>
           <div>
             <em>Tech-ED</em>
             {show(employee.appraiserTechED)}
@@ -352,7 +377,7 @@ function ExceptionalSidePanelView({
           <FeedbackTab
             employee={employee}
             history={annual}
-            items={feedbackItems}
+            items={feedback}
             currentCycleName={currentCycleName}
           />
         ) : (
@@ -405,8 +430,6 @@ function InfoTab({
     proRata,
   };
   const details = [
-    ["Source", employee.sourceOfHire, "source"],
-    ["Band", employee.band, "band"],
     ["Org. exp as on 1st Jan", employee.wissenExperience, "orgExp"],
     ["Total Experience as on 1st Jan", employee.totalExperience, "totalExp"],
     ["Date of Joining", employee.doj, "doj"],
