@@ -697,7 +697,7 @@ function ExceptionalAppraisalGrid({
   const columns = [
     ["employee", "Employee", "Emp ID - Name · Designation"],
     ["employment", "Status", "employment"],
-    ["reason", "Reason", ""],
+    ["reason", "Reason / Offer CTC", "reason · offer CTC"],
     ["approver", "Current Approver", ""],
     ["hike", "Hike Amount", "% · effective"],
     ["pb", "PB for This Year", "new PB · months · paid · pending"],
@@ -725,7 +725,7 @@ function ExceptionalAppraisalGrid({
   const filterColumns = [
     { key: "exc_employee", label: "Employee", kind: "text", get: (employee) => employee.empId + " - " + employee.name },
     { key: "exc_employment", label: "Status", kind: "text", get: (employee) => employmentOf(employee) },
-    { key: "exc_reason", label: "Reason", kind: "text", get: (employee) => employee.appraisalRecord?.reason || "" },
+    { key: "exc_reason", label: "Reason / Offer CTC", kind: "text", get: (employee) => [employee.appraisalRecord?.reason || "", employee.appraisalRecord?.offer_ctc == null ? "" : String(employee.appraisalRecord.offer_ctc)].filter(Boolean).join(" ") },
     { key: "exc_approver", label: "Current Approver", kind: "text", get: (employee) => approverOf(employee) },
     { key: "exc_hike", label: "Hike Amount", kind: "number", get: (employee) => Number(employee.appraisalRecord?.hike_amount) || 0 },
     { key: "exc_pb", label: "PB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "PB").newAmount) || 0 },
@@ -874,7 +874,10 @@ function ExceptionalAppraisalGrid({
                   </td>
                   <td className={C}>{employmentOf(employee) || "—"}</td>
                   <td className={C}>
-                    {record.reason || "—"}
+                    <div>{record.reason || "—"}</div>
+                    <div className="mt-px text-[10.5px] font-normal text-[#556880]">
+                      Offer CTC · {record.offer_ctc == null || record.offer_ctc === "" ? "—" : money(record.offer_ctc)}
+                    </div>
                   </td>
                   <td className={C}>{approverOf(employee) || "—"}</td>
                   <td className={C + " text-right tabular-nums"}>
