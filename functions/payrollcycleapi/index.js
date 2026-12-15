@@ -20663,11 +20663,13 @@ async function routeRequest(req, res, identity, resource, a) {
         throw new access.HttpError(403, "You can edit only employees assigned to your Tech-Ed team.");
       }
 
-      // Once sent for approval, approved or rejected the employee's data is locked for everyone.
-      // Sent back / Withdrawn / Draft stay editable so the Tech-ED can correct and resend.
+      // Approval locks appraisal/schedule edits, but must never block actual
+      // payroll payout uploads. Payout rows are a separate source in Bonus_Details.
+      const isPayoutUpload = recordType === "BONUS" &&
+        /bonus payout upload/i.test(String(source.source || ""));
       const lockedRow = appraisalRows.find((row) =>
         cycleMatches(row) && referenceId(row.employee_id) === String(master.ROWID || master.rowid || ""));
-      if (lockedRow && ["pending approval", "in approval", "approved", "rejected", "cancelled"]
+      if (!isPayoutUpload && lockedRow && ["pending approval", "in approval", "approved", "rejected", "cancelled"]
         .includes(String(lockedRow.appraisal_status || "").trim().toLowerCase())) {
         throw new ApiError("Employee " + (master.emp_id || empId) + " is locked: the appraisal is " +
           String(lockedRow.appraisal_status).trim() + ". It can be edited again only if it is sent back.", 409);
