@@ -41,17 +41,30 @@ function linesFor(employee, getSummary) {
   const out = [];
   TYPES.forEach(([type]) => {
     const summary = getSummary(employee, type);
+    const payoutsByMonth = new Map();
+    (summary.payoutRecords || []).forEach((record) => {
+      const month = monthKey(record.payment_month);
+      if (!month) return;
+      const previous = payoutsByMonth.get(month) || { paid: 0 };
+      previous.paid += Number(record.paid_amount) || 0;
+      payoutsByMonth.set(month, previous);
+    });
+    const scheduledMonths = new Set();
     [...summary.committedRecords, ...summary.annualRecords].forEach((record) => {
       const month = monthKey(record.payment_month);
       if (!month) return;
-      const amount =
-        Number(record.installment_amount) || Number(record.due_amount) || Number(record.annual_amount) || Number(record.paid_amount) || 0;
-      if (!amount) return;
-      const status = isPaidRecord(record) ? "Paid" : Number(record.paid_amount) > 0 ? "Short" : "Due";
-      out.push({ type, month, amount, status, source: record.source || "Annual" });
+      scheduledMonths.add(month);
+      const scheduled = Number(record.installment_amount) || Number(record.due_amount) || Number(record.annual_amount) || 0;
+      if (!scheduled) return;
+      const payout = payoutsByMonth.get(month);
+      const paid = payout?.paid || 0;
+      const status = paid >= scheduled ? "Paid" : paid > 0 ? "Short" : isPaidRecord(record) ? "Paid" : "Due";
+      out.push({ type, month, amount: payout ? paid : scheduled, status, source: record.source || "Annual", scheduled, paid });
     });
-    // New amounts are on hold until the Exceptional appraisal is approved;
-    // they are not part of the payable totals.
+    payoutsByMonth.forEach((payout, month) => {
+      if (scheduledMonths.has(month) || payout.paid <= 0) return;
+      out.push({ type, month, amount: payout.paid, status: "Paid", source: "Bonus Payout Upload", scheduled: 0, paid: payout.paid });
+    });
     summary.requestRecords.forEach((record) => {
       const month = monthKey(record.payment_month);
       if (!month) return;
@@ -98,41 +111,88 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
   const [uploadOpen, setUploadOpen] = useState(false);
   const fileRef = useRef(null);
 
-  // Reference "uploadPay": CSV with a header row and the columns
-  // Emp ID, Type, Month, Amount Paid, Note - one row per payment.
-  const importPaidFile = (text) => {
+  // CSV columns: Emp ID, Type, Month, Amount Paid, Note.
+  // Each employee/type/month is stored as its own Bonus_Details payout row.
+  const importPaidFile = async (text) => {
     const records = [];
     const skipped = [];
     const today = new Date().toISOString().slice(0, 10);
-    text.split(/\r?\n/).slice(1).forEach((line, index) => {
-      if (!line.trim()) return;
-      const cells = line.split(",").map((cell) => cell.replace(/^"|"$/g, "").trim());
-      const employee = employees.find((item) => String(item.empId).toLowerCase() === String(cells[0] || "").toLowerCase());
-      const type = String(cells[1] || "").toUpperCase();
-      const month = monthKey(cells[2]);
-      const amount = Number(String(cells[3] || "").replace(/[^0-9.]/g, "")) || 0;
-      if (!employee || !["PB", "RB"].includes(type) || !month) { skipped.push(index + 2); return; }
+    const parseCsvLine = (line) => {
+      const cells = [];
+      let value = "";
+      let quoted = false;
+      for (let index = 0; index < line.length; index += 1) {
+        const char = line[index];
+        if (char === '"' && quoted && line[index + 1] === '"') { value += '"'; index += 1; }
+        else if (char === '"') quoted = !quoted;
+        else if (char === "," && !quoted) { cells.push(value.trim()); value = ""; }
+        else value += char;
+      }
+      cells.push(value.trim());
+      return cells;
+    };
+    const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).filter((line) => line.trim());
+    if (lines.length < 2) { setNotice("The CSV has no payment rows."); return; }
+    const headers = parseCsvLine(lines[0]).map((value) => value.toLowerCase().replace(/[^a-z0-9]/g, ""));
+    const column = (...names) => names.map((name) => headers.indexOf(name)).find((index) => index >= 0);
+    const empIndex = column("empid", "employeeid", "employee");
+    const typeIndex = column("type", "bonustype");
+    const monthIndex = column("month", "paymentmonth");
+    const amountIndex = column("amountpaid", "paidamount", "amount");
+    const noteIndex = column("note", "remarks", "remark");
+    if ([empIndex, typeIndex, monthIndex, amountIndex].some((index) => index === undefined)) {
+      setNotice("Required CSV headers: Emp ID, Type, Month, Amount Paid. Note is optional.");
+      return;
+    }
+    const payoutRows = new Map();
+    lines.slice(1).forEach((line, index) => {
+      const cells = parseCsvLine(line);
+      const empId = String(cells[empIndex] || "").trim();
+      const employee = employees.find((item) => String(item.empId).trim().toLowerCase() === empId.toLowerCase());
+      const type = String(cells[typeIndex] || "").trim().toUpperCase();
+      const month = monthKey(cells[monthIndex]);
+      const amount = Number(String(cells[amountIndex] || "").replace(/[^0-9.-]/g, ""));
+      if (!employee || !["PB", "RB"].includes(type) || !month || !Number.isFinite(amount) || amount <= 0) {
+        skipped.push(index + 2);
+        return;
+      }
+      const key = employee.empId + "|" + type + "|" + month;
+      const previous = payoutRows.get(key);
+      payoutRows.set(key, {
+        employee, type, month,
+        amount: (previous?.amount || 0) + amount,
+        note: [previous?.note, cells[noteIndex] || ""].filter(Boolean).join("; "),
+      });
+    });
+    const monthNumber = (month) => FY_MONTHS.indexOf(month) + 1;
+    payoutRows.forEach(({ employee, type, month, amount, note }) => {
       const summary = getSummary(employee, type);
-      const target = [...summary.committedRecords, ...summary.annualRecords].find((record) => monthKey(record.payment_month) === month);
-      const scheduled = target ? Number(target.installment_amount) || Number(target.due_amount) || Number(target.annual_amount) || 0 : amount;
-      const full = amount >= scheduled && amount > 0;
+      const target = [...summary.committedRecords, ...summary.annualRecords, ...summary.requestRecords]
+        .find((record) => monthKey(record.payment_month) === month);
+      const scheduled = target
+        ? Number(target.installment_amount) || Number(target.due_amount) || Number(target.annual_amount) || Number(target.new_request_amount) || 0
+        : 0;
       records.push({
         emp_id: employee.empId,
         record_type: type,
         bonus_type: type,
-        source: target?.source || "Payroll file",
-        installment_no: Number(target?.installment_no) || summary.annualRecords.length + summary.committedRecords.length + 1,
+        source: "Bonus Payout Upload",
+        installment_no: monthNumber(month),
         payment_month: month,
         installment_amount: scheduled,
         paid_amount: amount,
-        payment_status: full ? "Paid" : amount > 0 ? "Partial" : "Due",
-        paid_date: full ? today : "",
-        ...(cells[4] ? { remarks: cells[4] } : {}),
+        payment_status: scheduled > 0 && amount >= scheduled ? "Paid" : "Partial",
+        paid_date: today,
+        ...(note ? { remarks: note } : {}),
       });
     });
-    if (records.length) onSave?.("BONUS", { records });
+    if (!records.length) {
+      setNotice("No valid payment rows found." + (skipped.length ? " Rows skipped: " + skipped.join(", ") : ""));
+      return;
+    }
+    await onSave?.("BONUS", { records });
     setUploadOpen(false);
-    setNotice(records.length + " payments uploaded" + (skipped.length ? " · rows skipped: " + skipped.join(", ") : ""));
+    setNotice(records.length + " employee/type/month payout record(s) saved" + (skipped.length ? " · rows skipped: " + skipped.join(", ") : ""));
   };
 
   const allRows = useMemo(
