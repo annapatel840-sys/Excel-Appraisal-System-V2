@@ -93,7 +93,11 @@ export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, i
         <Cell width={56} note="Inst.">
           <ReadBox center>{count || "—"}</ReadBox>
         </Cell>
-      ) : null}
+      ) : (
+        <Cell width={84} note="Month">
+          <ReadBox center>{firstUnpaidMonth(summary) || "—"}</ReadBox>
+        </Cell>
+      )}
     </div>
   );
 }
@@ -119,7 +123,7 @@ export function ExceptionalBonusProposed({
   // Month is shown, not edited: the months already set for this request, else the first unpaid month.
   const monthText = selected.length ? selected.map(monthName).join(", ") : unpaidMonth || "—";
   const monthCell = (
-    <Cell width={kind === "PB" ? 84 : 110} note="Month">
+    <Cell width={84} note="Month">
       <ReadBox center>{monthText}</ReadBox>
     </Cell>
   );
@@ -137,12 +141,9 @@ export function ExceptionalBonusProposed({
             </Cell>
           </>
         ) : (
-          <>
-            <Cell flex="1 1 0" note={"New " + kind}>
-              {newInput}
-            </Cell>
-            {monthCell}
-          </>
+          <Cell flex="1 1 0" note={"New " + kind}>
+            {newInput}
+          </Cell>
         )}
       </div>
       {selected.length && newAmount > 0 ? (
