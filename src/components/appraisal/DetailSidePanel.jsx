@@ -74,7 +74,6 @@ const isPromoted = (e) =>
 const TABS = [
   ["info", "Info"],
   ["feedback", "Feedback"],
-  ["budget", "Budget"],
   ["config", "Config"],
 ];
 // Hidden for now: the "Hike percentile" sub-tab. Set to true to bring it back.
@@ -280,7 +279,6 @@ function DetailSidePanelView({
 }) {
 
   const [tab, setTab] = useState("info");
-  const [sub, setSub] = useState("budget");
   const [rules, setRules] = useState(loadRules);
   const [dragging, setDragging] = useState(false);
   const panelRef = useRef(null);
@@ -376,16 +374,6 @@ function DetailSidePanelView({
         ))}
       </div>
 
-      <div className="rp-subs">
-        {tab === "budget"
-          ? BUDGET_SUBS.map(([k, label]) => (
-              <button key={k} type="button" aria-pressed={sub === k} onClick={() => setSub(k)}>
-                {label}
-              </button>
-            ))
-          : null}
-      </div>
-
       <div className="rp-body">
         {tab === "info" ? (
           <InfoTab employee={employee} info={info} />
@@ -395,16 +383,6 @@ function DetailSidePanelView({
             history={history}
             items={feedbackItems}
             currentCycleName={currentCycleName}
-          />
-        ) : tab === "budget" ? (
-          <BudgetTab
-            sub={sub}
-            employee={employee}
-            rows={rows}
-            budget={budget}
-            audit={audit}
-            budgetCtx={budgetCtx}
-            onViewBudget={onViewBudget}
           />
         ) : (
           <ConfigTab rules={rules} onChange={updateRules} rows={rows} />
