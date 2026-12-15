@@ -6,6 +6,7 @@ import { cn } from "@/lib/utils";
 import { useAccess } from "@/lib/access-store";
 import { useAppraisal } from "@/lib/appraisal-store";
 import { useCatalystUser } from "@/lib/catalyst-auth";
+import { useViewAs } from "@/lib/view-as-store";
 import { useCurrentCycleName } from "@/lib/current-cycle";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
@@ -106,6 +107,10 @@ export function ExceptionalSheetPage() {
     .toLowerCase()
     .replace(/[^a-z0-9]/g, "");
   const isTechEd = role.includes("teched");
+  // "View as Tech-ED" is only a screen preview; Add / Remove employee tell the backend to answer as the Tech-ED.
+  const { effectiveId: viewAsId } = useViewAs();
+  const actingAsTechEd = isTechEd || viewAsId === "teched";
+  const viewAsParam = actingAsTechEd ? "teched" : "";
   const isHr = role.includes("hr") && !isTechEd;
   const readOnly = readOnlyCycle || !access.canScreen("appraisalSheet", "edit");
   // HR sees a 5th tab with the payout calendar.
@@ -156,7 +161,7 @@ export function ExceptionalSheetPage() {
     try {
       const result = await payrollCycleRequest("exceptional-employees", {
         fresh: true,
-        query: { cycleId },
+        query: { cycleId, viewAs: viewAsParam },
       });
       const list = Array.isArray(result) ? result : Array.isArray(result?.data) ? result.data : [];
       setAvailableEmployees(list);
@@ -166,7 +171,7 @@ export function ExceptionalSheetPage() {
     } finally {
       setLoadingEmployees(false);
     }
-  }, [cycleId, canAddEmployees]);
+  }, [cycleId, canAddEmployees, viewAsParam]);
 
   // Filters while typing: any part of the name or the ID matches.
   const visibleAddEmployees = useMemo(() => {
@@ -218,7 +223,7 @@ export function ExceptionalSheetPage() {
     try {
       await payrollCycleRequest("exceptional-employees", {
         method: "POST",
-        body: { action: "remove", cycleId, empId: target.empId },
+        body: { action: "remove", cycleId, empId: target.empId, viewAs: viewAsParam },
       });
       showNotice(target.empId + " was removed from the Exceptional cycle.");
       setRemoveTarget(null);
@@ -229,7 +234,7 @@ export function ExceptionalSheetPage() {
     } finally {
       setRemoving(false);
     }
-  }, [cycleId, removeTarget, removing, selectedEmployee, loadExceptionalData]);
+  }, [cycleId, removeTarget, removing, selectedEmployee, loadExceptionalData, viewAsParam]);
 
   const addSelectedEmployees = useCallback(async () => {
     if (!cycleId || !selectedEmployeeIds.length || addingEmployees) return;
@@ -239,6 +244,7 @@ export function ExceptionalSheetPage() {
         method: "POST",
         body: {
           cycleId,
+          viewAs: viewAsParam,
           employeeIds: selectedEmployeeIds,
           // Only sent after the person answered Yes to "remove from the Annual cycle?" for each such employee.
           confirmAnnualRemoval: availableEmployees.some((employee) => employee.annualActive && selectedEmployeeIds.includes(employee.empId)),
@@ -253,7 +259,7 @@ export function ExceptionalSheetPage() {
     } finally {
       setAddingEmployees(false);
     }
-  }, [cycleId, selectedEmployeeIds, availableEmployees, addingEmployees, loadExceptionalData]);
+  }, [cycleId, selectedEmployeeIds, availableEmployees, addingEmployees, loadExceptionalData, viewAsParam]);
 
   useEffect(() => {
     loadExceptionalData();
@@ -828,7 +834,7 @@ export function ExceptionalSheetPage() {
                       )}
                     </label>
                   );
-                }) : <p className="p-6 text-center text-sm text-slate-500">{availableEmployees.length ? "No employee matches your search." : (isTechEd ? "No employees in Employee Master have you as their Tech-ED for this cycle's location." : "No active employees available to add for this cycle.")}</p>}
+                }) : <p className="p-6 text-center text-sm text-slate-500">{availableEmployees.length ? "No employee matches your search." : (actingAsTechEd ? "No employees in Employee Master have you as their Tech-ED for this cycle's location." : "No active employees available to add for this cycle.")}</p>}
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="text-xs text-slate-500">{selectedEmployeeIds.length} selected</span>

@@ -20847,9 +20847,14 @@ async function routeRequest(req, res, identity, resource, a) {
     const cycle = cycles.find((item) => item.id === cycleId);
     if (!cycle || String(cycleProcessOf(cycle)).toLowerCase() !== "exceptional" || cycle.status.toLowerCase() !== "active" || cycle.archived || cycle.hidden)
       throw new ApiError("Select an active, open Exceptional cycle.", 409);
-    const isGlobalHr = a?.role === "hr" || isHR(identity.user);
-    const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
-    const isTechEd = a?.role === "techEd" || techEdUser;
+    const realGlobalHr = a?.role === "hr" || isHR(identity.user);
+    const realLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
+    const realTechEd = a?.role === "techEd" || techEdUser;
+    // "View as Tech-ED" (HR / Location HR previewing): act as the Tech-ED only, which can only narrow what is seen.
+    const viewAsTechEd = String(query.viewAs || query.view_as || "").trim().toLowerCase() === "teched" && (realGlobalHr || realLocationHr || realTechEd);
+    const isGlobalHr = !viewAsTechEd && realGlobalHr;
+    const isLocationHr = !viewAsTechEd && realLocationHr;
+    const isTechEd = viewAsTechEd || realTechEd;
     if (!isTechEd && !isGlobalHr && !isLocationHr)
       throw new access.HttpError(403, "Only Tech-Ed, Location HR, or Global HR can access Exceptional employee selection.");
     
@@ -20946,9 +20951,14 @@ async function routeRequest(req, res, identity, resource, a) {
     //   { action: "remove", empId, cycleId? }    -> deletes the Exceptional sheet / bonus rows (only while not in approval / approved)
     const exceptionalAction = String(body.action || "").trim().toLowerCase();
     if (exceptionalAction === "membership" || exceptionalAction === "remove") {
-      const isGlobalHrA = a?.role === "hr" || isHR(identity.user);
-      const isLocationHrA = a?.role === "locationHr" || roleName(identity.user) === "location hr";
-      const isTechEdA = a?.role === "techEd" || techEdUser;
+      const realGlobalHrA = a?.role === "hr" || isHR(identity.user);
+      const realLocationHrA = a?.role === "locationHr" || roleName(identity.user) === "location hr";
+      const realTechEdA = a?.role === "techEd" || techEdUser;
+      // "View as Tech-ED" (HR / Location HR previewing): act as the Tech-ED only, which can only narrow what is seen.
+      const viewAsTechEdA = String(body.viewAs || body.view_as || "").trim().toLowerCase() === "teched" && (realGlobalHrA || realLocationHrA || realTechEdA);
+      const isGlobalHrA = !viewAsTechEdA && realGlobalHrA;
+      const isLocationHrA = !viewAsTechEdA && realLocationHrA;
+      const isTechEdA = viewAsTechEdA || realTechEdA;
       // Remove on the Exceptional Appraisal Sheet (sends cycleId): Tech-Ed by default, anyone
       // else only through the Approval Matrix. Moving someone back to the Annual cycle (no
       // cycleId) and the membership check keep the role rule.
@@ -21021,9 +21031,14 @@ async function routeRequest(req, res, identity, resource, a) {
       cycle.hidden
     ) throw new ApiError("Select an active, open Exceptional cycle.", 409);
 
-    const isGlobalHr = a?.role === "hr" || isHR(identity.user);
-    const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
-    const isTechEd = a?.role === "techEd" || techEdUser;
+    const realGlobalHr = a?.role === "hr" || isHR(identity.user);
+    const realLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
+    const realTechEd = a?.role === "techEd" || techEdUser;
+    // "View as Tech-ED" (HR / Location HR previewing): act as the Tech-ED only, which can only narrow what is seen.
+    const viewAsTechEd = String(body.viewAs || body.view_as || "").trim().toLowerCase() === "teched" && (realGlobalHr || realLocationHr || realTechEd);
+    const isGlobalHr = !viewAsTechEd && realGlobalHr;
+    const isLocationHr = !viewAsTechEd && realLocationHr;
+    const isTechEd = viewAsTechEd || realTechEd;
     if (!isGlobalHr && !isLocationHr && !isTechEd) throw new access.HttpError(403, "Only Global HR, assigned Location HR, or Tech-Ed can add employees to an Exceptional Appraisal Sheet.");
 
     const [masters, locations, exceptionalRows, exceptionalColumns, eligibilityRows] = await Promise.all([
