@@ -13216,6 +13216,50 @@ function employeeBelongsToCurrentUser(employee, user) {
   return Boolean(firstName || lastName);
 }
 
+// Exceptional "Add employee" for a Tech-ED login: the employee is this login's own when the
+// Employee Master "Appraiser Tech-ED" / "Tech-ED/BU Head Name" column names the login. The column
+// can hold an employee ID, the master ROWID, an email, a name or "EMP001 - Name", so every form
+// is compared with the login's ID, email, name and its own Employee Master row.
+const TECH_ED_MASTER_COLUMNS = [
+  "appraiser_tech_ed", "appraiser_tech_ed1", "appraiser_tech_ed_id", "appraiser_teched", "appraiserTechED",
+  "tech_ed_bu_head_name", "tech_ed_bu_head", "tech_ed_name", "tech_ed", "tech_ed_id",
+];
+const techEdNorm = (value) => String(value ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+function techEdLoginTokens(identity, masters) {
+  if (identity.__techEdTokens) return identity.__techEdTokens;
+  const user = identity.user || {};
+  const tokens = new Set(
+    [identity.empId, identity.email, identity.name, user.email_id, user.email, user.display_name, user.name,
+      [user.first_name, user.last_name].filter(Boolean).join(" ")].map(techEdNorm).filter(Boolean),
+  );
+  const mine = (masters || []).find((row) => {
+    const id = techEdNorm(row.emp_id || row.employee_id || row.emp_code);
+    const mail = techEdNorm(row.email_id || row.email);
+    return (id && id === techEdNorm(identity.empId)) || (mail && mail === techEdNorm(identity.email));
+  });
+  if (mine) {
+    [mine.emp_id, mine.employee_id, mine.emp_code, mine.emp_name, mine.employee_name, mine.name, mine.ROWID, mine.rowid]
+      .map(techEdNorm).filter(Boolean).forEach((value) => tokens.add(value));
+  }
+  identity.__techEdTokens = tokens;
+  return tokens;
+}
+function techEdOwnsMaster(master, identity, masters) {
+  if (!master || !identity) return false;
+  const tokens = techEdLoginTokens(identity, masters);
+  if (!tokens.size) return false;
+  return TECH_ED_MASTER_COLUMNS.some((column) =>
+    lookupReferenceValues(master[column]).some((raw) => {
+      const value = techEdNorm(raw);
+      if (!value) return false;
+      const parts = value.match(/^(\S+)\s*-\s*(.+)$/);
+      return (parts ? [value, parts[1], parts[2]] : [value]).some((candidate) => tokens.has(candidate));
+    }),
+  );
+}
+const techEdSees = (master, identity, masters) =>
+  techEdOwnsMaster(master, identity, masters) || employeeBelongsToCurrentUser(master, identity.user);
+
 function normalizeText(value, key) {
   if (value === undefined || value === null || value === "") return "";
   const text = String(value).trim();
@@ -20862,7 +20906,7 @@ async function routeRequest(req, res, identity, resource, a) {
       (isGlobalHr ||
         (isLocationHr && locationAliases(a?.assignedLocation || a?.scope?.location || identity.location || "", locations)
           .has(normalizedLocationValue(employeeLocationName(master, locations)))) ||
-        (isTechEd && (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))))
+        (isTechEd && techEdSees(master, identity, masters)))
     );
     // Employees who are still Eligible in an open Annual cycle ("Annual Active").
     const annualCycleOf = (master) => {
@@ -20938,7 +20982,7 @@ async function routeRequest(req, res, identity, resource, a) {
         return wholeCycle ||
           (isLocationHrA && locationAliases(a?.assignedLocation || a?.scope?.location || identity.location || "", locationsAll)
             .has(normalizedLocationValue(employeeLocationName(master, locationsAll)))) ||
-          (isTechEdA && (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master))));
+          (isTechEdA && techEdSees(master, identity, mastersAll));
       };
       const mineRows = sheetRows.filter((row) => cycleRefs.has(refIdOf(row.appraisal_cycle_id)) && wantedIds.includes(String(row.emp_id || "").trim().toLowerCase()) && inMyScope(String(row.emp_id || "").trim().toLowerCase()));
       const listCycleIds = new Set(openExceptional.map((item) => String(item.id)));
@@ -21021,7 +21065,7 @@ async function routeRequest(req, res, identity, resource, a) {
       const inRoleScope = isGlobalHr ||
         (isLocationHr && locationAliases(a?.assignedLocation || a?.scope?.location || identity.location || "", locations)
           .has(normalizedLocationValue(employeeLocationName(master, locations)))) ||
-        (isTechEd && (employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master))));
+        (isTechEd && techEdSees(master, identity, masters));
       if (!active || !inLocation || !inRoleScope) { unavailable.push(empId); continue; }
       const masterId = String(master.ROWID || master.rowid || "").trim();
       chosenMasters.push(master);
