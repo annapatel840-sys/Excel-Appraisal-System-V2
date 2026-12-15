@@ -145,10 +145,10 @@ const PB = [
   ["Delta", "over budgeted", "delta"],
 ];
 const ALL = [
-  ["To be paid this FY", "", "committed"],
-  ["Paid", "actual", "paid"],
-  ["New", "this request", "newAmount"],
-  ["Bonus Delta", "", "delta"],
+  ["Committed this FY", "Previous-cycle commitment", "committed"],
+  ["For This Year", "Most recent Annual cycle", "annual"],
+  ["Paid", "actual from Bonus Payout Upload", "paid"],
+  ["Due", "Committed + For This Year - Paid", "due"],
 ];
 const BUDGET = [
   ["Hike Amount", "Exceptional", "hike"],
@@ -169,9 +169,9 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
   const bonusDeltaOf = (employee) => getSummary(employee, "PB").delta + getSummary(employee, "RB").delta;
   const allGetters = [
     (employee) => getSummary(employee, "PB").committed + getSummary(employee, "RB").committed,
+    (employee) => getSummary(employee, "PB").annual + getSummary(employee, "RB").annual,
     (employee) => getSummary(employee, "PB").paid + getSummary(employee, "RB").paid,
-    (employee) => getSummary(employee, "PB").newAmount + getSummary(employee, "RB").newAmount,
-    bonusDeltaOf,
+    (employee) => getSummary(employee, "PB").due + getSummary(employee, "RB").due,
   ];
   const filterColumns = [
     { key: "exc_con_employee", label: "Employee", kind: "text", get: (employee) => employee.empId + " - " + employee.name },
