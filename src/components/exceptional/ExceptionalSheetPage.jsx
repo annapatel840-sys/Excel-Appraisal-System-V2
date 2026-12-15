@@ -533,10 +533,25 @@ export function ExceptionalSheetPage() {
     const master = budgetMasterRows.find((item) => String(item.appraisal_cycle_id || "") === cycleKey);
     return num(master?.org_budget_base ?? master?.applied_budget);
   }, [activeBudgetCycleId, budgetDistributionRows, budgetMasterRows, catalystUser, isTechEd, techEdOwners]);
+  const orgBudgetForPanel = useMemo(() => {
+    const cycleKey = String(activeBudgetCycleId || "");
+    const master = budgetMasterRows.find(
+      (item) => String(item.appraisal_cycle_id || "") === cycleKey,
+    );
+    const num = (value) => Number(String(value ?? "").replace(/[₹,\\s]/g, "")) || 0;
+    return {
+      allocated: num(master?.org_budget_base) || num(master?.applied_budget),
+      used: num(master?.budget_utilized ?? master?.total_utilization),
+    };
+  }, [activeBudgetCycleId, budgetMasterRows]);
   const exceptionalBudget = useMemo(
     () => computeExceptionalBudget(allEmployees, getExceptionalBonusSummary, allocatedBudget),
     [allEmployees, allocatedBudget],
   );
+  const handleViewBudget = useCallback(() => {
+    window.history.pushState({}, "", "/budget-distribution");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+  }, []);
   const { askReview, reviewDialog, reviewing } = useExceptionalReview({ cycleId, onDone: loadExceptionalData });
   const reviewForRow = (row, action) =>
     askReview(
@@ -881,13 +896,10 @@ export function ExceptionalSheetPage() {
                   last: Number(employeeHistory[0]?.newCTC || employeeHistory[0]?.new_ctc) || 0,
                   now: Number(selectedEmployeeData?.currentAnnualBasePay) || 0,
                 }}
-                budget={{
-                  allocated: allocatedBudget,
-                  used: (Number(selectedAppraisal.hike_amount) || 0) + selectedPB.newAmount + selectedRB.newAmount,
-                }}
+                budget={orgBudgetForPanel}
                 audit={[]}
                 budgetCtx={{}}
-                onViewBudget={() => {}}
+                onViewBudget={handleViewBudget}
                 pbSummary={selectedPB}
                 rbSummary={selectedRB}
                 approvalEmployee={{
