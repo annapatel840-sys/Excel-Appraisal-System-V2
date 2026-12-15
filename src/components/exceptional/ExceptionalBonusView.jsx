@@ -903,11 +903,11 @@ function ExceptionalAppraisalGrid({
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{hikePercent !== "" ? hikePercent + "%" : "—"} · {effective || "—"}</div>
                   </td>
                   <td className={C + " text-right tabular-nums"}>
-                    <div>{money(pb.newAmount)}</div>
+                    <div>{money(pb.thisYear)}</div>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{pb.installmentCount || 1} month(s) · Paid {money(requestPaid(pb))} · Pending {money(requestPending(pb))}</div>
                   </td>
                   <td className={C + " text-right tabular-nums"}>
-                    <div>{money(rb.newAmount)}</div>
+                    <div>{money(rb.thisYear)}</div>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{rb.installmentCount || 1} month(s) · Paid {money(requestPaid(rb))} · Pending {money(requestPending(rb))}</div>
                   </td>
                   <td className={C + " text-right tabular-nums"}>{record.target_pb_next_year == null || record.target_pb_next_year === "" ? "—" : money(record.target_pb_next_year)}</td>
