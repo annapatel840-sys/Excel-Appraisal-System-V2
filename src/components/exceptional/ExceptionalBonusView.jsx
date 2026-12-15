@@ -231,33 +231,20 @@ export function getExceptionalBonusSummary(row, kind) {
       : isNewJoinerSource
         ? 0
         : fallbackAnnual;
-  const paid = hasValue(aggregate[prefix + "_paid_amount"])
-    ? Number(aggregate[prefix + "_paid_amount"]) || 0
-    : paidFromDetails;
-  const dueFromDetails = annualRecords.reduce((sum, record) => {
-    if (hasValue(record.due_amount))
-      return sum + Math.max(0, Number(record.due_amount) || 0);
-    const annualDueBase =
-      Number(record.annual_amount ?? record.installment_amount ?? 0) || 0;
-    const alreadyPaid = Number(record.paid_amount) || 0;
-    return sum + Math.max(0, annualDueBase - alreadyPaid);
-  }, 0);
-  const due = storedAnnualRecords.length
-    ? dueFromDetails
-    : hasValue(aggregate[prefix + "_due_amount"])
-      ? Number(aggregate[prefix + "_due_amount"]) || 0
-      : isNewJoinerSource
-        ? 0
-        : fallbackDue;
-  const annualPaidForThisYear = storedAnnualRecords.length
-    ? annualPaid
-    : Math.max(0, paid - committedPaid);
+  // Bonus Payout Upload writes the actual paid_amount values to the PB/RB
+  // detail rows. Do not let a stale CONSOLIDATED snapshot override those
+  // payment records.
+  const paid = paidFromDetails;
+  // One due calculation for both Annual and committed balances:
+  // committed + latest Annual amount - actual payout-upload payments.
+  const due = Math.max(0, committed + annual - paid);
+  const annualPaidForThisYear = annualPaid;
   const newAmount =
     newFromDetails > 0
       ? newFromDetails
       : hasValue(aggregate[prefix + "_new_amount"])
         ? Number(aggregate[prefix + "_new_amount"]) || 0
-        : Math.max(0, annual - annualPaidForThisYear);
+        : 0;
   const delta = Math.max(0, paid + newAmount - (committed + annual));
   const committedMonth =
     committedRecords.find((record) => record.payment_month)?.payment_month ||
@@ -310,10 +297,8 @@ export function getExceptionalBonusSummary(row, kind) {
   const hasAnnualSource =
     annualRecords.length > 0 || hasValue(aggregate[prefix + "_annual_amount"]);
   const hasPaidSource =
-    storedAnnualRecords.length > 0 ||
-    storedCommittedRecords.length > 0 ||
-    hasValue(aggregate[prefix + "_paid_amount"]) ||
-    (!isNewJoinerSource && fallbackDue > 0 && fallbackAnnual > 0);
+    annualRecords.some((record) => hasValue(record.paid_amount) || isPaid(record)) ||
+    committedRecords.some((record) => hasValue(record.paid_amount) || isPaid(record));
   const hasDueSource =
     annualRecords.length > 0 || hasValue(aggregate[prefix + "_due_amount"]);
   return {
@@ -341,8 +326,8 @@ export function getExceptionalBonusSummary(row, kind) {
     //   due -> {pb|rb}_due_amount, installmentNo -> installment_no (PB rows).
     ledger: {
       committed: hasValue(aggregate[prefix + "_committed_this_fy"]) ? Number(aggregate[prefix + "_committed_this_fy"]) || 0 : null,
-      paid: hasValue(aggregate[prefix + "_paid_amount"]) ? Number(aggregate[prefix + "_paid_amount"]) || 0 : null,
-      due: hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : null,
+      paid: hasPaidSource ? paid : null,
+      due: hasDueSource ? due : null,
       installmentNo: (() => {
         const numbers = details
           .filter((record) => !isRequestRecord(record))
