@@ -59,7 +59,7 @@
 //   // Catalyst Console > Data Store > Exceptional_Appraisal_Requests > Table ID.
 //   exceptionalRequests: "74008000000663238", // Exceptional request workflow.
 //   exceptionalAppraisalSheet: "74008000000658549", // Catalyst Console > Data Store > Exceptional_Appraisal_Sheet > Table ID.
-//   exceptionalBonusDetails: "74008000000658951", // Catalyst Console > Data Store > Exceptional_Bonus_Details > Table ID.
+//   exceptionalBonusDetails: "74008000000658951", // Catalyst Console > Data Store > Bonus_Details > Table ID.
 
 // };
 // const PAGE_SIZE = 200;
@@ -11765,7 +11765,7 @@ const TABLES = {
   // Catalyst Console > Data Store > Exceptional_Appraisal_Requests > Table ID.
   exceptionalRequests: "74008000000663238", // Exceptional request workflow.
   exceptionalAppraisalSheet: "74008000000658549", // Catalyst Console > Data Store > Exceptional_Appraisal_Sheet > Table ID.
-  exceptionalBonusDetails: "74008000000658951", // Catalyst Console > Data Store > Exceptional_Bonus_Details > Table ID.
+  exceptionalBonusDetails: "74008000000658951", // Catalyst Console > Data Store > Bonus_Details > Table ID.
 
 };
 const PAGE_SIZE = 200;

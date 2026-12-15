@@ -2961,14 +2961,13 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.performanceBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent summary={exceptionalPBSummary} amount={last?.pbToBePaid ?? null} installment={last?.pbInstallment || null} />}
+                            prev={<ExceptionalBonusCurrent summary={exceptionalPBSummary} /* Original (Payroll_Data): amount={last?.pbToBePaid ?? null} installment={last?.pbInstallment || null} */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalPBSummary} />}
                           >
                             <ExceptionalBonusProposed
                               kind="PB"
                               summary={exceptionalPBSummary}
-                              prevAmount={last?.pbToBePaid ?? null}
-                              prevInstallment={last?.pbInstallment || null}
+                              /* Original (Payroll_Data): prevAmount={last?.pbToBePaid ?? null} prevInstallment={last?.pbInstallment || null} */
                               newAmount={Number(livePB) || 0}
                               month={employee.monthPB || ""}
                               months={(exceptionalPBSummary?.requestRecords || []).map((r) => r.payment_month).filter(Boolean)}
@@ -3150,13 +3149,13 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.retentionBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalRBSummary} amount={last?.rbToBePaid ?? null} />}
+                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalRBSummary} /* Original (Payroll_Data): amount={last?.rbToBePaid ?? null} */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalRBSummary} />}
                           >
                             <ExceptionalBonusProposed
                               kind="RB"
                               summary={exceptionalRBSummary}
-                              prevAmount={last?.rbToBePaid ?? null}
+                              /* Original (Payroll_Data): prevAmount={last?.rbToBePaid ?? null} */
                               newAmount={Number(liveRB) || 0}
                               month={employee.monthRB || ""}
                               months={(exceptionalRBSummary?.requestRecords || []).map((r) => r.payment_month).filter(Boolean)}
