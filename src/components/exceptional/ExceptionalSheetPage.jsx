@@ -365,7 +365,9 @@ export function ExceptionalSheetPage() {
           const hike = Number(record.hike_amount) || 0;
           // Previous-position columns are written only when not stored yet.
           const storedAgg = employeeBonuses.find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
-          const storedEmpty = (field) => storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "";
+          // committed / annual / paid / due are INPUTS kept in Bonus_Details: the screen never writes them.
+    // (Original: written when the stored value was empty.)
+    const storedEmpty = (field) => false && (storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "");
           await payrollCycleRequest("exceptional-data", {
             method: "POST",
             body: {

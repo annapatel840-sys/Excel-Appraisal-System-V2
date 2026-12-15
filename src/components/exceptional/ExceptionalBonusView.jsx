@@ -334,10 +334,11 @@ export function getExceptionalBonusSummary(row, kind) {
   // which counted the annual amount twice.)
   const ledgerCommitted = hasValue(aggregate[prefix + "_committed_this_fy"]) ? Number(aggregate[prefix + "_committed_this_fy"]) || 0 : null;
   const ledgerDue = hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : null;
+  const ledgerPaid = hasValue(aggregate[prefix + "_paid_amount"]) ? Number(aggregate[prefix + "_paid_amount"]) || 0 : null;
   const dueFromLedger = ledgerDue !== null
     ? ledgerDue
     : ledgerCommitted !== null
-      ? Math.max(0, ledgerCommitted - paid)
+      ? Math.max(0, ledgerCommitted - (ledgerPaid !== null ? ledgerPaid : paid))
       : due;
   return {
     committed,
@@ -367,7 +368,8 @@ export function getExceptionalBonusSummary(row, kind) {
     //   due -> {pb|rb}_due_amount, installmentNo -> installment_no (PB rows).
     ledger: {
       committed: hasValue(aggregate[prefix + "_committed_this_fy"]) ? Number(aggregate[prefix + "_committed_this_fy"]) || 0 : null,
-      paid: hasPaidSource ? paid : null,
+      // Original: paid: hasPaidSource ? paid : null,
+      paid: ledgerPaid !== null ? ledgerPaid : hasPaidSource ? paid : null,
       // Original: due: hasDueSource ? due : null,
       due: hasDueSource ? dueFromLedger : null,
       installmentNo: (() => {
@@ -415,7 +417,9 @@ export function buildExceptionalAggregateRecord(row, kind, newAmount) {
   const hike = Number(row.appraisalRecord?.hike_amount) || 0;
   // Previous-position columns are written only when not stored yet (see DetailScreenPage).
   const storedAgg = (row.bonusRecords || []).find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
-  const storedEmpty = (field) => storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "";
+  // committed / annual / paid / due are INPUTS kept in Bonus_Details: the screen never writes them.
+    // (Original: written when the stored value was empty.)
+    const storedEmpty = (field) => false && (storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "");
   const record = {
     emp_id: row.empId,
     record_type: "CONSOLIDATED",

@@ -1746,10 +1746,10 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     const key = String(baseEmployee.empId || "").trim().toLowerCase();
     return (exceptionalData.previousBonuses || []).filter((record) => String(record.emp_id || "").trim().toLowerCase() === key);
   }, [exceptionalMode, exceptionalData.previousBonuses, baseEmployee?.empId]);
-  const exceptionalPrevPBSummary = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.length
+  const exceptionalPrevPBSummary = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.some((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED" && r.pb_committed_this_fy !== null && r.pb_committed_this_fy !== undefined && r.pb_committed_this_fy !== "")
     ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalPrevBonusRecords }, "PB")
     : exceptionalPBSummary, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPrevBonusRecords, exceptionalPBSummary]);
-  const exceptionalPrevRBSummary = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.length
+  const exceptionalPrevRBSummary = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.some((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED" && r.rb_committed_this_fy !== null && r.rb_committed_this_fy !== undefined && r.rb_committed_this_fy !== "")
     ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalPrevBonusRecords }, "RB")
     : exceptionalRBSummary, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPrevBonusRecords, exceptionalRBSummary]);
   const exceptionalPBMonth = exceptionalPBSummary?.requestRecords[0]?.payment_month ||
@@ -2187,7 +2187,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     // only when the stored row has no value yet; changing New PB must never rewrite
     // them (before, every save fed the computed total back in and it kept growing).
     const storedAgg = (exceptionalBonusRecords || []).find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
-    const storedEmpty = (field) => storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "";
+    // committed / annual / paid / due are INPUTS kept in Bonus_Details: the screen never writes them.
+    // (Original: written when the stored value was empty.)
+    const storedEmpty = (field) => false && (storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "");
     const record = {
       emp_id: employee.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
       pb_new_amount: pbNew, pb_delta: pbDelta,
