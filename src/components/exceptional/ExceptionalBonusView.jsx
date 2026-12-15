@@ -66,16 +66,21 @@ const sourceOf = (row) =>
   String(row?.source || "")
     .trim()
     .toLowerCase();
+const isPayoutUploadRecord = (row) =>
+  /bonus payout upload/i.test(sourceOf(row));
 const isRequestRecord = (row) =>
-  /exceptional|request/.test(sourceOf(row)) ||
-  Number(row?.new_request_amount) > 0;
+  !isPayoutUploadRecord(row) &&
+  (/exceptional|request/.test(sourceOf(row)) ||
+    Number(row?.new_request_amount) > 0);
 const isCommittedRecord = (row) =>
-  /joiner|offer|committed/.test(sourceOf(row)) ||
-  Number(row?.committed_amount) > 0;
+  !isPayoutUploadRecord(row) &&
+  (/joiner|offer|committed/.test(sourceOf(row)) ||
+    Number(row?.committed_amount) > 0);
 const isAnnualRecord = (row) =>
-  /annual/.test(sourceOf(row)) ||
-  Number(row?.annual_amount) > 0 ||
-  Number(row?.due_amount) > 0;
+  !isPayoutUploadRecord(row) &&
+  (/annual/.test(sourceOf(row)) ||
+    Number(row?.annual_amount) > 0 ||
+    Number(row?.due_amount) > 0);
 const paidAmountOf = (row) =>
   Number(row?.paid_amount) ||
   (isPaid(row) ? Number(row?.installment_amount) || 0 : 0);
@@ -194,7 +199,14 @@ export function getExceptionalBonusSummary(row, kind) {
     (sum, record) => sum + paidAmountOf(record),
     0,
   );
-  const paidFromDetails = annualPaid + committedPaid;
+  const payoutRecords = details
+    .filter(isPayoutUploadRecord)
+    .sort((a, b) => String(a.payment_month || "").localeCompare(String(b.payment_month || "")));
+  const uploadedPaid = payoutRecords.reduce(
+    (sum, record) => sum + (Number(record.paid_amount) || 0),
+    0,
+  );
+  const paidFromDetails = annualPaid + committedPaid + uploadedPaid;
   const annualFromDetails =
     sumDistinctSource(annualRecords, "annual_amount", "due_amount") ||
     annualRecords.reduce(
@@ -297,6 +309,7 @@ export function getExceptionalBonusSummary(row, kind) {
   const hasAnnualSource =
     annualRecords.length > 0 || hasValue(aggregate[prefix + "_annual_amount"]);
   const hasPaidSource =
+    payoutRecords.length > 0 ||
     annualRecords.some((record) => hasValue(record.paid_amount) || isPaid(record)) ||
     committedRecords.some((record) => hasValue(record.paid_amount) || isPaid(record));
   const hasDueSource =
@@ -320,6 +333,7 @@ export function getExceptionalBonusSummary(row, kind) {
     annualRecords,
     committedRecords,
     requestRecords,
+    payoutRecords,
     installmentCount,
     // Straight from Bonus_Details (null when the column is empty):
     //   committed -> {pb|rb}_committed_this_fy, paid -> {pb|rb}_paid_amount,
