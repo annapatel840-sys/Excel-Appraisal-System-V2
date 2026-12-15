@@ -232,13 +232,6 @@ export function getExceptionalBonusSummary(row, kind) {
         0),
     0,
   );
-  const annual = storedAnnualRecords.length
-    ? annualFromDetails
-    : hasValue(aggregate[prefix + "_annual_amount"])
-      ? Number(aggregate[prefix + "_annual_amount"]) || 0
-      : isNewJoinerSource
-        ? 0
-        : fallbackAnnual;
   const newAmount =
     newFromDetails > 0
       ? newFromDetails
@@ -247,10 +240,29 @@ export function getExceptionalBonusSummary(row, kind) {
         : 0;
   // Committed this FY = previous-cycle bonus + the previous-cycle amount still
   // to be paid. The latest Annual bonus remains a separate "For This Year" value.
-  const priorCycleToBePaid = sumDistinctSource(annualRecords, "due_amount", "due_amount");
+  const priorExceptionalRecords = committedRecords.filter((record) =>
+    /previous cycle committed/i.test(sourceOf(record)),
+  );
+  const priorExceptionalBase = sumDistinctSource(
+    priorExceptionalRecords,
+    "committed_amount",
+    "eligible_amount",
+  );
+  const annual = storedAnnualRecords.length
+    ? annualFromDetails
+    : priorExceptionalRecords.length
+      ? priorExceptionalBase
+      : hasValue(aggregate[prefix + "_annual_amount"])
+        ? Number(aggregate[prefix + "_annual_amount"]) || 0
+        : isNewJoinerSource
+          ? 0
+          : fallbackAnnual;
+  const priorCycleToBePaid = annualRecords.length
+    ? sumDistinctSource(annualRecords, "due_amount", "due_amount")
+    : sumDistinctSource(priorExceptionalRecords, "due_amount", "due_amount");
   const previousCommitted = committedRecords.length
-    ? committedFromDetails
-    : annualRecords.length
+    ? committedFromDetails - (annualRecords.length ? 0 : priorExceptionalBase)
+    : annualRecords.length || priorExceptionalRecords.length
       ? 0
       : Number(aggregate[prefix + "_committed_this_fy"]) || 0;
   const committed = previousCommitted + annual + priorCycleToBePaid;
