@@ -255,7 +255,8 @@ export function getExceptionalBonusSummary(row, kind) {
   const paid = paidFromDetails;
   // Remaining balance is the committed FY amount plus the Annual baseline,
   // less actual payout-upload payments.
-  const due = Math.max(0, committed + annual - paid);
+  // `committed` already includes `annual`; adding it again double-counted it.
+  const due = Math.max(0, committed - paid);
   const annualPaidForThisYear = annualPaid;
   const delta = Math.max(0, paid + newAmount - (committed + annual));
   const committedMonth =

@@ -2974,14 +2974,14 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.performanceBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent summary={exceptionalPrevPBSummary} /* Original (Payroll_Data): amount={last?.pbToBePaid ?? null} installment={last?.pbInstallment || null} */ />}
+                            prev={<ExceptionalBonusCurrent summary={exceptionalPrevPBSummary} installment={last?.pbInstallment || null} /* Payroll_Data.pb_installment */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalPBSummary} />}
                           >
                             <ExceptionalBonusProposed
                               kind="PB"
                               summary={exceptionalPBSummary}
                               prevSummary={exceptionalPrevPBSummary}
-                              /* Original (Payroll_Data): prevAmount={last?.pbToBePaid ?? null} prevInstallment={last?.pbInstallment || null} */
+                              prevInstallment={last?.pbInstallment || null} /* Payroll_Data.pb_installment */
                               newAmount={Number(livePB) || 0}
                               month={employee.monthPB || ""}
                               months={(exceptionalPBSummary?.requestRecords || []).map((r) => r.payment_month).filter(Boolean)}

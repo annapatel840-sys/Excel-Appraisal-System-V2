@@ -62,32 +62,35 @@ const firstUnpaidMonth = (summary) =>
 // Pending = agreed - paid. `amount` is the last closed cycle's pb/rb_to_be_paid
 // (Payroll_Data); without it the Exceptional-records numbers are used.
 // The previous-cycle panel ("Pending") and the Proposed panel ("Unpaid") both use this.
+// Single source of truth: Pending = committed amount - paid. `committed` already
+// contains the annual amount, so annual is NOT added again.
+const has = (v) => v !== null && v !== undefined;
+export function agreedOf(summary, amount = null) {
+  if (has(summary?.ledger?.committed)) return summary.ledger.committed;
+  if (has(amount)) return Number(amount) || 0;
+  return Number(summary?.committed) || 0;
+}
+export function paidOf(summary) {
+  return has(summary?.ledger?.paid) ? summary.ledger.paid : Number(summary?.paid) || 0;
+}
 export function pendingOf(summary, amount = null) {
-  // Bonus_Details.{pb|rb}_due_amount wins when present.
-  if (summary?.ledger?.due !== null && summary?.ledger?.due !== undefined) return summary.ledger.due;
-  const agreed =
-    amount !== null && amount !== undefined
-      ? Number(amount) || 0
-      : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
-  return Math.max(0, agreed - (Number(summary?.paid) || 0));
+  return Math.max(0, agreedOf(summary, amount) - paidOf(summary));
 }
 
 export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, installment = null }) {
-  // Bonus_Details columns (summary.ledger) first; the older numbers are only a fallback.
+  // Pending = amount - paid (same function the Proposed "Unpaid" box uses).
+  const agreed = agreedOf(summary, amount);
+  const paid = paidOf(summary);
+  const pending = pendingOf(summary, amount);
+  // Inst. = Payroll_Data.pb_installment of the previous cycle; Bonus_Details /
+  // record count only when Payroll_Data has none.
   const L = summary?.ledger || {};
-  const has = (v) => v !== null && v !== undefined;
-  const agreed = has(L.committed)
-    ? L.committed
-    : amount !== null && amount !== undefined
-      ? Number(amount) || 0
-      : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
-  const paid = has(L.paid) ? L.paid : Number(summary?.paid) || 0;
-  const pending = has(L.due) ? L.due : Math.max(0, agreed - paid);
-  const count = has(L.installmentNo)
-    ? L.installmentNo
-    : installment !== null && installment !== undefined && installment !== ""
+  const count =
+    installment !== null && installment !== undefined && installment !== ""
       ? installment
-      : countOf(summary);
+      : has(L.installmentNo)
+        ? L.installmentNo
+        : countOf(summary);
   return (
     <div style={{ display: "flex", gap: 6 }}>
       <Cell flex="1 1 0" note={"Paid " + inr(paid) + " · Pending " + inr(pending)}>
@@ -233,7 +236,8 @@ export function ExceptionalBonusProposed({
   const selected = months.map(shortMonth).filter(Boolean);
   // Original: const instalments = selected.length || (newAmount > 0 ? 1 : 0);
   // Now: PB Inst. comes from the previous cycle's Inst. (pb_installment) when available.
-  const prevInst = Number((prevSummary || summary)?.ledger?.installmentNo ?? prevInstallment) || 0; // Bonus_Details.installment_no
+  // Same source as the previous-cycle panel: Payroll_Data.pb_installment first.
+  const prevInst = Number(prevInstallment ?? (prevSummary || summary)?.ledger?.installmentNo) || 0;
   const instalments = prevInst || selected.length || (newAmount > 0 ? 1 : 0);
   const share = selected.length ? newAmount / selected.length : 0;
   const pill = (active) => ({
@@ -313,7 +317,7 @@ export function ExceptionalBonusProposed({
 
 export function ExceptionalBonusDiff({ summary }) {
   const delta = Number(summary?.delta) || 0;
-  const agreed = (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
+  const agreed = Number(summary?.committed) || 0; // already includes annual
   const total = agreed + delta;
   return (
     <div style={{ textAlign: "right", lineHeight: 1.3, display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%" }}>
