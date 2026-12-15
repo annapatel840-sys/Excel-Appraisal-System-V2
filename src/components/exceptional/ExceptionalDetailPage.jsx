@@ -232,6 +232,18 @@ export function ExceptionalDetailPage() {
   const approverRole = approverRoleOf(access.role, access.roleLabel, catalystUser?.role);
   const isHr = Boolean(approverRole) && !isTechEd;
 
+  // A role added as a trigger on HR Operations > Approval Matrix (e.g. Location HR) starts requests like the
+  // Tech-ED does: Send for approval / Resend / Withdraw. The server says which trigger this login is.
+  const [matrixTrigger, setMatrixTrigger] = useState("");
+  useEffect(() => {
+    let live = true;
+    payrollCycleRequest("exceptional-approver", { fresh: true })
+      .then((result) => { if (live) setMatrixTrigger(String(result?.trigger || "")); })
+      .catch(() => { if (live) setMatrixTrigger(""); });
+    return () => { live = false; };
+  }, []);
+  const canTrigger = isTechEd || Boolean(matrixTrigger);
+
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [requests, setRequests] = useState([]);
   const [sending, setSending] = useState(false);
@@ -419,7 +431,7 @@ export function ExceptionalDetailPage() {
 
   // The Tech-ED is told in the Notices bar when an approver sends an appraisal back (or rejects it).
   const returnedNotices = useMemo(() => {
-    if (!isTechEd) return [];
+    if (!canTrigger) return [];
     return requests.flatMap((request) => {
       const status = String(request.request_status || "").trim().toLowerCase();
       if (!["sent back", "rejected"].includes(status)) return [];
@@ -436,7 +448,7 @@ export function ExceptionalDetailPage() {
         at: last.at,
       }];
     });
-  }, [isTechEd, requests]);
+  }, [canTrigger, requests]);
 
   const { askReview, reviewDialog, reviewing } = useExceptionalReview({ cycleId, onDone: load });
   const review = useCallback(
@@ -458,9 +470,10 @@ export function ExceptionalDetailPage() {
         exceptionalMode
         exceptionalData={data}
         onExceptionalSave={save}
-        onExceptionalSendForApproval={isTechEd && !readOnlyCycle ? requestSend : undefined}
-        onExceptionalWithdraw={isTechEd && !readOnlyCycle ? withdraw : undefined}
-        onExceptionalReview={(isHr || requests.some((item) => item.can_review)) && !readOnlyCycle ? review : undefined}
+        onExceptionalSendForApproval={canTrigger && !readOnlyCycle ? requestSend : undefined}
+        onExceptionalWithdraw={canTrigger && !readOnlyCycle ? withdraw : undefined}
+        // A trigger login (e.g. Location HR) sees the review buttons only while something is waiting for it.
+        onExceptionalReview={((isHr && !matrixTrigger) || requests.some((item) => item.can_review)) && !readOnlyCycle ? review : undefined}
         exceptionalReviewing={reviewing}
         exceptionalNotices={returnedNotices}
         exceptionalRequests={requests}

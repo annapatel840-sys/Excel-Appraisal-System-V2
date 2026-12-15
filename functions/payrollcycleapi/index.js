@@ -8779,7 +8779,7 @@
 //     }
 
 //     if (action === "withdraw") {
-//       if (!isTechEd) throw new access.HttpError(403, "Only the submitting Tech-Ed can withdraw an Exceptional request.");
+//       if (!isInitiator) throw new access.HttpError(403, "Only the submitting Tech-Ed (or Approval Matrix trigger) can withdraw an Exceptional request.");
 //       const requestId = String(body.requestId || body.id || "").trim();
 //       const request = requests.find((row) => rowId(row) === requestId);
 //       if (!request) throw new ApiError("Exceptional request was not found.", 404);
@@ -8838,7 +8838,7 @@
 //     }
 
 //     if (action === "resubmit") {
-//       if (!isTechEd) throw new access.HttpError(403, "Only the submitting Tech-Ed can resubmit a returned request.");
+//       if (!isInitiator) throw new access.HttpError(403, "Only the submitting Tech-Ed (or Approval Matrix trigger) can resubmit a returned request.");
 //       const requestId = String(body.requestId || body.id || "").trim();
 //       const request = requests.find((row) => rowId(row) === requestId);
 //       if (!request) throw new ApiError("Exceptional request was not found.", 404);
@@ -13084,6 +13084,22 @@ async function matrixLevels(app, trigger) {
     })
     .filter(Boolean)
     .sort((x, y) => x.seq - y.seq);
+}
+
+// Approval Matrix trigger (tab) this login starts requests for, besides the default Tech-ED:
+// the role name of a trigger that has at least one saved level (e.g. "Location HR"). "" when none.
+async function matrixTriggerOfLogin(app, roleTexts) {
+  const norm = (value) => String(value || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const keys = (roleTexts || []).map(norm).filter(Boolean);
+  if (!keys.length) return "";
+  const rows = await app.datastore().table("Approval_Matrix").getAllRows().catch(() => []);
+  for (const r of rows) {
+    if (r.process !== "Counter Offer") continue;
+    const name = String(r.trigger_name || "").trim();
+    if (!name || norm(name) === "teched") continue;
+    if (keys.includes(norm(name))) return name;
+  }
+  return "";
 }
 
 // "Remove" ticked on any Approval Matrix level that lists this email.
@@ -20946,7 +20962,9 @@ async function routeRequest(req, res, identity, resource, a) {
     const isTechEd = a?.role === "techEd" || techEdUser;
     const defaultRole = !isTechEd && (isGlobalHr || isLocationHr || isFinanceController(identity.user, a));
     const canRemove = isTechEd || matrixAllowsRemove(levels, mine);
-    return sendJson(res, 200, { success: true, data: { approver: Boolean(mine) && (listed || (!levels.length && defaultRole)), canRemove } });
+    // Non-Tech-ED login that is a trigger on the Approval Matrix (e.g. Location HR): it gets Send for approval / Withdraw / Resend.
+    const trigger = isTechEd ? "Tech-ED" : await matrixTriggerOfLogin(adminApp, [a?.roleLabel, a?.role, roleName(identity.user)]);
+    return sendJson(res, 200, { success: true, data: { approver: Boolean(mine) && (listed || (!levels.length && defaultRole)), canRemove, trigger } });
   }
 
   // Exceptional requests are stored independently from Annual payroll data.
@@ -21097,6 +21115,12 @@ async function routeRequest(req, res, identity, resource, a) {
     const isLocationHr = a?.role === "locationHr" || roleName(identity.user) === "location hr";
     const isTechEd = a?.role === "techEd" || techEdUser;
     const isFinance = !isGlobalHr && !isLocationHr && !isTechEd && isFinanceController(identity.user, a);
+    // Tech-ED is the default trigger; any other role added as a trigger on the Approval Matrix starts requests the same way.
+    const actsAsTechEd = isTechEd && !isGlobalHr && !isLocationHr;
+    const matrixTrigger = !actsAsTechEd && ["submit_appraisal", "withdraw", "resubmit"].includes(action)
+      ? await matrixTriggerOfLogin(adminApp, [a?.roleLabel, a?.role, roleName(identity.user)])
+      : "";
+    const isInitiator = actsAsTechEd || Boolean(matrixTrigger);
     const now = nowLocal();
     const referenceId = (value) => lookupReferenceValues(value)[0] || String(value || "").trim();
     const jsonText = (value) => JSON.stringify(value || {});
@@ -21167,8 +21191,8 @@ async function routeRequest(req, res, identity, resource, a) {
     };
 
     if (action === "submit_appraisal") {
-      if (!isTechEd || isGlobalHr || isLocationHr) {
-        throw new access.HttpError(403, "Only the assigned Tech-Ed can submit an Exceptional appraisal for approval.");
+      if (!isInitiator) {
+        throw new access.HttpError(403, "Only the assigned Tech-Ed (or a role set as a trigger on the Approval Matrix) can submit an Exceptional appraisal for approval.");
       }
       if (!isActiveExceptional(cycle)) throw new ApiError("Select an active, open Exceptional cycle.", 409);
       const empId = String(body.empId || body.emp_id || "").trim();
@@ -21177,7 +21201,7 @@ async function routeRequest(req, res, identity, resource, a) {
         throw new ApiError("The employee must be Active in Employee Master.", 409);
       }
       if (!inCycleLocation(cycle, master, locations)) throw new ApiError("The employee does not belong to this Exceptional cycle location.", 403);
-      if (!(employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))) {
+      if (actsAsTechEd && !(employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master)))) {
         throw new access.HttpError(403, "You can submit only employees assigned to your Tech-Ed team.");
       }
       const masterId = String(master.ROWID || master.rowid || "");
@@ -21235,7 +21259,8 @@ async function routeRequest(req, res, identity, resource, a) {
         techEdEmpId: actorId,
         techEdEmail: actorEmail,
         techEdName: actor,
-        approval: newAppraisalApproval(request.approval_chain, await matrixLevels(adminApp, "Tech-ED"), appraisal),
+        trigger: matrixTrigger || "Tech-ED",
+        approval: newAppraisalApproval(request.approval_chain, await matrixLevels(adminApp, matrixTrigger || "Tech-ED"), appraisal),
         appraisal: { ...appraisal },
         bonuses: bonusRows.filter((row) =>
           referenceId(row.appraisal_cycle_id) === String(cycle.sourceRowId || cycle.id) &&
@@ -21359,7 +21384,7 @@ async function routeRequest(req, res, identity, resource, a) {
       if (!inCycleLocation(requestCycle, master, locations))
         throw new ApiError("The employee no longer belongs to the Exceptional cycle location.", 409);
       // Annual and Exceptional cycles may coexist; resubmission stays cycle-scoped.
-      if (!(employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master))))
+      if (actsAsTechEd && !(employeeBelongsToCurrentUser(master, identity.user) || (a?.role === "techEd" && a?.scope && access.inScope(a, master))))
         throw new access.HttpError(403, "You can resubmit only employees assigned to your Tech-Ed team.");
       const requestData = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
       const history = (() => { try { return JSON.parse(request.history || "[]"); } catch (_) { return []; } })();
@@ -21368,7 +21393,7 @@ async function routeRequest(req, res, identity, resource, a) {
       if (!reason || !justification) throw new ApiError("Request reason and justification are required.", 400);
       history.push({ action: "Resubmitted", by: actor, at: now, status: "In approval" });
       const restartedApproval = String(requestData.approvalType || "").toUpperCase() === "APPRAISAL"
-        ? newAppraisalApproval(request.approval_chain, await matrixLevels(adminApp, "Tech-ED"), data.appraisal)
+        ? newAppraisalApproval(request.approval_chain, await matrixLevels(adminApp, matrixTrigger || String(requestData.trigger || "").trim() || "Tech-ED"), data.appraisal)
         : null;
       const updated = {
         ROWID: requestId,

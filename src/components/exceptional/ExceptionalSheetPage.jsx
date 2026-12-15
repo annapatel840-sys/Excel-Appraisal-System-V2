@@ -118,7 +118,9 @@ export function ExceptionalSheetPage() {
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [requests, setRequests] = useState([]);
   const [isMatrixApprover, setIsMatrixApprover] = useState(false);
+  const [matrixTrigger, setMatrixTrigger] = useState(""); // Approval Matrix trigger this login starts requests for (besides Tech-ED)
   const [matrixCanRemove, setMatrixCanRemove] = useState(false); // "Remove" ticked in the Approval Matrix
+  const canTrigger = isTechEd || Boolean(matrixTrigger);
   const [dataError, setDataError] = useState("");
   const [selectedEmployee, setSelectedEmployee] = useState(null);
   const { sheetRef: dockedSheetRef, dock: sheetDock } = useDockedSheet(Boolean(selectedEmployee));
@@ -264,11 +266,13 @@ export function ExceptionalSheetPage() {
         if (!live) return;
         setIsMatrixApprover(Boolean(result?.approver));
         setMatrixCanRemove(Boolean(result?.canRemove));
+        setMatrixTrigger(result?.trigger && !isTechEd ? String(result.trigger) : "");
       })
       .catch(() => {
         if (!live) return;
         setIsMatrixApprover(false);
         setMatrixCanRemove(false);
+        setMatrixTrigger("");
       });
     return () => { live = false; };
   }, []);
@@ -732,9 +736,9 @@ export function ExceptionalSheetPage() {
               setSelectedEmployee(row);
             }}
             onSendForApproval={
-              isTechEd && !readOnly ? openApprovalForEmployee : undefined
+              canTrigger && !readOnly ? openApprovalForEmployee : undefined
             }
-            onWithdraw={isTechEd && !readOnly ? withdrawForEmployee : undefined}
+            onWithdraw={canTrigger && !readOnly ? withdrawForEmployee : undefined}
             // Tech-ED removes by default; everyone else only with "Remove" from the Approval Matrix.
             onRemove={(isTechEd ? !readOnly : matrixCanRemove && !readOnlyCycle) ? setRemoveTarget : undefined}
             withdrawingKey={withdrawingEmployeeKey}
@@ -921,4 +925,3 @@ export function ExceptionalSheetPage() {
     />
   );
 }
-
