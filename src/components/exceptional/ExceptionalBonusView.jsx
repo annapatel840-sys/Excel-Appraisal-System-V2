@@ -235,7 +235,10 @@ export function getExceptionalBonusSummary(row, kind) {
   // Committed this FY includes the previous-cycle commitment, the latest
   // Annual amount, and the current Exceptional request amount.
   // This produces 20,000 for a 15,000 Annual amount + 5,000 Exceptional request.
-  const committed = committedFromDetails + annual + newAmount;
+  const previousCommitted = committedRecords.length
+    ? committedFromDetails
+    : Number(aggregate[prefix + "_committed_this_fy"]) || committedFromDetails;
+  const committed = previousCommitted + annual + newAmount;
   // Bonus Payout Upload writes actual paid_amount values to PB/RB detail rows.
   const paid = paidFromDetails;
   // Remaining balance is the committed FY amount plus the Annual baseline,
