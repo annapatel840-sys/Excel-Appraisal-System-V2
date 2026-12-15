@@ -351,7 +351,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
 
   return (
     <div className="emx-work p-1" style={{ fontFamily: 'Inter, "Segoe UI", Arial, sans-serif' }}>
-    <div className="emx-main space-y-4" style={auditOpen ? undefined : { paddingRight: 36 }}>
+    <div className="emx-main space-y-4" style={{ overflowY: "auto", ...(auditOpen ? {} : { paddingRight: 36 }) }}>
       <div className="flex flex-wrap items-center gap-4">
         <div
           className="relative flex items-center gap-2"
@@ -425,7 +425,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
       )}
 
       {/* Levels */}
-      <div className="overflow-x-auto rounded-lg border border-slate-200">
+      <div className="shrink-0 overflow-x-auto rounded-lg border border-slate-200">
         <table className="w-full min-w-[1000px] border-collapse text-sm">
           <thead className="bg-slate-50">
             <tr>
