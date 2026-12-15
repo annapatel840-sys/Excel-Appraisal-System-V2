@@ -45,35 +45,39 @@ function linesFor(employee, getSummary) {
     (summary.payoutRecords || []).forEach((record) => {
       const month = monthKey(record.payment_month);
       if (!month) return;
-      const previous = payoutsByMonth.get(month) || { paid: 0 };
-      previous.paid += Number(record.paid_amount) || 0;
-      payoutsByMonth.set(month, previous);
+      const previous = payoutsByMonth.get(month) || 0;
+      payoutsByMonth.set(month, previous + (Number(record.paid_amount) || 0));
     });
-    const scheduledMonths = new Set();
+    const scheduleByMonth = new Map();
     [...summary.committedRecords, ...summary.annualRecords, ...summary.requestRecords].forEach((record) => {
       const month = monthKey(record.payment_month);
       if (!month) return;
-      scheduledMonths.add(month);
-      const isRequest = /exceptional|request/i.test(String(record.source || ""));
       const scheduled = Number(record.installment_amount) || Number(record.due_amount) || Number(record.annual_amount) || Number(record.new_request_amount) || 0;
       if (!scheduled) return;
-      const payout = payoutsByMonth.get(month);
-      const paid = payout?.paid || 0;
-      const status = paid >= scheduled && paid > 0
-        ? "Paid"
-        : paid > 0
-          ? "Short"
-          : isRequest && !appraisalApproved
-            ? "Hold"
-            : isPaidRecord(record) ? "Paid" : "Due";
-      out.push({
-        type, month, amount: payout ? paid : scheduled, status,
-        source: record.source || "Annual", scheduled, paid,
-      });
+      const previous = scheduleByMonth.get(month) || { scheduled: 0, request: false, paidInSource: false, source: record.source || "Annual" };
+      previous.scheduled += scheduled;
+      previous.request = previous.request || /exceptional|request/i.test(String(record.source || ""));
+      previous.paidInSource = previous.paidInSource || isPaidRecord(record);
+      if (previous.source === "Annual" && record.source) previous.source = record.source;
+      scheduleByMonth.set(month, previous);
     });
-    payoutsByMonth.forEach((payout, month) => {
-      if (scheduledMonths.has(month) || payout.paid <= 0) return;
-      out.push({ type, month, amount: payout.paid, status: "Paid", source: "Bonus Payout Upload", scheduled: 0, paid: payout.paid });
+    const allMonths = new Set([...scheduleByMonth.keys(), ...payoutsByMonth.keys()]);
+    allMonths.forEach((month) => {
+      const schedule = scheduleByMonth.get(month);
+      const scheduled = schedule?.scheduled || 0;
+      const paid = payoutsByMonth.get(month) || 0;
+      const status = paid > 0
+        ? paid >= scheduled && scheduled > 0 ? "Paid" : scheduled > 0 ? "Short" : "Paid"
+        : schedule?.request && !appraisalApproved
+          ? "Hold"
+          : schedule?.paidInSource ? "Paid" : "Due";
+      const amount = paid > 0 ? paid : scheduled;
+      if (!amount) return;
+      out.push({
+        type, month, amount, status,
+        source: schedule?.source || "Bonus Payout Upload",
+        scheduled, paid,
+      });
     });
   });
   return out;
