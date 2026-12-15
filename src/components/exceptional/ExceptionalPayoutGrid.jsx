@@ -196,7 +196,11 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
       setNotice("No valid payment rows found." + (skipped.length ? " Rows skipped: " + skipped.join(", ") : ""));
       return;
     }
-    await onSave?.("BONUS", { records });
+    const saved = await onSave?.("BONUS", { records });
+    if (saved === false) {
+      setNotice("Upload was not saved. Please review the error message and try again.");
+      return;
+    }
     setUploadOpen(false);
     setNotice(records.length + " employee/type/month payout record(s) saved" + (skipped.length ? " · rows skipped: " + skipped.join(", ") : ""));
   };
