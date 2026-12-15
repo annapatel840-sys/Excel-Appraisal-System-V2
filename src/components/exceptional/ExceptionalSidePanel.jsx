@@ -5,7 +5,6 @@ import { isExceptionRecord } from "@/lib/history-exceptions";
 import { levelFor, loadRules, saveRules } from "@/lib/detail-highlight-rules";
 import { PANEL_CSS } from "@/components/appraisal/detailPanelCss";
 import {
-  BudgetTab,
   ConfigTab as HighlightRulesConfig,
   FeedbackTab,
   PANEL_MIN_W,
@@ -132,10 +131,6 @@ function ExceptionalSidePanelView({
   liveHike,
   liveTpn,
   ctc,
-  budget,
-  audit,
-  budgetCtx,
-  onViewBudget,
   pbSummary,
   rbSummary,
   approvalEmployee,
@@ -398,11 +393,7 @@ function InfoTab({
   flags,
   live,
   liveHike,
-  budget,
   rows,
-  audit,
-  budgetCtx,
-  onViewBudget,
   approvalEmployee,
   stageText,
   history,
@@ -417,10 +408,6 @@ function InfoTab({
     hikePctNow: base ? (num(liveHike) / base) * 100 : 0,
     proRata,
   };
-  const used = num(budget?.used);
-  const alloc = num(budget?.allocated);
-  const usedPct = alloc ? (used / alloc) * 100 : 0;
-
   const details = [
     ["Source", employee.sourceOfHire, "source"],
     ["Band", employee.band, "band"],
@@ -449,10 +436,6 @@ function InfoTab({
   return (
     <>
       <div className="xp-cards">
-        <div className="xp-card">
-          <em>Budget used</em>
-          <b className={alloc ? tone(usedPct) : ""}>{alloc ? `${f1(usedPct)}%` : "–"}</b>
-        </div>
         <div className="xp-card">
           <em>Approval stage</em>
           <b>{stageText || "Draft · not sent"}</b>
@@ -524,17 +507,6 @@ function InfoTab({
           </table>
         </div>
       </div>
-
-      <div className="xp-sh">Budget</div>
-      <BudgetTab
-        sub="budget"
-        employee={employee}
-        rows={rows}
-        budget={budget}
-        audit={audit}
-        budgetCtx={budgetCtx}
-        onViewBudget={onViewBudget}
-      />
 
       <div className="rp-fbh">Flags · {flags.filter((f) => f.level !== "green").length} to check</div>
       {flags.length ? (
