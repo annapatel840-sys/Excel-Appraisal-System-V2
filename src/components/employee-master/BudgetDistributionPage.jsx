@@ -337,26 +337,6 @@ export function BudgetDistributionPage() {
       setRefreshing(false);
     }
   };
-  const utilised = useMemo(
-    () =>
-      (appraisalAll || [])
-        .filter(
-          (row) =>
-            String(row.status || "").trim().toLowerCase() === "active" &&
-            String(row.eligibility || "").trim().toLowerCase() === "eligible",
-        )
-        .reduce(
-          (sum, row) =>
-            sum +
-            (Number(row.allocatedPBAmount) || 0) +
-            (Number(row.newRB) || 0) +
-            (Number(row.hikeAmount) || 0),
-          0,
-        ),
-    [appraisalAll],
-  );
-  const remaining = totals.updated - utilised;
-
   const [open, setOpen] = useState({});
   // Every employee (any location / cycle), loaded once when a row is first opened, so a Comp Manager
   // that is not in this cycle's roster can still be shown as "EMP004 - Name".
@@ -375,6 +355,14 @@ export function BudgetDistributionPage() {
   const [summaryOpen, setSummaryOpen] = useState(true);
   const [tableOpen, setTableOpen] = useState(true);
   const [selectedCycleType] = useSelectedCycleType();
+  const isExceptionalCycle = String(selectedCycleType || "").trim().toLowerCase() === "exceptional";
+  // Budget API is the single source of truth for utilisation at Org / Tech-Ed /
+  // Comp Manager levels. This also works for Exceptional, which has no Annual
+  // Appraisal_Sheet rows to sum in the browser.
+  const utilised = Number(totals?.utilized) || 0;
+  const remaining = Number.isFinite(Number(totals?.remaining))
+    ? Number(totals.remaining)
+    : (Number(totals?.updated) || 0) - utilised;
   const [cycleLabel, setCycleLabel] = useState("");
   const [activeCycleId, setActiveCycleId] = useState("");
   useEffect(() => {
@@ -552,7 +540,7 @@ export function BudgetDistributionPage() {
         if (!identity) return;
         // A Tech-ED allocation is displayed only when that Tech-ED has at
         // least one Active + Eligible Appraisal Sheet employee in this location.
-        if (!(liveCountByKey.get(identity.key) > 0)) return;
+        if (!isExceptionalCycle && !(liveCountByKey.get(identity.key) > 0)) return;
         const current = unique.get(identity.key);
         // Keep the most recently updated record for a Tech-Ed/cycle and do not
         // render legacy duplicate ROWID/employee-ID aliases as separate rows.
@@ -561,7 +549,7 @@ export function BudgetDistributionPage() {
         }
       });
     return [...unique.values()].sort((a, b) => a.tech_ed_id.localeCompare(b.tech_ed_id));
-  }, [budgetRows, techEdOwners, employeeRows, activeCycleId, locationTeamCountByKey, resolveCache]);
+  }, [budgetRows, techEdOwners, employeeRows, activeCycleId, locationTeamCountByKey, resolveCache, isExceptionalCycle]);
   // A Tech-ED shown as ID only ("EMP003") -> fetch the full Employee Master so its name can be found.
   useEffect(() => {
     setNeedNames(rows.some((row) => !/\s+-\s+\S/.test(String(row.tech_ed_id || ""))));
@@ -632,13 +620,35 @@ export function BudgetDistributionPage() {
   });
   const fieldAccess = useScreenFields("budgetDistribution");
   const shown = (key) => !fieldAccess.hidden(HR_COL_LABEL[key]);
-  const visibleCols = useMemo(() => HR_COLS.filter((c) => !fieldAccess.hidden(HR_COL_LABEL[c.key])), [fieldAccess]);
+  const visibleCols = useMemo(() => {
+    const source = isExceptionalCycle
+      ? [
+          HR_COLS.find((column) => column.key === "level"),
+          HR_COLS.find((column) => column.key === "owner"),
+          {
+            key: "updated",
+            label: "Allocated Amount",
+            kind: "number",
+            num: true,
+            get: (item) => numOrBlank(item.row.applied_budget),
+          },
+          HR_COLS.find((column) => column.key === "utilised"),
+          HR_COLS.find((column) => column.key === "remaining"),
+          HR_COLS.find((column) => column.key === "util"),
+        ]
+      : HR_COLS;
+    return source.filter((column) => column && !fieldAccess.hidden(HR_COL_LABEL[column.key]));
+  }, [fieldAccess, isExceptionalCycle]);
   const tf = useTableFilters(tableItems, visibleCols);
   const rz = useColumnResize(HR_W);
   const hrKeys = visibleCols.map((c) => c.key);
 
   const totalPercentage = useMemo(
     () => rows.reduce((sum, row) => sum + Number(row.budget_percentage || 0), 0),
+    [rows],
+  );
+  const totalTechEdAllocated = useMemo(
+    () => rows.reduce((sum, row) => sum + (Number(row.applied_budget) || 0), 0),
     [rows],
   );
  
@@ -713,21 +723,43 @@ export function BudgetDistributionPage() {
               <div className="value">{rows.length}</div>
               <div className="sub muted">Active Budget Records</div>
             </div>
-            {shown("original") && <div>
-              <div className="label">Total Original Budget</div>
-              <div className="value">{money(totals.base)}</div>
-              <div className="sub muted">Before Additional Budget</div>
-            </div>}
-            {shown("additional") && <div>
-              <div className="label">Additional Budget</div>
-              <div className="value">{money(totals.additional)}</div>
-              <div className="sub muted">Added to Original</div>
-            </div>}
-            {shown("updated") && <div>
-              <div className="label">Total Updated Budget</div>
-              <div className="value">{money(totals.updated)}</div>
-              <div className="sub muted">Current Allocation</div>
-            </div>}
+            {isExceptionalCycle ? (
+              <>
+                {shown("updated") && <div>
+                  <div className="label">Org Budget</div>
+                  <div className="value">{money(totals.updated)}</div>
+                  <div className="sub muted">HR-entered cycle budget</div>
+                </div>}
+                {shown("updated") && <div>
+                  <div className="label">Tech-ED Allocated</div>
+                  <div className="value">{money(totalTechEdAllocated)}</div>
+                  <div className="sub muted">Sum of fixed Tech-ED allocations</div>
+                </div>}
+                {shown("remaining") && <div>
+                  <div className="label">Org Unallocated</div>
+                  <div className="value">{money((Number(totals.updated) || 0) - totalTechEdAllocated)}</div>
+                  <div className="sub muted">Org Budget − Tech-ED Allocated</div>
+                </div>}
+              </>
+            ) : (
+              <>
+                {shown("original") && <div>
+                  <div className="label">Total Original Budget</div>
+                  <div className="value">{money(totals.base)}</div>
+                  <div className="sub muted">Before Additional Budget</div>
+                </div>}
+                {shown("additional") && <div>
+                  <div className="label">Additional Budget</div>
+                  <div className="value">{money(totals.additional)}</div>
+                  <div className="sub muted">Added to Original</div>
+                </div>}
+                {shown("updated") && <div>
+                  <div className="label">Total Updated Budget</div>
+                  <div className="value">{money(totals.updated)}</div>
+                  <div className="sub muted">Current Allocation</div>
+                </div>}
+              </>
+            )}
             {shown("utilised") && <div>
               <div className="label">Total Utilised</div>
               <div className="value">{money(utilised)}</div>
@@ -760,7 +792,7 @@ export function BudgetDistributionPage() {
             <span className="cnt">{rows.length} records</span>
           </span>
           <span className="muted-small" style={{ color: "#d6e4f5" }}>
-            Total %: {pct(totalPercentage)}
+            {isExceptionalCycle ? "Fixed-amount allocations" : "Total %: " + pct(totalPercentage)}
             <span style={{ marginLeft: 10 }}>{tableOpen ? "▾" : "▸"}</span>
           </span>
         </button>
@@ -815,15 +847,15 @@ export function BudgetDistributionPage() {
                             </div>
                             {owner && owner !== row.tech_ed_id ? <div className="muted-small">{row.tech_ed_id}</div> : null}
                           </td>}
-                          {shown("pct") && <td className="num">{pct(row.budget_percentage)}</td>}
-                          {shown("original") && <td className="num">{money(row.budget_amount)}</td>}
-                          {shown("additional") && <td className="num">{money(row.additional_budget)}</td>}
-                          {shown("updated") && <td className="num">{money(row.updated_budget)}</td>}
+                          {!isExceptionalCycle && shown("pct") && <td className="num">{pct(row.budget_percentage)}</td>}
+                          {!isExceptionalCycle && shown("original") && <td className="num">{money(row.budget_amount)}</td>}
+                          {!isExceptionalCycle && shown("additional") && <td className="num">{money(row.additional_budget)}</td>}
+                          {shown("updated") && <td className="num">{money(isExceptionalCycle ? row.applied_budget : row.updated_budget)}</td>}
                           {shown("utilised") && <td className="num">{money(row.budget_utilized)}</td>}
                           {shown("remaining") && <td className="num">{money(row.budget_remaining)}</td>}
                           {shown("util") && <td className="num">{pct(row.utilization_percentage)}</td>}
-                          {shown("origCount") && <td>{originalCount}</td>}
-                          {shown("curCount") && <td>{liveCount}</td>}
+                          {!isExceptionalCycle && shown("origCount") && <td>{originalCount}</td>}
+                          {!isExceptionalCycle && shown("curCount") && <td>{liveCount}</td>}
 
                         </tr>
                         {expanded ? (
@@ -832,10 +864,10 @@ export function BudgetDistributionPage() {
                               <div className="detail">
                                 <div className="detail-grid">
                                   {shown("owner") && <div className="detail-item"><div className="label">Tech-ED</div><b>{owner || row.tech_ed_id || "—"}</b></div>}
-                                  {shown("pct") && <div className="detail-item"><div className="label">Budget percentage</div><b>{pct(row.budget_percentage)}</b></div>}
-                                  {shown("origCount") && <div className="detail-item"><div className="label">Original team count</div><b>{originalCount}</b></div>}
-                                  {shown("curCount") && <div className="detail-item"><div className="label">Current team count</div><b>{liveCount}</b></div>}
-                                  {shown("updated") && <div className="detail-item"><div className="label">Updated budget</div><b>{money(row.updated_budget)}</b></div>}
+                                  {!isExceptionalCycle && shown("pct") && <div className="detail-item"><div className="label">Budget percentage</div><b>{pct(row.budget_percentage)}</b></div>}
+                                  {!isExceptionalCycle && shown("origCount") && <div className="detail-item"><div className="label">Original team count</div><b>{originalCount}</b></div>}
+                                  {!isExceptionalCycle && shown("curCount") && <div className="detail-item"><div className="label">Current team count</div><b>{liveCount}</b></div>}
+                                  {shown("updated") && <div className="detail-item"><div className="label">{isExceptionalCycle ? "Allocated amount" : "Updated budget"}</div><b>{money(isExceptionalCycle ? row.applied_budget : row.updated_budget)}</b></div>}
                                   {shown("utilised") && <div className="detail-item"><div className="label">Utilised</div><b>{money(row.budget_utilized)}</b></div>}
                                   {shown("remaining") && <div className="detail-item"><div className="label">Remaining</div><b>{money(row.budget_remaining)}</b></div>}
                                   <div className="detail-item"><div className="label">Last updated</div><b>{dateText(lastUpdatedFor(row))}</b></div>
