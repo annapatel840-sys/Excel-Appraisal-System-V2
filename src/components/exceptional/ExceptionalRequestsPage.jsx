@@ -244,6 +244,8 @@
 
 import React, { useCallback, useEffect, useMemo, useState } from "react";
 import { useCatalystUser } from "@/lib/catalyst-auth";
+import { useAppraisal } from "@/lib/appraisal-store";
+import { onlyMyTechEdTeam } from "./techEdTeam";
 import { matchesCycleLocation, useSelectedLocation } from "@/lib/location-store";
 import { useAccess } from "@/lib/access-store";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
@@ -258,6 +260,7 @@ const historyItems = (value) => { try { const parsed = typeof value === "string"
 
 function ExceptionalRequestsContent() {
   const user = useCatalystUser();
+  const { rows: rosterRows = [] } = useAppraisal();
   const access = useAccess();
   const [location] = useSelectedLocation();
   const role = norm(access.role || user?.role).replace(/[^a-z0-9]/g, "");
@@ -318,11 +321,13 @@ function ExceptionalRequestsContent() {
   const existingEmpIds = useMemo(() => new Set(requests
     .filter((row) => !["rejected", "withdrawn", "cancelled"].includes(norm(row.request_status)))
     .map((row) => norm(row.emp_id))), [requests]);
-  const candidates = useMemo(() => employees.filter((row) => {
+  // Tech-ED: only the employees whose Tech-ED is this login.
+  const team = useMemo(() => (isTechEd ? onlyMyTechEdTeam(employees, user, rosterRows) : employees), [isTechEd, employees, user, rosterRows]);
+  const candidates = useMemo(() => team.filter((row) => {
     const term = norm(search);
     return !existingEmpIds.has(norm(row.empId)) &&
       (!term || [row.empId, row.name, row.designation].some((v) => norm(v).includes(term)));
-  }), [employees, existingEmpIds, search]);
+  }), [team, existingEmpIds, search]);
 
   const submit = async () => {
     if (!cycle || !selected.length) { setError("Select at least one employee."); return; }

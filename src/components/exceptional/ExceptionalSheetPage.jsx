@@ -26,6 +26,7 @@ import {
   getExceptionalBonusSummary,
 } from "./ExceptionalBonusView";
 import { techEdOwnerForLogin, useBudget } from "@/lib/budget-store";
+import { onlyMyTechEdTeam } from "./techEdTeam";
 import { ExceptionalBudgetBar } from "./ExceptionalBudgetBar";
 import { ExceptionalSidePanel } from "./ExceptionalSidePanel";
 import { ExceptionalApprovalPending } from "./ExceptionalApprovalPending";
@@ -169,12 +170,17 @@ export function ExceptionalSheetPage() {
   }, [cycleId, canAddEmployees]);
 
   // Filters while typing: any part of the name or the ID matches.
+  // A Tech-ED login sees only the employees whose Tech-ED is that login; everyone else sees all.
+  const addableEmployees = useMemo(
+    () => (isTechEd ? onlyMyTechEdTeam(availableEmployees, catalystUser, rows) : availableEmployees),
+    [isTechEd, availableEmployees, catalystUser, rows],
+  );
   const visibleAddEmployees = useMemo(() => {
     const term = addSearch.trim().toLowerCase();
-    if (!term) return availableEmployees;
-    return availableEmployees.filter((employee) =>
+    if (!term) return addableEmployees;
+    return addableEmployees.filter((employee) =>
       String(employee.name || "").toLowerCase().includes(term) || String(employee.empId || "").toLowerCase().includes(term));
-  }, [availableEmployees, addSearch]);
+  }, [addableEmployees, addSearch]);
 
   const loadExceptionalData = useCallback(async () => {
     if (!cycleId) {
@@ -241,7 +247,7 @@ export function ExceptionalSheetPage() {
           cycleId,
           employeeIds: selectedEmployeeIds,
           // Only sent after the person answered Yes to "remove from the Annual cycle?" for each such employee.
-          confirmAnnualRemoval: availableEmployees.some((employee) => employee.annualActive && selectedEmployeeIds.includes(employee.empId)),
+          confirmAnnualRemoval: addableEmployees.some((employee) => employee.annualActive && selectedEmployeeIds.includes(employee.empId)),
         },
       });
       showNotice(selectedEmployeeIds.length + " employee(s) added to the Exceptional Appraisal Sheet.");
@@ -253,7 +259,7 @@ export function ExceptionalSheetPage() {
     } finally {
       setAddingEmployees(false);
     }
-  }, [cycleId, selectedEmployeeIds, availableEmployees, addingEmployees, loadExceptionalData]);
+  }, [cycleId, selectedEmployeeIds, addableEmployees, addingEmployees, loadExceptionalData]);
 
   useEffect(() => {
     loadExceptionalData();
@@ -823,7 +829,7 @@ export function ExceptionalSheetPage() {
                       )}
                     </label>
                   );
-                }) : <p className="p-6 text-center text-sm text-slate-500">{availableEmployees.length ? "No employee matches your search." : "No active employees available to add for this cycle."}</p>}
+                }) : <p className="p-6 text-center text-sm text-slate-500">{addableEmployees.length ? "No employee matches your search." : isTechEd ? "No employees of yours are available to add for this cycle." : "No active employees available to add for this cycle."}</p>}
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="text-xs text-slate-500">{selectedEmployeeIds.length} selected</span>
