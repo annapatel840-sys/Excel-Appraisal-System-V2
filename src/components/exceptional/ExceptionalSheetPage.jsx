@@ -830,7 +830,7 @@ export function ExceptionalSheetPage() {
                       )}
                     </label>
                   );
-                }) : <p className="p-6 text-center text-sm text-slate-500">{addableEmployees.length ? "No employee matches your search." : isTechEd ? "No employees of yours are available to add for this cycle." : "No active employees available to add for this cycle."}</p>}
+                }) : <p className="p-6 text-center text-sm text-slate-500">{addableEmployees.length ? "No employee matches your search." : isTechEd ? (masterTechEd.failed ? "Could not read Employee Master to find your team." : "No employees of yours are available to add for this cycle.") : "No active employees available to add for this cycle."}</p>}
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="text-xs text-slate-500">{selectedEmployeeIds.length} selected</span>

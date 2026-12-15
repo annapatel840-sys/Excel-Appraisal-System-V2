@@ -31,14 +31,16 @@ function ownedBy(techEd, identities) {
 
 const fromRow = (row) =>
   first(row?.techEdBuHeadName, row?.tech_ed_bu_head_name, row?.appraiserTechED, row?.appraiser_tech_ed, row?.appraiserTechEd, row?.techEd, row?.tech_ed, row?.tech_ed_name);
-const fromMaster = (row) =>
-  first(
+// Employee Master: every Tech-ED column an employee can carry. The employee is the
+// Tech-ED's own when any of them names the login.
+const masterTechEds = (row) =>
+  [
     row?.rawEmployee?.tech_ed_bu_head_name,
     row?.rawEmployee?.tech_ed_name,
     row?.rawEmployee?.appraiser_tech_ed,
     row?.appraiser,
     row?.superManager,
-  );
+  ].filter((v) => norm(v));
 
 // Employee Master, read once per page load; a failed read is not kept so the next open retries.
 let masterRead = null;
@@ -65,6 +67,13 @@ export function useEmployeeMasterRows(enabled) {
 
 export function onlyMyTechEdTeam(candidates, user, rosterRows = [], masterRows = null) {
   const identities = identitiesOf(user);
+  // The login's own Employee Master row (found by id or email) adds its id and full name,
+  // so "EMP002 - Ashok Kumar" still matches a login whose name is just "Ashok".
+  const mine = new Set(identities);
+  (masterRows || []).forEach((row) => {
+    const hit = [row?.empId, row?.rawEmployee?.email_id, row?.managerMail].some((v) => norm(v) && mine.has(norm(v)));
+    if (hit) [row?.empId, row?.name].map(norm).filter(Boolean).forEach((v) => identities.push(v));
+  });
   if (!identities.length) return [];
   const byId = (list, pick) => {
     const map = new Map();
@@ -74,11 +83,11 @@ export function onlyMyTechEdTeam(candidates, user, rosterRows = [], masterRows =
     });
     return map;
   };
-  const master = masterRows ? byId(masterRows, fromMaster) : null;
+  const master = masterRows ? byId(masterRows, masterTechEds) : null;
   const roster = byId(rosterRows, fromRow);
   return (candidates || []).filter((candidate) => {
     const key = norm(candidate?.empId || candidate?.emp_id);
-    const techEd = master ? master.get(key) : first(fromRow(candidate), roster.get(key));
-    return ownedBy(techEd, identities);
+    if (master) return (master.get(key) || []).some((techEd) => ownedBy(techEd, identities));
+    return ownedBy(first(fromRow(candidate), roster.get(key)), identities);
   });
 }
