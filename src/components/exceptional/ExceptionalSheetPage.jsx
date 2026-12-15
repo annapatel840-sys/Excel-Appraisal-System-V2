@@ -354,7 +354,11 @@ export function ExceptionalSheetPage() {
             ...baseEmployee,
             empId: record.emp_id,
             appraisalRecord: { ...employeeAppraisal, ...record },
-            bonusRecords: employeeBonuses,
+            bonusRecords: [
+              ...(data.historyBonuses || []).filter((item) => empKey(item) === employeeKey),
+              ...employeeBonuses,
+            ],
+            previousCycle: data.previousCycle || null,
           };
           const pb = getExceptionalBonusSummary(summaryRow, "PB");
           const rb = getExceptionalBonusSummary(summaryRow, "RB");
