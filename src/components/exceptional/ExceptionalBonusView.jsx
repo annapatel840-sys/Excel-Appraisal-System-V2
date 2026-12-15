@@ -757,7 +757,29 @@ function ExceptionalAppraisalGrid({
     ["justification", "Justification", ""],
     ["lastRemark", "Comp. Manager Remark", ""],
   ];
-  const requestPaid = (summary) => summary.requestRecords.reduce((sum, item) => sum + paidAmountOf(item), 0);
+  // Payout uploads are stored as separate Bonus_Details rows, not as
+  // Exceptional request schedule rows. Use those upload rows for actual paid
+  // month counts and amounts in the Appraisal Sheet.
+  const requestPaid = (summary) =>
+    (summary.payoutRecords || []).reduce(
+      (sum, item) => sum + (Number(item.paid_amount) || 0),
+      0,
+    );
+  const paidMonthCount = (summary) =>
+    new Set(
+      (summary.payoutRecords || [])
+        .filter((item) => Number(item.paid_amount) > 0 || isPaid(item))
+        .map((item) => String(item.payment_month || "").trim().slice(0, 3).toLowerCase())
+        .filter(Boolean),
+    ).size;
+  const scheduledMonthCount = (summary) =>
+    Math.max(
+      Number(summary.installmentCount) || 0,
+      (summary.requestRecords || []).filter((item) => item.payment_month).length,
+      1,
+    );
+  const pendingMonthCount = (summary) =>
+    Math.max(0, scheduledMonthCount(summary) - paidMonthCount(summary));
   const requestPending = (summary) => {
     const requested =
       summary.requestRecords.reduce((sum, item) => sum + (Number(item.installment_amount) || Number(item.new_request_amount) || 0), 0) ||
@@ -935,11 +957,11 @@ function ExceptionalAppraisalGrid({
                   </td>
                   <td className={C + " text-right tabular-nums"}>
                     <div>{money(pb.thisYear)}</div>
-                    <div className="mt-px text-[10.5px] font-normal text-[#556880]">{pb.installmentCount || 1} month(s) · Paid {money(requestPaid(pb))} · Pending {money(requestPending(pb))}</div>
+                    <div className="mt-px text-[10.5px] font-normal text-[#556880]">{scheduledMonthCount(pb)} month(s) · {paidMonthCount(pb)} paid · {pendingMonthCount(pb)} pending · Paid {money(requestPaid(pb))} · Pending {money(requestPending(pb))}</div>
                   </td>
                   <td className={C + " text-right tabular-nums"}>
                     <div>{money(rb.thisYear)}</div>
-                    <div className="mt-px text-[10.5px] font-normal text-[#556880]">{rb.installmentCount || 1} month(s) · Paid {money(requestPaid(rb))} · Pending {money(requestPending(rb))}</div>
+                    <div className="mt-px text-[10.5px] font-normal text-[#556880]">{scheduledMonthCount(rb)} month(s) · {paidMonthCount(rb)} paid · {pendingMonthCount(rb)} pending · Paid {money(requestPaid(rb))} · Pending {money(requestPending(rb))}</div>
                   </td>
                   <td className={C + " text-right tabular-nums"}>{record.target_pb_next_year == null || record.target_pb_next_year === "" ? "—" : money(record.target_pb_next_year)}</td>
                   <td className={C}>{record.new_title || "—"}</td>
