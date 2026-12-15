@@ -16,7 +16,7 @@
 //   String(value?.emp_id || value?.empId || value?.employee_master_id || "").trim().toLowerCase();
 
 // // Exceptional keeps the existing Detailed Screen layout. PB/RB values are
-// // sourced from Exceptional_Bonus_Details / prior payroll and saved to the
+// // sourced from Bonus_Details / prior payroll and saved to the
 // // Exceptional tables. Approval reuses Exceptional_Appraisal_Requests.
 // export function ExceptionalDetailPage() {
 //   const { cycleId, readOnlyCycle } = useAppraisal();
@@ -219,7 +219,7 @@ const employeeKey = (value) =>
   String(value?.emp_id || value?.empId || value?.employee_master_id || "").trim().toLowerCase();
 
 // Exceptional keeps the existing Detailed Screen layout. PB/RB values are
-// sourced from Exceptional_Bonus_Details / prior payroll and saved to the
+// sourced from Bonus_Details / prior payroll and saved to the
 // Exceptional tables. Approval reuses Exceptional_Appraisal_Requests.
 export function ExceptionalDetailPage() {
   const { cycleId, readOnlyCycle } = useAppraisal();

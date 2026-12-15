@@ -336,6 +336,21 @@ export function getExceptionalBonusSummary(row, kind) {
     committedRecords,
     requestRecords,
     installmentCount,
+    // Straight from Bonus_Details (null when the column is empty):
+    //   committed -> {pb|rb}_committed_this_fy, paid -> {pb|rb}_paid_amount,
+    //   due -> {pb|rb}_due_amount, installmentNo -> installment_no (PB rows).
+    ledger: {
+      committed: hasValue(aggregate[prefix + "_committed_this_fy"]) ? Number(aggregate[prefix + "_committed_this_fy"]) || 0 : null,
+      paid: hasValue(aggregate[prefix + "_paid_amount"]) ? Number(aggregate[prefix + "_paid_amount"]) || 0 : null,
+      due: hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : null,
+      installmentNo: (() => {
+        const numbers = details
+          .filter((record) => !isRequestRecord(record))
+          .map((record) => Number(record.installment_no))
+          .filter((value) => Number.isFinite(value) && value > 0);
+        return numbers.length ? Math.max(...numbers) : null;
+      })(),
+    },
     retention: Number(retention) || 0,
     repay,
   };

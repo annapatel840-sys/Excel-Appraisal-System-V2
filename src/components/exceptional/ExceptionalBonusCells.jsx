@@ -63,6 +63,8 @@ const firstUnpaidMonth = (summary) =>
 // (Payroll_Data); without it the Exceptional-records numbers are used.
 // The previous-cycle panel ("Pending") and the Proposed panel ("Unpaid") both use this.
 export function pendingOf(summary, amount = null) {
+  // Bonus_Details.{pb|rb}_due_amount wins when present.
+  if (summary?.ledger?.due !== null && summary?.ledger?.due !== undefined) return summary.ledger.due;
   const agreed =
     amount !== null && amount !== undefined
       ? Number(amount) || 0
@@ -71,14 +73,19 @@ export function pendingOf(summary, amount = null) {
 }
 
 export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, installment = null }) {
-  const agreed =
-    amount !== null && amount !== undefined
+  // Bonus_Details columns (summary.ledger) first; the older numbers are only a fallback.
+  const L = summary?.ledger || {};
+  const has = (v) => v !== null && v !== undefined;
+  const agreed = has(L.committed)
+    ? L.committed
+    : amount !== null && amount !== undefined
       ? Number(amount) || 0
       : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
-  const paid = Number(summary?.paid) || 0;
-  const pending = Math.max(0, agreed - paid);
-  const count =
-    installment !== null && installment !== undefined && installment !== ""
+  const paid = has(L.paid) ? L.paid : Number(summary?.paid) || 0;
+  const pending = has(L.due) ? L.due : Math.max(0, agreed - paid);
+  const count = has(L.installmentNo)
+    ? L.installmentNo
+    : installment !== null && installment !== undefined && installment !== ""
       ? installment
       : countOf(summary);
   return (
@@ -220,12 +227,12 @@ export function ExceptionalBonusProposed({
   const agreed = (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
   // Original: const unpaid = Math.max(0, agreed - (Number(summary?.paid) || 0));
   // Now: same figure as the previous-cycle panel's "Pending".
-  const unpaid = prevAmount !== null && prevAmount !== undefined ? pendingOf(summary, prevAmount) : Math.max(0, agreed - (Number(summary?.paid) || 0));
+  const unpaid = pendingOf(summary, prevAmount); // = Bonus_Details pb/rb_due_amount
   const unpaidMonth = firstUnpaidMonth(summary);
   const selected = months.map(shortMonth).filter(Boolean);
   // Original: const instalments = selected.length || (newAmount > 0 ? 1 : 0);
   // Now: PB Inst. comes from the previous cycle's Inst. (pb_installment) when available.
-  const prevInst = Number(prevInstallment) || 0;
+  const prevInst = Number(summary?.ledger?.installmentNo ?? prevInstallment) || 0; // Bonus_Details.installment_no
   const instalments = prevInst || selected.length || (newAmount > 0 ? 1 : 0);
   const share = selected.length ? newAmount / selected.length : 0;
   const pill = (active) => ({

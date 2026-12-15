@@ -88,7 +88,7 @@ function exportDueCsv(rows, cycleName) {
 
 // 5th tab (HR): who is paid what, in which month. One row per employee, one
 // column per bonus type and month. Read-only: amounts come from
-// Exceptional_Bonus_Details.
+// Bonus_Details.
 export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, onEmployeeInfo, canRecordPayment = false, onSave }) {
   const [monthFilter, setMonthFilter] = useState("");
   const [typeFilter, setTypeFilter] = useState("");
