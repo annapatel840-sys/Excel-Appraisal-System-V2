@@ -135,7 +135,8 @@ export function exceptionalDeltaOf(employee, getSummary) {
 }
 
 // Splits the sheet's delta into Approved / Reserved / Draft buckets.
-// Draft is shown but never counted against the budget.
+// Reserved and Draft remain visible as pipeline information, but neither is
+// actual utilisation. Only fully Approved employee appraisals consume budget.
 export function computeExceptionalBudget(employees, getSummary, allocated) {
   let approved = 0;
   let reserved = 0;
@@ -147,8 +148,10 @@ export function computeExceptionalBudget(employees, getSummary, allocated) {
     else if (bucket === "reserved") reserved += value;
     else if (bucket === "pipeline") pipeline += value;
   });
-  const used = approved + reserved;
   const total = Number(allocated) || 0;
+  // Utilisation is approved-only. Reserved requests and unsent drafts must
+  // not inflate utilised amount or reduce the available budget.
+  const used = approved;
   return {
     allocated: total,
     approved,
