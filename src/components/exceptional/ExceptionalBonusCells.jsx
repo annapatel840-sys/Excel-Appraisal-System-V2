@@ -59,6 +59,17 @@ const firstUnpaidMonth = (summary) =>
 // `amount` / `installment` (optional) come from the employee's last closed cycle
 // in Payroll_Data (pb_to_be_paid / rb_to_be_paid, pb_installment). When they are
 // not given, the original Exceptional-records numbers are shown as before.
+// Pending = agreed - paid. `amount` is the last closed cycle's pb/rb_to_be_paid
+// (Payroll_Data); without it the Exceptional-records numbers are used.
+// The previous-cycle panel ("Pending") and the Proposed panel ("Unpaid") both use this.
+export function pendingOf(summary, amount = null) {
+  const agreed =
+    amount !== null && amount !== undefined
+      ? Number(amount) || 0
+      : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
+  return Math.max(0, agreed - (Number(summary?.paid) || 0));
+}
+
 export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, installment = null }) {
   const agreed =
     amount !== null && amount !== undefined
@@ -201,14 +212,21 @@ export function ExceptionalBonusProposed({
   onRepay,
   canEdit = true,
   newAmount = 0,
+  prevAmount = null,
+  prevInstallment = null,
 }) {
   const [mode, setMode] = useState("m");
   const [open, setOpen] = useState(false);
   const agreed = (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
-  const unpaid = Math.max(0, agreed - (Number(summary?.paid) || 0));
+  // Original: const unpaid = Math.max(0, agreed - (Number(summary?.paid) || 0));
+  // Now: same figure as the previous-cycle panel's "Pending".
+  const unpaid = prevAmount !== null && prevAmount !== undefined ? pendingOf(summary, prevAmount) : Math.max(0, agreed - (Number(summary?.paid) || 0));
   const unpaidMonth = firstUnpaidMonth(summary);
   const selected = months.map(shortMonth).filter(Boolean);
-  const instalments = selected.length || (newAmount > 0 ? 1 : 0);
+  // Original: const instalments = selected.length || (newAmount > 0 ? 1 : 0);
+  // Now: PB Inst. comes from the previous cycle's Inst. (pb_installment) when available.
+  const prevInst = Number(prevInstallment) || 0;
+  const instalments = prevInst || selected.length || (newAmount > 0 ? 1 : 0);
   const share = selected.length ? newAmount / selected.length : 0;
   const pill = (active) => ({
     border: "1px solid " + (active ? "#102a43" : "#aab6c5"),

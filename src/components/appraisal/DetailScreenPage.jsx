@@ -2940,6 +2940,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             <ExceptionalBonusProposed
                               kind="PB"
                               summary={exceptionalPBSummary}
+                              prevAmount={last?.pbToBePaid ?? null}
+                              prevInstallment={last?.pbInstallment || null}
                               newAmount={Number(livePB) || 0}
                               month={employee.monthPB || ""}
                               months={(exceptionalPBSummary?.requestRecords || []).map((r) => r.payment_month).filter(Boolean)}
@@ -3127,6 +3129,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             <ExceptionalBonusProposed
                               kind="RB"
                               summary={exceptionalRBSummary}
+                              prevAmount={last?.rbToBePaid ?? null}
                               newAmount={Number(liveRB) || 0}
                               month={employee.monthRB || ""}
                               months={(exceptionalRBSummary?.requestRecords || []).map((r) => r.payment_month).filter(Boolean)}
