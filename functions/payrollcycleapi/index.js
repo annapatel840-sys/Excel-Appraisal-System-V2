@@ -20616,6 +20616,23 @@ async function routeRequest(req, res, identity, resource, a) {
     const existingRows = recordType === "APPRAISAL" ? appraisalRows : bonusRows;
     const columns = await table.getAllColumns();
     const availableColumns = new Set((columns || []).map((column) => String(column.column_name || "").trim()).filter(Boolean));
+    const hasPayoutUpload = recordType === "BONUS" && incoming.some((item) =>
+      /bonus payout upload/i.test(String(item?.source || "")),
+    );
+    if (hasPayoutUpload) {
+      const requiredPayoutColumns = [
+        "record_type", "bonus_type", "source", "payment_month",
+        "installment_no", "paid_amount", "payment_status", "paid_date",
+      ];
+      const missingPayoutColumns = requiredPayoutColumns.filter((column) => !availableColumns.has(column));
+      if (missingPayoutColumns.length) {
+        throw new ApiError(
+          "Bonus_Details is missing required payout upload columns: " + missingPayoutColumns.join(", ") +
+          ". Add these columns before uploading the payout file.",
+          500,
+        );
+      }
+    }
     const allowedAppraisal = new Set([
       "emp_id", "employee_name", "designation", "reason", "offer_ctc", "hike_amount",
       "hike_percentage", "effective_date", "new_base_salary", "target_pb_next_year",
