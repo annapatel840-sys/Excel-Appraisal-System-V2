@@ -5,7 +5,7 @@ import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { getAdminState } from "@/lib/access-admin-api";
 import {
   EMAIL_RE, ROW_ROLES, STORE_KEYS, TH_ON, TRIGGERS, TX_DEFAULT, TX_NAMES,
-  clone, defaultFlow, loadMatrix, makeLevel, readStore, requestTypeNames, stamp, writeStore,
+  clone, defaultFlow, loadMatrix, makeLevel, readStore, requestTypeNames, stamp, titleCase, writeStore,
 } from "./exceptionalConfigStore";
 
 /*
@@ -130,6 +130,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
   const [showBlueprint, setShowBlueprint] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
   const [auditOpen, setAuditOpen] = useState(false); // the Audit side panel
+  const [auditInfo, setAuditInfo] = useState(false); // the (i) beside the Audit title
   const [error, setError] = useState("");
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -312,10 +313,20 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
   };
 
   const audit = (saved.log || []).slice().reverse(); // newest first, for the Audit panel
+  // "Updated level "Global HR" (Location HR)" -> text + trigger. Entries saved before triggers existed
+  // have no "(...)" and belong to the default Tech-ED trigger.
+  const auditParts = (what) => {
+    const text = String(what || "");
+    const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(text);
+    if (m) return { text: m[1], trigger: m[2] };
+    if (/\blevel\b/i.test(text)) return { text, trigger: DEFAULT_TRIGGER };
+    return { text, trigger: "" };
+  };
+  const whoTitle = (name) => titleCase(String(name || "")).replace(/\bHr\b/g, "HR");
 
   return (
     <div className="emx-work p-1" style={{ fontFamily: 'Inter, "Segoe UI", Arial, sans-serif' }}>
-    <div className="emx-main space-y-4">
+    <div className="emx-main space-y-4" style={auditOpen ? undefined : { paddingRight: 36 }}>
       <div className="flex flex-wrap items-center gap-4">
         <div
           className="relative flex items-center gap-2"
@@ -573,18 +584,43 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
 
     {auditOpen && (
       <aside className="emx-panel" style={{ alignSelf: "flex-start", position: "sticky", top: 0, maxHeight: "calc(100vh - 190px)" }}>
-        <div className="emx-ph">
-          <b>Audit</b>
+        <div className="emx-ph" style={{ borderBottom: "1px solid #E5E7EB", padding: "12px 14px" }}>
+          <div
+            className="relative flex items-center gap-1.5"
+            onMouseEnter={() => setAuditInfo(true)}
+            onMouseLeave={() => setAuditInfo(false)}
+          >
+            <b style={{ fontSize: 15 }}>Audit</b>
+            <button
+              type="button"
+              aria-label="About the audit"
+              aria-expanded={auditInfo}
+              onClick={() => setAuditInfo((open) => !open)}
+              onFocus={() => setAuditInfo(true)}
+              onBlur={() => setAuditInfo(false)}
+              style={{ display: "flex", alignItems: "center" }}
+            >
+              <Info size={15} />
+            </button>
+            {auditInfo && (
+              <div role="tooltip" className="absolute left-0 top-full z-50 mt-1 w-[230px] rounded-lg border border-slate-200 bg-white p-2.5 text-xs font-medium leading-relaxed text-slate-600 shadow-lg">
+                Every change to the approval levels and Blueprint settings: who made it and when.
+              </div>
+            )}
+          </div>
           <button type="button" onClick={() => setAuditOpen(false)} aria-label="Fold the panel" title="Fold the panel">✕</button>
         </div>
         <div className="emx-pbody">
-          <div className="emx-callout">Every change to the approval levels and Blueprint settings: who made it and when.</div>
-          {audit.length ? audit.map((x, i) => (
-            <div className="emx-aud" key={i}>
-              <div className="a1">{x.what}</div>
-              <div className="a2">{x.by} · {x.at}</div>
-            </div>
-          )) : <div className="emx-note">No entries to show here.</div>}
+          {audit.length ? audit.map((x, i) => {
+            const part = auditParts(x.what);
+            return (
+              <div className="emx-aud" key={i}>
+                <div className="a1">{part.text}</div>
+                {part.trigger ? <div className="a2">Trigger: <b style={{ color: "#102A43" }}>{part.trigger}</b></div> : null}
+                <div className="a2">{whoTitle(x.by)} · {x.at}</div>
+              </div>
+            );
+          }) : <div className="emx-note">No entries to show here.</div>}
         </div>
       </aside>
     )}
