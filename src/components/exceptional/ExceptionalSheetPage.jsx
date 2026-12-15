@@ -26,7 +26,6 @@ import {
   getExceptionalBonusSummary,
 } from "./ExceptionalBonusView";
 import { techEdOwnerForLogin, useBudget } from "@/lib/budget-store";
-import { onlyMyTechEdTeam, useEmployeeMasterRows } from "./techEdTeam";
 import { ExceptionalBudgetBar } from "./ExceptionalBudgetBar";
 import { ExceptionalSidePanel } from "./ExceptionalSidePanel";
 import { ExceptionalApprovalPending } from "./ExceptionalApprovalPending";
@@ -170,18 +169,12 @@ export function ExceptionalSheetPage() {
   }, [cycleId, canAddEmployees]);
 
   // Filters while typing: any part of the name or the ID matches.
-  // A Tech-ED login sees only the employees whose Tech-ED is that login; everyone else sees all.
-  const masterTechEd = useEmployeeMasterRows(isTechEd && addEmployeeOpen); // Employee Master: Appraiser Tech-ED
-  const addableEmployees = useMemo(
-    () => (isTechEd ? onlyMyTechEdTeam(availableEmployees, catalystUser, rows, masterTechEd.rows) : availableEmployees),
-    [isTechEd, availableEmployees, catalystUser, rows, masterTechEd.rows],
-  );
   const visibleAddEmployees = useMemo(() => {
     const term = addSearch.trim().toLowerCase();
-    if (!term) return addableEmployees;
-    return addableEmployees.filter((employee) =>
+    if (!term) return availableEmployees;
+    return availableEmployees.filter((employee) =>
       String(employee.name || "").toLowerCase().includes(term) || String(employee.empId || "").toLowerCase().includes(term));
-  }, [addableEmployees, addSearch]);
+  }, [availableEmployees, addSearch]);
 
   const loadExceptionalData = useCallback(async () => {
     if (!cycleId) {
@@ -248,7 +241,7 @@ export function ExceptionalSheetPage() {
           cycleId,
           employeeIds: selectedEmployeeIds,
           // Only sent after the person answered Yes to "remove from the Annual cycle?" for each such employee.
-          confirmAnnualRemoval: addableEmployees.some((employee) => employee.annualActive && selectedEmployeeIds.includes(employee.empId)),
+          confirmAnnualRemoval: availableEmployees.some((employee) => employee.annualActive && selectedEmployeeIds.includes(employee.empId)),
         },
       });
       showNotice(selectedEmployeeIds.length + " employee(s) added to the Exceptional Appraisal Sheet.");
@@ -260,7 +253,7 @@ export function ExceptionalSheetPage() {
     } finally {
       setAddingEmployees(false);
     }
-  }, [cycleId, selectedEmployeeIds, addableEmployees, addingEmployees, loadExceptionalData]);
+  }, [cycleId, selectedEmployeeIds, availableEmployees, addingEmployees, loadExceptionalData]);
 
   useEffect(() => {
     loadExceptionalData();
@@ -370,6 +363,9 @@ export function ExceptionalSheetPage() {
           const pb = getExceptionalBonusSummary(summaryRow, "PB");
           const rb = getExceptionalBonusSummary(summaryRow, "RB");
           const hike = Number(record.hike_amount) || 0;
+          // Previous-position columns are written only when not stored yet.
+          const storedAgg = employeeBonuses.find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
+          const storedEmpty = (field) => storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "";
           await payrollCycleRequest("exceptional-data", {
             method: "POST",
             body: {
@@ -382,24 +378,24 @@ export function ExceptionalSheetPage() {
                   bonus_type: "PB/RB",
                   source: "Exceptional request",
                   hike_amount: hike,
-                  ...(pb.hasCommittedSource
+                  ...(pb.hasCommittedSource && storedEmpty("pb_committed_this_fy")
                     ? { pb_committed_this_fy: pb.committed }
                     : {}),
-                  ...(pb.hasAnnualSource
+                  ...(pb.hasAnnualSource && storedEmpty("pb_annual_amount")
                     ? { pb_annual_amount: pb.annual }
                     : {}),
-                  ...(pb.hasPaidSource ? { pb_paid_amount: pb.paid } : {}),
-                  ...(pb.hasDueSource ? { pb_due_amount: pb.due } : {}),
+                  ...(pb.hasPaidSource && storedEmpty("pb_paid_amount") ? { pb_paid_amount: pb.paid } : {}),
+                  ...(pb.hasDueSource && storedEmpty("pb_due_amount") ? { pb_due_amount: pb.due } : {}),
                   pb_new_amount: pb.newAmount,
                   pb_delta: pb.delta,
-                  ...(rb.hasCommittedSource
+                  ...(rb.hasCommittedSource && storedEmpty("rb_committed_this_fy")
                     ? { rb_committed_this_fy: rb.committed }
                     : {}),
-                  ...(rb.hasAnnualSource
+                  ...(rb.hasAnnualSource && storedEmpty("rb_annual_amount")
                     ? { rb_annual_amount: rb.annual }
                     : {}),
-                  ...(rb.hasPaidSource ? { rb_paid_amount: rb.paid } : {}),
-                  ...(rb.hasDueSource ? { rb_due_amount: rb.due } : {}),
+                  ...(rb.hasPaidSource && storedEmpty("rb_paid_amount") ? { rb_paid_amount: rb.paid } : {}),
+                  ...(rb.hasDueSource && storedEmpty("rb_due_amount") ? { rb_due_amount: rb.due } : {}),
                   rb_new_amount: rb.newAmount,
                   rb_delta: rb.delta,
                   total_to_be_paid_this_fy: pb.committed + rb.committed,
@@ -796,7 +792,7 @@ export function ExceptionalSheetPage() {
                 className="h-9 w-full rounded-md border border-[#d9dee7] bg-white px-3 text-sm outline-none focus:border-[#12304F]"
               />
               <div className="max-h-[50vh] space-y-2 overflow-y-auto rounded-md border border-[#d9dee7] p-2">
-                {loadingEmployees || (isTechEd && !masterTechEd.rows && !masterTechEd.failed) ? (
+                {loadingEmployees ? (
                   <p className="p-6 text-center text-sm text-slate-500">Loading active employees…</p>
                 ) : visibleAddEmployees.length ? visibleAddEmployees.map((employee) => {
                   const exists = Boolean(employee.inExceptionalCycle);
@@ -830,7 +826,7 @@ export function ExceptionalSheetPage() {
                       )}
                     </label>
                   );
-                }) : <p className="p-6 text-center text-sm text-slate-500">{addableEmployees.length ? "No employee matches your search." : isTechEd ? (masterTechEd.failed ? "Could not read Employee Master to find your team." : "No employees of yours are available to add for this cycle.") : "No active employees available to add for this cycle."}</p>}
+                }) : <p className="p-6 text-center text-sm text-slate-500">{availableEmployees.length ? "No employee matches your search." : "No active employees available to add for this cycle."}</p>}
               </div>
               <div className="flex items-center justify-between pt-2">
                 <span className="text-xs text-slate-500">{selectedEmployeeIds.length} selected</span>

@@ -329,6 +329,16 @@ export function getExceptionalBonusSummary(row, kind) {
     committedRecords.some((record) => hasValue(record.paid_amount) || isPaid(record));
   const hasDueSource =
     annualRecords.length > 0 || hasValue(aggregate[prefix + "_due_amount"]);
+  // Pending (due) = Bonus_Details {pb|rb}_due_amount when stored, otherwise
+  // {pb|rb}_committed_this_fy - paid. (Original: due = committed + annual - paid,
+  // which counted the annual amount twice.)
+  const ledgerCommitted = hasValue(aggregate[prefix + "_committed_this_fy"]) ? Number(aggregate[prefix + "_committed_this_fy"]) || 0 : null;
+  const ledgerDue = hasValue(aggregate[prefix + "_due_amount"]) ? Number(aggregate[prefix + "_due_amount"]) || 0 : null;
+  const dueFromLedger = ledgerDue !== null
+    ? ledgerDue
+    : ledgerCommitted !== null
+      ? Math.max(0, ledgerCommitted - paid)
+      : due;
   return {
     committed,
     committedMonth,
@@ -337,7 +347,8 @@ export function getExceptionalBonusSummary(row, kind) {
     paid,
     annualPaid,
     annualPaidForThisYear,
-    due,
+    // Original: due,
+    due: dueFromLedger,
     newAmount,
     delta,
     thisYearRequest: annualPaidForThisYear + newAmount,
@@ -357,7 +368,8 @@ export function getExceptionalBonusSummary(row, kind) {
     ledger: {
       committed: hasValue(aggregate[prefix + "_committed_this_fy"]) ? Number(aggregate[prefix + "_committed_this_fy"]) || 0 : null,
       paid: hasPaidSource ? paid : null,
-      due: hasDueSource ? due : null,
+      // Original: due: hasDueSource ? due : null,
+      due: hasDueSource ? dueFromLedger : null,
       installmentNo: (() => {
         const numbers = details
           .filter((record) => !isRequestRecord(record))
@@ -401,6 +413,9 @@ export function buildExceptionalAggregateRecord(row, kind, newAmount) {
         }
       : rb;
   const hike = Number(row.appraisalRecord?.hike_amount) || 0;
+  // Previous-position columns are written only when not stored yet (see DetailScreenPage).
+  const storedAgg = (row.bonusRecords || []).find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
+  const storedEmpty = (field) => storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "";
   const record = {
     emp_id: row.empId,
     record_type: "CONSOLIDATED",
@@ -417,14 +432,14 @@ export function buildExceptionalAggregateRecord(row, kind, newAmount) {
     hike_amount: hike,
     budget_delta: hike + nextPB.delta + nextRB.delta,
   };
-  if (nextPB.hasCommittedSource) record.pb_committed_this_fy = nextPB.committed;
-  if (nextPB.hasAnnualSource) record.pb_annual_amount = nextPB.annual;
-  if (nextPB.hasPaidSource) record.pb_paid_amount = nextPB.paid;
-  if (nextPB.hasDueSource) record.pb_due_amount = nextPB.due;
-  if (nextRB.hasCommittedSource) record.rb_committed_this_fy = nextRB.committed;
-  if (nextRB.hasAnnualSource) record.rb_annual_amount = nextRB.annual;
-  if (nextRB.hasPaidSource) record.rb_paid_amount = nextRB.paid;
-  if (nextRB.hasDueSource) record.rb_due_amount = nextRB.due;
+  if (nextPB.hasCommittedSource && storedEmpty("pb_committed_this_fy")) record.pb_committed_this_fy = nextPB.committed;
+  if (nextPB.hasAnnualSource && storedEmpty("pb_annual_amount")) record.pb_annual_amount = nextPB.annual;
+  if (nextPB.hasPaidSource && storedEmpty("pb_paid_amount")) record.pb_paid_amount = nextPB.paid;
+  if (nextPB.hasDueSource && storedEmpty("pb_due_amount")) record.pb_due_amount = nextPB.due;
+  if (nextRB.hasCommittedSource && storedEmpty("rb_committed_this_fy")) record.rb_committed_this_fy = nextRB.committed;
+  if (nextRB.hasAnnualSource && storedEmpty("rb_annual_amount")) record.rb_annual_amount = nextRB.annual;
+  if (nextRB.hasPaidSource && storedEmpty("rb_paid_amount")) record.rb_paid_amount = nextRB.paid;
+  if (nextRB.hasDueSource && storedEmpty("rb_due_amount")) record.rb_due_amount = nextRB.due;
   return record;
 }
 

@@ -61,11 +61,15 @@ const firstUnpaidMonth = (summary) =>
 export function pendingOf(summary, amount = null) {
   // Bonus_Details.{pb|rb}_due_amount wins when present.
   if (summary?.ledger?.due !== null && summary?.ledger?.due !== undefined) return summary.ledger.due;
+  const L = summary?.ledger || {};
   const agreed =
-    amount !== null && amount !== undefined
-      ? Number(amount) || 0
-      : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
-  return Math.max(0, agreed - (Number(summary?.paid) || 0));
+    L.committed !== null && L.committed !== undefined
+      ? L.committed // pb/rb_committed_this_fy
+      : amount !== null && amount !== undefined
+        ? Number(amount) || 0
+        : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
+  const paid = L.paid !== null && L.paid !== undefined ? L.paid : Number(summary?.paid) || 0;
+  return Math.max(0, agreed - paid);
 }
 
 export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, installment = null }) {

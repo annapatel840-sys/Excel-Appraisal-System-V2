@@ -2183,6 +2183,11 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     const pbDelta = Math.max(0, pbPaid + pbNew - (pbCommitted + pbAnnual));
     const rbDelta = Math.max(0, rbPaid + rbNew - (rbCommitted + rbAnnual));
     const hike = Number(overrides.hike_amount ?? exceptionalAppraisalRecord.hike_amount) || 0;
+    // Committed / annual / paid / due describe the PREVIOUS position. They are saved
+    // only when the stored row has no value yet; changing New PB must never rewrite
+    // them (before, every save fed the computed total back in and it kept growing).
+    const storedAgg = (exceptionalBonusRecords || []).find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
+    const storedEmpty = (field) => storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "";
     const record = {
       emp_id: employee.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
       pb_new_amount: pbNew, pb_delta: pbDelta,
@@ -2194,14 +2199,14 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       hike_amount: hike,
       budget_delta: hike + pbDelta + rbDelta,
     };
-    if (exceptionalPBSummary?.hasCommittedSource) record.pb_committed_this_fy = pbCommitted;
-    if (exceptionalPBSummary?.hasAnnualSource) record.pb_annual_amount = pbAnnual;
-    if (exceptionalPBSummary?.hasPaidSource) record.pb_paid_amount = pbPaid;
-    if (exceptionalPBSummary?.hasDueSource) record.pb_due_amount = pbDue;
-    if (exceptionalRBSummary?.hasCommittedSource) record.rb_committed_this_fy = rbCommitted;
-    if (exceptionalRBSummary?.hasAnnualSource) record.rb_annual_amount = rbAnnual;
-    if (exceptionalRBSummary?.hasPaidSource) record.rb_paid_amount = rbPaid;
-    if (exceptionalRBSummary?.hasDueSource) record.rb_due_amount = rbDue;
+    if (exceptionalPBSummary?.hasCommittedSource && storedEmpty("pb_committed_this_fy")) record.pb_committed_this_fy = pbCommitted;
+    if (exceptionalPBSummary?.hasAnnualSource && storedEmpty("pb_annual_amount")) record.pb_annual_amount = pbAnnual;
+    if (exceptionalPBSummary?.hasPaidSource && storedEmpty("pb_paid_amount")) record.pb_paid_amount = pbPaid;
+    if (exceptionalPBSummary?.hasDueSource && storedEmpty("pb_due_amount")) record.pb_due_amount = pbDue;
+    if (exceptionalRBSummary?.hasCommittedSource && storedEmpty("rb_committed_this_fy")) record.rb_committed_this_fy = rbCommitted;
+    if (exceptionalRBSummary?.hasAnnualSource && storedEmpty("rb_annual_amount")) record.rb_annual_amount = rbAnnual;
+    if (exceptionalRBSummary?.hasPaidSource && storedEmpty("rb_paid_amount")) record.rb_paid_amount = rbPaid;
+    if (exceptionalRBSummary?.hasDueSource && storedEmpty("rb_due_amount")) record.rb_due_amount = rbDue;
     return record;
   };
   const saveExceptionalAggregate = (overrides = {}, monthOverrides = {}) => {
