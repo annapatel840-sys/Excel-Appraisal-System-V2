@@ -328,7 +328,7 @@ export function ExceptionalSheetPage() {
       if (!cycleId) throw new Error("No active Exceptional cycle is selected.");
       if (readOnly) throw new Error("This appraisal cycle is read-only.");
       try {
-        await payrollCycleRequest("exceptional-data", {
+        const result = await payrollCycleRequest("exceptional-data", {
           method: "POST",
           body: {
             cycleId,
@@ -336,6 +336,9 @@ export function ExceptionalSheetPage() {
             records: Array.isArray(record.records) ? record.records : [record],
           },
         });
+        if (result?.success === false) {
+          throw new Error(result?.message || "Exceptional data was not saved.");
+        }
         if (recordType === "APPRAISAL" && record.hike_amount !== undefined) {
           const employeeKey = String(record.emp_id || "")
             .trim()
@@ -399,13 +402,10 @@ export function ExceptionalSheetPage() {
           });
         }
         await loadExceptionalData();
-        showNotice(
-          "Exceptional " +
-            (recordType === "APPRAISAL" ? "appraisal" : "bonus") +
-            " details saved.",
-        );
+        return true;
       } catch (error) {
         showNotice(error?.message || "Unable to save Exceptional data.");
+        throw error;
       }
     },
     [cycleId, readOnly, loadExceptionalData, data, rows],
