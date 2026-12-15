@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 import { Info } from "lucide-react";
+import "./employee-master-ui.css";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { getAdminState } from "@/lib/access-admin-api";
 import {
-  EMAIL_RE, ROW_ROLES, STORE_KEYS, TH_ON, TRIGGERS, TX_NAMES,
+  EMAIL_RE, ROW_ROLES, STORE_KEYS, TH_ON, TRIGGERS, TX_DEFAULT, TX_NAMES,
   clone, defaultFlow, loadMatrix, makeLevel, readStore, requestTypeNames, stamp, writeStore,
 } from "./exceptionalConfigStore";
 
@@ -43,14 +44,15 @@ const thText = (v) => {
   return `${name} above ${v.type === "pct" ? `${+v.val || 0}% of Current Annual Base Pay` : inr(+v.val || 0)}`;
 };
 
-const TX_FIELDS = {
-  send: { who: "Tech-ED", during: [["eff", "Effective date"], ["just", "Justification"]], to: "With the first level that applies", after: [["emailNext", "Email the next approver"], ["reserve", "Reserve the Delta from the Exceptional budget"]] },
-  resend: { who: "Tech-ED", during: [["eff", "Effective date"], ["just", "Justification"]], to: "With the level that sent it back", after: [["emailNext", "Email the next approver"]] },
-  approve: { who: "The approver at the level", during: [["remark", "Remark"]], to: "With the next level, or Approved after the last", after: [["emailNext", "Email the next approver"], ["emailTE", "Email the Tech-ED"]] },
-  back: { who: "The approver at the level", during: [["remark", "Remark"]], to: "Sent back (to the Tech-ED)", after: [["emailTE", "Email the Tech-ED"]] },
-  reject: { who: "The approver at the level", during: [["reason", "Reason"]], to: "Rejected (end)", after: [["emailTE", "Email the Tech-ED"], ["release", "Release the reserved budget", true]] },
-  withdraw: { who: "Tech-ED", during: [["reason", "Reason"]], to: "Withdrawn (end)", after: [["emailNext", "Email the next approver"], ["release", "Release the reserved budget", true]] },
-};
+// The Blueprint for one trigger: "starter" is whoever sends the request (the trigger), so the wording follows the tab.
+const txFields = (starter) => ({
+  send: { who: starter, during: [["eff", "Effective date"], ["just", "Justification"]], to: "With the first level that applies", after: [["emailNext", "Email the next approver"], ["reserve", "Reserve the Delta from the Exceptional budget"]] },
+  resend: { who: starter, during: [["eff", "Effective date"], ["just", "Justification"]], to: "With the level that sent it back", after: [["emailNext", "Email the next approver"]] },
+  approve: { who: "The approver at the level", during: [["remark", "Remark"]], to: "With the next level, or Approved after the last", after: [["emailNext", "Email the next approver"], ["emailTE", `Email the ${starter}`]] },
+  back: { who: "The approver at the level", during: [["remark", "Remark"]], to: `Sent back (to the ${starter})`, after: [["emailTE", `Email the ${starter}`]] },
+  reject: { who: "The approver at the level", during: [["reason", "Reason"]], to: "Rejected (end)", after: [["emailTE", `Email the ${starter}`], ["release", "Release the reserved budget", true]] },
+  withdraw: { who: starter, during: [["reason", "Reason"]], to: "Withdrawn (end)", after: [["emailNext", "Email the next approver"], ["release", "Release the reserved budget", true]] },
+});
 
 // Same order as the Access screen: role override, Catalyst role, then Delegation.
 function roleKeyOf(p, access, roles) {
@@ -127,6 +129,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
   }, []);
   const [showBlueprint, setShowBlueprint] = useState(false);
   const [infoOpen, setInfoOpen] = useState(false);
+  const [auditOpen, setAuditOpen] = useState(false); // the Audit side panel
   const [error, setError] = useState("");
 
   const dirty = JSON.stringify(draft) !== JSON.stringify(saved);
@@ -135,6 +138,8 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
   const triggers = Object.keys(levelsBy);
   const levels = levelsBy[activeTrigger] || [];
   const isDefaultTrigger = sameTrigger(activeTrigger, DEFAULT_TRIGGER);
+  const tx = flow.txBy?.[activeTrigger] || (isDefaultTrigger ? flow.tx : null) || TX_DEFAULT;
+  const blueprint = txFields(activeTrigger);
   const roles = (access?.roles || []).filter((r) => !r.retired);
   const roleNames = roles.map((r) => r.label);
 
@@ -145,8 +150,12 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
       f.levelsBy = f.levelsBy || { [DEFAULT_TRIGGER]: f.levels || [] };
       f.levelsBy[activeTrigger] = f.levelsBy[activeTrigger] || [];
       f.levels = f.levelsBy[activeTrigger]; // the editors below work on the active trigger's list
+      f.txBy = f.txBy || { [DEFAULT_TRIGGER]: f.tx || clone(TX_DEFAULT) }; // Blueprint ticks, one set per trigger
+      f.txBy[activeTrigger] = f.txBy[activeTrigger] || clone(TX_DEFAULT);
+      f.tx = f.txBy[activeTrigger];
       fn(f);
       f.levels = f.levelsBy[DEFAULT_TRIGGER] || [];
+      f.tx = f.txBy[DEFAULT_TRIGGER] || f.tx;
       next.flows[process] = f;
       return next;
     });
@@ -268,6 +277,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
       const n = clone(m);
       const f = n.flows[process];
       delete f.levelsBy[activeTrigger];
+      if (f.txBy) delete f.txBy[activeTrigger];
       return n;
     };
     setSaved((m) => drop(m));
@@ -281,9 +291,14 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
   const save = () => {
     const next = clone(draft);
     next.flows[process].trigger = "send";
-    if (JSON.stringify(next.flows[process].tx) !== JSON.stringify(saved.flows[process]?.tx)) {
-      next.log = [...(next.log || []), { at: stamp(), by: actor, what: `Updated ${process} Blueprint settings` }].slice(-100);
-    }
+    const was = saved.flows[process]?.txBy || {};
+    const now = next.flows[process]?.txBy || {};
+    Object.keys(now).forEach((t) => {
+      const before = was[t] ?? (sameTrigger(t, DEFAULT_TRIGGER) ? saved.flows[process]?.tx : TX_DEFAULT);
+      if (JSON.stringify(now[t]) !== JSON.stringify(before)) {
+        next.log = [...(next.log || []), { at: stamp(), by: actor, what: `Updated ${t} Blueprint settings` }].slice(-100);
+      }
+    });
     writeStore(STORE_KEYS.matrix, next);
     setSaved(next);
     setDraft(clone(next));
@@ -296,10 +311,11 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
     setError("");
   };
 
-  const last = (saved.log || []).slice(-1)[0];
+  const audit = (saved.log || []).slice().reverse(); // newest first, for the Audit panel
 
   return (
-    <div className="space-y-4 p-1" style={{ fontFamily: 'Inter, "Segoe UI", Arial, sans-serif' }}>
+    <div className="emx-work p-1" style={{ fontFamily: 'Inter, "Segoe UI", Arial, sans-serif' }}>
+    <div className="emx-main space-y-4">
       <div className="flex flex-wrap items-center gap-4">
         <div
           className="relative flex items-center gap-2"
@@ -321,7 +337,7 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
           {infoOpen && (
             <div role="tooltip" className="absolute left-0 top-full z-50 mt-1 w-[420px] max-w-[90vw] rounded-lg border border-slate-200 bg-white p-3 text-xs leading-relaxed text-slate-600 shadow-lg">
               Levels run top to bottom. A request goes to every level whose threshold applies; each approver is emailed when it reaches them.
-              Approve moves it to the next level · Send back returns it to the Tech-ED, who resends to the same approver · Reject ends it.
+              Approve moves it to the next level · Send back returns it to the {activeTrigger}, who resends to the same approver · Reject ends it.
             </div>
           )}
         </div>
@@ -338,6 +354,8 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
               {t}
             </button>
           ))}
+        </div>
+        <div className="ml-auto flex flex-wrap items-center gap-2">
           {!readOnly && !adding && (
             <button type="button" disabled={busy || !!editing} onClick={() => setAdding(true)} className="rounded-md border border-dashed border-slate-400 px-3 py-1.5 text-xs font-bold text-[#12304F] hover:bg-slate-50 disabled:opacity-50">
               + Add Trigger
@@ -359,7 +377,6 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
             </button>
           )}
         </div>
-        {last && <span className={`ml-auto ${hint}`}>Last changed by {last.by} · {last.at}</span>}
       </div>
 
       {viewOnly && (
@@ -486,21 +503,21 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
       </div>
       {showBlueprint && (
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-          {Object.entries(TX_FIELDS).map(([k, t]) => (
+          {Object.entries(blueprint).map(([k, t]) => (
             <div key={k} className="rounded-lg border border-slate-200 p-3">
               <div className="mb-2 text-sm font-bold text-[#12304F]">{TX_NAMES[k]}</div>
               <div className={hint}>Who: {t.who}</div>
               <div className="mt-2 text-xs font-bold text-slate-600">Must Enter</div>
               {t.during.map(([f, label]) => (
                 <label key={f} className="flex items-center gap-1.5 text-xs">
-                  <input type="checkbox" disabled={readOnly} checked={!!flow.tx?.[k]?.[f]} onChange={(e) => patchFlow((fl) => { fl.tx[k][f] = e.target.checked; })} />
+                  <input type="checkbox" disabled={readOnly} checked={!!tx[k]?.[f]} onChange={(e) => patchFlow((fl) => { fl.tx[k][f] = e.target.checked; })} />
                   {label}
                 </label>
               ))}
               <div className="mt-2 text-xs font-bold text-slate-600">After · Status Becomes: <span className="font-normal">{t.to}</span></div>
               {t.after.map(([f, label, lock]) => (
                 <label key={f} className="flex items-center gap-1.5 text-xs">
-                  <input type="checkbox" disabled={readOnly || lock} checked={lock ? true : !!flow.tx?.[k]?.[f]} onChange={(e) => patchFlow((fl) => { fl.tx[k][f] = e.target.checked; })} />
+                  <input type="checkbox" disabled={readOnly || lock} checked={lock ? true : !!tx[k]?.[f]} onChange={(e) => patchFlow((fl) => { fl.tx[k][f] = e.target.checked; })} />
                   {label}
                 </label>
               ))}
@@ -545,13 +562,6 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
       </div>
       */}
 
-      <details className="rounded-lg border border-slate-200 px-3 py-2 text-xs text-slate-600">
-        <summary className="cursor-pointer font-bold text-[#12304F]">Change Log · {(saved.log || []).length}</summary>
-        {(saved.log || []).slice().reverse().map((x, i) => (
-          <div key={i} className="py-0.5"><b>{x.at}</b> · {x.by} · {x.what}</div>
-        ))}
-      </details>
-
       {!readOnly && (
         <div className="flex items-center justify-end gap-2 border-t border-slate-200 pt-3">
           {error && <span className="mr-auto text-sm text-red-600">{error}</span>}
@@ -559,6 +569,30 @@ export function ExceptionalApprovalMatrixPage({ readOnly: viewOnly = false, acto
           <button type="button" disabled={!dirty || !!editing || busy} onClick={save} className="rounded-md bg-[#14A3A3] px-4 py-2 text-sm font-semibold text-white disabled:opacity-50">Save</button>
         </div>
       )}
+    </div>
+
+    {auditOpen && (
+      <aside className="emx-panel" style={{ alignSelf: "flex-start", position: "sticky", top: 0, maxHeight: "calc(100vh - 190px)" }}>
+        <div className="emx-ph">
+          <b>Audit</b>
+          <button type="button" onClick={() => setAuditOpen(false)} aria-label="Fold the panel" title="Fold the panel">✕</button>
+        </div>
+        <div className="emx-pbody">
+          <div className="emx-callout">Every change to the approval levels and Blueprint settings: who made it and when.</div>
+          {audit.length ? audit.map((x, i) => (
+            <div className="emx-aud" key={i}>
+              <div className="a1">{x.what}</div>
+              <div className="a2">{x.by} · {x.at}</div>
+            </div>
+          )) : <div className="emx-note">No entries to show here.</div>}
+        </div>
+      </aside>
+    )}
+    {!auditOpen && (
+      <button type="button" className="emx-panel-tab" onClick={() => setAuditOpen(true)} title="Open the audit" aria-label="Open the audit">
+        Audit ›
+      </button>
+    )}
     </div>
   );
 }
