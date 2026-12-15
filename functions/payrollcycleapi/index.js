@@ -20456,10 +20456,12 @@ async function routeRequest(req, res, identity, resource, a) {
             const status = String(row.payment_status || "").trim().toLowerCase();
             if (["cancelled", "canceled", "withdrawn"].includes(status)) return;
             const source = String(row.source || "").trim().toLowerCase();
-            const amount = Number(
-              row.new_request_amount ?? row.installment_amount ??
-              row.committed_amount ?? row.eligible_amount ?? 0
-            ) || 0;
+            const amount =
+              Number(row.new_request_amount) ||
+              Number(row.installment_amount) ||
+              Number(row.committed_amount) ||
+              Number(row.eligible_amount) ||
+              0;
             if (!amount || (!/exceptional|request/.test(source) && !(Number(row.new_request_amount) > 0))) return;
             const empId = businessEmployeeId(row.emp_id || row.employee_id);
             if (!empId) return;
