@@ -72,7 +72,7 @@ function linesFor(employee, getSummary) {
       const outstanding = Math.max(0, scheduled - paid);
       const status = schedule?.request && !appraisalApproved && paid <= 0
         ? "Hold"
-        : paid > scheduled && scheduled > 0
+        : paid > scheduled || (paid > 0 && scheduled <= 0)
           ? "Review"
           : paid >= scheduled && scheduled > 0
             ? "Paid"
@@ -95,9 +95,9 @@ function exportDueCsv(rows, cycleName) {
   const lines = [["Emp ID", "Name", "Bonus type", "Payment month", "Amount due", "Source"]];
   rows.forEach(({ employee, lines: items }) => {
     items
-      .filter((item) => item.status === "Due")
+      .filter((item) => item.status === "Due" || item.status === "Short")
       .forEach((item) =>
-        lines.push([employee.empId, employee.name, item.type, item.month, item.amount, item.source]),
+        lines.push([employee.empId, employee.name, item.type, item.month, item.outstanding, item.source]),
       );
   });
   if (lines.length === 1) return false;
@@ -285,7 +285,7 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
     paid: everyLine.reduce((sum, line) => sum + (line.status === "Hold" ? 0 : line.paid), 0),
     // Due card is the remaining scheduled balance, including Short rows.
     due: everyLine.reduce((sum, line) => sum + (line.status === "Hold" ? 0 : line.outstanding), 0),
-    hold: sumOf(everyLine, (line) => line.status === "Hold""),
+    hold: sumOf(everyLine, (line) => line.status === "Hold"),
   };
   const statusOf = (items) => {
     const seen = new Set(items.map((item) => item.status));
