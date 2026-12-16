@@ -71,21 +71,26 @@ export function pendingOf(summary, amount = null) {
   return Math.max(0, agreed - paid);
 }
 
-export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, annualAmount = null, installment = null }) {
-  // Keep the last archived unpaid amount separate from the current year's
-  // annual bonus, matching the two separate columns on the Exceptional Sheet.
+export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, annualAmount = undefined, installment = null }) {
+  // When annualAmount is supplied, preserve the old split display. The
+  // temporary Payroll_Data mapping passes only amount so the previous-cycle
+  // Performance Bonus / Retention Bonus is shown on its own, never combined
+  // with pb_to_be_paid / rb_to_be_paid.
   const L = summary?.ledger || {};
   const has = (v) => v !== null && v !== undefined;
   const fromPayroll = has(amount);
+  const showAnnualSplit = fromPayroll && annualAmount !== undefined;
   const archived = fromPayroll ? Number(amount) || 0 : Number(summary?.committed) || 0;
-  const forThisYear = fromPayroll
+  const forThisYear = showAnnualSplit
     ? Number(annualAmount) || 0
     : Number(summary?.annual) || 0;
-  const agreed = archived + forThisYear;
-  const paid = has(L.paid) ? L.paid : Number(summary?.paid) || 0;
-  const pending = fromPayroll
+  const agreed = showAnnualSplit ? archived + forThisYear : archived;
+  const paid = showAnnualSplit
+    ? (has(L.paid) ? L.paid : Number(summary?.paid) || 0)
+    : 0;
+  const pending = showAnnualSplit
     ? Math.max(0, agreed - paid)
-    : pendingOf(summary, null);
+    : 0;
   const count =
     installment !== null && installment !== undefined && installment !== ""
       ? installment
@@ -94,8 +99,8 @@ export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, a
         : countOf(summary);
   return (
     <div style={{ display: "flex", gap: 6 }}>
-      <Cell flex="1 1 0" note={"Paid " + inr(paid) + " · Pending " + inr(pending)}>
-        {fromPayroll ? (
+      <Cell flex="1 1 0" note={showAnnualSplit ? "Paid " + inr(paid) + " · Pending " + inr(pending) : "Previous-cycle Payroll_Data bonus"}>
+        {showAnnualSplit ? (
           <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
             <div>
               <div style={{ ...sub, margin: "0 0 2px" }}>Last archived</div>
@@ -106,7 +111,7 @@ export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, a
               <ReadBox>{inr(forThisYear)}</ReadBox>
             </div>
           </div>
-        ) : <ReadBox>{inr(agreed)}</ReadBox>}
+        ) : <ReadBox>{inr(archived)}</ReadBox>}
       </Cell>
       {kind === "PB" ? (
         <Cell width={56} note="Inst.">
