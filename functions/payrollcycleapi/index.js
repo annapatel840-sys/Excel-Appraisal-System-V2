@@ -13575,7 +13575,9 @@ async function refreshConsolidatedBonus(tables, { cycle, employees, bonusRows })
       cycleIds.has(referenceId(row.appraisal_cycle_id)) && belongsToEmployee(row));
     const existing = existingRows.find((row) =>
       cycleIds.has(referenceId(row.appraisal_cycle_id)) && belongsToEmployee(row));
-    if (!cycleRows.length && !existing) continue;
+    // Do not create a zero-filled summary solely because a payout file arrived
+    // before the employee's consolidated row exists. The normal Exceptional save
+    // creates that row with its source values; payout uploads then refresh it.
     const values = {
       ...buildConsolidatedValues(cycleRows, existing || {}),
       appraisal_cycle_id: cycle.sourceRowId || cycle.id,
