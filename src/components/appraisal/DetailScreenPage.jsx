@@ -2299,6 +2299,34 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
         }));
         return;
       }
+      // Exceptional PB/RB now has one selected payout month per amount.
+      // Collapse any older multi-month draft into one schedule row; retain cancelled
+      // rows for audit/history rather than leaving stale active instalments.
+      if (typeof monthOverrides[kind] === "string") {
+        const month = monthOverrides[kind];
+        const first = existing[0];
+        records.push({
+          emp_id: employee.empId, record_type: kind, bonus_type: kind,
+          source: first?.source || "Exceptional request",
+          installment_no: 1, payment_month: month,
+          installment_amount: amount, new_request_amount: amount,
+          payment_status: "Pending",
+          retention_period_months: kind === "RB"
+            ? Number(overrides.rb_retention_period_months ?? first?.retention_period_months ?? summary?.retention) || 0
+            : 0,
+          repay_if_leaves: kind === "RB"
+            ? (overrides.rb_repay_if_leaves !== undefined ? Boolean(overrides.rb_repay_if_leaves) : Boolean(first?.repay_if_leaves || summary?.repay))
+            : false,
+        });
+        existing.slice(1).forEach((record) => records.push({
+          emp_id: employee.empId, record_type: kind, bonus_type: kind,
+          source: record.source || "Exceptional request",
+          installment_no: Number(record.installment_no) || 1,
+          payment_month: record.payment_month || "",
+          installment_amount: 0, new_request_amount: 0, payment_status: "Cancelled",
+        }));
+        return;
+      }
       const count = Math.max(1, existing.length);
       const shares = split(amount, count);
       if (existing.length) {
@@ -3049,9 +3077,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                               prevAmount={payrollAmountOf(last, "PB")} /* Payroll_Data: pb_to_be_paid + performance_bonus */
                               newAmount={Number(livePB) || 0}
                               month={employee.monthPB || ""}
-                              months={(exceptionalPBSummary?.requestRecords || []).map((r) => r.payment_month).filter(Boolean)}
                               canEdit={canEditF("allocatedPBAmount")}
-                              onMonths={(list) => saveExceptionalMonths("PB", list, livePB)}
+                              onMonth={(month) => saveExceptionalMonth("PB", month, livePB)}
                               newInput={
                                 <EditInput
                                   key={`${employee.id}-allocatedPBAmount-${payReset.pb}`}
@@ -3240,9 +3267,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                               /* Original (Payroll_Data): prevAmount={last?.rbToBePaid ?? null} */
                               newAmount={Number(liveRB) || 0}
                               month={employee.monthRB || ""}
-                              months={(exceptionalRBSummary?.requestRecords || []).map((r) => r.payment_month).filter(Boolean)}
                               canEdit={canEditF("newRB")}
-                              onMonths={(list) => saveExceptionalMonths("RB", list, liveRB)}
+                              onMonth={(month) => saveExceptionalMonth("RB", month, liveRB)}
                               repayMonths={Number(employee.retentionPeriodMonths) || 0}
                               onRepay={(months) => saveExceptionalRepay(months)}
                               newInput={
