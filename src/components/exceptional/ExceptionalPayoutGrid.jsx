@@ -51,8 +51,11 @@ function linesFor(employee, getSummary) {
           !["cancelled", "canceled", "withdrawn"].includes(String(record.payment_status || "").trim().toLowerCase()))
       : [];
     const usePreviousCycleLedger = previousRecords.length > 0;
-    const payoutRecords = usePreviousCycleLedger
-      ? previousRecords.filter((record) => /bonus payout upload/i.test(String(record.source || "")))
+    const previousPayoutRecords = previousRecords.filter((record) =>
+      /bonus payout upload/i.test(String(record.source || "")),
+    );
+    const payoutRecords = previousPayoutRecords.length
+      ? previousPayoutRecords
       : (summary.payoutRecords || []);
     const previousScheduleRecords = previousRecords.filter((record) =>
       !/bonus payout upload/i.test(String(record.source || "")) &&
