@@ -49,6 +49,7 @@ function payoutRow(employee, kind, getSummary) {
   );
   const previousScheduleRecords = previousRecords.filter((record) =>
     !/bonus payout upload/i.test(String(record.source || "")) &&
+    Boolean(monthKey(record.payment_month)) &&
     Number(record.installment_amount || record.due_amount || record.annual_amount || record.new_request_amount || record.committed_amount || record.eligible_amount) > 0,
   );
   // Prefer a previous Exceptional cycle's actual dated schedule when present.
