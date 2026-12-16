@@ -419,3 +419,10 @@
 .pfx #ckDrawer .cks .ckrgt .ckrgr input[type=number]{display:block;width:100%!important;max-width:100%!important;min-width:0!important;height:30px!important;margin:0!important;padding:2px 4px!important;box-sizing:border-box;border:1.5px solid #C9D2DF!important;border-radius:8px!important;text-align:center;-moz-appearance:textfield}
 .pfx .ckrgt .ckrgr input::-webkit-outer-spin-button,.pfx .ckrgt .ckrgr input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
 .pfx .ckrgt .ckrgr input::placeholder{font-size:11px}
+
+/* Flags stays frozen on the right, like Employee on the left */
+.pfx .ag.ckfz th[data-ckfl],.pfx .ag.ckfz td[data-ckfl]{position:sticky;right:0;z-index:2;border-left:2px solid #B9C7DA!important}
+.pfx .ag.ckfz thead th[data-ckfl]{top:0;z-index:4;background:#C9D8EC!important}
+.pfx .ag.ckfz tbody tr:nth-child(odd) td[data-ckfl]{background:#F4F7FB!important}
+.pfx .ag.ckfz tbody tr:nth-child(even) td[data-ckfl]{background:#DDE5EF!important}
+@media(max-width:820px){.pfx .ag.ckfz th[data-ckfl],.pfx .ag.ckfz td[data-ckfl]{position:static}.pfx .ag.ckfz thead th[data-ckfl]{position:sticky}}
