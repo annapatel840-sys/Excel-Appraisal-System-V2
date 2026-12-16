@@ -142,20 +142,23 @@ export function getExceptionalBonusSummary(row, kind) {
   const hasValue = (value) =>
     value !== undefined && value !== null && value !== "";
   const previousExceptional = String(row?.previousCycle?.process || "").trim().toLowerCase() === "exceptional";
-  const fallbackDue = previousExceptional
-    ? 0
-    : Number(row?.[prefix + "ToBePaid"] ?? row?.[prefix + "_to_be_paid"]) || 0;
+  // For the temporary source test, the enriched Exceptional appraisal
+  // row carries the previous Payroll_Data record. Prefer it over any stale
+  // shared Employee/Annual row values.
+  const fallbackDue = Number(
+    row?.appraisalRecord?.[prefix + "_to_be_paid"] ??
+      row?.appraisalRecord?.[prefix + "ToBePaid"] ??
+      row?.[prefix + "_to_be_paid"] ??
+      row?.[prefix + "ToBePaid"] ??
+      0,
+  ) || 0;
   const fallbackAnnual = Number(
-    row?.[
-      type === "PB"
-        ? "previousYearPerformanceBonus"
-        : "previousYearRetentionBonus"
-    ] ??
-      row?.[
-        type === "PB"
-          ? "previous_year_performance_bonus"
-          : "previous_year_retention_bonus"
-      ] ??
+    (type === "PB"
+      ? row?.appraisalRecord?.previous_year_performance_bonus ?? row?.appraisalRecord?.previousYearPerformanceBonus
+      : row?.appraisalRecord?.previous_year_retention_bonus ?? row?.appraisalRecord?.previousYearRetentionBonus) ??
+      (type === "PB"
+        ? row?.previous_year_performance_bonus ?? row?.previousYearPerformanceBonus
+        : row?.previous_year_retention_bonus ?? row?.previousYearRetentionBonus) ??
       0,
   ) || 0;
   const aggregateAnnual = hasValue(aggregate[prefix + "_annual_amount"])
@@ -165,7 +168,11 @@ export function getExceptionalBonusSummary(row, kind) {
     ? Number(aggregate[prefix + "_due_amount"]) || 0
     : 0;
   const sourceCycleName = String(
-    row?.bonusSourceCycleName || row?.bonus_source_cycle_name || "",
+    row?.appraisalRecord?.bonus_source_cycle_name ||
+      row?.appraisalRecord?.bonusSourceCycleName ||
+      row?.bonusSourceCycleName ||
+      row?.bonus_source_cycle_name ||
+      "",
   );
   const isNewJoinerSource = /new[ _-]?joiner/i.test(sourceCycleName);
   const committedRecords = storedCommittedRecords.length
@@ -268,11 +275,16 @@ export function getExceptionalBonusSummary(row, kind) {
   );
   // For the consolidated view, the archived Payroll_Data bonus columns are
   // the "For This Year" source. Keep the prior-cycle To Be Paid amount separate.
-  const payrollAnnualValue = row?.[
-    type === "PB" ? "previous_year_performance_bonus" : "previous_year_retention_bonus"
-  ] ?? row?.[
-    type === "PB" ? "previousYearPerformanceBonus" : "previousYearRetentionBonus"
-  ];
+  const payrollAnnualValue =
+    (type === "PB"
+      ? row?.appraisalRecord?.previous_year_performance_bonus ?? row?.appraisalRecord?.previousYearPerformanceBonus
+      : row?.appraisalRecord?.previous_year_retention_bonus ?? row?.appraisalRecord?.previousYearRetentionBonus) ??
+    row?.[
+      type === "PB" ? "previous_year_performance_bonus" : "previous_year_retention_bonus"
+    ] ??
+    row?.[
+      type === "PB" ? "previousYearPerformanceBonus" : "previousYearRetentionBonus"
+    ];
   const annual = hasValue(payrollAnnualValue)
     ? Number(payrollAnnualValue) || 0
     : storedAnnualRecords.length
@@ -292,11 +304,19 @@ export function getExceptionalBonusSummary(row, kind) {
       : Number(aggregate[prefix + "_committed_this_fy"]) || 0;
   // Committed this FY is only the prior archived Payroll_Data To Be Paid value.
   // It must not include the new-joiner offer or the For This Year bonus.
-  const payrollToBePaid = row?.[
-    type === "PB" ? "pb_to_be_paid" : "rb_to_be_paid"
-  ] ?? row?.[
-    type === "PB" ? "pbToBePaid" : "rbToBePaid"
-  ];
+  const payrollToBePaid =
+    row?.appraisalRecord?.[
+      type === "PB" ? "pb_to_be_paid" : "rb_to_be_paid"
+    ] ??
+    row?.appraisalRecord?.[
+      type === "PB" ? "pbToBePaid" : "rbToBePaid"
+    ] ??
+    row?.[
+      type === "PB" ? "pb_to_be_paid" : "rb_to_be_paid"
+    ] ??
+    row?.[
+      type === "PB" ? "pbToBePaid" : "rbToBePaid"
+    ];
   const committed = hasValue(payrollToBePaid)
     ? Number(payrollToBePaid) || 0
     : priorCycleToBePaid;
@@ -802,8 +822,10 @@ function ExceptionalAppraisalGrid({
   };
   const currentBaseOf = (employee, record = employee.appraisalRecord || {}) =>
     positiveAmountOf(
-      // employeesapi resolves this from the immediately previous cycle's
-      // New Base Pay, so it is authoritative over any stale saved table value.
+      // The Exceptional API enriches appraisalRecord from the immediately
+      // previous Payroll_Data row. It must win over the shared Annual roster.
+      record.current_annual_base_pay,
+      record.currentAnnualBasePay,
       employee.currentAnnualBasePay,
       employee.current_annual_base_pay,
       employee.current_base_pay,
@@ -812,9 +834,6 @@ function ExceptionalAppraisalGrid({
       employee.rawEmployee?.currentAnnualBasePay,
       employee.rawEmployee?.current_base_pay,
       employee.rawEmployee?.base_pay,
-      // Saved Exceptional column is a fallback only for older/API-limited rows.
-      record.current_annual_base_pay,
-      record.currentAnnualBasePay,
       record.current_base_pay,
       record.base_pay,
     );
