@@ -1123,7 +1123,7 @@ function ckLib(){var H=CK.hk,nm=function(k,l){return '<div style="margin-top:8px
  var f=function(id,name,sum,on,body){return {id:id,name:name,sum:sum,on:on,body:body};};
  return {
  hike:[
-  f("gd","Outside budget guideline",(H.gdN===""?"tolerance not set":"more than "+H.gdN+" pts from guideline"),"hk.gdOn",'<div class="mut" style="margin-bottom:6px">Compared on the total (hike + PB + RB). Default guideline = the budget % from the Budget Master (read only).</div><label>Tolerance '+ckNum("hk.gdN",H.gdN,56)+' pts</label>'+ckGlBody()),
+  f("gd","Outside budget guideline",(H.gdN===""?"tolerance not set":"more than "+H.gdN+" pts from guideline"),"hk.gdOn",'<div class="mut" style="margin-bottom:6px">Compared on the total (hike + PB + RB). Default guideline = the budget % from the Budget Master (read only).</div><label>Tolerance '+ckNum("hk.gdN",H.gdN,56)+' pts</label>'),
   f("gh","Outside budget guideline (hike only)",(H.ghN===""?"tolerance not set":"hike more than "+H.ghN+" pts from guideline"),"hk.ghOn",'<div class="mut" style="margin-bottom:6px">Same as Outside budget guideline, but compared on the hike % only (PB and RB are left out). It uses the same guidelines, which are set under Outside budget guideline.</div><label>Tolerance '+ckNum("hk.ghN",H.ghN,56)+' pts</label>'),
   f("mg","Meagre hike","total under "+H.mgN+"%","hk.mgOn",'<label>Total (hike + PB + RB) under '+ckNum("hk.mgN",H.mgN,56)+'%</label><div class="mut" style="margin-top:4px">Same for everyone.</div>'+nm("mg","Name")),
   f("pn","Promoted, no hike",(H.pnN===""?"limit not set":"hike at or below "+H.pnN+"%"),"hk.pnOn",'<label>Hike % at or below '+ckNum("hk.pnN",H.pnN,56)+'</label>'+nm("promo","Name")),
