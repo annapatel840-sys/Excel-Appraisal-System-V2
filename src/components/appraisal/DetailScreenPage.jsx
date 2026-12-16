@@ -2222,8 +2222,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     setExceptionalBonusDrafts((previous) => ({ ...previous, [key]: mergeBonusDraft(previous[key] || [], incoming) }));
   };
   const exceptionalAggregateRecord = (overrides = {}) => {
-    const pbNew = Number(overrides.pb_new_amount ?? exceptionalPBSummary?.newAmount ?? exceptionalAppraisalRecord.new_pb) || 0;
-    const rbNew = Number(overrides.rb_new_amount ?? exceptionalRBSummary?.newAmount ?? exceptionalAppraisalRecord.new_rb) || 0;
+    const pbNew = Number(overrides.pb_new_amount ?? (exceptionalPBSummary?.requestRecords?.length ? exceptionalPBSummary.newAmount : (exceptionalAppraisalRecord.new_pb ?? exceptionalPBSummary?.newAmount))) || 0;
+    const rbNew = Number(overrides.rb_new_amount ?? (exceptionalRBSummary?.requestRecords?.length ? exceptionalRBSummary.newAmount : (exceptionalAppraisalRecord.new_rb ?? exceptionalRBSummary?.newAmount))) || 0;
     const pbCommitted = Number(exceptionalPBSummary?.committed) || 0;
     const rbCommitted = Number(exceptionalRBSummary?.committed) || 0;
     const pbAnnual = Number(exceptionalPBSummary?.annual) || 0;
@@ -2383,8 +2383,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       pb_month: String(monthOverrides.PB ?? exceptionalPBMonth ?? ""),
       rb_month: String(monthOverrides.RB ?? exceptionalRBMonth ?? ""),
       total_ctc_with_rewards: Number(liveBase) +
-        (Number(overrides.pb_new_amount ?? exceptionalPBSummary?.newAmount) || 0) +
-        (Number(overrides.rb_new_amount ?? exceptionalRBSummary?.newAmount) || 0),
+        (Number(overrides.pb_new_amount ?? (exceptionalPBSummary?.requestRecords?.length ? exceptionalPBSummary.newAmount : (exceptionalAppraisalRecord.new_pb ?? exceptionalPBSummary?.newAmount))) || 0) +
+        (Number(overrides.rb_new_amount ?? (exceptionalRBSummary?.requestRecords?.length ? exceptionalRBSummary.newAmount : (exceptionalAppraisalRecord.new_rb ?? exceptionalRBSummary?.newAmount))) || 0),
     };
     Promise.resolve(onExceptionalSave?.("APPRAISAL", appraisalPatch))
       .catch((error) => console.error("[Exceptional detail] Appraisal mirror save failed:", error));
