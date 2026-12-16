@@ -23,6 +23,21 @@ function fyLabels() {
   return labels;
 }
 
+function employmentStatusOf(employee) {
+  return String(
+    employee?.status ||
+    employee?.employmentStatus ||
+    employee?.employeeStatus ||
+    employee?.employment_status ||
+    employee?.employee_status ||
+    "—"
+  ).trim() || "—";
+}
+
+function isInactive(employee) {
+  return employmentStatusOf(employee).toLowerCase() === "inactive";
+}
+
 function payoutRow(employee, kind, getSummary) {
   const summary = getSummary(employee, kind);
   const cells = {};
@@ -38,7 +53,7 @@ function payoutRow(employee, kind, getSummary) {
   const paid = Object.values(cells).reduce((sum, cell) => sum + cell.paid, 0);
   return {
     employee,
-    source: paid ? "Bonus Payout Upload" : "No payout uploaded",
+    status: employmentStatusOf(employee),
     cells,
     paid,
   };
@@ -57,7 +72,7 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
   );
   const filterColumns = [
     { key: "exc_pbrb_employee", label: "Employee", kind: "text", get: (entry) => entry.employee.empId + " - " + entry.employee.name },
-    { key: "exc_pbrb_source", label: "Source", kind: "text", get: (entry) => entry.source },
+    { key: "exc_pbrb_status", label: "Status", kind: "text", get: (entry) => entry.status },
     ...FY_MONTHS.map((month) => ({
       key: "exc_pbrb_m_" + month,
       label: labels[month],
@@ -101,7 +116,7 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
           <thead className="sticky top-0 z-[100]">
             <tr>
               <th className={HEAD + " left-0 z-[90]"} style={{ boxShadow: FROZEN_SHADOW_L }}>{headCell("Employee", "employee")}</th>
-              <th className={HEAD + " z-[90]"} style={{ left: "230px", borderRight: "2px solid #b8c4d6", boxShadow: FROZEN_SHADOW_L }}>{headCell("Source", "source")}</th>
+              <th className={HEAD + " z-[90]"} style={{ left: "230px", borderRight: "2px solid #b8c4d6", boxShadow: FROZEN_SHADOW_L }}>{headCell("Status", "status")}</th>
               {FY_MONTHS.map((month) => (
                 <th key={month} className={HEAD + " text-center"}>{headCell(labels[month], "m_" + month)}</th>
               ))}
@@ -112,21 +127,25 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
             {!pager.total && (
               <tr><td colSpan={FY_MONTHS.length + 3} className={TD + " py-6 text-center text-slate-500"}>No employees match the current filters.</td></tr>
             )}
-            {pager.pageRows.map((entry, index) => (
-              <tr key={entry.employee.empId} style={{ background: index % 2 ? "#f7f9fc" : "#fff" }}>
-                <td className={TD + " whitespace-normal"} style={{ position: "sticky", left: 0, zIndex: 30, background: index % 2 ? "#f7f9fc" : "#fff", boxShadow: FROZEN_SHADOW_L }}>
+            {pager.pageRows.map((entry, index) => {
+              const blocked = isInactive(entry.employee);
+              const rowBackground = blocked ? "#FEE2E2" : index % 2 ? "#f7f9fc" : "#fff";
+              return (
+              <tr key={entry.employee.empId} style={{ background: rowBackground }} title={blocked ? "Inactive in Employee Master — processing is blocked until reactivated." : undefined}>
+                <td className={TD + " whitespace-normal"} style={{ position: "sticky", left: 0, zIndex: 30, background: rowBackground, boxShadow: FROZEN_SHADOW_L }}>
                   <button type="button" onClick={() => onEmployeeInfo?.(entry.employee)} className="block text-left font-bold text-[#1d4ed8] hover:underline">{entry.employee.empId} - {entry.employee.name}</button>
                   <small className="block text-[10.5px] text-[#6b7385]">{entry.employee.designation || ""}</small>
                 </td>
-                <td className={TD + " text-[#374151]"} style={{ position: "sticky", left: "230px", zIndex: 30, background: index % 2 ? "#f7f9fc" : "#fff", borderRight: "2px solid #b8c4d6" }}>{entry.source}</td>
+                <td className={TD + " text-[#374151]"} style={{ position: "sticky", left: "230px", zIndex: 30, background: rowBackground, borderRight: "2px solid #b8c4d6", fontWeight: blocked ? 700 : 400, color: blocked ? "#991B1B" : "#374151" }}>{entry.status}</td>
                 {FY_MONTHS.map((month) => (
                   <td key={month} className={TD + " text-right tabular-nums"} style={entry.cells[month] ? { background: "#dff3e6", color: "#14532d", fontWeight: 700 } : undefined}>
                     {entry.cells[month] ? fmt(entry.cells[month].paid) : "—"}
                   </td>
                 ))}
-                <td className={TD + " text-right font-extrabold tabular-nums"} style={{ position: "sticky", right: 0, zIndex: 30, background: index % 2 ? "#f7f9fc" : "#fff", boxShadow: FROZEN_SHADOW_R }}>{fmt(entry.paid)}</td>
+                <td className={TD + " text-right font-extrabold tabular-nums"} style={{ position: "sticky", right: 0, zIndex: 30, background: rowBackground, boxShadow: FROZEN_SHADOW_R }}>{fmt(entry.paid)}</td>
               </tr>
-            ))}
+              );
+            })}
           </tbody>
           <tfoot>
             <tr>
