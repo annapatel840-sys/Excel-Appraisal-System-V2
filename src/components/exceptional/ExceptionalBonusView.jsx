@@ -1006,7 +1006,7 @@ function ExceptionalAppraisalGrid({
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(filteredEmployees.reduce((sum, employee) => sum + (Number(employee.appraisalRecord?.hike_amount) || 0), 0))}</td>
                
               <td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} />
-              <td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} />
               <td className={F + " sticky bottom-0 right-0 z-30 border-l border-l-[#c9d8ec]"} />
             </tr>
           </tfoot>
