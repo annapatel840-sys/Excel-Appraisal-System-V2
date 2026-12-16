@@ -2300,8 +2300,11 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       // Exceptional PB/RB now has one selected payout month per amount.
       // Collapse any older multi-month draft into one schedule row; retain cancelled
       // rows for audit/history rather than leaving stale active instalments.
-      if (typeof monthOverrides[kind] === "string") {
-        const month = monthOverrides[kind];
+      const selectedMonth = monthOverrides[kind] !== undefined
+        ? monthOverrides[kind]
+        : kind === "PB" ? exceptionalPBMonth : exceptionalRBMonth;
+      if (typeof selectedMonth === "string") {
+        const month = selectedMonth;
         const first = existing[0];
         records.push({
           emp_id: employee.empId, record_type: kind, bonus_type: kind,
