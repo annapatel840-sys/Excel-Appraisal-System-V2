@@ -3718,7 +3718,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                       className="rounded px-3.5 py-[5px] text-[12.5px] font-bold"
                       style={{ background: NAVY, color: "#fff" }}
                     >
-                      Save &amp; next ›
+                      {exceptionalMode && exceptionalAppraisalStatus === "Approved"
+                        ? "Next ›"
+                        : "Save & next ›"}
                     </button>
                   </div>
                 </div>
