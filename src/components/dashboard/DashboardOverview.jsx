@@ -19,6 +19,7 @@ import { resolveBudgetAllocated } from "@/components/appraisal/BudgetStatsBar";
 import { useDistributionBudget } from "@/lib/distribution-budget";
 import {
   MANAGER_RATING_LABELS,
+  hikeAmount,
   totalRewardsHikeAmount,
   totalRewardsHikePct,
 } from "@/lib/appraisal-data";
@@ -329,21 +330,23 @@ export const PEOPLE_COLS = [
   },
 ];
 
-/* Overview "People" table: Hike only, plus the sheet's Total Rewards Hike Amount / %. */
+/* Overview "People" table: Hike and the sheet's Total Rewards Hike, each as amount with % under it. */
+const amountPctCol = (k, l, amount, pct) => ({
+  k,
+  l,
+  t: "n",
+  g: (r) => amount(r),
+  cell: (r) => (
+    <td className="n">
+      <span style={{ fontWeight: 800, color: "var(--navy)" }}>{inr(Math.round(amount(r)))}</span>
+      <div className="sub2">{pct(r).toFixed(2)}%</div>
+    </td>
+  ),
+});
 const OVERVIEW_PEOPLE_COLS = [
-  ...PEOPLE_COLS.filter((c) => ["name", "cm", "hk"].includes(c.k)),
-  {
-    k: "trh",
-    l: "Total Rewards Hike Amount / %",
-    t: "n",
-    g: (r) => totalRewardsHikeAmount(r),
-    cell: (r) => (
-      <td className="n">
-        <span style={{ fontWeight: 800, color: "var(--navy)" }}>{inr(Math.round(totalRewardsHikeAmount(r)))}</span>
-        <div className="sub2">{totalRewardsHikePct(r).toFixed(2)}%</div>
-      </td>
-    ),
-  },
+  ...PEOPLE_COLS.filter((c) => ["name", "cm"].includes(c.k)),
+  amountPctCol("hk", "Hike", hikeAmount, calcHikePct),
+  amountPctCol("trh", "Total Rewards Hike Amount", totalRewardsHikeAmount, totalRewardsHikePct),
 ];
 
 export function PeopleList({ list, onClose, canOpenSheet }) {
