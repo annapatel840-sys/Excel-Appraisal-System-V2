@@ -369,6 +369,9 @@ export function ExceptionalSheetPage() {
               ...(data.historyBonuses || []).filter((item) => empKey(item) === employeeKey),
               ...employeeBonuses,
             ],
+            consolidatedBonus: (data.consolidatedBonus || []).find((item) =>
+              empKey(item) === employeeKey &&
+              String(item.appraisal_cycle_id?.ROWID || item.appraisal_cycle_id?.rowid || item.appraisal_cycle_id?.id || item.appraisal_cycle_id || "") === String(cycleId)),
             previousCycle: data.previousCycle || null,
           };
           const pb = getExceptionalBonusSummary(summaryRow, "PB");
