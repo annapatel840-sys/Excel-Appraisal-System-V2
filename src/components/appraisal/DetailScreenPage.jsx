@@ -2367,6 +2367,25 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     if (overrides.rb_new_amount !== undefined) appendSchedule("RB", exceptionalRBSummary, Number(overrides.rb_new_amount) || 0);
     records.push(exceptionalAggregateRecord(overrides));
     saveExceptionalBonus({ records });
+
+    // Mirror the same Exceptional values onto Exceptional_Appraisal_Sheet so
+    // the grid and Detailed Screen never show different PB/RB amounts or months.
+    const appraisalPatch = {
+      emp_id: employee.empId,
+      current_annual_base_pay: Number(calcEmployee?.currentAnnualBasePay) || 0,
+      last_archived_pb_to_be_paid: Number(exceptionalPBSummary?.committed) || 0,
+      pb_for_this_year: Number(exceptionalPBSummary?.annual) || 0,
+      new_base_salary: Number(liveBase) || Number(derived?.newBase) || 0,
+      new_pb: Number(overrides.pb_new_amount ?? exceptionalPBSummary?.newAmount) || 0,
+      new_rb: Number(overrides.rb_new_amount ?? exceptionalRBSummary?.newAmount) || 0,
+      pb_month: String(monthOverrides.PB ?? exceptionalPBMonth ?? ""),
+      rb_month: String(monthOverrides.RB ?? exceptionalRBMonth ?? ""),
+      total_ctc_with_rewards: Number(liveBase) +
+        (Number(overrides.pb_new_amount ?? exceptionalPBSummary?.newAmount) || 0) +
+        (Number(overrides.rb_new_amount ?? exceptionalRBSummary?.newAmount) || 0),
+    };
+    Promise.resolve(onExceptionalSave?.("APPRAISAL", appraisalPatch))
+      .catch((error) => console.error("[Exceptional detail] Appraisal mirror save failed:", error));
   };
   const saveExceptionalMonth = (kind, month, amount) => {
     const field = kind === "PB" ? "pb_new_amount" : "rb_new_amount";
@@ -2401,7 +2420,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       }
       const fieldMap = {
         hikeAmount: "hike_amount", hikePct: "hike_percentage",
-        newBaseSalary: "new_base_salary", targetPBNextYear: "target_pb_next_year", newTitle: "new_title",
+        newBaseSalary: "new_base_salary", targetPBNextYear: "target_pb_next_year",
+        targetPBCriteria: "target_pb_criteria", newTitle: "new_title",
       };
       if (fieldMap[field]) {
         Promise.resolve(onExceptionalSave?.("APPRAISAL", { emp_id: employee.empId, [fieldMap[field]]: value }))
