@@ -3130,7 +3130,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                         {/* Exceptional: PB / RB rows laid out like the reference */}
                         {exceptionalMode && !hid("allocatedPBAmount") && (
                           <FieldRow
-                            label="Performance Bonus (PB) / Instalment"
+                            label="New Performance Bonus (PB)"
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.performanceBonus)} />
                             ))}
@@ -3320,7 +3320,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
 
                         {exceptionalMode && !hid("newRB") && (
                           <FieldRow
-                            label="Retention Bonus (RB)"
+                            label="New Retention Bonus (RB)"
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.retentionBonus)} />
                             ))}
