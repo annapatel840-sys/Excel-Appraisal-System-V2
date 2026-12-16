@@ -804,10 +804,16 @@ function ExceptionalAppraisalGrid({
     positiveAmountOf(
       record.current_annual_base_pay,
       record.currentAnnualBasePay,
+      record.current_base_pay,
+      record.base_pay,
       employee.current_annual_base_pay,
       employee.currentAnnualBasePay,
       employee.current_base_pay,
+      employee.base_pay,
       employee.rawEmployee?.current_annual_base_pay,
+      employee.rawEmployee?.currentAnnualBasePay,
+      employee.rawEmployee?.current_base_pay,
+      employee.rawEmployee?.base_pay,
     );
   const newBaseOf = (employee, record = employee.appraisalRecord || {}) => {
     // Recalculate from the carried-forward current base + this cycle's hike.
