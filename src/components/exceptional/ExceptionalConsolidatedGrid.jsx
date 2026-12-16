@@ -55,7 +55,7 @@
 //       employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "—",
 //       employee.requestRecord?.request_status || "Not submitted",
 //       ...PB.map(([, , key]) => pb[key]),
-//       ...PB.map(([, , key]) => rb[key]),
+//       ...RB.map(([, , key]) => rb[key]),
 //       pb.committed + rb.committed,
 //       pb.paid + rb.paid,
 //       pb.newAmount + rb.newAmount,
@@ -65,7 +65,7 @@
 //     ];
 //     return { employee, values };
 //   });
-//   const headings = [...PB, ...PB, ...ALL];
+//   const headings = [...PB, ...RB, ...ALL];
 //   const totals = Array.from({ length: headings.length }, (_, index) =>
 //     lines.reduce((sum, line) => sum + (Number(line.values[index + 2]) || 0), 0),
 //   );
@@ -143,6 +143,13 @@ const PB = [
   ["Due", "Committed this FY + PB for This Year - Paid", "due"],
   ["New", "from Detailed Screen", "newAmount"],
 ];
+const RB = [
+  ["Committed this FY", "", "committed"],
+  ["RB for This Year", "", "annual"],
+  ["Paid", "actual from Bonus Payout Upload", "paid"],
+  ["Due", "Committed this FY + RB for This Year - Paid", "due"],
+  ["New", "from Detailed Screen", "newAmount"],
+];
 const ALL = [
   ["Committed this FY", "", "committed"],
   ["For This Year", "", "annual"],
@@ -187,7 +194,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
     { key: "exc_con_employment", label: "Status", kind: "text", get: statusOf },
     { key: "exc_con_requestStatus", label: "Request status", kind: "text", get: (employee) => employee.requestRecord?.request_status || "Not submitted" },
     ...PB.map(([label, , field], index) => ({ key: "exc_con_pb" + index, label: "PB · " + label, kind: "number", get: num((employee) => getSummary(employee, "PB")[field]) })),
-    ...PB.map(([label, , field], index) => ({ key: "exc_con_rb" + index, label: "RB · " + label, kind: "number", get: num((employee) => getSummary(employee, "RB")[field]) })),
+    ...RB.map(([label, , field], index) => ({ key: "exc_con_rb" + index, label, kind: "number", get: num((employee) => getSummary(employee, "RB")[field]) })),
     ...ALL.map(([label], index) => ({ key: "exc_con_all" + index, label, kind: "number", get: num(allGetters[index]) })),
   ];
   const tf = useTableFilters(employees, filterColumns);
@@ -207,7 +214,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
   });
   const pager = usePagination(lines);
   const pageLines = lines.slice((pager.page - 1) * pager.pageSize, pager.page * pager.pageSize);
-  const headings = [...PB, ...PB, ...ALL];
+  const headings = [...PB, ...RB, ...ALL];
   const totals = Array.from({ length: headings.length }, (_, index) =>
     lines.reduce((sum, line) => sum + (Number(line.values[index + 2]) || 0), 0),
   );
