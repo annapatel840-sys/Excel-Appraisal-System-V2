@@ -163,7 +163,6 @@ const GROUP_COLORS = [
   { header: "#CFE2FF", even: "#EEF5FF", odd: "#DCEAFF", text: "#123E78" }, // Performance Bonus - blue
   { header: "#E7D9FA", even: "#F6F0FF", odd: "#EDE2FC", text: "#563080" }, // Retention Bonus - purple
   { header: "#E5EAF2", even: "#F4F6F9", odd: "#EAEFF5", text: "#334155" }, // All bonus types
-  { header: "#FCE8C5", even: "#FFF8EC", odd: "#FDF0DC", text: "#854D0E" }, // Budget
 ];
 const groupIndexForColumn = (index) => index < 5 ? 0 : index < 10 ? 1 : 2;
 const groupHeaderStyle = (index) => {
@@ -207,7 +206,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
       employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "—",
       employee.requestRecord?.request_status || "Not submitted",
       ...PB.map(([, , key]) => pb[key]),
-      ...PB.map(([, , key]) => rb[key]),
+      ...RB.map(([, , key]) => rb[key]),
       ...allGetters.map((get) => get(employee)),
     ];
     return { employee, values };
