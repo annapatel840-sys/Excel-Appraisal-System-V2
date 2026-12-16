@@ -1,7 +1,6 @@
 // PB / RB row cells for the Exceptional Detailed Screen:
-// Current shows the archived / current-year amounts and installment count.
-// Proposed contains only the new PB/RB amount and its independently selected
-// payout month; archived installments are shown separately in the schedule.
+// Previous shows only the previous Payroll_Data Performance / Retention Bonus.
+// Proposed contains the new PB/RB amount and its independently selected month.
 
 const FY_MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
 
@@ -58,18 +57,22 @@ export function payrollAmountOf(last, kind = "PB") {
 // Pending = amount - paid. With a Payroll_Data `amount` that is the whole rule
 // (paid = uploaded payouts); without one the older Bonus_Details logic is kept.
 // The previous-cycle panel uses this pending calculation; proposed New PB/RB is independent.
-export function pendingOf(summary, amount = null) {
-  const L = summary?.ledger || {};
-  const paid = L.paid !== null && L.paid !== undefined ? L.paid : Number(summary?.paid) || 0;
-  if (amount !== null && amount !== undefined) return Math.max(0, (Number(amount) || 0) - paid);
-  // Bonus_Details.{pb|rb}_due_amount wins when present.
-  if (L.due !== null && L.due !== undefined) return L.due;
-  const agreed =
-    L.committed !== null && L.committed !== undefined
-      ? L.committed // pb/rb_committed_this_fy
-      : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
-  return Math.max(0, agreed - paid);
-}
+export /* TEMPORARILY DISABLED: previous Bonus_Details pending calculation.
+ * function pendingOf(summary, amount = null) {
+ *   const L = summary?.ledger || {};
+ *   const paid = L.paid !== null && L.paid !== undefined ? L.paid : Number(summary?.paid) || 0;
+ *   if (amount !== null && amount !== undefined) return Math.max(0, (Number(amount) || 0) - paid);
+ *   // Bonus_Details.{pb|rb}_due_amount wins when present.
+ *   if (L.due !== null && L.due !== undefined) return L.due;
+ *   const agreed =
+ *     L.committed !== null && L.committed !== undefined
+ *       ? L.committed // pb/rb_committed_this_fy
+ *       : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
+ *   return Math.max(0, agreed - paid);
+ * }
+ * 
+ * 
+ */
 
 export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, annualAmount = undefined, installment = null }) {
   // When annualAmount is supplied, preserve the old split display. The
