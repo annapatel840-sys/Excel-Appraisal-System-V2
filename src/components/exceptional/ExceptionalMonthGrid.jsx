@@ -42,11 +42,24 @@ function payoutRow(employee, kind, getSummary) {
   const summary = getSummary(employee, kind);
   const cells = {};
   const approved = String(employee?.appraisalRecord?.appraisal_status || "").trim().toLowerCase() === "approved";
-  const schedules = [
-    ...(summary.committedRecords || []),
-    ...(summary.annualRecords || []),
-    ...(approved ? summary.requestRecords || [] : []),
-  ];
+  const previousRecords = (employee.previousBonusRecords || []).filter((record) =>
+    String(record.record_type || "").trim().toUpperCase() === String(kind).toUpperCase() &&
+    String(record.bonus_type || kind).trim().toUpperCase() === String(kind).toUpperCase() &&
+    !["cancelled", "canceled", "withdrawn"].includes(String(record.payment_status || "").trim().toLowerCase()),
+  );
+  const previousScheduleRecords = previousRecords.filter((record) =>
+    !/bonus payout upload/i.test(String(record.source || "")) &&
+    Number(record.installment_amount || record.due_amount || record.annual_amount || record.new_request_amount || record.committed_amount || record.eligible_amount) > 0,
+  );
+  // Prefer a previous Exceptional cycle's actual dated schedule when present.
+  // Otherwise use the Annual installments generated from Payroll_Data.
+  const schedules = previousScheduleRecords.length
+    ? previousScheduleRecords
+    : [
+        ...(summary.committedRecords || []),
+        ...(summary.annualRecords || []),
+        ...(approved ? summary.requestRecords || [] : []),
+      ];
   schedules.forEach((record) => {
     const month = monthKey(record.payment_month);
     const amount = Number(record.installment_amount) ||
@@ -60,7 +73,13 @@ function payoutRow(employee, kind, getSummary) {
     cell.scheduled += amount;
     cells[month] = cell;
   });
-  (summary.payoutRecords || []).forEach((record) => {
+  const previousPayoutRecords = previousRecords.filter((record) =>
+    /bonus payout upload/i.test(String(record.source || "")),
+  );
+  const payoutRecords = previousPayoutRecords.length
+    ? previousPayoutRecords
+    : (summary.payoutRecords || []);
+  payoutRecords.forEach((record) => {
     const month = monthKey(record.payment_month);
     const paid = Number(record.paid_amount) || 0;
     if (!month || paid <= 0) return;
