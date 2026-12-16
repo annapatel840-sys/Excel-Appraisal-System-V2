@@ -246,12 +246,18 @@ export function getExceptionalBonusSummary(row, kind) {
         0),
     0,
   );
+  const appraisalNewValue = row?.appraisalRecord?.[type === "PB" ? "new_pb" : "new_rb"];
+  const aggregateNewValue = hasValue(aggregate[prefix + "_new_amount"])
+    ? Number(aggregate[prefix + "_new_amount"]) || 0
+    : null;
   const newAmount =
     newFromDetails > 0
       ? newFromDetails
-      : hasValue(aggregate[prefix + "_new_amount"])
-        ? Number(aggregate[prefix + "_new_amount"]) || 0
-        : 0;
+      : aggregateNewValue !== null && aggregateNewValue > 0
+        ? aggregateNewValue
+        : hasValue(appraisalNewValue)
+          ? Number(appraisalNewValue) || 0
+          : aggregateNewValue || 0;
   // Committed this FY = previous-cycle bonus + the previous-cycle amount still
   // to be paid. The latest Annual bonus remains a separate "For This Year" value.
   const priorExceptionalRecords = committedRecords.filter((record) =>
