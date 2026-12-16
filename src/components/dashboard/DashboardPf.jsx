@@ -116,9 +116,10 @@ function DashboardPfInner() {
         historyOf: withHistory ? prev.historyOf : null,
         cycles: withHistory ? cycles : [],
         excCycles: withHistory ? excCycles : [],
+        currentKey,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, cycles, excCycles, withHistory],
+    [rows, cycles, excCycles, withHistory, currentKey],
   );
   const cycleNames = useMemo(() => cycles.map((c) => c.name), [cycles]);
   const cycleDates = useMemo(() => cycles.map((c) => c.when || ""), [cycles]);

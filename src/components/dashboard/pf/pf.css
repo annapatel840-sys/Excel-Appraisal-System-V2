@@ -426,3 +426,15 @@
 .pfx .ag.ckfz tbody tr:nth-child(odd) td[data-ckfl]{background:#F4F7FB!important}
 .pfx .ag.ckfz tbody tr:nth-child(even) td[data-ckfl]{background:#DDE5EF!important}
 @media(max-width:820px){.pfx .ag.ckfz th[data-ckfl],.pfx .ag.ckfz td[data-ckfl]{position:static}.pfx .ag.ckfz thead th[data-ckfl]{position:sticky}}
+/* ---- smooth horizontal scroll, steady frozen columns ---- */
+/* The table keeps its own scroll chain (no rubber-banding the page) and scrolls natively, never by script. */
+.pfx .ag.ckfz{overscroll-behavior-x:contain;scroll-behavior:auto;-webkit-overflow-scrolling:touch}
+/* Frozen Employee (left) and Flags (right): each gets its own layer so it is moved by the compositor together
+   with the scroll, instead of being re-positioned after it (which showed as a small wobble). */
+.pfx .ag.ckfz th:first-child,.pfx .ag.ckfz td:first-child,
+.pfx .ag.ckfz th[data-ckfl],.pfx .ag.ckfz td[data-ckfl]{will-change:transform;transform:translateZ(0);backface-visibility:hidden;-webkit-backface-visibility:hidden}
+/* The resize grip of the last (frozen) column stays inside the cell: sticking out by 3px made the table 3px wider
+   than its columns, so the frozen Flags column slid by that much at the end of the scroll. */
+.pfx .ag.ckfz th[data-ckfl] .cres,.pfx .ag.ckfz th:last-child .cres{right:0}
+/* The pinned footer bar only follows the table. */
+.pfx .ckhs{overscroll-behavior:contain}
