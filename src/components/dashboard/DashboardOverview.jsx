@@ -17,7 +17,11 @@ import { useCurrentCycleInfo } from "@/lib/current-cycle";
 import { HR_TAB_SCREENS, useAccess } from "@/lib/access-store";
 import { resolveBudgetAllocated } from "@/components/appraisal/BudgetStatsBar";
 import { useDistributionBudget } from "@/lib/distribution-budget";
-import { MANAGER_RATING_LABELS } from "@/lib/appraisal-data";
+import {
+  MANAGER_RATING_LABELS,
+  totalRewardsHikeAmount,
+  totalRewardsHikePct,
+} from "@/lib/appraisal-data";
 import { useCompareCycles, usePreviousCycleData } from "@/lib/overview-compare";
 import {
   MIN_GROUP,
@@ -325,227 +329,37 @@ export const PEOPLE_COLS = [
   },
 ];
 
-const NUM_OPS = [
-  ["=", "="],
-  [">", "greater than"],
-  [">=", "at least"],
-  ["<", "less than"],
-  ["<=", "at most"],
+/* Overview "People" table: Hike only, plus the sheet's Total Rewards Hike Amount / %. */
+const OVERVIEW_PEOPLE_COLS = [
+  ...PEOPLE_COLS.filter((c) => ["name", "cm", "hk"].includes(c.k)),
+  {
+    k: "trh",
+    l: "Total Rewards Hike Amount / %",
+    t: "n",
+    g: (r) => totalRewardsHikeAmount(r),
+    cell: (r) => (
+      <td className="n">
+        <span style={{ fontWeight: 800, color: "var(--navy)" }}>{inr(Math.round(totalRewardsHikeAmount(r)))}</span>
+        <div className="sub2">{totalRewardsHikePct(r).toFixed(2)}%</div>
+      </td>
+    ),
+  },
 ];
 
-function FilterMenu({ col, items, initial, style, onApply, onClear, onSort }) {
-  const num_ = col.t === "n";
-  const ops = num_ ? NUM_OPS : [["has", "contains"]];
-  const [op, setOp] = useState(initial.op || ops[0][0]);
-  const [val, setVal] = useState(initial.val || "");
-  const values = useMemo(() => {
-    if (!col.cl) return [];
-    const seen = new Set(items.map((it) => String(col.g(it))));
-    return Array.from(seen)
-      .sort((a, b) => (num_ ? a - b : a.localeCompare(b)))
-      .slice(0, 300);
-  }, [col, items, num_]);
-  const [checked, setChecked] = useState(() => new Set(initial.set || values));
-  const [q, setQ] = useState("");
-  const allOn = values.every((v) => checked.has(v));
-  return (
-    <div className="pm" style={style} onMouseDown={(e) => e.stopPropagation()}>
-      <div
-        style={{
-          fontSize: 11,
-          fontWeight: 700,
-          color: "#102a43",
-          marginBottom: 6,
-        }}
-      >
-        {col.l}
-      </div>
-      <div className="r">
-        <button className="btn" type="button" onClick={() => onSort("a")}>
-          {num_ ? "Lowest → highest" : "A → Z"}
-        </button>
-        <button className="btn" type="button" onClick={() => onSort("d")}>
-          {num_ ? "Highest → lowest" : "Z → A"}
-        </button>
-      </div>
-      <div className="r">
-        <select
-          className="sel"
-          style={{ minWidth: 0, flex: "0 0 auto" }}
-          value={op}
-          onChange={(e) => setOp(e.target.value)}
-        >
-          {ops.map(([v, l]) => (
-            <option key={v} value={v}>
-              {l}
-            </option>
-          ))}
-        </select>
-        <input
-          className="inp"
-          type="text"
-          value={val}
-          placeholder="value"
-          onChange={(e) => setVal(e.target.value)}
-        />
-      </div>
-      {col.cl ? (
-        <>
-          <input
-            className="inp"
-            type="text"
-            placeholder="Search"
-            value={q}
-            onChange={(e) => setQ(e.target.value)}
-            style={{
-              width: "100%",
-              marginBottom: 6,
-              border: "1px solid #d1d5db",
-              borderRadius: 6,
-              padding: "6px 10px",
-            }}
-          />
-          <label style={{ marginBottom: 4 }}>
-            <input
-              type="checkbox"
-              checked={allOn}
-              onChange={(e) =>
-                setChecked(new Set(e.target.checked ? values : []))
-              }
-            />{" "}
-            Select all
-          </label>
-          <div className="list">
-            {values
-              .filter((v) => v.toLowerCase().includes(q.toLowerCase()))
-              .map((v) => (
-                <label key={v}>
-                  <input
-                    type="checkbox"
-                    checked={checked.has(v)}
-                    onChange={(e) => {
-                      const next = new Set(checked);
-                      if (e.target.checked) next.add(v);
-                      else next.delete(v);
-                      setChecked(next);
-                    }}
-                  />{" "}
-                  {v}
-                </label>
-              ))}
-          </div>
-        </>
-      ) : null}
-      <div
-        style={{
-          display: "flex",
-          justifyContent: "flex-end",
-          gap: 6,
-          marginTop: 10,
-        }}
-      >
-        <button className="btn" type="button" onClick={onClear}>
-          Clear
-        </button>
-        <button
-          className="btn pri"
-          type="button"
-          onClick={() => {
-            const f = {};
-            if (val.trim() !== "") {
-              f.op = op;
-              f.val = val.trim();
-            }
-            if (col.cl && checked.size < values.length)
-              f.set = Array.from(checked);
-            onApply(f.op || f.set ? f : null);
-          }}
-        >
-          Apply
-        </button>
-      </div>
-    </div>
-  );
-}
-
-function passes(col, item, f) {
-  if (!f) return true;
-  const v = col.g(item);
-  if (f.set && !f.set.includes(String(v))) return false;
-  if (f.op && f.val !== "") {
-    if (col.t === "t")
-      return String(v).toLowerCase().includes(String(f.val).toLowerCase());
-    const x = Number(f.val);
-    const y = Number(v);
-    if (f.op === ">" && !(y > x)) return false;
-    if (f.op === "<" && !(y < x)) return false;
-    if (f.op === ">=" && !(y >= x)) return false;
-    if (f.op === "<=" && !(y <= x)) return false;
-    if (f.op === "=" && Math.abs(y - x) > 1e-9) return false;
-  }
-  return true;
-}
-
 export function PeopleList({ list, onClose, canOpenSheet }) {
-  const [sort, setSort] = useState(null);
-  const [filters, setFilters] = useState({});
-  const [menu, setMenu] = useState(null); // { k, left, top }
-  const box = useRef(null);
   // A list may bring its own columns (e.g. the guidance lists on the Dashboard).
   const COLS = list.cols || PEOPLE_COLS;
+  const tfCols = useMemo(
+    () => COLS.map((c) => ({ key: c.k, label: c.l, kind: c.t === "n" ? "number" : "text", num: c.t === "n", get: c.g })),
+    [COLS],
+  );
+  const tf = useTableFilters(list.rows, tfCols);
+  const shown = tf.rows;
 
-  // A different list starts with a clean sort and filters.
-  useEffect(() => {
-    setSort(null);
-    setFilters({});
-    setMenu(null);
-  }, [list.title]);
-
-  useEffect(() => {
-    if (!menu) return undefined;
-    const close = () => setMenu(null);
-    document.addEventListener("mousedown", close);
-    return () => document.removeEventListener("mousedown", close);
-  }, [menu]);
-
-  const shown = useMemo(() => {
-    let r = list.rows.filter((it) =>
-      COLS.every((c) => passes(c, it, filters[c.k])),
-    );
-    if (sort) {
-      const c = COLS.find((x) => x.k === sort.k);
-      const d = sort.d === "a" ? 1 : -1;
-      if (c) {
-        r = r.slice().sort((a, b) => {
-          const x = c.g(a);
-          const y = c.g(b);
-          return (c.t === "t" ? String(x).localeCompare(String(y)) : x - y) * d;
-        });
-      }
-    }
-    return r;
-  }, [list.rows, filters, sort]);
-
-  const active = Object.keys(filters).length > 0;
   const total = list.rows.length;
-  const openMenu = (e, k) => {
-    e.stopPropagation();
-    if (menu?.k === k) {
-      setMenu(null);
-      return;
-    }
-    const tr = box.current.getBoundingClientRect();
-    const br = e.currentTarget.getBoundingClientRect();
-    setMenu({
-      k,
-      left: Math.max(8, Math.min(br.left - tr.left, tr.width - 268)),
-      top: br.bottom - tr.top + 4,
-    });
-  };
-  const menuCol = menu ? COLS.find((c) => c.k === menu.k) : null;
-
   return (
-    <div className="tile pl" id="ov-people" ref={box}>
+    <div className="tile pl bud-ft" id="ov-people">
+      <style>{BUD_POPUP_CSS + filterTableCss(".bud-ft", "table")}</style>
       <div className="hd">
         <span className="cap" style={{ display: "inline" }}>
           People
@@ -560,22 +374,6 @@ export function PeopleList({ list, onClose, canOpenSheet }) {
           {shown.length > MAX_PEOPLE_SHOWN
             ? ` · showing first ${MAX_PEOPLE_SHOWN}`
             : ""}
-          {active ? (
-            <>
-              {" · "}
-              <button
-                className="lnk"
-                type="button"
-                style={{ padding: 0 }}
-                onClick={() => {
-                  setFilters({});
-                  setSort(null);
-                }}
-              >
-                Clear filters
-              </button>
-            </>
-          ) : null}
         </span>
         <span className="acts">
           {canOpenSheet ? (
@@ -592,41 +390,20 @@ export function PeopleList({ list, onClose, canOpenSheet }) {
           </button>
         </span>
       </div>
+      <FilterStatus tf={tf} noun="people" />
       <div className="tw">
         <table>
           <thead>
             <tr>
-              {COLS.map((c) => (
-                <th key={c.k} className={c.t === "n" ? "n" : undefined}>
-                  <span
-                    style={{
-                      display: "inline-flex",
-                      alignItems: "center",
-                      gap: 5,
-                    }}
-                  >
-                    {c.l}
-                    <button
-                      type="button"
-                      className="fb"
-                      title="Sort and filter"
-                      onClick={(e) => openMenu(e, c.k)}
-                    >
-                      ▾{filters[c.k] || sort?.k === c.k ? <i /> : null}
-                    </button>
-                  </span>
-                </th>
+              {tfCols.map((c) => (
+                <BudTh key={c.key} tf={tf} col={c} className={c.num ? "n" : ""} />
               ))}
             </tr>
           </thead>
           <tbody>
             {shown.length === 0 ? (
               <tr>
-                <td
-                  colSpan={COLS.length}
-                  className="mut"
-                  style={{ padding: 14 }}
-                >
+                <td colSpan={COLS.length} className="mut" style={{ padding: 14 }}>
                   No one matches the filters.
                 </td>
               </tr>
@@ -642,37 +419,6 @@ export function PeopleList({ list, onClose, canOpenSheet }) {
           </tbody>
         </table>
       </div>
-      {menu && menuCol ? (
-        <FilterMenu
-          key={menu.k}
-          col={menuCol}
-          items={list.rows}
-          initial={filters[menu.k] || {}}
-          style={{ left: menu.left, top: menu.top }}
-          onSort={(d) => {
-            setSort({ k: menu.k, d });
-            setMenu(null);
-          }}
-          onClear={() => {
-            setFilters((p) => {
-              const n = { ...p };
-              delete n[menu.k];
-              return n;
-            });
-            if (sort?.k === menu.k) setSort(null);
-            setMenu(null);
-          }}
-          onApply={(f) => {
-            setFilters((p) => {
-              const n = { ...p };
-              if (f) n[menu.k] = f;
-              else delete n[menu.k];
-              return n;
-            });
-            setMenu(null);
-          }}
-        />
-      ) : null}
     </div>
   );
 }
@@ -768,6 +514,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   const [budgetView, setBudgetView] = useState("t"); // t table, b bars, c columns
   const [open, setOpen] = useState({}); // expanded budget rows
   const [list, setList] = useState(null); // { title, rows }
+  const [hlOver, setHlOver] = useState(false); // highlight over-utilised budget rows
   // Compared cycle keys. The Dashboard tab shares this choice when it is passed in.
   const [cmpLocal, setCmpLocal] = useState([]);
   const cmp = cmpProp ?? cmpLocal;
@@ -1118,11 +865,24 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
     .filter(Boolean);
 
   const openList = (title, list_) => {
-    setList({ title, rows: list_ });
+    setList({ title, rows: list_, cols: OVERVIEW_PEOPLE_COLS });
     setTimeout(() => {
       const el = document.getElementById("ov-people");
       if (el && el.scrollIntoView)
         el.scrollIntoView({ block: "nearest", behavior: "smooth" });
+    }, 0);
+  };
+
+  // Card click: show the budget table and mark the rows that are over their budget.
+  const toggleOver = () => {
+    if (!overCount) return;
+    const next = !hlOver;
+    setHlOver(next);
+    if (!next) return;
+    setBudgetView("t");
+    setTimeout(() => {
+      const el = document.querySelector("tr.ov-hl") || document.getElementById("ov-budget");
+      if (el) el.scrollIntoView({ block: "center", behavior: "smooth" });
     }, 0);
   };
 
@@ -1270,8 +1030,25 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   );
   if (L0) {
     tiles.push(
-      <div className="tile" key="over">
-        <small>{L0.n}s over allocation</small>
+      <div
+        className="tile"
+        key="over"
+        role="button"
+        tabIndex={0}
+        aria-pressed={hlOver}
+        onClick={toggleOver}
+        onKeyDown={(e) => {
+          if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            toggleOver();
+          }
+        }}
+        style={{
+          cursor: overCount ? "pointer" : "default",
+          outline: hlOver && overCount ? "2px solid var(--amber)" : undefined,
+        }}
+      >
+        <small>{L0.n}s over utilization</small>
         <b
           className="big"
           style={overCount ? { color: "var(--amber)" } : undefined}
@@ -1483,7 +1260,9 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
         ) : (
           <tr
             key={r.key}
-            className={`data${r.kids ? " click" : ""}`}
+            className={`data${r.kids ? " click" : ""}${
+              hlOver && r.d === 0 && r.hasAl && r.pt.total > r.al ? " ov-hl" : ""
+            }`}
             onClick={
               r.kids
                 ? () => setOpen((p) => ({ ...p, [r.key]: !p[r.key] }))
@@ -1536,6 +1315,8 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
           <style>{BUD_POPUP_CSS + filterTableCss(".bud-ft", "table") +
             ".bud-ft .tw table th.ft-th{position:sticky;top:0;z-index:2}" +
             ".bud-ft .tw{overflow-x:auto}" +
+            ".bud-ft .tw table tr.ov-hl td{background:#FDE9B8 !important}" +
+            ".bud-ft .tw table tr.ov-hl td:first-child{box-shadow:inset 4px 0 0 #B45309}" +
             ".bud-ft .tw table td{overflow:hidden}" +
             ".bud-ft .tw table td.rl{min-width:0}" +
             ".bud-ft .tw table td:first-child{position:sticky;left:0;z-index:3;box-shadow:2px 0 4px -2px rgba(16,42,67,.28)}" +
@@ -1881,7 +1662,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
             </div>
           </div>
 
-          <div className="tile" style={{ marginTop: 12 }}>
+          <div className="tile" id="ov-budget" style={{ marginTop: 12 }}>
             <div className="cmsel">
               <span style={{ fontWeight: 700, color: "var(--navy)" }}>
                 {CMM ? "Budget" : `Budget by ${L0.n}`}
@@ -1908,6 +1689,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
 
           {list ? (
             <PeopleList
+              key={list.title}
               list={list}
               onClose={() => setList(null)}
               canOpenSheet={canOpenSheet}
