@@ -1732,6 +1732,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   // Bonus entries typed here are a DRAFT: they stay in the browser (per employee) and are saved to
   // Bonus_Details only when the request is sent for approval.
   const [exceptionalBonusDrafts, setExceptionalBonusDrafts] = useState({});
+  // Keep month-selector changes immediately visible while the appraisal row
+  // save completes; drafts are keyed per employee so navigation cannot mix them.
+  const [exceptionalMonthDrafts, setExceptionalMonthDrafts] = useState({});
   const exceptionalBonusRecords = useMemo(() => {
     if (!exceptionalMode || !baseEmployee) return [];
     const key = String(baseEmployee.empId || "").trim().toLowerCase();
@@ -1793,10 +1796,14 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   // New Exceptional PB/RB each has its own manually selected month.
   // Do not inherit the archived Annual installment month here: that schedule
   // is displayed separately in the PB/RB month grids.
-  const exceptionalPBMonth = exceptionalAppraisalRecord.pb_month ||
-    exceptionalPBSummary?.requestRecords[0]?.payment_month || "";
-  const exceptionalRBMonth = exceptionalAppraisalRecord.rb_month ||
-    exceptionalRBSummary?.requestRecords[0]?.payment_month || "";
+  const monthDraftKey = String(baseEmployee?.empId || "").trim().toLowerCase();
+  const employeeMonthDraft = exceptionalMonthDrafts[monthDraftKey] || {};
+  const exceptionalPBMonth = Object.prototype.hasOwnProperty.call(employeeMonthDraft, "PB")
+    ? employeeMonthDraft.PB
+    : exceptionalAppraisalRecord.pb_month || exceptionalPBSummary?.requestRecords[0]?.payment_month || "";
+  const exceptionalRBMonth = Object.prototype.hasOwnProperty.call(employeeMonthDraft, "RB")
+    ? employeeMonthDraft.RB
+    : exceptionalAppraisalRecord.rb_month || exceptionalRBSummary?.requestRecords[0]?.payment_month || "";
   const employee = useMemo(() => {
     if (!exceptionalMode || !baseEmployee) return baseEmployee;
     return {
@@ -2395,6 +2402,11 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   };
   const saveExceptionalMonth = (kind, month, amount) => {
     const field = kind === "PB" ? "pb_new_amount" : "rb_new_amount";
+    const key = String(employee?.empId || "").trim().toLowerCase();
+    setExceptionalMonthDrafts((previous) => ({
+      ...previous,
+      [key]: { ...(previous[key] || {}), [kind]: month },
+    }));
     saveExceptionalAggregate({ [field]: Number(amount) || 0 }, { [kind]: month });
   };
   const saveExceptionalMonths = (kind, months, amount) => {
