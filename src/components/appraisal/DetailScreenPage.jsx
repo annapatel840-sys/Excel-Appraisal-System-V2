@@ -2236,13 +2236,12 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       (exceptionalBonusRecords || []).find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
     const storedEmpty = (field) => storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "";
     const record = {
-      emp_id: employee.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
-      pb_new_amount: pbNew, pb_delta: pbDelta,
-      rb_new_amount: rbNew, rb_delta: rbDelta,
+      emp_id: employee.empId, record_type: "CONSOLIDATED",
+      pb_new_amount: pbNew,
+      rb_new_amount: rbNew,
       total_to_be_paid_this_fy: pbCommitted + rbCommitted,
       total_paid_amount: pbPaid + rbPaid,
       total_new_bonus: pbNew + rbNew,
-      total_bonus_delta: pbDelta + rbDelta,
       hike_amount: hike,
       budget_delta: hike + pbDelta + rbDelta,
     };
