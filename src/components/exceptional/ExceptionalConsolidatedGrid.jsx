@@ -157,8 +157,8 @@ const BUDGET = [
 const STATUS_W = 112;
 const REQUEST_W = 150;
 const GROUP_COLORS = [
-  { header: "#DCEBFA", even: "#F1F6FD", odd: "#E6F0FC", text: "#173B63" }, // Performance Bonus
-  { header: "#D9F0EC", even: "#F0F8F6", odd: "#E4F3EF", text: "#115E59" }, // Retention Bonus
+  { header: "#CFE2FF", even: "#EEF5FF", odd: "#DCEAFF", text: "#123E78" }, // Performance Bonus - blue
+  { header: "#E7D9FA", even: "#F6F0FF", odd: "#EDE2FC", text: "#563080" }, // Retention Bonus - purple
   { header: "#E5EAF2", even: "#F4F6F9", odd: "#EAEFF5", text: "#334155" }, // All bonus types
   { header: "#FCE8C5", even: "#FFF8EC", odd: "#FDF0DC", text: "#854D0E" }, // Budget
 ];
