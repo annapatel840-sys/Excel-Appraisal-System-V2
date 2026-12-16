@@ -84,19 +84,21 @@ export function pendingOf(summary, amount = null) {
   return Math.max(0, agreed - paid);
 }
 
-export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, installment = null }) {
-  // With a Payroll_Data amount: agreed = that amount, Pending = agreed - paid.
-  // Inst. = Payroll_Data.pb_installment. Otherwise the Bonus_Details fallback.
+export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, annualAmount = null, installment = null }) {
+  // Keep the last archived unpaid amount separate from the current year's
+  // annual bonus, matching the two separate columns on the Exceptional Sheet.
   const L = summary?.ledger || {};
   const has = (v) => v !== null && v !== undefined;
   const fromPayroll = has(amount);
-  const agreed = fromPayroll
-    ? Number(amount) || 0
-    : has(L.committed)
-      ? L.committed
-      : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
+  const archived = fromPayroll ? Number(amount) || 0 : Number(summary?.committed) || 0;
+  const forThisYear = fromPayroll
+    ? Number(annualAmount) || 0
+    : Number(summary?.annual) || 0;
+  const agreed = archived + forThisYear;
   const paid = has(L.paid) ? L.paid : Number(summary?.paid) || 0;
-  const pending = pendingOf(summary, amount);
+  const pending = fromPayroll
+    ? Math.max(0, agreed - paid)
+    : pendingOf(summary, null);
   const count =
     installment !== null && installment !== undefined && installment !== ""
       ? installment
@@ -106,17 +108,24 @@ export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, i
   return (
     <div style={{ display: "flex", gap: 6 }}>
       <Cell flex="1 1 0" note={"Paid " + inr(paid) + " · Pending " + inr(pending)}>
-        <ReadBox>{inr(agreed)}</ReadBox>
+        {fromPayroll ? (
+          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
+            <div>
+              <div style={{ ...sub, margin: "0 0 2px" }}>Last archived</div>
+              <ReadBox>{inr(archived)}</ReadBox>
+            </div>
+            <div>
+              <div style={{ ...sub, margin: "0 0 2px" }}>For this year</div>
+              <ReadBox>{inr(forThisYear)}</ReadBox>
+            </div>
+          </div>
+        ) : <ReadBox>{inr(agreed)}</ReadBox>}
       </Cell>
       {kind === "PB" ? (
         <Cell width={56} note="Inst.">
           <ReadBox center>{count || "—"}</ReadBox>
         </Cell>
-      ) : (
-        <Cell width={84} note="Month">
-          <ReadBox center>{firstUnpaidMonth(summary) || "—"}</ReadBox>
-        </Cell>
-      )}
+      ) : null}
     </div>
   );
 }
