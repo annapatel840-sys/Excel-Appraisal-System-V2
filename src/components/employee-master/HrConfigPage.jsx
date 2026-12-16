@@ -1148,6 +1148,7 @@
 
 import { useMemo, useState, useEffect } from "react";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
+import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { useSelectedLocation } from "@/lib/location-store";
 
 /* ============================================================
@@ -1323,27 +1324,9 @@ export function HrConfigPage({ renderCycleScreen, canEdit = true }) {
       try {
         setLocationsLoading(true);
 
-        const locationUrl = new URL(LOCATION_API_URL);
-        locationUrl.searchParams.set("resource", "locations");
-
-        const response = await catalystFetch(locationUrl, {
-          method: "GET",
-          headers: {
-            Accept: "application/json",
-          },
-        });
-
-        if (!response.ok) {
-          throw new Error(`Location API returned ${response.status}`);
-        }
-
-        const result = await response.json();
-
-        if (!result?.success) {
-          throw new Error(result?.message || "Unable to load locations.");
-        }
-
-        const rows = Array.isArray(result.data) ? result.data : [];
+        // Shared read: the Appraisal Cycle tab asks for the same list.
+        const data = await payrollCycleRequest("locations");
+        const rows = Array.isArray(data) ? data : [];
 
         const list = rows
           .map((row) => ({

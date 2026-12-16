@@ -203,6 +203,7 @@ import { useAppraisal } from "@/lib/appraisal-store";
 import { useAccess } from "@/lib/access-store";
 import { useCatalystUser } from "@/lib/catalyst-auth";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
+import { loadExceptionalApprover } from "./exceptional-approver";
 import { showNotice } from "@/lib/show-notice";
 import { useExceptionalReview } from "@/components/exceptional/ExceptionalReview";
 import { submitExceptionalForApproval, useExceptionalSendFlow } from "@/components/exceptional/ExceptionalSendDialogs";
@@ -240,7 +241,7 @@ export function ExceptionalDetailPage() {
   const [matrixTrigger, setMatrixTrigger] = useState("");
   useEffect(() => {
     let live = true;
-    payrollCycleRequest("exceptional-approver", { fresh: true })
+    loadExceptionalApprover()
       .then((result) => { if (live) setMatrixTrigger(String(result?.trigger || "")); })
       .catch(() => { if (live) setMatrixTrigger(""); });
     return () => { live = false; };

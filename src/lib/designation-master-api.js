@@ -46,8 +46,13 @@ const SHARED_READ_MS = 15000;
 let sharedLoad = null; // { startedAt, promise }
 const copyOf = (data) => (data === undefined ? data : JSON.parse(JSON.stringify(data)));
 
+// Appraisal Sheet "New title" rules, shared the same way (per location, 60 s).
+const SHARED_RULES_MS = 60000;
+let sharedRules = null; // { startedAt, locationKey, promise }
+
 export function invalidateDesignationMasterRead() {
   sharedLoad = null;
+  sharedRules = null;
 }
 
 onCatalystWrite(invalidateDesignationMasterRead);
@@ -94,7 +99,22 @@ export function saveDesignationMaster(data) {
    when the user opens the dropdown for a row.
    ------------------------------------------------------------------ */
 export function loadDesignationRules(location) {
-  return request({ params: { view: "appraisal", ...locationParams(location) } });
+  const params = { view: "appraisal", ...locationParams(location) };
+  const locationKey = params.location || "";
+  if (
+    sharedRules &&
+    sharedRules.locationKey === locationKey &&
+    Date.now() - sharedRules.startedAt <= SHARED_RULES_MS
+  ) {
+    return sharedRules.promise.then(copyOf);
+  }
+  const entry = { startedAt: Date.now(), locationKey, promise: null };
+  entry.promise = request({ params }).catch((error) => {
+    if (sharedRules === entry) sharedRules = null;
+    throw error;
+  });
+  sharedRules = entry;
+  return entry.promise.then(copyOf);
 }
 
 /* -> { ok, options, prefill, message }

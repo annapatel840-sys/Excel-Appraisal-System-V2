@@ -540,10 +540,12 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
       "appraisal:budget-data-updated",
     ];
     events.forEach((name) => window.addEventListener(name, refresh));
-    // Real time: re-read from the server every minute while the tab is open, and when it is shown again.
+    // Re-read from the server every 5 minutes while the tab is open, at once after any
+    // save (events above), and when the tab is shown again. (Every minute re-downloaded
+    // both employee lists and five other lists, ~420 calls an hour per open tab.)
     const timer = window.setInterval(() => {
       if (document.visibilityState === "visible") load(true);
-    }, 60000);
+    }, 5 * 60000);
     const onShow = () => {
       if (document.visibilityState === "visible") load(true);
     };

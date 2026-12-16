@@ -2378,7 +2378,16 @@ import {
 } from "react";
 
 import { COLUMNS, normalizeManagerRating } from "./appraisal-data";
-import { catalystFetch, catalystFunctionUrl } from "./catalyst-api";
+import { catalystFetch, catalystFunctionUrl, onCatalystWrite } from "./catalyst-api";
+
+// Import history of the current cycle, shared for 60 s so opening the
+// Appraisal Sheet again does not re-read it. Any save (an Import Apply or
+// Undo included) clears it.
+const IMPORT_HISTORY_SHARED_MS = 60000;
+let importHistoryShared = null; // { key, startedAt, promise }
+onCatalystWrite(() => {
+  importHistoryShared = null;
+});
 import { useCatalystUser } from "./catalyst-auth";
 import { useAccess } from "./access-store";
 import { getViewAsSelected, roleIdOf, useViewAs } from "./view-as-store";
@@ -4435,13 +4444,25 @@ export function AppraisalProvider({ children }) {
 
   const fetchImportHistory = useCallback(async () => {
     if (!APPRAISAL_YEAR) return [];
-    return currentCycleAudit(
-      await fetchAuditHistoryFromCatalyst("", {
+    const key = APPRAISAL_YEAR;
+    if (
+      !importHistoryShared ||
+      importHistoryShared.key !== key ||
+      Date.now() - importHistoryShared.startedAt > IMPORT_HISTORY_SHARED_MS
+    ) {
+      const entry = { key, startedAt: Date.now(), promise: null };
+      entry.promise = fetchAuditHistoryFromCatalyst("", {
         source: "Import,Import undo",
-        appraisalYear: APPRAISAL_YEAR,
+        appraisalYear: key,
         limit: 20000,
-      }),
-    );
+      }).catch((error) => {
+        if (importHistoryShared === entry) importHistoryShared = null;
+        throw error;
+      });
+      importHistoryShared = entry;
+    }
+    const records = await importHistoryShared.promise;
+    return currentCycleAudit(Array.isArray(records) ? records.slice() : records);
   }, []);
 
   const undoImportBatch = useCallback(

@@ -9,6 +9,7 @@ import { useCatalystUser } from "@/lib/catalyst-auth";
 import { useViewAs } from "@/lib/view-as-store";
 import { useCurrentCycleName } from "@/lib/current-cycle";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
+import { loadExceptionalApprover } from "./exceptional-approver";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { fetchEmployeeHistory } from "@/lib/employee-history";
 import { ExceptionalTableTools } from "./ExceptionalTableTools";
@@ -272,7 +273,7 @@ export function ExceptionalSheetPage() {
   // Is this login on the approval process (Approval Matrix levels / default approver roles)?
   useEffect(() => {
     let live = true;
-    payrollCycleRequest("exceptional-approver", { fresh: true })
+    loadExceptionalApprover()
       .then((result) => {
         if (!live) return;
         setIsMatrixApprover(Boolean(result?.approver));
