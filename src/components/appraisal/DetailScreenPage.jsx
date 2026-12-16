@@ -3091,7 +3091,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.performanceBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent summary={exceptionalPrevPBSummary} amount={payrollAmountOf(last, "PB")} installment={last?.pbInstallment || null} /* Payroll_Data: pb_to_be_paid + performance_bonus, pb_installment */ />}
+                            prev={<ExceptionalBonusCurrent summary={exceptionalPrevPBSummary} amount={last ? Number(last.pbToBePaid) || 0 : null} annualAmount={last ? Number(last.performanceBonus) || 0 : null} installment={last?.pbInstallment || null} /* Payroll_Data: pb_to_be_paid and performance_bonus are shown separately */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalPBSummary} />}
                           >
                             <ExceptionalBonusProposed
@@ -3281,7 +3281,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.retentionBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalPrevRBSummary} amount={payrollAmountOf(last, "RB")} /* Payroll_Data: rb_to_be_paid + retention_bonus */ />}
+                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalPrevRBSummary} amount={last ? Number(last.rbToBePaid) || 0 : null} annualAmount={last ? Number(last.retentionBonus) || 0 : null} /* Payroll_Data: rb_to_be_paid and retention_bonus are shown separately */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalRBSummary} />}
                           >
                             <ExceptionalBonusProposed
