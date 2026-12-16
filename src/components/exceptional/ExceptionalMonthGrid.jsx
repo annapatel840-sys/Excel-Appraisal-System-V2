@@ -114,7 +114,7 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
       key: "exc_pbrb_m_" + month,
       label: labels[month],
       kind: "number",
-      get: (entry) => (entry.cells[month]?.paid || 0) + (entry.cells[month]?.due || 0),
+      get: (entry) => entry.cells[month]?.scheduled || 0,
     })),
   ];
   const tf = useTableFilters(allRows, filterColumns);
@@ -131,8 +131,7 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
   FY_MONTHS.forEach((month) => { monthTotals[month] = 0; });
   filtered.forEach((entry) => {
     FY_MONTHS.forEach((month) => {
-      monthTotals[month] +=
-        (entry.cells[month]?.paid || 0) + (entry.cells[month]?.due || 0);
+      monthTotals[month] += entry.cells[month]?.scheduled || 0;
     });
   });
 
@@ -176,9 +175,7 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
                   const cell = entry.cells[month];
                   return (
                     <td key={month} className={TD + " text-right tabular-nums"} style={blocked ? { background: "#FEE2E2", color: "#991B1B" } : { background: rowBackground }}>
-                      {(cell?.paid || 0) + (cell?.due || 0) > 0
-                        ? fmt((cell?.paid || 0) + (cell?.due || 0))
-                        : "—"}
+                      {cell?.scheduled > 0 ? fmt(cell.scheduled) : "—"}
                     </td>
                   );
                 })}
