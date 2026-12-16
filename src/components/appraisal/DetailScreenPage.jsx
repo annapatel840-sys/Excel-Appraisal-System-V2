@@ -57,7 +57,7 @@ import { useNotices, withPreviewBudgetNotice } from "@/lib/notices";
 import { cycleKey, useEmployeeFeedback } from "@/lib/employee-feedback";
 import { ExceptionalStatusTag } from "@/components/exceptional/ExceptionalStatusTag";
 import { APPROVAL_STAGE_LABEL, canReview, canonicalStatus, currentStageOf } from "@/components/exceptional/exceptional-status";
-import { ExceptionalBonusCurrent, ExceptionalBonusProposed, ExceptionalBonusDiff } from "@/components/exceptional/ExceptionalBonusCells";
+import { ExceptionalBonusCurrent, ExceptionalBonusProposed, ExceptionalBonusDiff, payrollAmountOf } from "@/components/exceptional/ExceptionalBonusCells";
 import { useColumnResize } from "@/lib/use-column-resize";
 import { useSelectedLocation } from "@/lib/location-store";
 import { useSelectedCycleType } from "@/lib/cycle-type-store";
@@ -3033,14 +3033,14 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.performanceBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent summary={exceptionalPrevPBSummary} installment={last?.pbInstallment || null} /* Payroll_Data.pb_installment */ />}
+                            prev={<ExceptionalBonusCurrent summary={exceptionalPrevPBSummary} amount={payrollAmountOf(last, "PB")} installment={last?.pbInstallment || null} /* Payroll_Data: pb_to_be_paid + performance_bonus, pb_installment */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalPBSummary} />}
                           >
                             <ExceptionalBonusProposed
                               kind="PB"
                               summary={exceptionalPBSummary}
                               prevSummary={exceptionalPrevPBSummary}
-                              prevInstallment={last?.pbInstallment || null} /* Payroll_Data.pb_installment */
+                              prevAmount={payrollAmountOf(last, "PB")} /* Payroll_Data: pb_to_be_paid + performance_bonus */
                               newAmount={Number(livePB) || 0}
                               month={employee.monthPB || ""}
                               months={(exceptionalPBSummary?.requestRecords || []).map((r) => r.payment_month).filter(Boolean)}
@@ -3224,7 +3224,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.retentionBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalPrevRBSummary} /* Original (Payroll_Data): amount={last?.rbToBePaid ?? null} */ />}
+                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalPrevRBSummary} amount={payrollAmountOf(last, "RB")} /* Payroll_Data: rb_to_be_paid + retention_bonus */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalRBSummary} />}
                           >
                             <ExceptionalBonusProposed

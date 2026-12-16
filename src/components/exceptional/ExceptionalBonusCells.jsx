@@ -58,36 +58,51 @@ const firstUnpaidMonth = (summary) =>
 // Pending = agreed - paid. `amount` is the last closed cycle's pb/rb_to_be_paid
 // (Payroll_Data); without it the Exceptional-records numbers are used.
 // The previous-cycle panel ("Pending") and the Proposed panel ("Unpaid") both use this.
+// Previous-cycle amount from Payroll_Data:
+//   PB = pb_to_be_paid + performance_bonus, RB = rb_to_be_paid + retention_bonus.
+// `last` is the employee's last closed cycle row (null when there is none).
+export function payrollAmountOf(last, kind = "PB") {
+  if (!last) return null;
+  return kind === "RB"
+    ? (Number(last.rbToBePaid) || 0) + (Number(last.retentionBonus) || 0)
+    : (Number(last.pbToBePaid) || 0) + (Number(last.performanceBonus) || 0);
+}
+
+// Pending = amount - paid. With a Payroll_Data `amount` that is the whole rule
+// (paid = uploaded payouts); without one the older Bonus_Details logic is kept.
+// The previous-cycle panel ("Pending") and the Proposed panel ("Unpaid") both use this.
 export function pendingOf(summary, amount = null) {
-  // Bonus_Details.{pb|rb}_due_amount wins when present.
-  if (summary?.ledger?.due !== null && summary?.ledger?.due !== undefined) return summary.ledger.due;
   const L = summary?.ledger || {};
+  const paid = L.paid !== null && L.paid !== undefined ? L.paid : Number(summary?.paid) || 0;
+  if (amount !== null && amount !== undefined) return Math.max(0, (Number(amount) || 0) - paid);
+  // Bonus_Details.{pb|rb}_due_amount wins when present.
+  if (L.due !== null && L.due !== undefined) return L.due;
   const agreed =
     L.committed !== null && L.committed !== undefined
       ? L.committed // pb/rb_committed_this_fy
-      : amount !== null && amount !== undefined
-        ? Number(amount) || 0
-        : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
-  const paid = L.paid !== null && L.paid !== undefined ? L.paid : Number(summary?.paid) || 0;
+      : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
   return Math.max(0, agreed - paid);
 }
 
 export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, installment = null }) {
-  // Bonus_Details columns (summary.ledger) first; the older numbers are only a fallback.
+  // With a Payroll_Data amount: agreed = that amount, Pending = agreed - paid.
+  // Inst. = Payroll_Data.pb_installment. Otherwise the Bonus_Details fallback.
   const L = summary?.ledger || {};
   const has = (v) => v !== null && v !== undefined;
-  const agreed = has(L.committed)
-    ? L.committed
-    : amount !== null && amount !== undefined
-      ? Number(amount) || 0
+  const fromPayroll = has(amount);
+  const agreed = fromPayroll
+    ? Number(amount) || 0
+    : has(L.committed)
+      ? L.committed
       : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
   const paid = has(L.paid) ? L.paid : Number(summary?.paid) || 0;
-  const pending = has(L.due) ? L.due : Math.max(0, agreed - paid);
-  const count = has(L.installmentNo)
-    ? L.installmentNo
-    : installment !== null && installment !== undefined && installment !== ""
+  const pending = pendingOf(summary, amount);
+  const count =
+    installment !== null && installment !== undefined && installment !== ""
       ? installment
-      : countOf(summary);
+      : has(L.installmentNo)
+        ? L.installmentNo
+        : countOf(summary);
   return (
     <div style={{ display: "flex", gap: 6 }}>
       <Cell flex="1 1 0" note={"Paid " + inr(paid) + " · Pending " + inr(pending)}>
