@@ -802,9 +802,9 @@ function ExceptionalAppraisalGrid({
     { key: "exc_newBase", label: "New Base Pay", kind: "number", get: (employee) => Number(employee.appraisalRecord?.new_base_salary) || ((Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay) || 0) + (Number(employee.appraisalRecord?.hike_amount) || 0)) },
     { key: "exc_lastPB", label: "Last Archived PB to be Paid", kind: "number", get: (employee) => Number(getSummary(employee, "PB").committed) || 0 },
     { key: "exc_pbYear", label: "PB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "PB").annual) || 0 },
-    { key: "exc_newPB", label: "New PB", kind: "number", get: (employee) => Number(getSummary(employee, "PB").newAmount) || 0 },
+    { key: "exc_newPB", label: "New PB", kind: "number", get: (employee) => Number(employee.appraisalRecord?.new_pb ?? getSummary(employee, "PB").newAmount) || 0 },
     { key: "exc_rbYear", label: "RB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "RB").annual) || 0 },
-    { key: "exc_newRB", label: "New RB", kind: "number", get: (employee) => Number(getSummary(employee, "RB").newAmount) || 0 },
+    { key: "exc_newRB", label: "New RB", kind: "number", get: (employee) => Number(employee.appraisalRecord?.new_rb ?? getSummary(employee, "RB").newAmount) || 0 },
     { key: "exc_totalCTC", label: "Total CTC with Rewards", kind: "number", get: (employee) => { const r=employee.appraisalRecord||{}; const base=Number(r.new_base_salary)||((Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay)||0)+(Number(r.hike_amount)||0)); return Number(r.total_ctc_with_rewards)||base+(Number(getSummary(employee,"PB").newAmount)||0)+(Number(getSummary(employee,"RB").newAmount)||0); } },
     { key: "exc_targetCriteria", label: "Target PB Criteria", kind: "text", get: (employee) => employee.appraisalRecord?.target_pb_criteria || "" },
     { key: "exc_targetPB", label: "Target PB for Next Year", kind: "number", get: (employee) => numberOrBlank(employee.appraisalRecord?.target_pb_next_year) },
@@ -868,7 +868,13 @@ function ExceptionalAppraisalGrid({
     scrolledRef.current = true;
     container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - container.clientHeight / 2;
   }, [pager.page, selectedEmpKey, pager.total]);
-  const total = (kind, key) => filteredEmployees.reduce((sum, employee) => sum + (Number(getSummary(employee, kind)[key]) || 0), 0);
+  const total = (kind, key) => filteredEmployees.reduce((sum, employee) => {
+    if (key === "newAmount") {
+      const stored = employee.appraisalRecord?.[kind === "PB" ? "new_pb" : "new_rb"];
+      return sum + (Number(stored ?? getSummary(employee, kind).newAmount) || 0);
+    }
+    return sum + (Number(getSummary(employee, kind)[key]) || 0);
+  }, 0);
   const H = "border-b border-r border-[#c9d8ec] bg-[#dfe8f3] p-0 text-left align-middle text-[12px] font-semibold text-[#102a43]";
   const F = "border-r border-t border-[#c9d8ec] bg-[#dfe8f3] px-2 text-left align-middle text-[12.25px] font-extrabold tabular-nums text-[#102a43]";
   const C = "border-b border-r border-[#dde3ec] px-2 py-1.5 align-middle text-[12.25px] font-medium text-[#111827]";
