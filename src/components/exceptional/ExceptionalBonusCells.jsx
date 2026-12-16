@@ -45,13 +45,6 @@ function ReadBox({ children, center = false }) {
 const countOf = (summary) =>
   (summary?.committedRecords?.length || 0) + (summary?.annualRecords?.length || 0);
 
-const firstUnpaidMonth = (summary) =>
-  [...(summary?.committedRecords || []), ...(summary?.annualRecords || [])].find(
-    (record) =>
-      !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) &&
-      record.payment_month,
-  )?.payment_month || "";
-
 // `amount` / `installment` (optional) come from the employee's last closed cycle
 // in Payroll_Data (pb_to_be_paid / rb_to_be_paid, pb_installment). When they are
 // not given, the original Exceptional-records numbers are shown as before.
