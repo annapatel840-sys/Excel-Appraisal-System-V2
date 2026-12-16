@@ -13528,11 +13528,11 @@ function previousClosedCycleOf(cycles, cycle) {
 }
 
 // Values of one employee's Consilidated_Bonus row, from that employee's Bonus_Details rows of ONE cycle.
-function buildConsolidatedValues(cycleRows) {
-  const summaryRow = cycleRows.find((row) => String(row.record_type || "").trim().toUpperCase() === "CONSOLIDATED") || {};
+function buildConsolidatedValues(cycleRows, summaryRow = {}) {
   const values = {};
   let toBePaid = 0;
   let paidTotal = 0;
+  let newTotal = 0;
   for (const [type, prefix] of [["PB", "pb"], ["RB", "rb"]]) {
     const committed = bonusNum(summaryRow[prefix + "_committed_this_fy"]);
     const annual = bonusNum(summaryRow[prefix + "_annual_amount"]);
@@ -13542,15 +13542,19 @@ function buildConsolidatedValues(cycleRows) {
     const paid = payouts.length
       ? payouts.reduce((sum, row) => sum + bonusNum(row.paid_amount), 0)
       : bonusNum(summaryRow[prefix + "_paid_amount"]);
+    const newAmount = bonusNum(summaryRow[prefix + "_new_amount"]);
     values[prefix + "_committed_this_fy"] = committed;
     values[prefix + "_annual_amount"] = annual;
     values[prefix + "_paid_amount"] = paid;
-    values[prefix + "_due_amount"] = Math.max(0, committed - paid);
+    values[prefix + "_due_amount"] = Math.max(0, committed + annual - paid);
+    values[prefix + "_new_amount"] = newAmount;
     toBePaid += committed;
     paidTotal += paid;
+    newTotal += newAmount;
   }
   values.total_to_be_paid_this_fy = toBePaid;
   values.total_paid_amount = paidTotal;
+  values.total_new_bonus = newTotal;
   return values;
 }
 
@@ -13564,22 +13568,22 @@ async function refreshConsolidatedBonus(tables, { cycle, employees, bonusRows })
   let written = 0;
   for (const { employeeId, empId } of employees) {
     const key = String(empId || "").trim().toLowerCase();
+    const belongsToEmployee = (row) =>
+      (referenceId(row.employee_id) && referenceId(row.employee_id) === String(employeeId)) ||
+      String(row.emp_id || "").trim().toLowerCase() === key;
     const cycleRows = bonusRows.filter((row) =>
-      cycleIds.has(referenceId(row.appraisal_cycle_id)) &&
-      (referenceId(row.employee_id) === String(employeeId) || String(row.emp_id || "").trim().toLowerCase() === key));
-    if (!cycleRows.length) continue;
+      cycleIds.has(referenceId(row.appraisal_cycle_id)) && belongsToEmployee(row));
+    const existing = existingRows.find((row) =>
+      cycleIds.has(referenceId(row.appraisal_cycle_id)) && belongsToEmployee(row));
+    if (!cycleRows.length && !existing) continue;
     const values = {
-      ...buildConsolidatedValues(cycleRows),
+      ...buildConsolidatedValues(cycleRows, existing || {}),
       appraisal_cycle_id: cycle.sourceRowId || cycle.id,
       employee_id: employeeId,
       emp_id: String(empId || "").trim(),
-      record_type: "CONSOLIDATED",
-      fy_year: bonusCycleYear(cycle) || null,
     };
     const payload = {};
     for (const [column, value] of Object.entries(values)) if (columns.has(column)) payload[column] = value;
-    const existing = existingRows.find((row) =>
-      referenceId(row.employee_id) === String(employeeId) || String(row.emp_id || "").trim().toLowerCase() === key);
     if (existing?.ROWID || existing?.rowid) {
       payload.ROWID = existing.ROWID || existing.rowid;
       await table.updateRow(payload);
@@ -20786,7 +20790,10 @@ async function routeRequest(req, res, identity, resource, a) {
                 sourceCycleIds(priorCycle).has(referenceId(row.appraisal_cycle_id)))) &&
             inVisibleScope(row)),
           // One row per employee (Consilidated_Bonus): feeds the previous-cycle panel.
-          consolidatedBonus: consolidatedRows.filter(inVisibleScope),
+          consolidatedBonus: consolidatedRows.filter((row) =>
+            (cycleMatches(row) ||
+              (priorCycle && sourceCycleIds(priorCycle).has(referenceId(row.appraisal_cycle_id)))) &&
+            inVisibleScope(row)),
           historyBonuses: visibleHistory,
           // Bonus_Details rows of the previous closed cycle: feeds the Detailed
           // Screen's previous-cycle panel (paid / pending / committed / Inst.).
@@ -20859,6 +20866,16 @@ async function routeRequest(req, res, identity, resource, a) {
     const dateFields = recordType === "APPRAISAL" ? ["effective_date"] : ["paid_date"];
     const saved = [];
     const payoutCycle = hasPayoutUpload ? previousClosedCycleOf(cycles, cycle) : null;
+    const consolidatedTable = recordType === "BONUS" ? tables.consolidatedBonus : null;
+    const consolidatedColumns = consolidatedTable
+      ? new Set(((await consolidatedTable.getAllColumns()) || []).map((column) => String(column.column_name || "").trim()).filter(Boolean))
+      : new Set();
+    const consolidatedRows = consolidatedTable ? await getAllRows(consolidatedTable) : [];
+    const allowedConsolidated = new Set([
+      "emp_id", "pb_committed_this_fy", "pb_annual_amount", "pb_paid_amount", "pb_due_amount", "pb_new_amount",
+      "rb_committed_this_fy", "rb_annual_amount", "rb_paid_amount", "rb_due_amount", "rb_new_amount",
+      "total_to_be_paid_this_fy", "total_paid_amount", "total_new_bonus", "hike_amount", "budget_delta", "fy_year",
+    ]);
 
     for (const source of incoming) {
       const empId = String(source.emp_id || source.empId || "").trim();
@@ -20894,6 +20911,45 @@ async function routeRequest(req, res, identity, resource, a) {
       }
 
       const employeeId = String(master.ROWID || master.rowid || "");
+      const isConsolidatedRecord = recordType === "BONUS" &&
+        String(source.record_type || "").trim().toUpperCase() === "CONSOLIDATED";
+      if (isConsolidatedRecord) {
+        const values = {};
+        for (const [key, raw] of Object.entries(source)) {
+          if (!allowedConsolidated.has(key) || !consolidatedColumns.has(key)) continue;
+          if (["emp_id", "fy_year"].includes(key)) {
+            if (raw !== undefined && raw !== null) values[key] = String(raw).trim();
+          } else if (raw === "" || raw === null || raw === undefined) {
+            values[key] = null;
+          } else {
+            const numeric = Number(raw);
+            if (!Number.isFinite(numeric)) throw new ApiError("Invalid numeric value for " + key + ".", 400);
+            values[key] = numeric;
+          }
+        }
+        values.appraisal_cycle_id = cycle.sourceRowId || cycle.id;
+        values.employee_id = employeeId;
+        values.emp_id = String(master.emp_id || empId).trim();
+        if (consolidatedColumns.has("fy_year") && !values.fy_year) values.fy_year = bonusCycleYear(cycle) || null;
+        const existing = consolidatedRows.find((row) =>
+          (referenceId(row.appraisal_cycle_id) === String(cycle.sourceRowId || cycle.id) ||
+           referenceId(row.appraisal_cycle_id) === String(cycle.id)) &&
+          referenceId(row.employee_id) === employeeId);
+        const payload = { ...values };
+        if (existing?.ROWID || existing?.rowid) {
+          payload.ROWID = existing.ROWID || existing.rowid;
+          await consolidatedTable.updateRow(payload);
+          const index = consolidatedRows.findIndex((row) => String(row.ROWID || row.rowid) === String(payload.ROWID));
+          if (index >= 0) consolidatedRows[index] = { ...consolidatedRows[index], ...payload };
+          saved.push({ ...existing, ...payload });
+        } else {
+          const result = await consolidatedTable.insertRow(payload);
+          const inserted = { ...payload, ROWID: result?.ROWID || result?.rowid || "" };
+          consolidatedRows.push(inserted);
+          saved.push(inserted);
+        }
+        continue;
+      }
       const values = {};
       for (const [key, raw] of Object.entries(source)) {
         if (!allowed.has(key) || !availableColumns.has(key)) continue;
