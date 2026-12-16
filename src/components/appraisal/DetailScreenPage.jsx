@@ -1787,11 +1787,11 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   };
   const exceptionalPrevPBSummary = useMemo(() => withConsolidated(exceptionalPrevPBBase, "pb"), [exceptionalPrevPBBase, exceptionalConsolidatedRow]);
   const exceptionalPrevRBSummary = useMemo(() => withConsolidated(exceptionalPrevRBBase, "rb"), [exceptionalPrevRBBase, exceptionalConsolidatedRow]);
-  const exceptionalPBMonth = exceptionalPBSummary?.requestRecords[0]?.payment_month ||
-    exceptionalAppraisalRecord.pb_month ||
+  const exceptionalPBMonth = exceptionalAppraisalRecord.pb_month ||
+    exceptionalPBSummary?.requestRecords[0]?.payment_month ||
     exceptionalPBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || baseEmployee?.monthPB || "";
-  const exceptionalRBMonth = exceptionalRBSummary?.requestRecords[0]?.payment_month ||
-    exceptionalAppraisalRecord.rb_month ||
+  const exceptionalRBMonth = exceptionalAppraisalRecord.rb_month ||
+    exceptionalRBSummary?.requestRecords[0]?.payment_month ||
     exceptionalRBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || baseEmployee?.monthRB || "";
   const employee = useMemo(() => {
     if (!exceptionalMode || !baseEmployee) return baseEmployee;
@@ -1801,8 +1801,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       hikePct: Number(exceptionalAppraisalRecord.hike_percentage) || 0,
       targetPBNextYear: Number(exceptionalAppraisalRecord.target_pb_next_year) || 0,
       newTitle: exceptionalAppraisalRecord.new_title || "",
-      allocatedPBAmount: Number(exceptionalPBSummary?.requestRecords?.length ? exceptionalPBSummary.newAmount : (exceptionalAppraisalRecord.new_pb ?? exceptionalPBSummary?.newAmount)) || 0,
-      newRB: Number(exceptionalRBSummary?.requestRecords?.length ? exceptionalRBSummary.newAmount : (exceptionalAppraisalRecord.new_rb ?? exceptionalRBSummary?.newAmount)) || 0,
+      allocatedPBAmount: Number(exceptionalAppraisalRecord.new_pb !== undefined && exceptionalAppraisalRecord.new_pb !== null && exceptionalAppraisalRecord.new_pb !== "" ? exceptionalAppraisalRecord.new_pb : exceptionalPBSummary?.newAmount) || 0,
+      newRB: Number(exceptionalAppraisalRecord.new_rb !== undefined && exceptionalAppraisalRecord.new_rb !== null && exceptionalAppraisalRecord.new_rb !== "" ? exceptionalAppraisalRecord.new_rb : exceptionalRBSummary?.newAmount) || 0,
       monthPB: exceptionalPBMonth,
       monthRB: exceptionalRBMonth,
       retentionPeriodMonths: exceptionalRBSummary?.repay ? Number(exceptionalRBSummary?.retention) || 0 : 0,
@@ -2222,8 +2222,10 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     setExceptionalBonusDrafts((previous) => ({ ...previous, [key]: mergeBonusDraft(previous[key] || [], incoming) }));
   };
   const exceptionalAggregateRecord = (overrides = {}) => {
-    const pbNew = Number(overrides.pb_new_amount ?? (exceptionalPBSummary?.requestRecords?.length ? exceptionalPBSummary.newAmount : (exceptionalAppraisalRecord.new_pb ?? exceptionalPBSummary?.newAmount))) || 0;
-    const rbNew = Number(overrides.rb_new_amount ?? (exceptionalRBSummary?.requestRecords?.length ? exceptionalRBSummary.newAmount : (exceptionalAppraisalRecord.new_rb ?? exceptionalRBSummary?.newAmount))) || 0;
+    const storedPB = exceptionalAppraisalRecord.new_pb;
+    const storedRB = exceptionalAppraisalRecord.new_rb;
+    const pbNew = Number(overrides.pb_new_amount ?? (storedPB !== undefined && storedPB !== null && storedPB !== "" ? storedPB : exceptionalPBSummary?.newAmount)) || 0;
+    const rbNew = Number(overrides.rb_new_amount ?? (storedRB !== undefined && storedRB !== null && storedRB !== "" ? storedRB : exceptionalRBSummary?.newAmount)) || 0;
     const pbCommitted = Number(exceptionalPBSummary?.committed) || 0;
     const rbCommitted = Number(exceptionalRBSummary?.committed) || 0;
     const pbAnnual = Number(exceptionalPBSummary?.annual) || 0;
@@ -2378,13 +2380,13 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       last_archived_pb_to_be_paid: Number(exceptionalPBSummary?.committed) || 0,
       pb_for_this_year: Number(exceptionalPBSummary?.annual) || 0,
       new_base_salary: Number(liveBase) || Number(derived?.newBase) || 0,
-      new_pb: Number(overrides.pb_new_amount ?? (exceptionalPBSummary?.requestRecords?.length ? exceptionalPBSummary.newAmount : (exceptionalAppraisalRecord.new_pb ?? exceptionalPBSummary?.newAmount))) || 0,
-      new_rb: Number(overrides.rb_new_amount ?? (exceptionalRBSummary?.requestRecords?.length ? exceptionalRBSummary.newAmount : (exceptionalAppraisalRecord.new_rb ?? exceptionalRBSummary?.newAmount))) || 0,
+      new_pb: Number(overrides.pb_new_amount ?? (exceptionalAppraisalRecord.new_pb !== undefined && exceptionalAppraisalRecord.new_pb !== null && exceptionalAppraisalRecord.new_pb !== "" ? exceptionalAppraisalRecord.new_pb : exceptionalPBSummary?.newAmount)) || 0,
+      new_rb: Number(overrides.rb_new_amount ?? (exceptionalAppraisalRecord.new_rb !== undefined && exceptionalAppraisalRecord.new_rb !== null && exceptionalAppraisalRecord.new_rb !== "" ? exceptionalAppraisalRecord.new_rb : exceptionalRBSummary?.newAmount)) || 0,
       pb_month: String(monthOverrides.PB ?? exceptionalPBMonth ?? ""),
       rb_month: String(monthOverrides.RB ?? exceptionalRBMonth ?? ""),
       total_ctc_with_rewards: Number(liveBase) +
-        (Number(overrides.pb_new_amount ?? (exceptionalPBSummary?.requestRecords?.length ? exceptionalPBSummary.newAmount : (exceptionalAppraisalRecord.new_pb ?? exceptionalPBSummary?.newAmount))) || 0) +
-        (Number(overrides.rb_new_amount ?? (exceptionalRBSummary?.requestRecords?.length ? exceptionalRBSummary.newAmount : (exceptionalAppraisalRecord.new_rb ?? exceptionalRBSummary?.newAmount))) || 0),
+        (Number(overrides.pb_new_amount ?? (exceptionalAppraisalRecord.new_pb !== undefined && exceptionalAppraisalRecord.new_pb !== null && exceptionalAppraisalRecord.new_pb !== "" ? exceptionalAppraisalRecord.new_pb : exceptionalPBSummary?.newAmount)) || 0) +
+        (Number(overrides.rb_new_amount ?? (exceptionalAppraisalRecord.new_rb !== undefined && exceptionalAppraisalRecord.new_rb !== null && exceptionalAppraisalRecord.new_rb !== "" ? exceptionalAppraisalRecord.new_rb : exceptionalRBSummary?.newAmount)) || 0),
     };
     Promise.resolve(onExceptionalSave?.("APPRAISAL", appraisalPatch))
       .catch((error) => console.error("[Exceptional detail] Appraisal mirror save failed:", error));
