@@ -22,18 +22,10 @@ const isPaidRecord = (record) =>
 
 // Green = paid, blue = due, amber = short, red = overpaid/review, grey = hold.
 const CELL_BG = { Paid: "#EEF8F1", Due: "#FFF8EB", Short: "#FEF2F2", Review: "#FCE7E7", Hold: "#F6F7F9" };
-const MARK = {
-  Paid: { text: "✓ paid", color: "#15803D" },
-  Short: { text: "short", color: "#B7791F" },
-  Due: { text: "due", color: "#2f6fed" },
-  Review: { text: "review overpaid", color: "#B91C1C" },
-  Hold: { text: "hold", color: "#6B7280" },
-};
-
 const HEAD = "border-b border-r border-[#c9d8ec] bg-[#dfe8f3] px-2 py-2 align-middle text-[12px] font-bold text-[#102a43]";
 const HEAD_CELL = "border-b border-r border-[#c9d8ec] bg-[#dfe8f3] p-0 align-middle text-[12px] font-semibold text-[#102a43]";
-const COVERED_W = 150;
-const MONTH_W = 112;
+const COVERED_W = 170;
+const MONTH_W = 128;
 const CELL = "border-b border-r border-[#dde3ec] px-3 py-2 align-top text-xs font-semibold tabular-nums text-[#111827]";
 
 // One dated payment line: { type, month, amount, status, source }
@@ -317,7 +309,7 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
   };
   const cellLines = (row, type, month) => row.lines.filter((line) => line.type === type && line.month === month);
   const counted = (items) => items.filter((line) => line.status !== "Hold");
-  const baseWidths = [EMP_COL_WIDTH, COVERED_W, ...groups.flatMap((group) => Array(group.months.length + 1).fill(MONTH_W)), MONTH_W];
+  const baseWidths = [280, COVERED_W, ...groups.flatMap((group) => Array(group.months.length + 1).fill(MONTH_W)), MONTH_W];
   const baseWidth = baseWidths.reduce((sum, width) => sum + width, 0);
   // The Employee column keeps its width; the other columns share whatever room is left on the screen.
   const [viewWidth, setViewWidth] = useState(0);
@@ -478,23 +470,19 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
                                 {sumOf(live, (line) => line.paid) > 0 && (
                                   <span className="block rounded-sm bg-[#DFF3E6] px-1 py-0.5 text-[#14532D]">
                                     {fmt(sumOf(live, (line) => line.paid))}
-                                    <small className="ml-1 text-[9px] font-extrabold uppercase">Paid</small>
                                   </span>
                                 )}
                                 {sumOf(live, (line) => line.outstanding) > 0 && (
                                   <span className="mt-1 block rounded-sm border border-[#2F6FED] px-1 py-0.5 text-[#2F6FED]">
                                     {fmt(sumOf(live, (line) => line.outstanding))}
-                                    <small className="ml-1 text-[9px] font-extrabold uppercase">Due</small>
                                   </span>
                                 )}
-                                <i className="mt-0.5 block text-[10px] font-extrabold not-italic uppercase tracking-[0.03em]" style={{ color: MARK[status].color }}>{MARK[status].text}</i>
                               </>
                             ) : hold.length ? null : <span className="font-normal text-[#556880]">–</span>}
                             {hold.length > 0 && (
-                              <>
-                                <span className="block text-[10px] font-normal text-[#556880]">New {fmt(sumOf(hold))}</span>
-                                <i className="block text-[10px] font-extrabold not-italic uppercase" style={{ color: MARK.Hold.color }}>{MARK.Hold.text}</i>
-                              </>
+                              <span className="block rounded-sm border border-[#CBD5E1] bg-[#F6F7F9] px-1 py-0.5 text-[#6B7280]">
+                                {fmt(sumOf(hold))}
+                              </span>
                             )}
                           </td>
                         );
