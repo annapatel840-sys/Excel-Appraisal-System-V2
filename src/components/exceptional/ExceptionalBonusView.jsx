@@ -797,9 +797,15 @@ function ExceptionalAppraisalGrid({
   const newBaseOf = (employee, record = employee.appraisalRecord || {}) =>
     Number(record.new_base_salary) ||
     (currentBaseOf(employee, record) + (Number(record.hike_amount) || 0));
+  const newBonusOf = (employee, kind, record = employee.appraisalRecord || {}) => {
+    const stored = record[kind === "PB" ? "new_pb" : "new_rb"];
+    return Number(stored !== undefined && stored !== null && stored !== ""
+      ? stored
+      : getSummary(employee, kind).newAmount) || 0;
+  };
   const totalCTCOf = (employee, record = employee.appraisalRecord || {}) =>
     Number(record.total_ctc_with_rewards) ||
-    (newBaseOf(employee, record) + (Number(record.new_pb ?? getSummary(employee, "PB").newAmount) || 0) + (Number(record.new_rb ?? getSummary(employee, "RB").newAmount) || 0));
+    (newBaseOf(employee, record) + newBonusOf(employee, "PB", record) + newBonusOf(employee, "RB", record));
   const hikePercentOf = (employee, record) => {
     const basePay = currentBaseOf(employee, record);
     return record.hike_percentage ?? record.hike_percent ?? (basePay ? (((Number(record.hike_amount) || 0) / basePay) * 100).toFixed(2) : "");
@@ -815,9 +821,9 @@ function ExceptionalAppraisalGrid({
     { key: "exc_newBase", label: "New Base Pay", kind: "number", get: (employee) => newBaseOf(employee) },
     { key: "exc_lastPB", label: "Last Archived PB to be Paid", kind: "number", get: (employee) => Number(getSummary(employee, "PB").committed) || 0 },
     { key: "exc_pbYear", label: "PB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "PB").annual) || 0 },
-    { key: "exc_newPB", label: "New PB", kind: "number", get: (employee) => Number(employee.appraisalRecord?.new_pb ?? getSummary(employee, "PB").newAmount) || 0 },
+    { key: "exc_newPB", label: "New PB", kind: "number", get: (employee) => newBonusOf(employee, "PB") },
     { key: "exc_rbYear", label: "RB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "RB").annual) || 0 },
-    { key: "exc_newRB", label: "New RB", kind: "number", get: (employee) => Number(employee.appraisalRecord?.new_rb ?? getSummary(employee, "RB").newAmount) || 0 },
+    { key: "exc_newRB", label: "New RB", kind: "number", get: (employee) => newBonusOf(employee, "RB") },
     { key: "exc_totalCTC", label: "Total CTC with Rewards", kind: "number", get: (employee) => totalCTCOf(employee) },
     { key: "exc_targetCriteria", label: "Target PB Criteria", kind: "text", get: (employee) => employee.appraisalRecord?.target_pb_criteria || "" },
     { key: "exc_targetPB", label: "Target PB for Next Year", kind: "number", get: (employee) => numberOrBlank(employee.appraisalRecord?.target_pb_next_year) },
@@ -883,8 +889,7 @@ function ExceptionalAppraisalGrid({
   }, [pager.page, selectedEmpKey, pager.total]);
   const total = (kind, key) => filteredEmployees.reduce((sum, employee) => {
     if (key === "newAmount") {
-      const stored = employee.appraisalRecord?.[kind === "PB" ? "new_pb" : "new_rb"];
-      return sum + (Number(stored ?? getSummary(employee, kind).newAmount) || 0);
+      return sum + newBonusOf(employee, kind);
     }
     return sum + (Number(getSummary(employee, kind)[key]) || 0);
   }, 0);
@@ -977,9 +982,9 @@ function ExceptionalAppraisalGrid({
                   <td className={C + " text-right tabular-nums"}>{money(newBaseOf(employee, record))}</td>
                   <td className={C + " text-right tabular-nums"}>{money(pb.committed)}</td>
                   <td className={C + " text-right tabular-nums"}>{money(pb.annual)}</td>
-                  <td className={C + " text-right tabular-nums"}><div>{money(record.new_pb ?? pb.newAmount)}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.pb_month || pb.requestRecords?.[0]?.payment_month || "—"}</div></td>
+                  <td className={C + " text-right tabular-nums"}><div>{money(newBonusOf(employee, "PB", record))}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.pb_month || pb.requestRecords?.[0]?.payment_month || "—"}</div></td>
                   <td className={C + " text-right tabular-nums"}>{money(rb.annual)}</td>
-                  <td className={C + " text-right tabular-nums"}><div>{money(record.new_rb ?? rb.newAmount)}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.rb_month || rb.requestRecords?.[0]?.payment_month || "—"}</div></td>
+                  <td className={C + " text-right tabular-nums"}><div>{money(newBonusOf(employee, "RB", record))}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.rb_month || rb.requestRecords?.[0]?.payment_month || "—"}</div></td>
                   <td className={C + " text-right tabular-nums"}>{money(totalCTCOf(employee, record))}</td>
                   <td className={C}>{record.target_pb_criteria || "—"}</td>
                   <td className={C + " text-right tabular-nums"}>{record.target_pb_next_year == null || record.target_pb_next_year === "" ? "—" : money(record.target_pb_next_year)}</td>
