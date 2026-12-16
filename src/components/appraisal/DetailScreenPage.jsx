@@ -2439,11 +2439,18 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
           ? exceptionalAppraisalRecord.new_rb
           : exceptionalRBSummary?.newAmount),
     ) || 0;
+    const previousPayrollRecord = priorCycles[0] || null;
     const appraisalPatch = {
       emp_id: employee.empId,
       current_annual_base_pay: exceptionalCurrentBase,
-      last_archived_pb_to_be_paid: Number(exceptionalPBSummary?.committed) || 0,
-      pb_for_this_year: Number(exceptionalPBSummary?.annual) || 0,
+      // Historical PB fields are sourced from the previous Payroll_Data row.
+      // Keep PB To Be Paid separate from the actual Performance Bonus amount.
+      last_archived_pb_to_be_paid: previousPayrollRecord
+        ? Number(previousPayrollRecord.pbToBePaid) || 0
+        : Number(exceptionalAppraisalRecord.last_archived_pb_to_be_paid) || 0,
+      pb_for_this_year: previousPayrollRecord
+        ? Number(previousPayrollRecord.performanceBonus) || 0
+        : Number(exceptionalAppraisalRecord.pb_for_this_year) || 0,
       new_base_salary: mirroredBase,
       new_pb: newPBAmount,
       new_rb: newRBAmount,
