@@ -138,7 +138,7 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
                 </td>
                 <td className={TD + " text-[#374151]"} style={{ position: "sticky", left: "230px", zIndex: 30, background: rowBackground, borderRight: "2px solid #b8c4d6", fontWeight: blocked ? 700 : 400, color: blocked ? "#991B1B" : "#374151" }}>{entry.status}</td>
                 {FY_MONTHS.map((month) => (
-                  <td key={month} className={TD + " text-right tabular-nums"} style={entry.cells[month] ? { background: "#dff3e6", color: "#14532d", fontWeight: 700 } : undefined}>
+                  <td key={month} className={TD + " text-right tabular-nums"} style={blocked ? { background: "#FEE2E2", color: "#991B1B" } : entry.cells[month] ? { background: "#dff3e6", color: "#14532d", fontWeight: 700 } : { background: rowBackground }}>
                     {entry.cells[month] ? fmt(entry.cells[month].paid) : "—"}
                   </td>
                 ))}
