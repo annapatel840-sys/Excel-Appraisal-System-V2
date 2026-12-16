@@ -753,9 +753,6 @@ function ExceptionalAppraisalGrid({
     ["justification", "Justification", ""],
     ["lastRemark", "Comp. Manager Remark", ""],
   ];
-  // Payout uploads are stored as separate Bonus_Details rows, not as
-  // Exceptional request schedule rows. Use those upload rows for actual paid
-  // month counts and amounts in the Appraisal Sheet.
   const hikePercentOf = (employee, record) => {
     const basePay = Number(employee.currentAnnualBasePay || employee.current_annual_base_pay || employee.current_base_pay) || 0;
     return record.hike_percentage ?? record.hike_percent ?? (basePay ? (((Number(record.hike_amount) || 0) / basePay) * 100).toFixed(2) : "");
