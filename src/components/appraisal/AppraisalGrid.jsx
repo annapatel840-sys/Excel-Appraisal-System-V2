@@ -371,6 +371,16 @@ const writeStore = (key, value) => {
 // HELPERS
 // ============================================================
 
+// Amounts that are whole rupees only: no "." can be typed and a pasted
+// decimal is rounded on save (test case AS-20 for Hike Amount; RB / PB for
+// this year and Target PB for next year follow the same rule).
+const WHOLE_NUMBER_FIELDS = new Set([
+  "hikeAmount",
+  "newRB",
+  "allocatedPBAmount",
+  "targetPBNextYear",
+]);
+
 const isNumericType = (type) =>
   type === "currency" ||
   type === "number" ||
@@ -3763,6 +3773,10 @@ export function AppraisalGrid({
 
       if (isNumericType(col.type)) {
         value = numericValue(raw);
+
+        if (WHOLE_NUMBER_FIELDS.has(col.key) && value !== "") {
+          value = Math.round(value);
+        }
       }
 
       const oldValue =
@@ -4636,10 +4650,9 @@ export function AppraisalGrid({
             ? (raw) => payFloorMessage(row, col.key, raw, !!modified[cellKey])
             : undefined
         }
-        // Hike Amount is a whole number (test case AS-20): a "." is simply
-        // not typed.
+        // Whole-rupee amounts (WHOLE_NUMBER_FIELDS): a "." is simply not typed.
         rejectChange={(value) =>
-          col.key === "hikeAmount" && /[.]/.test(value)
+          WHOLE_NUMBER_FIELDS.has(col.key) && /[.]/.test(value)
         }
         onMouseDown={(event) => {
           if (col.key !== "newTitle") return;

@@ -1113,6 +1113,10 @@ function ReadOnlyInput({ value, bold, tall = false }) {
   );
 }
 
+// Whole-rupee amount fields on this screen (Hike Amount is handled in
+// handleHikeAmountChange).
+const WHOLE_AMOUNT_FIELDS = new Set(["newRB", "allocatedPBAmount", "targetPBNextYear"]);
+
 function EditInput({
   value,
   defaultValue,
@@ -2308,7 +2312,12 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       rb_repay_if_leaves: Number(months) > 0,
     });
   };
-  const commit = (field, value) => {
+  const commit = (field, rawValue) => {
+    // RB / PB for this year and Target PB for next year are whole rupees.
+    const value =
+      WHOLE_AMOUNT_FIELDS.has(field) && !isBlank(rawValue) && Number.isFinite(Number(rawValue))
+        ? Math.round(Number(rawValue))
+        : rawValue;
     const current = isBlank(employee[field]) ? "" : String(employee[field]);
     if (current === (isBlank(value) ? "" : String(value))) return;
     if (refuseLocked([field])) return;
@@ -3003,6 +3012,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                               newInput={
                                 <EditInput
                                   key={`${employee.id}-allocatedPBAmount-${payReset.pb}`}
+                                  wholeNumber
                                   defaultValue={fmt(proposedPB ?? 0)}
                                   edited={isEdited("allocatedPBAmount")}
                                   locked={!canEditF("allocatedPBAmount")}
@@ -3056,6 +3066,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             <div className="flex items-center gap-1.5">
                               <EditInput
                                 key={`${employee.id}-allocatedPBAmount-${payReset.pb}`}
+                                wholeNumber
                                 className="flex-1"
                                 defaultValue={fmt(proposedPB ?? 0)}
                                 edited={isEdited("allocatedPBAmount")}
@@ -3194,6 +3205,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                               newInput={
                                 <EditInput
                                   key={`${employee.id}-newRB-${payReset.rb}`}
+                                  wholeNumber
                                   defaultValue={fmt(proposedRB ?? 0)}
                                   edited={isEdited("newRB")}
                                   locked={!canEditF("newRB")}
@@ -3237,6 +3249,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                               <div className="flex flex-wrap items-center gap-1.5">
                                 <EditInput
                                   key={`${employee.id}-newRB-${payReset.rb}`}
+                                  wholeNumber
                                   defaultValue={fmt(proposedRB ?? 0)}
                                   edited={isEdited("newRB")}
                                   locked={!canEditF("newRB")}
@@ -3279,6 +3292,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             ) : (
                               <EditInput
                                 key={`${employee.id}-newRB-${payReset.rb}`}
+                                wholeNumber
                                 defaultValue={fmt(proposedRB ?? 0)}
                                 edited={isEdited("newRB")}
                                 locked={!canEditF("newRB")}
@@ -3379,6 +3393,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                           >
                             <EditInput
                               key={`${employee.id}-targetPBNextYear`}
+                              wholeNumber
                               defaultValue={fmt(employee.targetPBNextYear ?? 0)}
                               edited={isEdited("targetPBNextYear")}
                               locked={!canEditF("targetPBNextYear")}
