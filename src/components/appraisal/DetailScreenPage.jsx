@@ -1751,7 +1751,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   const exceptionalRBSummary = useMemo(() => exceptionalMode
     ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalBonusRecords, consolidatedBonus: exceptionalCurrentConsolidatedRow }, "RB")
     : null, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalBonusRecords, exceptionalCurrentConsolidatedRow]);
-  // Previous closed cycle's Bonus_Details rows -> previous-cycle panel + Unpaid/Inst.
+  // Previous closed cycle's Bonus_Details rows -> previous-cycle PB/RB schedule and payout history.
   // Falls back to the current cycle's rows when the previous cycle has none.
   const exceptionalPrevBonusRecords = useMemo(() => {
     if (!exceptionalMode || !baseEmployee) return [];
@@ -1768,7 +1768,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   //   box     = {pb|rb}_committed_this_fy   (already "to be paid this FY + for this year")
   //   paid    = {pb|rb}_paid_amount         (kept up to date when a paid file is uploaded)
   //   pending = {pb|rb}_due_amount          (= box - paid)
-  // The previous-cycle panel and the Unpaid box read it; without a row they use the older source.
+  // The previous-cycle panel reads it; without a row it falls back to the older source.
   const exceptionalConsolidatedRow = useMemo(() => {
     if (!exceptionalMode || !baseEmployee) return null;
     const key = String(baseEmployee.empId || "").trim().toLowerCase();
