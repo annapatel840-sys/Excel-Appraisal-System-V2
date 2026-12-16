@@ -54,8 +54,15 @@ function linesFor(employee, getSummary) {
     const payoutRecords = usePreviousCycleLedger
       ? previousRecords.filter((record) => /bonus payout upload/i.test(String(record.source || "")))
       : (summary.payoutRecords || []);
-    const scheduleRecords = usePreviousCycleLedger
-      ? previousRecords.filter((record) => !/bonus payout upload/i.test(String(record.source || "")))
+    const previousScheduleRecords = previousRecords.filter((record) =>
+      !/bonus payout upload/i.test(String(record.source || "")) &&
+      String(record.record_type || "").trim().toUpperCase() === type &&
+      Number(record.installment_amount || record.due_amount || record.annual_amount || record.new_request_amount || record.committed_amount || record.eligible_amount) > 0,
+    );
+    // Older Annual cycles may have only a consolidated Bonus_Details row.
+    // In that case use the installment schedule built from archived Payroll_Data.
+    const scheduleRecords = previousScheduleRecords.length
+      ? previousScheduleRecords
       : [...summary.committedRecords, ...summary.annualRecords, ...summary.requestRecords];
     const payoutsByMonth = new Map();
     payoutRecords.forEach((record) => {
@@ -459,13 +466,26 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
                           <td
                             key={group.type + month}
                             className={CELL + " text-right"}
-                            style={{ background: status ? CELL_BG[status] : undefined }}
-                            title={items.map((line) => `${line.source}: ${fmt(line.amount)} (${line.status})`).join("\n")}
+                            style={status === "Due"
+                              ? { background: "transparent", boxShadow: "inset 0 0 0 1px #2F6FED", color: "#2F6FED" }
+                              : { background: status ? CELL_BG[status] : undefined }}
+                            title={items.map((line) => `${line.source}: scheduled ${fmt(line.scheduled)}, paid ${fmt(line.paid)}, due ${fmt(line.outstanding)} (${line.status})`).join("\n")}
                           >
                             {live.length ? (
                               <>
-                                {fmt(sumOf(live))}
-                                <i className="block text-[10px] font-extrabold not-italic uppercase tracking-[0.03em]" style={{ color: MARK[status].color }}>{MARK[status].text}</i>
+                                {sumOf(live, (line) => line.paid) > 0 && (
+                                  <span className="block rounded-sm bg-[#DFF3E6] px-1 py-0.5 text-[#14532D]">
+                                    {fmt(sumOf(live, (line) => line.paid))}
+                                    <small className="ml-1 text-[9px] font-extrabold uppercase">Paid</small>
+                                  </span>
+                                )}
+                                {sumOf(live, (line) => line.outstanding) > 0 && (
+                                  <span className="mt-1 block rounded-sm border border-[#2F6FED] px-1 py-0.5 text-[#2F6FED]">
+                                    {fmt(sumOf(live, (line) => line.outstanding))}
+                                    <small className="ml-1 text-[9px] font-extrabold uppercase">Due</small>
+                                  </span>
+                                )}
+                                <i className="mt-0.5 block text-[10px] font-extrabold not-italic uppercase tracking-[0.03em]" style={{ color: MARK[status].color }}>{MARK[status].text}</i>
                               </>
                             ) : hold.length ? null : <span className="font-normal text-[#556880]">–</span>}
                             {hold.length > 0 && (
