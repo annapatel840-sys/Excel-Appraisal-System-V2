@@ -115,10 +115,9 @@ export function mergeBonusDraft(stored = [], draft = []) {
 export function getExceptionalBonusSummary(row, kind) {
   const type = String(kind || "PB").toUpperCase();
   const prefix = type.toLowerCase();
-  const aggregate =
+  const aggregate = row?.consolidatedBonus ||
     (row?.bonusRecords || []).find(
-      (record) =>
-        String(record.record_type || "").toUpperCase() === "CONSOLIDATED",
+      (record) => String(record.record_type || "").toUpperCase() === "CONSOLIDATED",
     ) || {};
   const details = (row?.bonusRecords || []).filter(
     (record) =>
@@ -445,7 +444,8 @@ export function buildExceptionalAggregateRecord(row, kind, newAmount) {
       : rb;
   const hike = Number(row.appraisalRecord?.hike_amount) || 0;
   // Previous-position columns are written only when not stored yet (see DetailScreenPage).
-  const storedAgg = (row.bonusRecords || []).find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
+  const storedAgg = row.consolidatedBonus ||
+    (row.bonusRecords || []).find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
   // committed / annual / paid / due are INPUTS kept in Bonus_Details: the screen never writes them.
     // (Original: written when the stored value was empty.)
     const storedEmpty = (field) => false && (storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "");
