@@ -2926,16 +2926,15 @@ export function AppraisalGrid({
       }
     });
 
-    const base = rows.reduce(
-      (total, row) => total + (Number(row.currentAnnualBasePay) || 0),
-      0,
-    );
-    const hike = rows.reduce(
-      (total, row) => total + (Number(row.hikeAmount) || 0),
+    // Hike % total = simple average: sum of every employee's Hike % / number of employees.
+    const hikeCol = orderedColumns.find((col) => col.key === "hikePct");
+    const hikePctSum = rows.reduce(
+      (total, row) =>
+        total + (Number(hikeCol ? getGroupValue(row, hikeCol) : row.hikePct) || 0),
       0,
     );
 
-    return { sums, hikePct: base ? (hike / base) * 100 : null };
+    return { sums, hikePct: rows.length ? hikePctSum / rows.length : null };
   }, [rows, orderedColumns, getGroupValue]);
 
   // ============================================================
