@@ -204,7 +204,7 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
               <td colSpan={2} className={HEAD + " sticky bottom-0 left-0 z-40"} style={{ boxShadow: FROZEN_SHADOW_L }}>Month total · {filtered.length} employees</td>
               {FY_MONTHS.map((month) => <td key={month} className={HEAD + " sticky bottom-0 text-right"}>
                 {monthTotals[month].paid > 0 && <span className="block">{fmt(monthTotals[month].paid)} <small className="text-[9px]">Paid</small></span>}
-                {monthTotals[month].due > 0 && <span className="block text-[#2f6fed]">{fmt(monthTotals[month].due)} <small className="text-[9px]">Due</small></span>}
+                {monthTotals[month].due > 0 && <span className="mt-1 inline-block rounded-sm border border-[#2f6fed] px-1 py-0.5 font-bold text-[#2f6fed]">{fmt(monthTotals[month].due)} <small className="text-[9px]">Due</small></span>}
                 {!monthTotals[month].paid && !monthTotals[month].due && "—"}
               </td>)}
               <td className={HEAD + " sticky bottom-0 right-0 z-40 text-right"} style={{ right: 140, boxShadow: FROZEN_SHADOW_R }}>{fmt(totalPaid)}</td>
