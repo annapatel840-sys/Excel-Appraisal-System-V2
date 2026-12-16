@@ -1476,10 +1476,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     updateCell,
     updateLinkedCells,
     readOnlyCycle,
-    cycleId: storeCycleId,
-    cycleType: storeCycleType,
   } = useAppraisal();
-  const cycleId = String(storeCycleType || "").trim().toLowerCase() === "exceptional" ? storeCycleId : "";
   const cachedAudit = useDeferredValue(audit);
   const budgetContext = useBudget();
   const [selectedCycleType] = useSelectedCycleType();
@@ -2021,11 +2018,18 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   // The employee as the calculations should see it.
   const calcEmployee = useMemo(() => {
     if (!employee) return employee;
-    if (exceptionBase === null) return employee;
+    if (exceptionBase === null) {
+      // Row has no base pay (Exceptional cycle): use the newest earlier
+      // cycle's New Base Pay from the history.
+      const priorBase = Number(priorCycles.find((r) => Number(r.newBasePay) > 0)?.newBasePay) || 0;
+      return !(Number(employee.currentAnnualBasePay) > 0) && priorBase > 0
+        ? { ...employee, currentAnnualBasePay: priorBase }
+        : employee;
+    }
     if (Number(employee.currentAnnualBasePay) === exceptionBase)
       return employee;
     return { ...employee, currentAnnualBasePay: exceptionBase };
-  }, [employee, exceptionBase]);
+  }, [employee, exceptionBase, priorCycles]);
 
   const derived = useMemo(() => {
     if (!calcEmployee) return null;
@@ -2232,16 +2236,18 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     // Committed / annual / paid / due describe the PREVIOUS position. They are saved
     // only when the stored row has no value yet; changing New PB must never rewrite
     // them (before, every save fed the computed total back in and it kept growing).
-    const storedAgg = exceptionalCurrentConsolidatedRow ||
-      (exceptionalBonusRecords || []).find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
-    const storedEmpty = (field) => storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "";
+    const storedAgg = (exceptionalBonusRecords || []).find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
+    // committed / annual / paid / due are INPUTS kept in Bonus_Details: the screen never writes them.
+    // (Original: written when the stored value was empty.)
+    const storedEmpty = (field) => false && (storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "");
     const record = {
-      emp_id: employee.empId, record_type: "CONSOLIDATED",
-      pb_new_amount: pbNew,
-      rb_new_amount: rbNew,
+      emp_id: employee.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
+      pb_new_amount: pbNew, pb_delta: pbDelta,
+      rb_new_amount: rbNew, rb_delta: rbDelta,
       total_to_be_paid_this_fy: pbCommitted + rbCommitted,
       total_paid_amount: pbPaid + rbPaid,
       total_new_bonus: pbNew + rbNew,
+      total_bonus_delta: pbDelta + rbDelta,
       hike_amount: hike,
       budget_delta: hike + pbDelta + rbDelta,
     };
