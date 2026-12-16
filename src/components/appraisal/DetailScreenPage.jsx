@@ -1788,8 +1788,10 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   const exceptionalPrevPBSummary = useMemo(() => withConsolidated(exceptionalPrevPBBase, "pb"), [exceptionalPrevPBBase, exceptionalConsolidatedRow]);
   const exceptionalPrevRBSummary = useMemo(() => withConsolidated(exceptionalPrevRBBase, "rb"), [exceptionalPrevRBBase, exceptionalConsolidatedRow]);
   const exceptionalPBMonth = exceptionalPBSummary?.requestRecords[0]?.payment_month ||
+    exceptionalAppraisalRecord.pb_month ||
     exceptionalPBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || baseEmployee?.monthPB || "";
   const exceptionalRBMonth = exceptionalRBSummary?.requestRecords[0]?.payment_month ||
+    exceptionalAppraisalRecord.rb_month ||
     exceptionalRBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || baseEmployee?.monthRB || "";
   const employee = useMemo(() => {
     if (!exceptionalMode || !baseEmployee) return baseEmployee;
@@ -1799,8 +1801,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       hikePct: Number(exceptionalAppraisalRecord.hike_percentage) || 0,
       targetPBNextYear: Number(exceptionalAppraisalRecord.target_pb_next_year) || 0,
       newTitle: exceptionalAppraisalRecord.new_title || "",
-      allocatedPBAmount: Number(exceptionalPBSummary?.newAmount) || 0,
-      newRB: Number(exceptionalRBSummary?.newAmount) || 0,
+      allocatedPBAmount: Number(exceptionalPBSummary?.requestRecords?.length ? exceptionalPBSummary.newAmount : (exceptionalAppraisalRecord.new_pb ?? exceptionalPBSummary?.newAmount)) || 0,
+      newRB: Number(exceptionalRBSummary?.requestRecords?.length ? exceptionalRBSummary.newAmount : (exceptionalAppraisalRecord.new_rb ?? exceptionalRBSummary?.newAmount)) || 0,
       monthPB: exceptionalPBMonth,
       monthRB: exceptionalRBMonth,
       retentionPeriodMonths: exceptionalRBSummary?.repay ? Number(exceptionalRBSummary?.retention) || 0 : 0,
@@ -2220,8 +2222,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     setExceptionalBonusDrafts((previous) => ({ ...previous, [key]: mergeBonusDraft(previous[key] || [], incoming) }));
   };
   const exceptionalAggregateRecord = (overrides = {}) => {
-    const pbNew = Number(overrides.pb_new_amount ?? exceptionalPBSummary?.newAmount) || 0;
-    const rbNew = Number(overrides.rb_new_amount ?? exceptionalRBSummary?.newAmount) || 0;
+    const pbNew = Number(overrides.pb_new_amount ?? exceptionalPBSummary?.newAmount ?? exceptionalAppraisalRecord.new_pb) || 0;
+    const rbNew = Number(overrides.rb_new_amount ?? exceptionalRBSummary?.newAmount ?? exceptionalAppraisalRecord.new_rb) || 0;
     const pbCommitted = Number(exceptionalPBSummary?.committed) || 0;
     const rbCommitted = Number(exceptionalRBSummary?.committed) || 0;
     const pbAnnual = Number(exceptionalPBSummary?.annual) || 0;
@@ -2376,8 +2378,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       last_archived_pb_to_be_paid: Number(exceptionalPBSummary?.committed) || 0,
       pb_for_this_year: Number(exceptionalPBSummary?.annual) || 0,
       new_base_salary: Number(liveBase) || Number(derived?.newBase) || 0,
-      new_pb: Number(overrides.pb_new_amount ?? exceptionalPBSummary?.newAmount) || 0,
-      new_rb: Number(overrides.rb_new_amount ?? exceptionalRBSummary?.newAmount) || 0,
+      new_pb: Number(overrides.pb_new_amount ?? (exceptionalPBSummary?.requestRecords?.length ? exceptionalPBSummary.newAmount : (exceptionalAppraisalRecord.new_pb ?? exceptionalPBSummary?.newAmount))) || 0,
+      new_rb: Number(overrides.rb_new_amount ?? (exceptionalRBSummary?.requestRecords?.length ? exceptionalRBSummary.newAmount : (exceptionalAppraisalRecord.new_rb ?? exceptionalRBSummary?.newAmount))) || 0,
       pb_month: String(monthOverrides.PB ?? exceptionalPBMonth ?? ""),
       rb_month: String(monthOverrides.RB ?? exceptionalRBMonth ?? ""),
       total_ctc_with_rewards: Number(liveBase) +
