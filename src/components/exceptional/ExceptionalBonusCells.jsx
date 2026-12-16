@@ -134,7 +134,7 @@ export function ExceptionalBonusProposed({
       <Cell flex="1 1 0" note={"New " + kind}>
         {newInput}
       </Cell>
-      <Cell width={92} note="Month">
+      <Cell width={104} note={"Month (" + kind + ")"}>
         <select
           value={selectedMonth}
           disabled={!canEdit}
