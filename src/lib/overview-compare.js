@@ -21,6 +21,7 @@ import {
 import { bareCycleName, cycleKeyOf } from "@/lib/dashboard-overview";
 import { cycleNameWithoutLocation } from "@/lib/cycle-name";
 import { prefetchDetailHistory } from "@/components/appraisal/DetailScreenPage";
+import { fetchEmployeeHistoryBulk, HISTORY_BULK_SIZE } from "@/lib/employee-history";
 
 const isTruthy = (v) =>
   v === true || v === 1 || ["true", "1", "yes"].includes(String(v ?? "").trim().toLowerCase());
@@ -127,7 +128,50 @@ function notify(final) {
   }, 1000);
 }
 
+// People are read HISTORY_BULK_SIZE at a time in one request (appraisalhistoryapi ?emp_ids=).
+// If that request fails (e.g. an older server without it), this page goes back to one
+// request per person (pumpSingles), as before.
+const BULK_POOL = 2;
+let bulkWorks = true;
+
 function pump() {
+  if (!bulkWorks) {
+    pumpSingles();
+    return;
+  }
+  while (ACTIVE < BULK_POOL && QUEUE.length) {
+    const batch = QUEUE.splice(0, HISTORY_BULK_SIZE);
+    ACTIVE += 1;
+    fetchEmployeeHistoryBulk(batch)
+      .then(({ data }) =>
+        Promise.all(
+          batch.map((id) => {
+            // Not returned = outside this login's scope or unreadable: same as a failed single read.
+            if (!Array.isArray(data[id])) {
+              HISTORY.set(id, null);
+              return null;
+            }
+            // Served from the cache the bulk read just filled; shaped as the Detailed Screen shapes it.
+            return prefetchDetailHistory(id, { background: true, fast: true }).then(
+              (records) => HISTORY.set(id, records),
+              () => HISTORY.set(id, null),
+            );
+          }),
+        ).then(() => batch.forEach((id) => QUEUED.delete(id))),
+      )
+      .catch(() => {
+        bulkWorks = false;
+        QUEUE.unshift(...batch);
+      })
+      .finally(() => {
+        ACTIVE -= 1;
+        notify(!QUEUE.length && ACTIVE === 0);
+        pump();
+      });
+  }
+}
+
+function pumpSingles() {
   while (ACTIVE < POOL && QUEUE.length) {
     const id = QUEUE.shift();
     ACTIVE += 1;

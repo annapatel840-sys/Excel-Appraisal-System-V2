@@ -7,6 +7,15 @@
 
 const catalyst = require("zcatalyst-sdk-node");
 const access = require("./accessCore");
+const { AsyncLocalStorage } = require("node:async_hooks");
+
+// Bulk read (GET ?emp_ids=A,B,C): the most employees one request may ask for,
+// and how many of them are read at the same time.
+const BULK_MAX_EMPLOYEES = 200;
+const BULK_PARALLEL = 6;
+// Inside one bulk request every whole-table read (cycles, Employee_Master,
+// Appraisal Sheet, Delegation) is done once and shared by all its employees.
+const bulkTableReads = new AsyncLocalStorage();
 
 const PAYROLL_DATA_TABLE_ID = "74008000000035326";
 const APPRAISAL_CYCLE_TABLE_ID = "74008000000034190";
@@ -441,7 +450,21 @@ async function readDataStorePage(table, options, label) {
   }
 }
 
-const getAllRowsFromTable = async (table) => {
+const getAllRowsFromTable = (table) => {
+  const memo = bulkTableReads.getStore();
+  const key = String(table?.identifier || "");
+  if (!memo || !key) return readAllRowsFromTable(table);
+  if (!memo.has(key)) {
+    const promise = readAllRowsFromTable(table);
+    memo.set(key, promise);
+    promise.catch(() => {
+      if (memo.get(key) === promise) memo.delete(key);
+    });
+  }
+  return memo.get(key);
+};
+
+const readAllRowsFromTable = async (table) => {
   const allRows = [];
   let nextToken;
   while (true) {
@@ -1240,6 +1263,99 @@ const createHistoryRecord = async (
 MAIN API
 ============================================================ */
 
+// Same rule as before for one employee: in the login's scope, the login's
+// own record, or (Comp Manager / Tech-ED) assigned to them in an active cycle.
+async function employeeInScope(req, app, a, empId, cycleName) {
+  if (access.inScope(a, empId)) return true;
+  // Own record: allowed, and checked before the table-scanning fallbacks
+  // below (they read whole tables and took 4-8 s for this case).
+  if (
+    String(a?.user?.empId || "")
+      .trim()
+      .toUpperCase() === String(empId).toUpperCase()
+  ) {
+    return true;
+  }
+  if (
+    a.role === "compMgr" &&
+    (await compManagerCurrentlyOwnsEmployee(req, a, empId))
+  ) {
+    return true;
+  }
+  if (["techEd", "compMgr"].includes(a.role)) {
+    return managerOwnsEmployeeInActiveCycle(
+      app,
+      a.role,
+      a.user?.empId,
+      cycleName,
+      empId,
+    );
+  }
+  return false;
+}
+
+// One employee's history rows, as the single ?emp_id read returns them.
+async function historyRowsFor(req, app, table, a, empId) {
+  const history = await getHistory(app, table, empId, null);
+  const cycleLookupApp = catalyst.initialize(req, { scope: "admin" });
+  const namedHistory = await withAppraisalCycleNames(
+    cycleLookupApp,
+    history,
+  ).catch((error) => {
+    console.error(
+      "Appraisal cycle-name lookup failed; returning history without cycle-name enrichment:",
+      error?.message || error,
+    );
+    return history;
+  });
+  return a.enforced
+    ? namedHistory.map((row) => shapeHistoryRow(a, row))
+    : namedHistory;
+}
+
+async function readHistoryForMany(req, app, table, a, ids, cycleName) {
+  const data = {};
+  const denied = [];
+  const failed = [];
+  let next = 0;
+  const worker = async () => {
+    while (next < ids.length) {
+      const empId = ids[next];
+      next += 1;
+      try {
+        if (!(await employeeInScope(req, app, a, empId, cycleName))) {
+          denied.push(empId);
+          continue;
+        }
+        data[empId] = await historyRowsFor(req, app, table, a, empId);
+      } catch (error) {
+        console.error(
+          "Bulk history read failed for",
+          empId,
+          ":",
+          error?.message || error,
+        );
+        failed.push(empId);
+      }
+    }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(BULK_PARALLEL, ids.length) }, worker),
+  );
+  console.log(
+    "Bulk history:",
+    ids.length,
+    "asked,",
+    Object.keys(data).length,
+    "read,",
+    denied.length,
+    "denied,",
+    failed.length,
+    "failed",
+  );
+  return { count: Object.keys(data).length, data, denied, failed };
+}
+
 module.exports = async (req, res) => {
   setCorsHeaders(res);
 
@@ -1298,6 +1414,35 @@ module.exports = async (req, res) => {
 
       access.guard(a, () => requireAnyScreen(a, READ_SCREENS, "view"));
 
+      // Bulk: GET ?emp_ids=A,B,C returns { data: { A: [...], B: [...] } }.
+      // Each employee gets exactly the checks and rows of a single ?emp_id read;
+      // employees outside this login's scope are listed in "denied" instead of
+      // failing the whole request.
+      const bulkIds = String(requestUrl.searchParams.get("emp_ids") || "").trim();
+      if (bulkIds) {
+        const ids = Array.from(
+          new Set(
+            bulkIds
+              .split(",")
+              .map((value) => value.trim())
+              .filter(Boolean),
+          ),
+        );
+        if (ids.length > BULK_MAX_EMPLOYEES) {
+          sendJson(res, 400, {
+            success: false,
+            message:
+              "At most " + BULK_MAX_EMPLOYEES + " employees can be read at once.",
+          });
+          return;
+        }
+        const result = await bulkTableReads.run(new Map(), () =>
+          readHistoryForMany(req, app, table, a, ids, cycleName),
+        );
+        sendJson(res, 200, { success: true, ...result });
+        return;
+      }
+
       if (!empId) {
         sendJson(res, 400, {
           success: false,
@@ -1306,29 +1451,7 @@ module.exports = async (req, res) => {
         return;
       }
 
-      let inScope = access.inScope(a, empId);
-      // Own record: allowed, and checked before the table-scanning fallbacks
-      // below (they read whole tables and took 4-8 s for this case).
-      if (
-        !inScope &&
-        String(a?.user?.empId || "")
-          .trim()
-          .toUpperCase() === empId.toUpperCase()
-      ) {
-        inScope = true;
-      }
-      if (!inScope && a.role === "compMgr") {
-        inScope = await compManagerCurrentlyOwnsEmployee(req, a, empId);
-      }
-      if (!inScope && ["techEd", "compMgr"].includes(a.role)) {
-        inScope = await managerOwnsEmployeeInActiveCycle(
-          app,
-          a.role,
-          a.user?.empId,
-          cycleName,
-          empId,
-        );
-      }
+      const inScope = await employeeInScope(req, app, a, empId, cycleName);
       if (!inScope) {
         throw new access.HttpError(
           403,
