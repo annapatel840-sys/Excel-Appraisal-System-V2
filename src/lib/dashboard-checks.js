@@ -555,7 +555,8 @@ export const ckHike = (cfg, S, roleId, defaults, guide) => {
       key = Math.max(key, p.hk - pv.hk);
     }
     (flagOn(cfg, "hike", "rule") ? H.rules : []).forEach((r, i) => {
-      const nm = r.n && r.n.trim() ? r.n.trim() : `Rule ${i + 1}`;
+      if (r.off) return;
+      const nm = r.n && r.n.trim() ? r.n.trim() : `Custom rule ${i + 1}`;
       if (r.t === "r") {
         const o2 = ckRsOut(cfg, r, p, guide);
         if (o2) {
@@ -694,7 +695,8 @@ export const ckAll = (cfg, S, ctx) => {
     const ma = CKMSA[card] || Object.keys(CKMSR);
     C[card] = C[card] || [];
     ((cfg.cr || {})[card] || []).forEach((r, ri) => {
-      const nm = r.n && r.n.trim() ? r.n.trim() : `Rule ${ri + 1}`;
+      if (r.off) return;
+      const nm = r.n && r.n.trim() ? r.n.trim() : `Custom rule ${ri + 1}`;
       const ms = r.ms || ma[0];
       S.forEach((p) => {
         let why = "";
@@ -806,7 +808,7 @@ export const ckCfOk = (cf, x, k) => {
   return true;
 };
 
-// Two rules cannot be the same, share a name, or look at the same metric.
+// Two rules cannot be the same or share a name (several rules may look at the same metric).
 export const ckRuleDup = (rules, c, ix) => {
   const nm = (c.n || "").trim().toLowerCase();
   for (let j = 0; j < rules.length; j += 1) {
@@ -815,7 +817,6 @@ export const ckRuleDup = (rules, c, ix) => {
     if (c.t !== "r" && o.t !== "r" && o.f === c.f && o.o === c.o && +o.v === +c.v && o.h === c.h && +o.hv === +c.hv && (o.hk || "num") === (c.hk || "num") && JSON.stringify(o.cj || []) === JSON.stringify(c.cj || [])) {
       return `This rule already exists (rule ${j + 1}). The same combination cannot be set again.`;
     }
-    if (c.ms && o.ms === c.ms) return `A metric can have only one rule (${CKMSR[c.ms] || c.ms} already has rule ${j + 1}).`;
     if (nm && (o.n || "").trim().toLowerCase() === nm) return `Another rule already has the name "${c.n.trim()}".`;
   }
   return "";

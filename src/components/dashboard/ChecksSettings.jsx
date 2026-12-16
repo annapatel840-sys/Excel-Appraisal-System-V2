@@ -167,7 +167,6 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
   const [ptab, setPtab] = useState("flags");
   const [fx, setFx] = useState("card:hike");
   const [rmsg, setRmsg] = useState("");
-  const [rtp, setRtp] = useState({}); // rule type chosen for a card that has no rule yet
   const [pmsg, setPmsg] = useState("");
   const H = cfg.hk;
   const dims = useMemo(() => dimsOf(cfg), [cfg]);
@@ -180,55 +179,76 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
   const putList = (card, next) => setCfg((x) => (card === "hike" ? setIn(x, "hk.rules", next) : setIn(x, "cr", { ...(x.cr || {}), [card]: next })));
   const msList = (card) => CKMSA[card] || Object.keys(CKMSR);
 
-  const rulesBody = (card) => {
+  const msOfRule = (card, r) => r.ms || msList(card)[0];
+  const changeRule = (card, i, k, v) => {
     const list = getList(card);
+    const r = list[i];
+    const c = { ...r, ms: msOfRule(card, r) };
+    c[k] = k === "n" || k === "ms" || k === "f" || k === "o" || k === "h" || k === "hk" || k === "d" || k === "by" || k === "m" || k === "cj" ? v : Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0;
+    if (k === "by") c.rg = {};
+    const er = ckRuleDup(list, c, i);
+    if (er) { setRmsg(er); return; }
+    setRmsg("");
+    putList(card, list.map((q, j) => (j === i ? c : q)));
+  };
+  // A fresh rule of one kind. Every custom rule is a sub card of its own and holds this one rule only.
+  const makeRule = (card, kind, name, keep) => {
+    const list = getList(card);
+    const ms = (keep && keep.ms) || msList(card)[0];
+    const base = keep && keep.off ? { off: keep.off } : {};
+    if (kind === "r") return { ...base, n: name, t: "r", by: "mr", m: "range", d: "both", tl: 0, rg: {}, ms };
+    const rf = rfOf(cfg);
+    const vs = [4, 3, 5, 2, 1, 6, 7, 8, 9, 10];
+    for (let fi = 0; fi < rf.length; fi += 1) for (let vi = 0; vi < vs.length; vi += 1) {
+      const c = { ...base, n: name, f: rf[fi][0], o: ">=", v: vs[vi], h: "<", hv: 5, ms, ...(card === "hike" ? { hk: "num" } : {}) };
+      if (!ckRuleDup(list.filter((q) => q !== keep), c, -1)) return c;
+    }
+    return null;
+  };
+  const nextRuleName = (card) => {
+    const used = new Set(getList(card).map((r) => (r.n || "").trim().toLowerCase()));
+    let k = getList(card).length + 1;
+    while (used.has(`custom rule ${k}`)) k += 1;
+    return `Custom rule ${k}`;
+  };
+  const addRule = (card) => {
+    const made = makeRule(card, "s", nextRuleName(card));
+    if (!made) return;
+    setRmsg("");
+    const at = getList(card).length;
+    putList(card, [...getList(card), made]);
+    setFx(`${card}:ru${at}`);
+  };
+  const isRuleFl = (fl) => /^ru\d+$/.test(fl.id);
+  const ruleIx = (fl) => parseInt(fl.id.slice(2), 10);
+
+  const ruleBody = (card, i) => {
+    const r = getList(card)[i];
     const ma = msList(card);
-    const msOf = (r) => r.ms || ma[0];
-    const used = list.map(msOf);
-    const free = ma.filter((k) => used.indexOf(k) < 0);
-    const kind = list.length ? (list[0].t === "r" ? "r" : "s") : rtp[card] || "s";
-    const change = (i, k, v) => {
-      const r = list[i];
-      const c = { ...r, ms: msOf(r) };
-      c[k] = k === "n" || k === "ms" || k === "f" || k === "o" || k === "h" || k === "hk" || k === "d" || k === "by" || k === "m" || k === "cj" ? v : Number.isFinite(parseFloat(v)) ? parseFloat(v) : 0;
-      if (k === "by") c.rg = {};
-      const er = ckRuleDup(list, c, i);
-      if (er) { setRmsg(er); return; }
-      setRmsg("");
-      putList(card, list.map((q, j) => (j === i ? c : q)));
-    };
-    const metric = (r, i) => (ma.length > 1 ? <Sel value={msOf(r)} options={ma.map((k) => [k, CKMSR[k]])} onChange={(v) => change(i, "ms", v)} /> : card === "hike" ? "hike" : CKMSR[ma[0]]);
-    const add = () => {
-      const ms = free[0];
-      if (!ms) return;
-      setRmsg("");
-      if (kind === "r") { putList(card, [...list, { n: "", t: "r", by: "mr", m: "range", d: "both", tl: 0, rg: {}, ms }]); return; }
-      const rf = rfOf(cfg);
-      const vs = [4, 3, 5, 2, 1, 6, 7, 8, 9, 10];
-      let made = null;
-      for (let fi = 0; fi < rf.length && !made; fi += 1) for (let vi = 0; vi < vs.length && !made; vi += 1) {
-        const c = { n: "", f: rf[fi][0], o: ">=", v: vs[vi], h: "<", hv: 5, ms, ...(card === "hike" ? { hk: "num" } : {}) };
-        if (!ckRuleDup(list, c, -1)) made = c;
-      }
-      if (made) putList(card, [...list, made]);
-    };
+    const msOf = (x) => msOfRule(card, x);
+    const change = (idx, k, v) => changeRule(card, idx, k, v);
+    const metric = (x, idx) => (ma.length > 1 ? <Sel value={msOf(x)} options={ma.map((k) => [k, CKMSR[k]])} onChange={(v) => change(idx, "ms", v)} /> : card === "hike" ? "hike" : CKMSR[ma[0]]);
+    const kind = r.t === "r" ? "r" : "s";
+    const remove = () => { setRmsg(""); putList(card, getList(card).filter((_, j) => j !== i)); setFx(`card:${card}`); };
     return (
       <>
         <div className="ckseg">
-          {[["s", "Single number rules"], ["r", "Range rules"]].map(([k, l]) => (
-            <button key={k} type="button" className={kind === k ? "on" : ""} onClick={() => { if (list.length) return; setRtp((o) => ({ ...o, [card]: k })); setRmsg(""); }} style={list.length ? { cursor: "not-allowed", opacity: kind === k ? 1 : 0.6 } : undefined}>{l}</button>
+          {[["s", "Single number rule"], ["r", "Range rule"]].map(([k, l]) => (
+            <button key={k} type="button" className={kind === k ? "on" : ""} onClick={() => {
+              if (kind === k) return;
+              const made = makeRule(card, k, r.n || "", r);
+              if (made) { setRmsg(""); putList(card, getList(card).map((q, j) => (j === i ? made : q))); }
+            }}>{l}</button>
           ))}
         </div>
-        {list.length ? <div className="mut" style={{ margin: "-4px 0 10px" }}>A card takes one type of rule only. Remove all rules to switch.</div> : null}
         {rmsg ? <div className="ck-err">{rmsg}</div> : null}
-        {list.length ? list.map((r, i) => (r.t === "r" ? (
-          <div className="ck-rule" key={i}>
-            <div style={{ marginBottom: 6 }}><TextIn value={r.n || ""} placeholder="Rule name (e.g. Hike outside range)" w="100%" bold onCommit={(v) => change(i, "n", v)} /></div>
+        {r.t === "r" ? (
+          <div className="ck-rule">
             <div className="ck-line2">
               When <Sel value={r.by} options={byOptions} onChange={(v) => change(i, "by", v)} /> is in a range, flag {metric(r, i)}
               <Sel value={r.d || "both"} options={[["both", "outside"], ["lo", "below"], ["hi", "above"]]} onChange={(v) => change(i, "d", v)} /> the range, allow
               <NumIn value={+r.tl || 0} w={56} onCommit={(v) => change(i, "tl", v)} /> pts either way
-              <button className="btn" type="button" style={{ marginLeft: "auto", padding: "2px 8px" }} onClick={() => { setRmsg(""); putList(card, list.filter((_, j) => j !== i)); }}>Remove</button>
+              <button className="btn" type="button" style={{ marginLeft: "auto", padding: "2px 8px" }} onClick={remove}>Remove</button>
             </div>
             {numGet(cfg, r.by) && cfg.cuts[r.by] ? (
               <div style={{ margin: "8px 0" }}>
@@ -238,12 +258,11 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
                 }} /></label>
               </div>
             ) : null}
-            <RangeTable st={{ ...r, ms: msOf(r) }} S={people} cfg={cfg} guide={guide} onPut={(lab, j, v) => putList(card, list.map((q, q2) => (q2 === i ? { ...q, rg: ckRgPut(q.rg, lab, j, v) } : q)))} />
+            <RangeTable st={{ ...r, ms: msOf(r) }} S={people} cfg={cfg} guide={guide} onPut={(lab, j, v) => putList(card, getList(card).map((q, q2) => (q2 === i ? { ...q, rg: ckRgPut(q.rg, lab, j, v) } : q)))} />
             {r.by === "mr" && msOf(r) === "hk" ? <div className="mut" style={{ marginTop: 4 }}>A rating left blank uses the Dashboard guidance range for your role, if one is set.</div> : <div className="mut" style={{ marginTop: 4 }}>A group left blank is not checked.</div>}
           </div>
         ) : (
-          <div className="ck-rule" key={i}>
-            <div style={{ marginBottom: 6 }}><TextIn value={r.n || ""} placeholder="Rule name (e.g. Top rating, low hike)" w="100%" bold onCommit={(v) => change(i, "n", v)} /></div>
+          <div className="ck-rule">
             <div className="ck-line2">
               When <Sel value={r.f} options={rfOf(cfg)} onChange={(v) => change(i, "f", v)} />
               <Sel value={r.o} options={CKOP} onChange={(v) => change(i, "o", v)} />
@@ -269,14 +288,9 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
               flag {metric(r, i)} <Sel value={r.h} options={[["<", "below"], [">", "above"]]} onChange={(v) => change(i, "h", v)} />
               {card === "hike" ? <Sel value={r.hk || "num"} options={[["num", "a number"], ["guide", "the guideline (budget %)"]]} onChange={(v) => change(i, "hk", v)} /> : null}
               {card === "hike" && r.hk === "guide" ? null : <><NumIn value={r.hv} w={56} onCommit={(v) => change(i, "hv", v)} /> %</>}
-              <button className="btn" type="button" style={{ marginLeft: "auto", padding: "2px 8px" }} onClick={() => { setRmsg(""); putList(card, list.filter((_, j) => j !== i)); }}>Remove</button>
+              <button className="btn" type="button" style={{ marginLeft: "auto", padding: "2px 8px" }} onClick={remove}>Remove</button>
             </div>
           </div>
-        ))) : <div className="mut" style={{ marginBottom: 6 }}>No rules yet.</div>}
-        {free.length ? (
-          <button className="btn" type="button" onClick={add}>+ Add rule</button>
-        ) : (
-          <div className="mut">Every metric on this card ({ma.map((k) => CKMSR[k]).join(", ")}) has a rule, so no more can be added. A metric can have only one rule.</div>
         )}
       </>
     );
@@ -334,14 +348,17 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
     </>
   );
   const pastNames = pastKeys(H).map((k) => regCycles.find((c) => c.key === k)?.name || k);
-  const cardRuleSum = (card) => `${getList(card).length} rule${getList(card).length === 1 ? "" : "s"}`;
+  const ruleSum = (r) => {
+    if (r.t === "r") return "range rule";
+    const lab = (rfOf(cfg).find((x) => x[0] === r.f) || [0, r.f])[1];
+    return `${lab} ${r.o} ${r.v}${(r.cj || []).length ? ` +${r.cj.length}` : ""}, flag ${r.h === "<" ? "below" : "above"} ${r.hk === "guide" ? "guideline" : `${r.hv}%`}`;
+  };
   const F = (id, name, sum, on, body, names) => ({ id, name, sum, on, body, names });
   const LIB = {
     hike: [
       F("gd", "Above or below guideline", H.gdN === "" ? "limit not set" : `more than ${H.gdN} pts off the guideline`, "hk.gdOn", <label>Flag when hike differs from a guideline by more than {num_("hk.gdN", H.gdN, 56)} pts</label>, <>{nm("above", "Name when above")}{nm("below", "Name when below")}</>),
       F("pn", "Promoted, no hike", H.pnN === "" ? "limit not set" : `hike at or below ${H.pnN}%`, "hk.pnOn", <label>Hike % at or below {num_("hk.pnN", H.pnN, 56)}</label>, nm("promo", "Name")),
       F("pa", "Hike above own past", H.past === "" ? "cycle not picked" : `vs ${pastNames.join(" + ")} avg, more than ${H.pastN} pts`, "hk.paOn", pastPick, nm("past", "Name")),
-      F("ru", "Custom rules", cardRuleSum("hike"), null, rulesBody("hike")),
     ],
     bonus: [
       F("mb", "Multiple bonuses", "every ticked bonus given", null, (
@@ -352,7 +369,6 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
       )),
       F("hi", "PB above target", `over ${cfg.hi}% of last year's target`, null, <label>PB over {num_("hi", cfg.hi, 60)}% of last year's target</label>),
       F("lo", "PB below target", `under ${cfg.lo}% of last year's target`, null, <label>PB under {num_("lo", cfg.lo, 60)}% of last year's target</label>),
-      F("ru", "Custom rules", cardRuleSum("bonus"), null, rulesBody("bonus")),
     ],
     promo: [
       F("pr", "Rating below minimum", cfg.promoRat === "" ? "minimum not set" : `below ${cfg.promoRat}`, null, <label>Minimum rating {num_("promoRat", cfg.promoRat, 44)}</label>),
@@ -374,7 +390,6 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
         </>
       )),
       F("al", "List all promoted people", "not only those failing", "promoAll", <div className="mut">When on, everyone promoted is listed, with failing ones marked.</div>),
-      F("ru", "Custom rules", cardRuleSum("promo"), null, rulesBody("promo")),
     ],
     next: [
       F("nw", "New target (none last year)", "always listed", null, <div className="mut">Lists a person who has a target PB for next year but had none last year.</div>),
@@ -384,7 +399,6 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
           <div style={{ marginTop: 6 }}><label>under {num_("lo", cfg.lo, 60)}%</label></div>
         </>
       )),
-      F("ru", "Custom rules", cardRuleSum("next"), null, rulesBody("next")),
     ],
     none: [
       F("nh", "No hike and no PB", `both under ${cfg.noRew}%`, null, (
@@ -395,18 +409,43 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
       )),
       F("tw", "Total rewards hike outside range", "hike + PB + RB outside the range set", "rwOn", rwBody),
       F("rl", "Reward lower than last cycle", "total reward below last cycle", "red", <div className="mut">Flags anyone whose total reward is below last cycle.</div>),
-      F("ru", "Custom rules", cardRuleSum("none"), null, rulesBody("none")),
     ],
   };
   cfg.custom.forEach((c) => {
     LIB[c.id] = [];
     if (c.conds && c.conds.length) LIB[c.id].push(F("cd", "Condition", `${c.conds.length} condition${c.conds.length > 1 ? "s" : ""}`, null, <CondEditor c={c} setCfg={setCfg} />));
-    LIB[c.id].push(F("ru", "Custom rules", cardRuleSum(c.id), null, rulesBody(c.id)));
+  });
+
+  // Every custom rule is a sub card of its own (one rule each).
+  Object.keys(LIB).forEach((card) => {
+    getList(card).forEach((r, i) => {
+      const nm0 = r.n && r.n.trim() ? r.n.trim() : `Custom rule ${i + 1}`;
+      LIB[card].push(F(`ru${i}`, nm0, ruleSum(r), null, ruleBody(card, i), (
+        <div className="ckfld">
+          <div className="cklb">Rule name</div><div className="ckhint">How this flag appears on Review checks</div>
+          <TextIn value={r.n || ""} placeholder={nm0} w="100%" onCommit={(v) => changeRule(card, i, "n", v)} />
+        </div>
+      )));
+    });
   });
 
   const flagsOf = (card) => LIB[card] || [];
   const pathOf = (card, fl) => fl.on || `cc.${card}.f.${FLAG_TOKEN[fl.id] || fl.id}`;
   const isOn = (path) => (path.startsWith("cc.") ? getIn(cfg, path) !== 0 : !!getIn(cfg, path));
+  // A custom rule is on when the card's rule switch is on and the rule itself is not switched off.
+  const flOn = (card, fl) => (isRuleFl(fl) ? getIn(cfg, `cc.${card}.f.rule`) !== 0 && !(getList(card)[ruleIx(fl)] || {}).off : isOn(pathOf(card, fl)));
+  const flSet = (card, fl, v) => {
+    if (!isRuleFl(fl)) { set(pathOf(card, fl), v ? 1 : 0); return; }
+    const ix = ruleIx(fl);
+    setCfg((x) => {
+      const lst = card === "hike" ? x.hk.rules : (x.cr || {})[card] || [];
+      const wasOff = getIn(x, `cc.${card}.f.rule`) === 0;
+      const next = lst.map((q, j) => (j === ix ? { ...q, off: v ? 0 : 1 } : wasOff && v ? { ...q, off: 1 } : q));
+      let y = card === "hike" ? setIn(x, "hk.rules", next) : setIn(x, "cr", { ...(x.cr || {}), [card]: next });
+      if (wasOff && v) y = setIn(y, `cc.${card}.f.rule`, 1);
+      return y;
+    });
+  };
   // The name HR gave a flag (or its default).
   const fname = (card, fl) => flagName(cfg, card, fl.id, fl.name);
   const cards = cfg.cards;
@@ -444,7 +483,7 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
   const strip = (
     <div className="cktabs">
       {cards.map((d) => {
-        const n = flagsOf(d.id).filter((fl) => isOn(pathOf(d.id, fl))).length;
+        const n = flagsOf(d.id).filter((fl) => flOn(d.id, fl)).length;
         return (
           <button type="button" key={d.id} className={`${tab === d.id ? "on " : ""}${cfg.on[d.id] ? "" : "off"}`} onClick={() => setFx(`card:${d.id}`)}>
             {d.title}<span className="ckn">{n}</span>
@@ -467,18 +506,18 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
         <div style={{ cursor: "pointer" }} className={`ck-navcard${cur === ck ? " sel" : ""}`} onClick={() => setFx(ck)}>
           <input type="checkbox" checked={!!cfg.on[d.id]} onClick={(e) => e.stopPropagation()} onChange={(e) => set(`on.${d.id}`, e.target.checked ? 1 : 0)} />
           <b>{d.title}</b>
-          <span className="ckn">{fls.filter((fl) => isOn(pathOf(d.id, fl))).length} on</span>
+          <span className="ckn">{fls.filter((fl) => flOn(d.id, fl)).length} on</span>
         </div>
         {fls.map((fl) => {
           const key = `${d.id}:${fl.id}`;
-          const pth = pathOf(d.id, fl);
           return (
             <div style={{ cursor: "pointer" }} key={key} className={`ck-navflag${cur === key ? " sel" : ""}`} onClick={() => setFx(key)}>
-              <input type="checkbox" checked={isOn(pth)} onClick={(e) => e.stopPropagation()} onChange={(e) => set(pth, e.target.checked ? 1 : 0)} />
+              <input type="checkbox" checked={flOn(d.id, fl)} onClick={(e) => e.stopPropagation()} onChange={(e) => flSet(d.id, fl, e.target.checked)} />
               <span><b>{fname(d.id, fl)}</b><br /><span className="mut">{fl.sum}</span></span>
             </div>
           );
         })}
+        <button type="button" className="btn" style={{ margin: "10px 0 0 4px" }} onClick={() => addRule(d.id)}>+ Add custom rule</button>
       </Fragment>
     );
   });
@@ -505,10 +544,9 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
       );
     }
     const { d, fl } = flagKeys[cur];
-    const pth = pathOf(d.id, fl);
-    const on = isOn(pth);
+    const on = flOn(d.id, fl);
     const noCyc = d.id === "hike" && fl.id === "pa" && H.past === "";
-    const wide = fl.id === "ru" || fl.id === "tw";
+    const wide = isRuleFl(fl) || fl.id === "tw";
     return (
       <div className="ck-pane-box">
         <div className="ck-pane-hd flex">
@@ -528,7 +566,7 @@ export function ChecksSettings({ cfg, set, setCfg, people, defaults, designation
             <div>
               <div className="ckfld">
                 <div className="cklb">Status</div><div className="ckhint">Tick to include this flag in the card</div>
-                <label className="ckswl"><input type="checkbox" className="cksw" checked={on} onChange={(e) => set(pth, e.target.checked ? 1 : 0)} /><span className="ckswt" /><b>{on ? (noCyc ? "On, paused until a cycle is picked" : "Active") : "Inactive"}</b></label>
+                <label className="ckswl"><input type="checkbox" className="cksw" checked={on} onChange={(e) => flSet(d.id, fl, e.target.checked)} /><span className="ckswt" /><b>{on ? (noCyc ? "On, paused until a cycle is picked" : "Active") : "Inactive"}</b></label>
               </div>
             </div>
           </div>
