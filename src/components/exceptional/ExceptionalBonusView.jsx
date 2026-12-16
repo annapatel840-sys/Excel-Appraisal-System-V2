@@ -448,7 +448,7 @@ export function buildExceptionalAggregateRecord(row, kind, newAmount) {
     (row.bonusRecords || []).find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
   // committed / annual / paid / due are INPUTS kept in Bonus_Details: the screen never writes them.
     // (Original: written when the stored value was empty.)
-    const storedEmpty = (field) => false && (storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "");
+    const storedEmpty = (field) => storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "";
   const record = {
     emp_id: row.empId,
     record_type: "CONSOLIDATED",
