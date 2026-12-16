@@ -107,8 +107,12 @@ const splitEvenlyKeep = splitEvenly;
 export function bonusTotals(summary, liveNew) {
   const committed = num(summary?.committed);
   const annual = num(summary?.annual);
-  const paid = num(summary?.paid);
-  const pending = Math.max(0, committed + annual - paid);
+  const ledger = summary?.ledger || {};
+  const hasLedger = ledger.committed !== null && ledger.committed !== undefined;
+  // Bonus_Details {pb|rb}_committed_this_fy / _paid_amount / _due_amount drive these totals.
+  // (Original: pending = committed + annual - paid, which counted the annual amount twice.)
+  const paid = hasLedger && ledger.paid !== null && ledger.paid !== undefined ? num(ledger.paid) : num(summary?.paid);
+  const pending = hasLedger ? Math.max(0, num(summary?.due)) : Math.max(0, committed + annual - paid);
   const nw = Math.max(0, num(liveNew));
   return { paid, pending, nw, total: paid + pending + nw };
 }

@@ -213,6 +213,7 @@ import {
   buildExceptionalAggregateRecord,
   buildExceptionalEmployees,
   getExceptionalBonusSummary,
+  mergeBonusDraft,
   schedulePayload,
 } from "@/components/exceptional/ExceptionalBonusView";
 
@@ -348,6 +349,7 @@ export function ExceptionalDetailPage() {
     setSending(true);
     try {
       await submitExceptionalForApproval({ cycleId, employee: activeEmployee, data, request, details });
+      if (typeof details.onSent === "function") details.onSent(); // the screen's bonus draft has been saved
       showNotice("Exceptional appraisal sent to the assigned HR approver.");
       await load();
     } catch (error) {
@@ -433,7 +435,7 @@ export function ExceptionalDetailPage() {
   const sendFlow = useExceptionalSendFlow({
     budget: budgetFigures,
     trigger: matrixTrigger || "Tech-ED",
-    onSend: (info, details) => sendForApproval(info.employee, { ...details, offer: info.offer }),
+    onSend: (info, details) => sendForApproval(info.employee, { ...details, offer: info.offer, bonusDraft: info.bonusDraft, onSent: info.onSent }),
   });
   const requestSend = useCallback((activeEmployee, extra = {}) => {
     if (!activeEmployee) return;
@@ -445,10 +447,13 @@ export function ExceptionalDetailPage() {
       return;
     }
     const appraisalRecord = data.appraisal.find((item) => employeeKey(item) === key) || {};
-    const bonusRecords = data.bonuses.filter((item) => employeeKey(item) === key);
+    // The Detailed Screen's draft (not saved yet) is included so the pop-up shows the real figures.
+    const bonusRecords = mergeBonusDraft(data.bonuses.filter((item) => employeeKey(item) === key), extra.bonusDraft);
     const row = { ...activeEmployee, appraisalRecord, bonusRecords, requestRecord: request };
     sendFlow.open({
       employee: row,
+      bonusDraft: extra.bonusDraft || [],
+      onSent: extra.onBonusDraftSent,
       delta: exceptionalDeltaOf(row, getExceptionalBonusSummary),
       hike: Number(appraisalRecord.hike_amount) || 0,
       offer: Number(extra.offer) || Number(appraisalRecord.offer_ctc) || 0,

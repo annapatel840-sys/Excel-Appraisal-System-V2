@@ -11766,6 +11766,8 @@ const TABLES = {
   exceptionalRequests: "74008000000663238", // Exceptional request workflow.
   exceptionalAppraisalSheet: "74008000000658549", // Catalyst Console > Data Store > Exceptional_Appraisal_Sheet > Table ID.
   exceptionalBonusDetails: "74008000000658951", // Catalyst Console > Data Store > Bonus_Details > Table ID.
+  // Catalyst Console > Data Store > Consilidated_Bonus > Table ID (one row per employee).
+  consolidatedBonus: "74008000000702006",
 
 };
 const PAGE_SIZE = 200;
@@ -13462,6 +13464,7 @@ async function requirePayrollTables(adminApp) {
     exceptionalRequests: datastore.table(TABLES.exceptionalRequests),
     exceptionalAppraisalSheet: datastore.table(TABLES.exceptionalAppraisalSheet),
     exceptionalBonusDetails: datastore.table(TABLES.exceptionalBonusDetails),
+    consolidatedBonus: datastore.table(TABLES.consolidatedBonus),
     // Catalyst Console > Data Store > Location_HR_DetailsTable > Table ID.
     locationHrDetails: datastore.table("74008000000568347"),
     // Used only by the fast read-only GET paths (readTableFast); null when the
@@ -13473,6 +13476,121 @@ async function requirePayrollTables(adminApp) {
 // readBack (optional): receives the Employee_Master and Eligibility_List rows
 // this sync read, plus whether it wrote anything, so a caller can reuse them
 // instead of reading both tables again when nothing changed.
+/* ---------- Consilidated_Bonus: ONE row per employee ----------
+   Bonus_Details keeps many rows per employee and cycle (summary row, instalment
+   rows, payout-upload rows). Bonus_Details.{pb|rb}_committed_this_fy already holds
+   "to be paid this FY + for this year". Consilidated_Bonus keeps a single row per
+   employee, refreshed from the most recent PREVIOUS cycle's Bonus_Details rows:
+     committed = {pb|rb}_committed_this_fy
+     paid      = sum of "Bonus Payout Upload" rows saved against that cycle
+     due       = committed - paid
+   The Detailed Screen's previous-cycle panel shows these values. */
+const BONUS_PAYOUT_SOURCE = /bonus payout upload/i;
+const bonusNum = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) ? number : 0;
+};
+
+function bonusCycleYear(item) {
+  const name = String(item?.name || item?.cycle_name || item?.appraisal_cycle_name || "");
+  const years = [...name.matchAll(/(?:19|20)\d{2}|\b\d{2}\b/g)].map((match) => {
+    const value = Number(match[0]);
+    return value < 100 ? 2000 + value : value;
+  });
+  if (years.length) return Math.max(...years);
+  const date = item?.end_date || item?.close_date || item?.effective_date || "";
+  const year = date ? new Date(date).getFullYear() : 0;
+  return Number.isFinite(year) ? year : 0;
+}
+
+// Most recent closed/archived Annual or Exceptional cycle before `cycle`
+// (same rule the Detailed Screen uses for its previous-cycle panel).
+function previousClosedCycleOf(cycles, cycle) {
+  const processRank = (item) => String(cycleProcessOf(item)).toLowerCase() === "exceptional" ? 1 : 0;
+  const currentYear = bonusCycleYear(cycle);
+  return (cycles || [])
+    .filter((item) => {
+      if (String(item.id) === String(cycle.id)) return false;
+      if (!["closed", "archived"].includes(String(item.status || "").toLowerCase()) && !item.archived) return false;
+      const process = String(cycleProcessOf(item)).toLowerCase();
+      if (!["annual", "exceptional"].includes(process)) return false;
+      const year = bonusCycleYear(item);
+      return year > 0 && currentYear > 0 &&
+        (year < currentYear || (year === currentYear &&
+          String(cycleProcessOf(cycle)).toLowerCase() === "exceptional" && process === "annual"));
+    })
+    .sort((left, right) =>
+      bonusCycleYear(right) - bonusCycleYear(left) ||
+      processRank(right) - processRank(left) ||
+      String(right.end_date || right.close_date || right.effective_date || "")
+        .localeCompare(String(left.end_date || left.close_date || left.effective_date || "")),
+    )[0] || null;
+}
+
+// Values of one employee's Consilidated_Bonus row, from that employee's Bonus_Details rows of ONE cycle.
+function buildConsolidatedValues(cycleRows) {
+  const summaryRow = cycleRows.find((row) => String(row.record_type || "").trim().toUpperCase() === "CONSOLIDATED") || {};
+  const values = {};
+  let toBePaid = 0;
+  let paidTotal = 0;
+  for (const [type, prefix] of [["PB", "pb"], ["RB", "rb"]]) {
+    const committed = bonusNum(summaryRow[prefix + "_committed_this_fy"]);
+    const annual = bonusNum(summaryRow[prefix + "_annual_amount"]);
+    const payouts = cycleRows.filter((row) =>
+      String(row.record_type || row.bonus_type || "").trim().toUpperCase() === type &&
+      BONUS_PAYOUT_SOURCE.test(String(row.source || "")));
+    const paid = payouts.length
+      ? payouts.reduce((sum, row) => sum + bonusNum(row.paid_amount), 0)
+      : bonusNum(summaryRow[prefix + "_paid_amount"]);
+    values[prefix + "_committed_this_fy"] = committed;
+    values[prefix + "_annual_amount"] = annual;
+    values[prefix + "_paid_amount"] = paid;
+    values[prefix + "_due_amount"] = Math.max(0, committed - paid);
+    toBePaid += committed;
+    paidTotal += paid;
+  }
+  values.total_to_be_paid_this_fy = toBePaid;
+  values.total_paid_amount = paidTotal;
+  return values;
+}
+
+// Upserts one Consilidated_Bonus row per employee from `cycle`'s Bonus_Details rows.
+// employees: [{ employeeId, empId }]. Returns how many rows were written.
+async function refreshConsolidatedBonus(tables, { cycle, employees, bonusRows }) {
+  const table = tables.consolidatedBonus;
+  const columns = new Set(((await table.getAllColumns()) || []).map((column) => String(column.column_name || "").trim()).filter(Boolean));
+  const existingRows = await getAllRows(table);
+  const cycleIds = new Set([String(cycle.id || ""), String(cycle.sourceRowId || "")].filter(Boolean));
+  let written = 0;
+  for (const { employeeId, empId } of employees) {
+    const key = String(empId || "").trim().toLowerCase();
+    const cycleRows = bonusRows.filter((row) =>
+      cycleIds.has(referenceId(row.appraisal_cycle_id)) &&
+      (referenceId(row.employee_id) === String(employeeId) || String(row.emp_id || "").trim().toLowerCase() === key));
+    if (!cycleRows.length) continue;
+    const values = {
+      ...buildConsolidatedValues(cycleRows),
+      appraisal_cycle_id: cycle.sourceRowId || cycle.id,
+      employee_id: employeeId,
+      emp_id: String(empId || "").trim(),
+      record_type: "CONSOLIDATED",
+      fy_year: bonusCycleYear(cycle) || null,
+    };
+    const payload = {};
+    for (const [column, value] of Object.entries(values)) if (columns.has(column)) payload[column] = value;
+    const existing = existingRows.find((row) =>
+      referenceId(row.employee_id) === String(employeeId) || String(row.emp_id || "").trim().toLowerCase() === key);
+    if (existing?.ROWID || existing?.rowid) {
+      payload.ROWID = existing.ROWID || existing.rowid;
+      await table.updateRow(payload);
+    } else {
+      await table.insertRow(payload);
+    }
+    written += 1;
+  }
+  return written;
+}
+
 /* ---------- Annual <-> Exceptional ---------- */
 function isOpenCycle(cycle) {
   return (
@@ -20648,13 +20766,27 @@ async function routeRequest(req, res, identity, resource, a) {
         }
       }
       const visibleHistory = historyBonuses.filter(inVisibleScope);
+      let consolidatedRows = [];
+      try {
+        consolidatedRows = await getAllRows(tables.consolidatedBonus);
+      } catch (error) {
+        consolidatedRows = []; // table not available yet: the screen falls back to Bonus_Details
+      }
       return sendJson(res, 200, {
         success: true,
         data: {
           appraisal: appraisalRows
             .filter((row) => cycleMatches(row) && inVisibleScope(row))
             .map(enrichExceptionalAppraisalRow),
-          bonuses: bonusRows.filter((row) => cycleMatches(row) && inVisibleScope(row)),
+          // Payout-upload rows are saved against the PREVIOUS cycle; keep them in
+          // `bonuses` too so the Bonus payout tab still shows what was paid.
+          bonuses: bonusRows.filter((row) =>
+            (cycleMatches(row) ||
+              (priorCycle && BONUS_PAYOUT_SOURCE.test(String(row.source || "")) &&
+                sourceCycleIds(priorCycle).has(referenceId(row.appraisal_cycle_id)))) &&
+            inVisibleScope(row)),
+          // One row per employee (Consilidated_Bonus): feeds the previous-cycle panel.
+          consolidatedBonus: consolidatedRows.filter(inVisibleScope),
           historyBonuses: visibleHistory,
           // Bonus_Details rows of the previous closed cycle: feeds the Detailed
           // Screen's previous-cycle panel (paid / pending / committed / Inst.).
@@ -20726,6 +20858,7 @@ async function routeRequest(req, res, identity, resource, a) {
     const booleanFields = ["repay_if_leaves"];
     const dateFields = recordType === "APPRAISAL" ? ["effective_date"] : ["paid_date"];
     const saved = [];
+    const payoutCycle = hasPayoutUpload ? previousClosedCycleOf(cycles, cycle) : null;
 
     for (const source of incoming) {
       const empId = String(source.emp_id || source.empId || "").trim();
@@ -20792,7 +20925,10 @@ async function routeRequest(req, res, identity, resource, a) {
           values[key] = raw;
         }
       }
-      values.appraisal_cycle_id = cycle.sourceRowId || cycle.id;
+      // Payout uploads are saved against the PREVIOUS appraisal cycle (what was paid
+      // for it); every other row belongs to the current cycle.
+      const targetCycle = isPayoutUpload && payoutCycle ? payoutCycle : cycle;
+      values.appraisal_cycle_id = targetCycle.sourceRowId || targetCycle.id;
       values.employee_id = employeeId;
       values.emp_id = String(master.emp_id || empId).trim();
       if (recordType === "APPRAISAL") {
@@ -20807,7 +20943,12 @@ async function routeRequest(req, res, identity, resource, a) {
         values.bonus_type = String(source.bonus_type || (values.record_type === "PB" ? "PB" : values.record_type === "RB" ? "RB" : "")).trim().toUpperCase();
       }
 
-      const sameEmployee = (row) => cycleMatches(row) &&
+      const matchesTargetCycle = (row) => {
+        if (!(isPayoutUpload && payoutCycle)) return cycleMatches(row);
+        const id = referenceId(row.appraisal_cycle_id);
+        return id === String(payoutCycle.sourceRowId || payoutCycle.id) || id === String(payoutCycle.id);
+      };
+      const sameEmployee = (row) => matchesTargetCycle(row) &&
         referenceId(row.employee_id) === employeeId;
       let existing;
       if (recordType === "APPRAISAL") {
@@ -20837,7 +20978,31 @@ async function routeRequest(req, res, identity, resource, a) {
         saved.push({ ...payload, ROWID: result?.ROWID || result?.rowid || "" });
       }
     }
-    return sendJson(res, 200, { success: true, data: saved });
+    // Paid amounts changed: refresh each employee's single Consilidated_Bonus row
+    // (paid goes up, pending = committed - paid).
+    let consolidated = null;
+    if (hasPayoutUpload) {
+      try {
+        const savedIds = new Set(saved.map((row) => String(row.ROWID || row.rowid || "")));
+        const rowsNow = bonusRows
+          .filter((row) => !savedIds.has(String(row.ROWID || row.rowid || "")))
+          .concat(saved);
+        const seen = new Map();
+        for (const row of saved) {
+          const id = referenceId(row.employee_id);
+          if (id && !seen.has(id)) seen.set(id, { employeeId: id, empId: row.emp_id });
+        }
+        const written = await refreshConsolidatedBonus(tables, {
+          cycle: payoutCycle || cycle,
+          employees: [...seen.values()],
+          bonusRows: rowsNow,
+        });
+        consolidated = { updated: written };
+      } catch (error) {
+        consolidated = { warning: "Payments were saved, but Consilidated_Bonus could not be updated: " + (error?.message || error) };
+      }
+    }
+    return sendJson(res, 200, { success: true, data: saved, consolidated });
   }
 
   if (resource === "exceptional-employees" && req.method === "GET") {

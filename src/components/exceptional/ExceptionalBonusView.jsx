@@ -93,6 +93,25 @@ function sumDistinctSource(records, field, fallbackField) {
   return [...bySource.values()].reduce((sum, value) => sum + value, 0);
 }
 
+// Draft rows typed on the Detailed Screen live in the browser until the request is sent
+// for approval. This overlays them on the stored Bonus_Details rows (same row key the
+// backend uses: summary row by type; others by type + bonus type + source + instalment no).
+const bonusDraftKey = (record) => {
+  const type = String(record?.record_type || "").trim().toUpperCase();
+  if (type === "CONSOLIDATED") return "CONSOLIDATED";
+  return [type, String(record?.bonus_type || type).trim().toUpperCase(), String(record?.source || "").trim().toLowerCase(), record?.installment_no ?? ""].join("|");
+};
+export function mergeBonusDraft(stored = [], draft = []) {
+  if (!Array.isArray(draft) || !draft.length) return stored;
+  const merged = new Map();
+  (stored || []).forEach((record) => merged.set(bonusDraftKey(record), record));
+  draft.forEach((record) => {
+    const key = bonusDraftKey(record);
+    merged.set(key, { ...(merged.get(key) || {}), ...record });
+  });
+  return [...merged.values()];
+}
+
 export function getExceptionalBonusSummary(row, kind) {
   const type = String(kind || "PB").toUpperCase();
   const prefix = type.toLowerCase();

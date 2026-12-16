@@ -42,7 +42,7 @@ import { createPortal } from "react-dom";
 import { Bell, X } from "lucide-react";
 import { useBudget } from "@/lib/budget-store";
 import { useDistributionBudget } from "@/lib/distribution-budget";
-import { getExceptionalBonusSummary, ScheduleList } from "@/components/exceptional/ExceptionalBonusView";
+import { getExceptionalBonusSummary, mergeBonusDraft, ScheduleList } from "@/components/exceptional/ExceptionalBonusView";
 import {
   BudgetStatsBar,
   resolveBudgetAllocated,
@@ -1726,11 +1726,15 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     const key = String(baseEmployee.empId || "").trim().toLowerCase();
     return (exceptionalData.appraisal || []).find((record) => String(record.emp_id || "").trim().toLowerCase() === key) || {};
   }, [exceptionalMode, exceptionalData.appraisal, baseEmployee?.empId]);
+  // Bonus entries typed here are a DRAFT: they stay in the browser (per employee) and are saved to
+  // Bonus_Details only when the request is sent for approval.
+  const [exceptionalBonusDrafts, setExceptionalBonusDrafts] = useState({});
   const exceptionalBonusRecords = useMemo(() => {
     if (!exceptionalMode || !baseEmployee) return [];
     const key = String(baseEmployee.empId || "").trim().toLowerCase();
-    return (exceptionalData.bonuses || []).filter((record) => String(record.emp_id || "").trim().toLowerCase() === key);
-  }, [exceptionalMode, exceptionalData.bonuses, baseEmployee?.empId]);
+    const stored = (exceptionalData.bonuses || []).filter((record) => String(record.emp_id || "").trim().toLowerCase() === key);
+    return mergeBonusDraft(stored, exceptionalBonusDrafts[key]);
+  }, [exceptionalMode, exceptionalData.bonuses, baseEmployee?.empId, exceptionalBonusDrafts]);
   const exceptionalPBSummary = useMemo(() => exceptionalMode
     ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalBonusRecords }, "PB")
     : null, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalBonusRecords]);
@@ -1744,12 +1748,34 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     const key = String(baseEmployee.empId || "").trim().toLowerCase();
     return (exceptionalData.previousBonuses || []).filter((record) => String(record.emp_id || "").trim().toLowerCase() === key);
   }, [exceptionalMode, exceptionalData.previousBonuses, baseEmployee?.empId]);
-  const exceptionalPrevPBSummary = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.some((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED" && r.pb_committed_this_fy !== null && r.pb_committed_this_fy !== undefined && r.pb_committed_this_fy !== "")
+  const exceptionalPrevPBBase = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.some((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED" && r.pb_committed_this_fy !== null && r.pb_committed_this_fy !== undefined && r.pb_committed_this_fy !== "")
     ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalPrevBonusRecords }, "PB")
     : exceptionalPBSummary, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPrevBonusRecords, exceptionalPBSummary]);
-  const exceptionalPrevRBSummary = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.some((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED" && r.rb_committed_this_fy !== null && r.rb_committed_this_fy !== undefined && r.rb_committed_this_fy !== "")
+  const exceptionalPrevRBBase = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.some((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED" && r.rb_committed_this_fy !== null && r.rb_committed_this_fy !== undefined && r.rb_committed_this_fy !== "")
     ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalPrevBonusRecords }, "RB")
     : exceptionalRBSummary, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPrevBonusRecords, exceptionalRBSummary]);
+  // Consilidated_Bonus holds ONE row per employee for the most recent previous cycle:
+  //   box     = {pb|rb}_committed_this_fy   (already "to be paid this FY + for this year")
+  //   paid    = {pb|rb}_paid_amount         (kept up to date when a paid file is uploaded)
+  //   pending = {pb|rb}_due_amount          (= box - paid)
+  // The previous-cycle panel and the Unpaid box read it; without a row they use the older source.
+  const exceptionalConsolidatedRow = useMemo(() => {
+    if (!exceptionalMode || !baseEmployee) return null;
+    const key = String(baseEmployee.empId || "").trim().toLowerCase();
+    return (exceptionalData.consolidatedBonus || []).find((r) => String(r.emp_id || "").trim().toLowerCase() === key) || null;
+  }, [exceptionalMode, exceptionalData.consolidatedBonus, baseEmployee?.empId]);
+  const withConsolidated = (base, prefix) => {
+    const row = exceptionalConsolidatedRow;
+    const has = (v) => v !== null && v !== undefined && v !== "";
+    if (!base || !row || !has(row[prefix + "_committed_this_fy"])) return base;
+    const box = Number(row[prefix + "_committed_this_fy"]) || 0;
+    const paid = Number(row[prefix + "_paid_amount"]) || 0;
+    const due = has(row[prefix + "_due_amount"]) ? Number(row[prefix + "_due_amount"]) || 0 : Math.max(0, box - paid);
+    const inst = prefix === "pb" && has(row.installment_no) ? Number(row.installment_no) : base?.ledger?.installmentNo ?? null;
+    return { ...base, ledger: { ...(base.ledger || {}), committed: box, paid, due, installmentNo: inst } };
+  };
+  const exceptionalPrevPBSummary = useMemo(() => withConsolidated(exceptionalPrevPBBase, "pb"), [exceptionalPrevPBBase, exceptionalConsolidatedRow]);
+  const exceptionalPrevRBSummary = useMemo(() => withConsolidated(exceptionalPrevRBBase, "rb"), [exceptionalPrevRBBase, exceptionalConsolidatedRow]);
   const exceptionalPBMonth = exceptionalPBSummary?.requestRecords[0]?.payment_month ||
     exceptionalPBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || baseEmployee?.monthPB || "";
   const exceptionalRBMonth = exceptionalRBSummary?.requestRecords[0]?.payment_month ||
@@ -2162,10 +2188,18 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     );
     return true;
   };
+  // Original: saved every edit straight to Bonus_Details.
+  // const saveExceptionalBonus = (record) => {
+  //   if (!exceptionalMode || !employee || typeof onExceptionalSave !== "function") return;
+  //   Promise.resolve(onExceptionalSave("BONUS", { emp_id: employee.empId, ...record }))
+  //     .catch((error) => console.error("[Exceptional detail] Bonus save failed:", error));
+  // };
+  // Now: keep the entry as a draft; it is saved when the request is sent for approval.
   const saveExceptionalBonus = (record) => {
-    if (!exceptionalMode || !employee || typeof onExceptionalSave !== "function") return;
-    Promise.resolve(onExceptionalSave("BONUS", { emp_id: employee.empId, ...record }))
-      .catch((error) => console.error("[Exceptional detail] Bonus save failed:", error));
+    if (!exceptionalMode || !employee) return;
+    const key = String(employee.empId || "").trim().toLowerCase();
+    const incoming = Array.isArray(record?.records) ? record.records : record ? [record] : [];
+    setExceptionalBonusDrafts((previous) => ({ ...previous, [key]: mergeBonusDraft(previous[key] || [], incoming) }));
   };
   const exceptionalAggregateRecord = (overrides = {}) => {
     const pbNew = Number(overrides.pb_new_amount ?? exceptionalPBSummary?.newAmount) || 0;
@@ -3576,7 +3610,20 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                           <button
                             type="button"
                             onMouseDown={(event) => event.preventDefault()}
-                            onClick={() => onExceptionalSendForApproval(employee, { offer: liveCtc, lastYearCtc: ctcCompare.lastCtc })}
+                            onClick={() => {
+                              const draftKey = String(employee.empId || "").trim().toLowerCase();
+                              onExceptionalSendForApproval(employee, {
+                                offer: liveCtc,
+                                lastYearCtc: ctcCompare.lastCtc,
+                                // The draft is saved only now, when the request is sent.
+                                bonusDraft: exceptionalBonusDrafts[draftKey] || [],
+                                onBonusDraftSent: () => setExceptionalBonusDrafts((previous) => {
+                                  const next = { ...previous };
+                                  delete next[draftKey];
+                                  return next;
+                                }),
+                              });
+                            }}
                             disabled={exceptionalSaving || exceptionalSending || exceptionalWithdrawing}
                             title="Send this appraisal for approval"
                             className="rounded px-3.5 py-[5px] text-[12.5px] font-bold disabled:cursor-not-allowed disabled:opacity-50"

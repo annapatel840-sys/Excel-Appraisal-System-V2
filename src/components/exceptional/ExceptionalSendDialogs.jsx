@@ -6,6 +6,7 @@ import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import {
   buildExceptionalAggregateRecord,
   getExceptionalBonusSummary,
+  mergeBonusDraft,
   schedulePayload,
 } from "@/components/exceptional/ExceptionalBonusView";
 
@@ -22,7 +23,9 @@ export async function submitExceptionalForApproval({ cycleId, employee, data, re
   const empId = employee.empId || employee.emp_id;
   const key = employeeKey(employee);
   const appraisalRecord = (data.appraisal || []).find((item) => employeeKey(item) === key) || {};
-  const bonusRecords = (data.bonuses || []).filter((item) => employeeKey(item) === key);
+  // Stored rows + the Detailed Screen's draft: the draft is written to Bonus_Details only here, on send.
+  const bonusRecords = mergeBonusDraft((data.bonuses || []).filter((item) => employeeKey(item) === key), details.bonusDraft);
+  const draftRows = (details.bonusDraft || []).filter((item) => String(item.record_type || "").trim().toUpperCase() !== "CONSOLIDATED");
   const summaryRow = { ...employee, empId, appraisalRecord, bonusRecords, requestRecord: request };
   const pb = getExceptionalBonusSummary(summaryRow, "PB");
   const rb = getExceptionalBonusSummary(summaryRow, "RB");
@@ -58,7 +61,7 @@ export async function submitExceptionalForApproval({ cycleId, employee, data, re
   const aggregate = buildExceptionalAggregateRecord(summaryRow, "PB", pb.newAmount);
   await payrollCycleRequest("exceptional-data", {
     method: "POST",
-    body: { cycleId, recordType: "BONUS", records: [...scheduleRows, aggregate] },
+    body: { cycleId, recordType: "BONUS", records: [...draftRows, ...scheduleRows, aggregate] },
   });
   if (details.reason || details.effective || details.offer) {
     await payrollCycleRequest("exceptional-data", {

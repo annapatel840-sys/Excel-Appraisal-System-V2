@@ -161,7 +161,12 @@ export function ExceptionalBonusProposed({
 
 export function ExceptionalBonusDiff({ summary }) {
   const delta = Number(summary?.delta) || 0;
-  const agreed = (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
+  // FY total starts from Bonus_Details {pb|rb}_committed_this_fy when stored.
+  // (Original: committed + annual, which counted the annual amount twice.)
+  const storedCommitted = summary?.ledger?.committed;
+  const agreed = storedCommitted !== null && storedCommitted !== undefined
+    ? Number(storedCommitted) || 0
+    : (Number(summary?.committed) || 0) + (Number(summary?.annual) || 0);
   const total = agreed + delta;
   return (
     <div style={{ textAlign: "right", lineHeight: 1.3, display: "flex", flexDirection: "column", justifyContent: "space-between", height: "100%" }}>

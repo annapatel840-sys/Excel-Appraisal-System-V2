@@ -209,6 +209,7 @@ export function ExceptionalSheetPage() {
         bonuses: Array.isArray(result?.bonuses) ? result.bonuses : [],
         historyBonuses: Array.isArray(result?.historyBonuses) ? result.historyBonuses : [],
         previousBonuses: Array.isArray(result?.previousBonuses) ? result.previousBonuses : [],
+        consolidatedBonus: Array.isArray(result?.consolidatedBonus) ? result.consolidatedBonus : [],
         previousCycle: result?.previousCycle || null,
       });
       setRequests(Array.isArray(requestRows) ? requestRows : []);
