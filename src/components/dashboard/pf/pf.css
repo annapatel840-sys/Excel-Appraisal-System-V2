@@ -414,3 +414,8 @@
 .pfx .ckseg button { border: 0; background: #fff; color: #1d4ed8; font-weight: 700; padding: 8px 16px; cursor: pointer; font-family: inherit; }
 .pfx .ckseg button + button { border-left: 1.5px solid #9db8ee; }
 .pfx .ckseg button.on { background: #1d3b5e; color: #fff; }
+/* Range rule table: every cell and box stays inside its own column */
+.pfx .ckrgt .ckrgr>*{min-width:0;box-sizing:border-box;overflow-wrap:anywhere}
+.pfx #ckDrawer .cks .ckrgt .ckrgr input[type=number]{display:block;width:100%!important;max-width:100%!important;min-width:0!important;height:30px!important;margin:0!important;padding:2px 4px!important;box-sizing:border-box;border:1.5px solid #C9D2DF!important;border-radius:8px!important;text-align:center;-moz-appearance:textfield}
+.pfx .ckrgt .ckrgr input::-webkit-outer-spin-button,.pfx .ckrgt .ckrgr input::-webkit-inner-spin-button{-webkit-appearance:none;margin:0}
+.pfx .ckrgt .ckrgr input::placeholder{font-size:11px}
