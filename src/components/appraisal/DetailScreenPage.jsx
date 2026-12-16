@@ -1735,12 +1735,19 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     const stored = (exceptionalData.bonuses || []).filter((record) => String(record.emp_id || "").trim().toLowerCase() === key);
     return mergeBonusDraft(stored, exceptionalBonusDrafts[key]);
   }, [exceptionalMode, exceptionalData.bonuses, baseEmployee?.empId, exceptionalBonusDrafts]);
+  const exceptionalCurrentConsolidatedRow = useMemo(() => {
+    if (!exceptionalMode || !baseEmployee) return null;
+    const key = String(baseEmployee.empId || "").trim().toLowerCase();
+    return (exceptionalData.consolidatedBonus || []).find((row) =>
+      String(row.emp_id || "").trim().toLowerCase() === key &&
+      String(row.appraisal_cycle_id?.ROWID || row.appraisal_cycle_id?.rowid || row.appraisal_cycle_id?.id || row.appraisal_cycle_id || "") === String(cycleId || "")) || null;
+  }, [exceptionalMode, exceptionalData.consolidatedBonus, baseEmployee?.empId, cycleId]);
   const exceptionalPBSummary = useMemo(() => exceptionalMode
-    ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalBonusRecords }, "PB")
-    : null, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalBonusRecords]);
+    ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalBonusRecords, consolidatedBonus: exceptionalCurrentConsolidatedRow }, "PB")
+    : null, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalBonusRecords, exceptionalCurrentConsolidatedRow]);
   const exceptionalRBSummary = useMemo(() => exceptionalMode
-    ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalBonusRecords }, "RB")
-    : null, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalBonusRecords]);
+    ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalBonusRecords, consolidatedBonus: exceptionalCurrentConsolidatedRow }, "RB")
+    : null, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalBonusRecords, exceptionalCurrentConsolidatedRow]);
   // Previous closed cycle's Bonus_Details rows -> previous-cycle panel + Unpaid/Inst.
   // Falls back to the current cycle's rows when the previous cycle has none.
   const exceptionalPrevBonusRecords = useMemo(() => {
@@ -1762,8 +1769,12 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   const exceptionalConsolidatedRow = useMemo(() => {
     if (!exceptionalMode || !baseEmployee) return null;
     const key = String(baseEmployee.empId || "").trim().toLowerCase();
-    return (exceptionalData.consolidatedBonus || []).find((r) => String(r.emp_id || "").trim().toLowerCase() === key) || null;
-  }, [exceptionalMode, exceptionalData.consolidatedBonus, baseEmployee?.empId]);
+    const previousCycleId = String(exceptionalData.previousCycle?.id || "");
+    return (exceptionalData.consolidatedBonus || []).find((row) =>
+      String(row.emp_id || "").trim().toLowerCase() === key &&
+      previousCycleId &&
+      String(row.appraisal_cycle_id?.ROWID || row.appraisal_cycle_id?.rowid || row.appraisal_cycle_id?.id || row.appraisal_cycle_id || "") === previousCycleId) || null;
+  }, [exceptionalMode, exceptionalData.consolidatedBonus, exceptionalData.previousCycle?.id, baseEmployee?.empId]);
   const withConsolidated = (base, prefix) => {
     const row = exceptionalConsolidatedRow;
     const has = (v) => v !== null && v !== undefined && v !== "";
