@@ -2374,17 +2374,20 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
 
     // Mirror the same Exceptional values onto Exceptional_Appraisal_Sheet so
     // the grid and Detailed Screen never show different PB/RB amounts or months.
+    const mirroredBase = overrides.hike_amount !== undefined
+      ? (Number(calcEmployee?.currentAnnualBasePay) || 0) + (Number(overrides.hike_amount) || 0)
+      : Number(liveBase) || Number(derived?.newBase) || 0;
     const appraisalPatch = {
       emp_id: employee.empId,
       current_annual_base_pay: Number(calcEmployee?.currentAnnualBasePay) || 0,
       last_archived_pb_to_be_paid: Number(exceptionalPBSummary?.committed) || 0,
       pb_for_this_year: Number(exceptionalPBSummary?.annual) || 0,
-      new_base_salary: Number(liveBase) || Number(derived?.newBase) || 0,
+      new_base_salary: mirroredBase,
       new_pb: Number(overrides.pb_new_amount ?? (exceptionalAppraisalRecord.new_pb !== undefined && exceptionalAppraisalRecord.new_pb !== null && exceptionalAppraisalRecord.new_pb !== "" ? exceptionalAppraisalRecord.new_pb : exceptionalPBSummary?.newAmount)) || 0,
       new_rb: Number(overrides.rb_new_amount ?? (exceptionalAppraisalRecord.new_rb !== undefined && exceptionalAppraisalRecord.new_rb !== null && exceptionalAppraisalRecord.new_rb !== "" ? exceptionalAppraisalRecord.new_rb : exceptionalRBSummary?.newAmount)) || 0,
       pb_month: String(monthOverrides.PB ?? exceptionalPBMonth ?? ""),
       rb_month: String(monthOverrides.RB ?? exceptionalRBMonth ?? ""),
-      total_ctc_with_rewards: Number(liveBase) +
+      total_ctc_with_rewards: mirroredBase +
         (Number(overrides.pb_new_amount ?? (exceptionalAppraisalRecord.new_pb !== undefined && exceptionalAppraisalRecord.new_pb !== null && exceptionalAppraisalRecord.new_pb !== "" ? exceptionalAppraisalRecord.new_pb : exceptionalPBSummary?.newAmount)) || 0) +
         (Number(overrides.rb_new_amount ?? (exceptionalAppraisalRecord.new_rb !== undefined && exceptionalAppraisalRecord.new_rb !== null && exceptionalAppraisalRecord.new_rb !== "" ? exceptionalAppraisalRecord.new_rb : exceptionalRBSummary?.newAmount)) || 0),
     };
