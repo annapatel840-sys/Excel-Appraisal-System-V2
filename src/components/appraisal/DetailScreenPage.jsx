@@ -57,7 +57,7 @@ import { useNotices, withPreviewBudgetNotice } from "@/lib/notices";
 import { cycleKey, useEmployeeFeedback } from "@/lib/employee-feedback";
 import { ExceptionalStatusTag } from "@/components/exceptional/ExceptionalStatusTag";
 import { APPROVAL_STAGE_LABEL, canReview, canonicalStatus, currentStageOf } from "@/components/exceptional/exceptional-status";
-import { ExceptionalBonusCurrent, ExceptionalBonusProposed, ExceptionalBonusDiff, payrollAmountOf } from "@/components/exceptional/ExceptionalBonusCells";
+import { ExceptionalBonusCurrent, ExceptionalBonusProposed, ExceptionalBonusDiff } from "@/components/exceptional/ExceptionalBonusCells";
 import { useColumnResize } from "@/lib/use-column-resize";
 import { useSelectedLocation } from "@/lib/location-store";
 import { useSelectedCycleType } from "@/lib/cycle-type-store";
@@ -3178,7 +3178,6 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                               kind="PB"
                               summary={exceptionalPBSummary}
                               prevSummary={exceptionalPrevPBSummary}
-                              prevAmount={payrollAmountOf(last, "PB")} /* Payroll_Data: pb_to_be_paid only; annual PB is shown separately */
                               newAmount={Number(livePB) || 0}
                               month={exceptionalPBMonth}
                               canEdit={canEditF("allocatedPBAmount")}
@@ -3368,7 +3367,6 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                               kind="RB"
                               summary={exceptionalRBSummary}
                               prevSummary={exceptionalPrevRBSummary}
-                              /* Original (Payroll_Data): prevAmount={last?.rbToBePaid ?? null} */
                               newAmount={Number(liveRB) || 0}
                               month={exceptionalRBMonth}
                               canEdit={canEditF("newRB")}
