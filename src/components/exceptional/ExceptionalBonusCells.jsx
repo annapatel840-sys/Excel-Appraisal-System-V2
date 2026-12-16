@@ -127,49 +127,37 @@ const shortMonth = (value) => FY_ORDER.find((m) => m.toLowerCase() === String(va
 
 export function ExceptionalBonusProposed({
   kind,
-  summary,
   newInput,
-  months = [],
-  newAmount = 0,
-  prevAmount = null,
-  prevSummary = null,
+  month = "",
+  canEdit = false,
+  onMonth,
 }) {
-  // Same figure as the previous-cycle panel's "Pending" (Bonus_Details pb/rb_due_amount).
-  const unpaid = pendingOf(prevSummary || summary, prevAmount);
-  const unpaidMonth = firstUnpaidMonth(summary);
-  const selected = months.map(shortMonth).filter(Boolean);
-  const share = selected.length ? newAmount / selected.length : 0;
-  // Month is shown, not edited: the months already set for this request, else the first unpaid month.
-  const monthText = selected.length ? selected.map(monthName).join(", ") : unpaidMonth || "—";
-  const monthCell = (
-    <Cell width={84} note="Month">
-      <ReadBox center>{monthText}</ReadBox>
-    </Cell>
-  );
+  const selectedMonth = shortMonth(month);
   return (
-    <div>
-      <div style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
-        {kind === "PB" ? (
-          <>
-            <Cell width={82} note="Unpaid">
-              <ReadBox>{inr(unpaid)}</ReadBox>
-            </Cell>
-            {monthCell}
-            <Cell flex="1 1 0" note={"New " + kind}>
-              {newInput}
-            </Cell>
-          </>
-        ) : (
-          <Cell flex="1 1 0" note={"New " + kind}>
-            {newInput}
-          </Cell>
-        )}
-      </div>
-      {selected.length && newAmount > 0 ? (
-        <div style={{ ...sub, textAlign: "left", marginTop: 4 }}>
-          New {kind} paid {selected.map((month) => monthName(month) + " " + inr(share)).join(" · ")}
-        </div>
-      ) : null}
+    <div style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
+      <Cell flex="1 1 0" note={"New " + kind}>
+        {newInput}
+      </Cell>
+      <Cell width={92} note="Month">
+        <select
+          value={selectedMonth}
+          disabled={!canEdit}
+          onChange={(event) => onMonth?.(event.target.value)}
+          style={{
+            ...box,
+            width: "100%",
+            justifyContent: "center",
+            padding: "0 5px",
+            background: canEdit ? "#DCF1E3" : "#E8EDF4",
+            cursor: canEdit ? "pointer" : "not-allowed",
+          }}
+        >
+          <option value="">Select</option>
+          {FY_MONTHS.map((item) => (
+            <option key={item} value={item}>{item}</option>
+          ))}
+        </select>
+      </Cell>
     </div>
   );
 }
