@@ -2407,6 +2407,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       ...previous,
       [key]: { ...(previous[key] || {}), [kind]: month },
     }));
+    setPayErr((current) => ({ ...current, [kind.toLowerCase()]: "" }));
     saveExceptionalAggregate({ [field]: Number(amount) || 0 }, { [kind]: month });
   };
   const saveExceptionalMonths = (kind, months, amount) => {
