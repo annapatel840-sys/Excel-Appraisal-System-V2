@@ -20752,24 +20752,62 @@ async function routeRequest(req, res, identity, resource, a) {
         });
 
         for (const item of amountsByEmployee.values()) {
-          for (const [type, annualAmount, dueAmount, paymentMonth] of [
-            ["PB", item.pbAnnual, item.pbDue, item.pbMonth],
-            ["RB", item.rbAnnual, item.rbDue, item.rbMonth],
+          const master = masterByEmpIdForPanel.get(String(item.emp_id || "").trim().toLowerCase()) || {};
+          const installmentMonths = ["May", "Aug", "Nov", "Feb"];
+          const splitInstallments = (amount, count) => {
+            const safeCount = Math.max(1, Math.min(4, Number(count) || 1));
+            const cents = Math.round((Number(amount) || 0) * 100);
+            const base = Math.floor(cents / safeCount);
+            const remainder = cents - base * safeCount;
+            return Array.from({ length: safeCount }, (_, index) =>
+              (base + (index === safeCount - 1 ? remainder : 0)) / 100,
+            );
+          };
+          for (const [type, annualAmount, dueAmount] of [
+            ["PB", item.pbAnnual, item.pbDue],
+            ["RB", item.rbAnnual, item.rbDue],
           ]) {
-            if (annualAmount <= 0 && dueAmount <= 0) continue;
-            historyBonuses.push({
-              emp_id: item.emp_id,
-              record_type: type,
-              bonus_type: type,
-              source: "Annual",
-              annual_amount: annualAmount || dueAmount,
-              installment_amount: annualAmount || dueAmount,
-              paid_amount: 0,
-              due_amount: dueAmount || annualAmount,
-              payment_month: paymentMonth,
-              payment_status: "Due",
-              historical_cycle_id: String(sourceCycle.sourceRowId || sourceCycle.id),
-              historical_cycle_name: String(sourceCycle.name || sourceCycle.cycle_name || ""),
+            // Keep the last archived unpaid amount separate from this year's
+            // annual bonus. It is a summary amount, not another annual installment.
+            if (dueAmount > 0) {
+              historyBonuses.push({
+                emp_id: item.emp_id,
+                record_type: type,
+                bonus_type: type,
+                source: "Previous cycle committed",
+                committed_amount: dueAmount,
+                eligible_amount: dueAmount,
+                installment_amount: dueAmount,
+                paid_amount: 0,
+                due_amount: dueAmount,
+                payment_month: "",
+                payment_status: "Due",
+                historical_cycle_id: String(sourceCycle.sourceRowId || sourceCycle.id),
+                historical_cycle_name: String(sourceCycle.name || sourceCycle.cycle_name || ""),
+              });
+            }
+            if (annualAmount <= 0) continue;
+            const installmentValue = type === "PB"
+              ? (master.pb_installment ?? master.new_pb_installment ?? 1)
+              : (master.rb_installment ?? master.new_rb_installment ?? master.pb_installment ?? 1);
+            const installmentCount = Math.max(1, Math.min(4, Number.parseInt(String(installmentValue), 10) || 1));
+            const shares = splitInstallments(annualAmount, installmentCount);
+            shares.forEach((share, index) => {
+              historyBonuses.push({
+                emp_id: item.emp_id,
+                record_type: type,
+                bonus_type: type,
+                source: "Annual installment " + (index + 1),
+                annual_amount: share,
+                installment_amount: share,
+                paid_amount: 0,
+                due_amount: share,
+                payment_month: installmentMonths[index],
+                installment_no: index + 1,
+                payment_status: "Due",
+                historical_cycle_id: String(sourceCycle.sourceRowId || sourceCycle.id),
+                historical_cycle_name: String(sourceCycle.name || sourceCycle.cycle_name || ""),
+              });
             });
           }
         }
