@@ -127,21 +127,19 @@ export function getExceptionalBonusSummary(row, kind) {
   const fallbackDue = previousExceptional
     ? 0
     : Number(row?.[prefix + "ToBePaid"] ?? row?.[prefix + "_to_be_paid"]) || 0;
-  const fallbackAnnual = previousExceptional
-    ? 0
-    : Number(
-        row?.[
-          type === "PB"
-            ? "previousYearPerformanceBonus"
-            : "previousYearRetentionBonus"
-        ] ??
-          row?.[
-            type === "PB"
-              ? "previous_year_performance_bonus"
-              : "previous_year_retention_bonus"
-          ] ??
-          0,
-      ) || fallbackDue;
+  const fallbackAnnual = Number(
+    row?.[
+      type === "PB"
+        ? "previousYearPerformanceBonus"
+        : "previousYearRetentionBonus"
+    ] ??
+      row?.[
+        type === "PB"
+          ? "previous_year_performance_bonus"
+          : "previous_year_retention_bonus"
+      ] ??
+      0,
+  ) || 0;
   const aggregateAnnual = hasValue(aggregate[prefix + "_annual_amount"])
     ? Number(aggregate[prefix + "_annual_amount"]) || 0
     : 0;
@@ -246,15 +244,22 @@ export function getExceptionalBonusSummary(row, kind) {
     "committed_amount",
     "eligible_amount",
   );
-  const annual = storedAnnualRecords.length
-    ? annualFromDetails
-    : priorExceptionalRecords.length
-      ? priorExceptionalBase
-      : hasValue(aggregate[prefix + "_annual_amount"])
-        ? Number(aggregate[prefix + "_annual_amount"]) || 0
-        : isNewJoinerSource
-          ? 0
-          : fallbackAnnual;
+  // For the consolidated view, the archived Payroll_Data bonus columns are
+  // the "For This Year" source. Keep the prior-cycle To Be Paid amount separate.
+  const payrollAnnualValue = row?.[
+    type === "PB" ? "previous_year_performance_bonus" : "previous_year_retention_bonus"
+  ] ?? row?.[
+    type === "PB" ? "previousYearPerformanceBonus" : "previousYearRetentionBonus"
+  ];
+  const annual = hasValue(payrollAnnualValue)
+    ? Number(payrollAnnualValue) || 0
+    : storedAnnualRecords.length
+      ? annualFromDetails
+      : priorExceptionalRecords.length
+        ? priorExceptionalBase
+        : hasValue(aggregate[prefix + "_annual_amount"])
+          ? Number(aggregate[prefix + "_annual_amount"]) || 0
+          : isNewJoinerSource ? 0 : fallbackAnnual;
   const priorCycleToBePaid = annualRecords.length
     ? sumDistinctSource(annualRecords, "due_amount", "due_amount")
     : sumDistinctSource(priorExceptionalRecords, "due_amount", "due_amount");
@@ -263,7 +268,16 @@ export function getExceptionalBonusSummary(row, kind) {
     : annualRecords.length || priorExceptionalRecords.length
       ? 0
       : Number(aggregate[prefix + "_committed_this_fy"]) || 0;
-  const committed = previousCommitted + annual + priorCycleToBePaid;
+  // Committed this FY is only the prior archived Payroll_Data To Be Paid value.
+  // It must not include the new-joiner offer or the For This Year bonus.
+  const payrollToBePaid = row?.[
+    type === "PB" ? "pb_to_be_paid" : "rb_to_be_paid"
+  ] ?? row?.[
+    type === "PB" ? "pbToBePaid" : "rbToBePaid"
+  ];
+  const committed = hasValue(payrollToBePaid)
+    ? Number(payrollToBePaid) || 0
+    : priorCycleToBePaid;
   const paid = paidFromDetails;
   const due = Math.max(0, committed + annual - paid);
   const annualPaidForThisYear = 0;
