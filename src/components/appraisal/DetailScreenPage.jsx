@@ -1804,6 +1804,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       hikeAmount: Number(exceptionalAppraisalRecord.hike_amount) || 0,
       hikePct: Number(exceptionalAppraisalRecord.hike_percentage) || 0,
       targetPBNextYear: Number(exceptionalAppraisalRecord.target_pb_next_year) || 0,
+      targetPBCriteria: exceptionalAppraisalRecord.target_pb_criteria || "",
       newTitle: exceptionalAppraisalRecord.new_title || "",
       allocatedPBAmount: Number(exceptionalAppraisalRecord.new_pb !== undefined && exceptionalAppraisalRecord.new_pb !== null && exceptionalAppraisalRecord.new_pb !== "" ? exceptionalAppraisalRecord.new_pb : exceptionalPBSummary?.newAmount) || 0,
       newRB: Number(exceptionalAppraisalRecord.new_rb !== undefined && exceptionalAppraisalRecord.new_rb !== null && exceptionalAppraisalRecord.new_rb !== "" ? exceptionalAppraisalRecord.new_rb : exceptionalRBSummary?.newAmount) || 0,
