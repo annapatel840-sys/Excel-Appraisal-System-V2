@@ -1316,7 +1316,7 @@ function ckCs(){var n=CKCL.length,a=(CK.cs||[]).filter(function(i){return i<n;})
 function ckCsLabel(){var a=ckCs();return a.length===CKCL.length&&a.length>2?a.length+" cycles":a.map(function(i){return CKCL[i];}).join(", ");}
 function ckCsMenu(){return '<span class="cmpm" style="position:relative;display:inline-block"><button type="button" class="btn" data-cksm="1" style="max-width:320px;overflow:hidden;text-overflow:ellipsis;border-radius:999px;border:1.5px solid #27548A;color:#102A43">'+ckCsLabel()+' ▾</button>'+(CK.cso?'<div class="cmpmenu" style="position:absolute;left:0;top:38px;z-index:30;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(16,42,67,.16);padding:8px 10px;min-width:230px"><div class="mut" style="font-size:11.5px;margin:0 0 4px">Pick the cycles to compare</div>'+CKCL.map(function(n,i){return '<label style="display:flex;align-items:center;gap:8px;padding:5px 2px;font-size:13px;cursor:pointer"><input type="checkbox" data-ckcs="'+i+'"'+(ckCs().indexOf(i)>=0?' checked':'')+'> '+n+'</label>';}).join('')+'</div>':'')+'</span>';}
 CK.cmpc={};
-function ckCmpOn(card,k){var v=(CK.cmpc[card]||{})[k];return v===undefined?/^(hk|pb|rb|tr)$/.test(k):!!v;}
+function ckCmpOn(card,k){var v=(CK.cmpc[card]||{})[k];return v===undefined?true:!!v;}
 function ckCanCmp(card,f){var bk=ckBkOf(card,f);return bk?/^(hk|pb|rb|tr)$/.test(bk):ckLyv(f[1],{prev:[]},0)!==null;}
 function ckXn(card,f){return CK.cmp&&!ckBkOf(card,f)&&ckCanCmp(card,f)&&ckCmpOn(card,f[0])?ckCs().length:0;}
 var CKZB=["#E6F3F0","#E7EEF9","#FDF1DC"],CKZH=["#CFE8E3","#D3E1F4","#FADFB0"];
