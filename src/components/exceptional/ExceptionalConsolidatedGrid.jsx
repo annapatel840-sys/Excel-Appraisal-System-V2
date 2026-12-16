@@ -65,7 +65,7 @@
 //     ];
 //     return { employee, values };
 //   });
-//   const headings = [...PB, ...PB, ...ALL, ...BUDGET];
+//   const headings = [...PB, ...PB, ...ALL];
 //   const totals = Array.from({ length: headings.length }, (_, index) =>
 //     lines.reduce((sum, line) => sum + (Number(line.values[index + 2]) || 0), 0),
 //   );
@@ -97,7 +97,7 @@
 //             </tr>
 //           </thead>
 //           <tbody>
-//             {lines.length === 0 && employees.length > 0 && <tr><td colSpan={21} className="px-4 py-8 text-center text-xs text-slate-500">No employees match the current filters.</td></tr>}
+//             {lines.length === 0 && employees.length > 0 && <tr><td colSpan={18} className="px-4 py-8 text-center text-xs text-slate-500">No employees match the current filters.</td></tr>}
 //             {lines.map(({ employee, values }, rowIndex) => (
 //               <tr key={employee.empId} className={rowIndex % 2 ? "bg-[#e8edf4]" : "bg-white"}>
 //                 <td className={CELL + " sticky left-0 z-10 w-[380px] min-w-[380px] max-w-[380px] text-left"} style={{ backgroundColor: rowIndex % 2 ? "#e8edf4" : "#ffffff" }}>
@@ -137,22 +137,18 @@ import { CELL, EMP_COL_WIDTH, FOOT, FROZEN_SHADOW, GROUP, GROUP_ROW_HEIGHT, Grid
 const fmt = (value) =>
   new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
 const PB = [
-  ["Committed this FY", "new joiners, from offer", "committed"],
-  ["For This Year", "Annual", "annual"],
-  ["Paid", "actual", "paid"],
-  ["Due", "Annual, not paid", "due"],
-  ["New", "this request", "newAmount"],
-  ["Delta", "over budgeted", "delta"],
+  ["Committed this FY", "", "committed"],
+  ["PB for This Year", "", "annual"],
+  ["Paid", "actual from Bonus Payout Upload", "paid"],
+  ["Due", "Committed this FY + PB for This Year - Paid", "due"],
+  ["New", "from Detailed Screen", "newAmount"],
 ];
 const ALL = [
-  ["Committed this FY", "Previous-cycle bonus + to be paid", "committed"],
-  ["For This Year", "Latest archived cycle", "annual"],
+  ["Committed this FY", "", "committed"],
+  ["For This Year", "", "annual"],
   ["Paid", "actual from Bonus Payout Upload", "paid"],
-  ["Due", "Committed + For This Year - Paid", "due"],
-];
-const BUDGET = [
-  ["Hike Amount", "Exceptional", "hike"],
-  ["Delta", "from Exceptional budget", "budgetDelta"],
+  ["Due", "Committed this FY + For This Year - Paid", "due"],
+  ["New", "from Detailed Screen", "newAmount"],
 ];
 const STATUS_W = 112;
 const REQUEST_W = 150;
@@ -162,7 +158,7 @@ const GROUP_COLORS = [
   { header: "#E5EAF2", even: "#F4F6F9", odd: "#EAEFF5", text: "#334155" }, // All bonus types
   { header: "#FCE8C5", even: "#FFF8EC", odd: "#FDF0DC", text: "#854D0E" }, // Budget
 ];
-const groupIndexForColumn = (index) => index < 6 ? 0 : index < 12 ? 1 : index < 16 ? 2 : 3;
+const groupIndexForColumn = (index) => index < 5 ? 0 : index < 10 ? 1 : 2;
 const groupHeaderStyle = (index) => {
   const color = GROUP_COLORS[groupIndexForColumn(index)];
   return { backgroundColor: color.header, color: color.text };
@@ -171,7 +167,7 @@ const groupCellStyle = (index, rowIndex) => {
   const color = GROUP_COLORS[groupIndexForColumn(index)];
   return { backgroundColor: rowIndex % 2 ? color.odd : color.even };
 };
-const COLUMN_WIDTHS = [EMP_COL_WIDTH, STATUS_W, REQUEST_W, ...Array(18).fill(NUM_COL_WIDTH)];
+const COLUMN_WIDTHS = [EMP_COL_WIDTH, STATUS_W, REQUEST_W, ...Array(15).fill(NUM_COL_WIDTH)];
 const TABLE_WIDTH = COLUMN_WIDTHS.reduce((sum, width) => sum + width, 0);
 
 export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSummary, onEmployeeInfo }) {
@@ -179,13 +175,12 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
   const statusOf = (employee) =>
     employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "—";
   const num = (getter) => (employee) => Number(getter(employee)) || 0;
-  const hikeOf = (employee) => Number(employee.appraisalRecord?.hike_amount) || 0;
-  const bonusDeltaOf = (employee) => getSummary(employee, "PB").delta + getSummary(employee, "RB").delta;
   const allGetters = [
     (employee) => getSummary(employee, "PB").committed + getSummary(employee, "RB").committed,
     (employee) => getSummary(employee, "PB").annual + getSummary(employee, "RB").annual,
     (employee) => getSummary(employee, "PB").paid + getSummary(employee, "RB").paid,
     (employee) => getSummary(employee, "PB").due + getSummary(employee, "RB").due,
+    (employee) => getSummary(employee, "PB").newAmount + getSummary(employee, "RB").newAmount,
   ];
   const filterColumns = [
     { key: "exc_con_employee", label: "Employee", kind: "text", get: (employee) => employee.empId + " - " + employee.name },
@@ -194,8 +189,6 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
     ...PB.map(([label, , field], index) => ({ key: "exc_con_pb" + index, label: "PB · " + label, kind: "number", get: num((employee) => getSummary(employee, "PB")[field]) })),
     ...PB.map(([label, , field], index) => ({ key: "exc_con_rb" + index, label: "RB · " + label, kind: "number", get: num((employee) => getSummary(employee, "RB")[field]) })),
     ...ALL.map(([label], index) => ({ key: "exc_con_all" + index, label, kind: "number", get: num(allGetters[index]) })),
-    { key: "exc_con_budget0", label: "Hike Amount", kind: "number", get: num(hikeOf) },
-    { key: "exc_con_budget1", label: "Budget · Delta", kind: "number", get: num((employee) => hikeOf(employee) + bonusDeltaOf(employee)) },
   ];
   const tf = useTableFilters(employees, filterColumns);
   const filteredEmployees = tf.rows;
@@ -203,27 +196,23 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
   const lines = filteredEmployees.map((employee) => {
     const pb = getSummary(employee, "PB");
     const rb = getSummary(employee, "RB");
-    const hike = Number(employee.appraisalRecord?.hike_amount) || 0;
-    const bonusDelta = pb.delta + rb.delta;
     const values = [
       employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "—",
       employee.requestRecord?.request_status || "Not submitted",
       ...PB.map(([, , key]) => pb[key]),
       ...PB.map(([, , key]) => rb[key]),
       ...allGetters.map((get) => get(employee)),
-      hike,
-      hike + bonusDelta,
     ];
     return { employee, values };
   });
   const pager = usePagination(lines);
   const pageLines = lines.slice((pager.page - 1) * pager.pageSize, pager.page * pager.pageSize);
-  const headings = [...PB, ...PB, ...ALL, ...BUDGET];
+  const headings = [...PB, ...PB, ...ALL];
   const totals = Array.from({ length: headings.length }, (_, index) =>
     lines.reduce((sum, line) => sum + (Number(line.values[index + 2]) || 0), 0),
   );
 
-  const filterKeyOf = (index) => (index < 6 ? "pb" + index : index < 12 ? "rb" + (index - 6) : index < 16 ? "all" + (index - 12) : "budget" + (index - 16));
+  const filterKeyOf = (index) => (index < 5 ? "pb" + index : index < 10 ? "rb" + (index - 5) : "all" + (index - 10));
 
   return (
     <div className="flex min-h-0 flex-col overflow-hidden rounded-[12px] border border-[#e5e7eb] bg-white">
@@ -234,10 +223,9 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
             <tr style={{ height: GROUP_ROW_HEIGHT }}>
               <th className={GROUP + " sticky top-0 left-0 z-[90] border-b-[#CBD5E1]"} style={{ height: GROUP_ROW_HEIGHT, boxShadow: FROZEN_SHADOW }} />
               <th className={GROUP + " sticky top-0 z-[60] border-b-[#CBD5E1]"} style={{ height: GROUP_ROW_HEIGHT }} colSpan={2} />
-              <th className={GROUP + " sticky top-0 z-[60] border-b-[#173B63]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(0) }} colSpan={6}>Performance Bonus (PB)</th>
-              <th className={GROUP + " sticky top-0 z-[60] border-b-[#563080]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(6) }} colSpan={6}>Retention Bonus (RB)</th>
-              <th className={GROUP + " sticky top-0 z-[60] border-b-[#475569]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(12) }} colSpan={4}>All bonus types</th>
-              <th className={GROUP + " sticky top-0 z-[60] border-b-[#D97706]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(16) }} colSpan={2}>Budget</th>
+              <th className={GROUP + " sticky top-0 z-[60] border-b-[#173B63]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(0) }} colSpan={5}>Performance Bonus (PB)</th>
+              <th className={GROUP + " sticky top-0 z-[60] border-b-[#563080]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(5) }} colSpan={5}>Retention Bonus (RB)</th>
+              <th className={GROUP + " sticky top-0 z-[60] border-b-[#475569]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(10) }} colSpan={5}>All bonus types</th>
             </tr>
             <tr>
               <th className={HEAD + " sticky left-0 z-[90]"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 62, boxShadow: FROZEN_SHADOW }}>
@@ -250,14 +238,14 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
                 <HeadContent label="Request status" filter={filterFor("exc_con_requestStatus")} minHeight={62} />
               </th>
               {headings.map(([label, sub], index) => (
-                <th key={index} className={HEAD + " sticky z-[60]"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 62, ...groupHeaderStyle(index) }}>
+                <th key={index} className={HEAD + " sticky z-[60]"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 62, ...groupHeaderStyle(index < 5 ? 0 : index < 10 ? 5 : 10) }}>
                   <HeadContent label={label} sub={sub} filter={filterFor(filterKeyOf(index))} minHeight={62} />
                 </th>
               ))}
             </tr>
           </thead>
           <tbody>
-            {lines.length === 0 && employees.length > 0 && <tr><td colSpan={21} className="px-4 py-8 text-center text-xs text-slate-500">No employees match the current filters.</td></tr>}
+            {lines.length === 0 && employees.length > 0 && <tr><td colSpan={18} className="px-4 py-8 text-center text-xs text-slate-500">No employees match the current filters.</td></tr>}
             {pageLines.map(({ employee, values }, rowIndex) => {
               const bg = rowBg(rowIndex);
               return (
@@ -286,7 +274,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
         </table>
       </div>
       <ExceptionalPager pager={pager}>
-        {cycleName} · Delta = Paid + New − (To be paid this FY + For This Year), only when above zero
+        {cycleName}
       </ExceptionalPager>
     </div>
   );
