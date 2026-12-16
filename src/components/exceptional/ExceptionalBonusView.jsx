@@ -14,7 +14,6 @@ import {
   canReview,
   canSendForApproval,
   canWithdraw,
-  exceptionalDeltaOf,
   requestStatusOf,
 } from "./exceptional-status";
 
@@ -900,7 +899,8 @@ function ExceptionalAppraisalGrid({
                   data-emp-key={rowKey}
                   className={"cursor-pointer " + (selected ? "exc-sel" : "")}
                   style={{ background: bg }}
-                  onClick={(event) => {
+                  title={inactive ? "Inactive in Employee Master — processing is blocked until reactivated." : undefined}
+                  onClick={(event) => {}
                     if (event.target.closest("button, a, input, select, textarea")) return;
                     onEmployeeInfo?.(employee);
                   }}
@@ -962,7 +962,7 @@ function ExceptionalAppraisalGrid({
             </tr>
           </tfoot>
         </table>
-        {!employees.length && <p className="p-8 text-center text-xs text-slate-500">No active eligible employees are available in this Exceptional cycle.</p>}
+        {!employees.length && <p className="p-8 text-center text-xs text-slate-500">No employees have been added to this Exceptional cycle.</p>}
       </div>
       <ExceptionalPager pager={pager}>{cycleName}</ExceptionalPager>
     </div>
