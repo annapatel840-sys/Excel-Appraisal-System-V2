@@ -45,20 +45,14 @@ function ReadBox({ children, center = false }) {
 const countOf = (summary) =>
   (summary?.committedRecords?.length || 0) + (summary?.annualRecords?.length || 0);
 
-// `amount` / `installment` (optional) come from the employee's last closed cycle
-// in Payroll_Data (pb_to_be_paid / rb_to_be_paid, pb_installment). When they are
-// not given, the original Exceptional-records numbers are shown as before.
-// Pending = agreed - paid. `amount` is the last closed cycle's pb/rb_to_be_paid
-// (Payroll_Data); without it the Exceptional-records numbers are used.
-// The previous-cycle panel ("Pending") and the Proposed panel ("Unpaid") both use this.
-// Previous-cycle amount from Payroll_Data:
-//   PB = pb_to_be_paid + performance_bonus, RB = rb_to_be_paid + retention_bonus.
-// `last` is the employee's last closed cycle row (null when there is none).
+// `amount` is only the last archived "to be paid" amount.
+// The annual bonus remains separate, matching the Appraisal Sheet's two
+// columns and the Detailed Screen's "Last archived" / "For this year" boxes.
 export function payrollAmountOf(last, kind = "PB") {
   if (!last) return null;
   return kind === "RB"
-    ? (Number(last.rbToBePaid) || 0) + (Number(last.retentionBonus) || 0)
-    : (Number(last.pbToBePaid) || 0) + (Number(last.performanceBonus) || 0);
+    ? Number(last.rbToBePaid) || 0
+    : Number(last.pbToBePaid) || 0;
 }
 
 // Pending = amount - paid. With a Payroll_Data `amount` that is the whole rule
