@@ -3681,6 +3681,14 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             type="button"
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => {
+                              if (livePB > 0 && !exceptionalPBMonth) {
+                                setPayErr((current) => ({ ...current, pb: "Select a month for New PB before sending for approval." }));
+                                return;
+                              }
+                              if (liveRB > 0 && !exceptionalRBMonth) {
+                                setPayErr((current) => ({ ...current, rb: "Select a month for New RB before sending for approval." }));
+                                return;
+                              }
                               const draftKey = String(employee.empId || "").trim().toLowerCase();
                               onExceptionalSendForApproval(employee, {
                                 offer: liveCtc,
