@@ -255,7 +255,7 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
         ? "New joiner offer"
         : "Annual";
   const liveSum = (row, predicate = () => true) =>
-    row.lines.filter((line) => line.status !== "Hold" && predicate(line)).reduce((sum, line) => sum + line.paid, 0);
+    row.lines.filter((line) => line.status !== "Hold" && predicate(line)).reduce((sum, line) => sum + line.amount, 0);
   const filterColumns = [
     { key: "exc_pay_employee", label: "Employee", kind: "text", get: (row) => row.employee.empId + " - " + row.employee.name },
     { key: "exc_pay_covered", label: "Covered by", kind: "text", get: coveredOf },
