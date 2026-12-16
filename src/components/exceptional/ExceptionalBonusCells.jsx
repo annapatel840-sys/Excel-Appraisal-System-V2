@@ -1,7 +1,7 @@
-// PB / RB row cells for the Exceptional Detailed Screen, laid out like the
-// reference prototype: Current = committed amount + instalment count with
-// "Paid · Pending"; Proposed = Unpaid | Inst. | New PB | month (In Month / Qtr)
-// [| Repay for RB]; Difference = "vs this FY" and the FY total.
+// PB / RB row cells for the Exceptional Detailed Screen:
+// Current shows the archived / current-year amounts and installment count.
+// Proposed contains only the new PB/RB amount and its independently selected
+// payout month; archived installments are shown separately in the schedule.
 
 const FY_MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
 
