@@ -802,18 +802,21 @@ function ExceptionalAppraisalGrid({
   };
   const currentBaseOf = (employee, record = employee.appraisalRecord || {}) =>
     positiveAmountOf(
-      record.current_annual_base_pay,
-      record.currentAnnualBasePay,
-      record.current_base_pay,
-      record.base_pay,
-      employee.current_annual_base_pay,
+      // employeesapi resolves this from the immediately previous cycle's
+      // New Base Pay, so it is authoritative over any stale saved table value.
       employee.currentAnnualBasePay,
+      employee.current_annual_base_pay,
       employee.current_base_pay,
       employee.base_pay,
       employee.rawEmployee?.current_annual_base_pay,
       employee.rawEmployee?.currentAnnualBasePay,
       employee.rawEmployee?.current_base_pay,
       employee.rawEmployee?.base_pay,
+      // Saved Exceptional column is a fallback only for older/API-limited rows.
+      record.current_annual_base_pay,
+      record.currentAnnualBasePay,
+      record.current_base_pay,
+      record.base_pay,
     );
   const newBaseOf = (employee, record = employee.appraisalRecord || {}) => {
     // Recalculate from the carried-forward current base + this cycle's hike.
