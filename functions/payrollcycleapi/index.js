@@ -20731,8 +20731,8 @@ async function routeRequest(req, res, identity, resource, a) {
           const key = empId.toLowerCase();
           const item = amountsByEmployee.get(key) || {
             emp_id: empId,
-            pbAnnual: 0, pbDue: 0, pbMonth: "",
-            rbAnnual: 0, rbDue: 0, rbMonth: "",
+            pbAnnual: 0, pbDue: 0, pbMonth: "", pbInstallment: 0,
+            rbAnnual: 0, rbDue: 0, rbMonth: "", rbInstallment: 0,
           };
           const pbAnnual = Number(row.performance_bonus ?? row.performanceBonus ?? 0) || 0;
           const pbDue = Number(row.pb_to_be_paid ?? row.pbToBePaid ?? row.pb_paid ?? 0) || 0;
@@ -20741,11 +20741,16 @@ async function routeRequest(req, res, identity, resource, a) {
           if (pbAnnual >= item.pbAnnual) {
             item.pbAnnual = pbAnnual;
             item.pbMonth = String(row.month_pb || row.monthPB || item.pbMonth || "");
+            // The installment count selected in the archived Annual cycle is
+            // stored on Payroll_Data. Use that value for the Exceptional month
+            // schedule instead of a possibly stale Employee_Master value.
+            item.pbInstallment = Number(row.pb_installment ?? row.pbInstallment ?? item.pbInstallment) || 0;
           }
           item.pbDue = Math.max(item.pbDue, pbDue);
           if (rbAnnual >= item.rbAnnual) {
             item.rbAnnual = rbAnnual;
             item.rbMonth = String(row.month_rb || row.monthRB || item.rbMonth || "");
+            item.rbInstallment = Number(row.rb_installment ?? row.rbInstallment ?? item.rbInstallment) || 0;
           }
           item.rbDue = Math.max(item.rbDue, rbDue);
           amountsByEmployee.set(key, item);
@@ -20788,8 +20793,8 @@ async function routeRequest(req, res, identity, resource, a) {
             }
             if (annualAmount <= 0) continue;
             const installmentValue = type === "PB"
-              ? (master.pb_installment ?? master.new_pb_installment ?? 1)
-              : (master.rb_installment ?? master.new_rb_installment ?? master.pb_installment ?? 1);
+              ? (item.pbInstallment || master.pb_installment || master.new_pb_installment || 1)
+              : (item.rbInstallment || item.pbInstallment || master.rb_installment || master.new_rb_installment || master.pb_installment || 1);
             const installmentCount = Math.max(1, Math.min(4, Number.parseInt(String(installmentValue), 10) || 1));
             const shares = splitInstallments(annualAmount, installmentCount);
             shares.forEach((share, index) => {
