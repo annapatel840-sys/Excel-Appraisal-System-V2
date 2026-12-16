@@ -268,7 +268,6 @@ export function getExceptionalBonusSummary(row, kind) {
   const paid = paidFromDetails;
   const due = Math.max(0, committed + annual - paid);
   const annualPaidForThisYear = 0;
-  const approvedNewAmount = appraisalStatusOf(row) === "Approved" ? newAmount : 0;
   const thisYear = annual + priorCycleToBePaid;
   // Keep the agreed positive-only delta calculation.
   const delta = Math.max(0, paid + newAmount - (committed + annual));
@@ -1015,6 +1014,9 @@ export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses =
       name: existing.name || existing.employee_name || record.name || record.employee_name,
       employee_name: existing.employee_name || existing.name || record.employee_name || record.name,
       designation: existing.designation || record.designation,
+      // The Exceptional API enriches each appraisal row with the current
+      // Employee_Master status. Prefer it over a stale shared/Annual row.
+      status: record.status || existing.status || existing.emp_status || "Active",
     });
   });
 
