@@ -391,8 +391,6 @@ export function ExceptionalSheetPage() {
                 {
                   emp_id: record.emp_id,
                   record_type: "CONSOLIDATED",
-                  bonus_type: "PB/RB",
-                  source: "Exceptional request",
                   hike_amount: hike,
                   ...(pb.hasCommittedSource && storedEmpty("pb_committed_this_fy")
                     ? { pb_committed_this_fy: pb.committed }
@@ -403,7 +401,6 @@ export function ExceptionalSheetPage() {
                   ...(pb.hasPaidSource && storedEmpty("pb_paid_amount") ? { pb_paid_amount: pb.paid } : {}),
                   ...(pb.hasDueSource && storedEmpty("pb_due_amount") ? { pb_due_amount: pb.due } : {}),
                   pb_new_amount: pb.newAmount,
-                  pb_delta: pb.delta,
                   ...(rb.hasCommittedSource && storedEmpty("rb_committed_this_fy")
                     ? { rb_committed_this_fy: rb.committed }
                     : {}),
@@ -413,11 +410,9 @@ export function ExceptionalSheetPage() {
                   ...(rb.hasPaidSource && storedEmpty("rb_paid_amount") ? { rb_paid_amount: rb.paid } : {}),
                   ...(rb.hasDueSource && storedEmpty("rb_due_amount") ? { rb_due_amount: rb.due } : {}),
                   rb_new_amount: rb.newAmount,
-                  rb_delta: rb.delta,
                   total_to_be_paid_this_fy: pb.committed + rb.committed,
                   total_paid_amount: pb.paid + rb.paid,
                   total_new_bonus: pb.newAmount + rb.newAmount,
-                  total_bonus_delta: pb.delta + rb.delta,
                   budget_delta: hike + pb.delta + rb.delta,
                 },
               ],
