@@ -780,6 +780,7 @@ function ExceptionalAppraisalGrid({
     ["lastPB", "Last Archived PB to be Paid", ""],
     ["pbYear", "PB for This Year", ""],
     ["newPB", "New PB", "amount · month"],
+    ["lastRB", "Last Archived RB to be Paid", ""],
     ["rbYear", "RB for This Year", ""],
     ["newRB", "New RB", "amount · month"],
     ["totalCTC", "Total CTC with Rewards", ""],
@@ -791,21 +792,45 @@ function ExceptionalAppraisalGrid({
     ["justification", "Justification", ""],
     ["lastRemark", "Comp. Manager Remark", ""],
   ];
+  const positiveAmountOf = (...values) => {
+    for (const value of values) {
+      if (value === undefined || value === null || String(value).trim() === "") continue;
+      const amount = Number(String(value).replace(/[₹,\\s]/g, ""));
+      if (Number.isFinite(amount) && amount > 0) return amount;
+    }
+    return 0;
+  };
   const currentBaseOf = (employee, record = employee.appraisalRecord || {}) =>
-    Number(record.current_annual_base_pay) ||
-    Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay) || 0;
-  const newBaseOf = (employee, record = employee.appraisalRecord || {}) =>
-    Number(record.new_base_salary) ||
-    (currentBaseOf(employee, record) + (Number(record.hike_amount) || 0));
+    positiveAmountOf(
+      record.current_annual_base_pay,
+      record.currentAnnualBasePay,
+      employee.current_annual_base_pay,
+      employee.currentAnnualBasePay,
+      employee.current_base_pay,
+      employee.rawEmployee?.current_annual_base_pay,
+    );
+  const newBaseOf = (employee, record = employee.appraisalRecord || {}) => {
+    // Recalculate from the carried-forward current base + this cycle's hike.
+    // This avoids retaining a previously saved New Base Pay that was derived
+    // while Current Annual Base Pay was incorrectly zero.
+    const calculated = currentBaseOf(employee, record) + (Number(record.hike_amount) || 0);
+    return calculated > 0
+      ? calculated
+      : positiveAmountOf(record.new_base_salary, record.newBaseSalary);
+  };
   const newBonusOf = (employee, kind, record = employee.appraisalRecord || {}) => {
     const stored = record[kind === "PB" ? "new_pb" : "new_rb"];
     return Number(stored !== undefined && stored !== null && stored !== ""
       ? stored
       : getSummary(employee, kind).newAmount) || 0;
   };
-  const totalCTCOf = (employee, record = employee.appraisalRecord || {}) =>
-    Number(record.total_ctc_with_rewards) ||
-    (newBaseOf(employee, record) + newBonusOf(employee, "PB", record) + newBonusOf(employee, "RB", record));
+  const totalCTCOf = (employee, record = employee.appraisalRecord || {}) => {
+    const calculated =
+      newBaseOf(employee, record) +
+      newBonusOf(employee, "PB", record) +
+      newBonusOf(employee, "RB", record);
+    return calculated > 0 ? calculated : Number(record.total_ctc_with_rewards) || 0;
+  };
   const hikePercentOf = (employee, record) => {
     const basePay = currentBaseOf(employee, record);
     return record.hike_percentage ?? record.hike_percent ?? (basePay ? (((Number(record.hike_amount) || 0) / basePay) * 100).toFixed(2) : "");
@@ -822,6 +847,7 @@ function ExceptionalAppraisalGrid({
     { key: "exc_lastPB", label: "Last Archived PB to be Paid", kind: "number", get: (employee) => Number(getSummary(employee, "PB").committed) || 0 },
     { key: "exc_pbYear", label: "PB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "PB").annual) || 0 },
     { key: "exc_newPB", label: "New PB", kind: "number", get: (employee) => newBonusOf(employee, "PB") },
+    { key: "exc_lastRB", label: "Last Archived RB to be Paid", kind: "number", get: (employee) => Number(getSummary(employee, "RB").committed) || 0 },
     { key: "exc_rbYear", label: "RB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "RB").annual) || 0 },
     { key: "exc_newRB", label: "New RB", kind: "number", get: (employee) => newBonusOf(employee, "RB") },
     { key: "exc_totalCTC", label: "Total CTC with Rewards", kind: "number", get: (employee) => totalCTCOf(employee) },
@@ -904,19 +930,29 @@ function ExceptionalAppraisalGrid({
 .exc-sel > td:first-child { box-shadow: inset 5px 0 0 #102a43, inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }
 .exc-sel > td:last-child { box-shadow: inset -2px 0 0 #102a43, inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }`;
   const rowBg = (index) => (index % 2 ? "#E8EDF4" : "#ffffff");
+  const appraisalColumnWidths = [
+    280, 130, 175, 165, 165, 185, 155, 160, 185, 155,
+    160, 190, 220, 180, 150, 210, 180, 260, 240,
+  ];
+  const actionColumnWidth = 300;
+  const tableWidth = appraisalColumnWidths.reduce((sum, width) => sum + width, 0) + actionColumnWidth;
 
   return (
     <div className="flex min-h-0 flex-col overflow-hidden rounded-[12px] border border-[#e5e7eb] bg-white" style={{ fontFamily: INTER }}>
       <style>{SELECT_CSS}</style>
       <div ref={scrollRef} className="exc-scroll max-h-[calc(100dvh-262px)] min-h-[320px] overflow-auto">
-        <table className="w-full min-w-[2000px] table-fixed border-separate border-spacing-0" style={{ fontFamily: INTER }}>
+        <table className="table-fixed border-separate border-spacing-0" style={{ fontFamily: INTER, width: tableWidth, minWidth: tableWidth }}>
+          <colgroup>
+            {appraisalColumnWidths.map((width, index) => <col key={columns[index][0]} style={{ width }} />)}
+            <col style={{ width: actionColumnWidth }} />
+          </colgroup>
           <thead className="sticky top-0 z-[100]">
             <tr style={{ height: 46 }}>
               {columns.map(([key, label, sub], index) => (
                 <th
                   key={key}
-                  className={H + " sticky top-0 " + (index === 0 ? "left-0 z-[90] w-[250px] min-w-[250px] max-w-[250px]" : "z-[60]")}
-                  style={{ boxSizing: "border-box", height: 46, ...(index === 0 ? { boxShadow: FROZEN_SHADOW } : {}) }}
+                  className={H + " sticky top-0 " + (index === 0 ? "left-0 z-[90] w-[280px] min-w-[280px] max-w-[280px]" : "z-[60]")}
+                  style={{ boxSizing: "border-box", height: 46, width: appraisalColumnWidths[index], ...(index === 0 ? { boxShadow: FROZEN_SHADOW } : {}) }}
                 >
                   <div className="flex min-h-[46px] w-full items-center gap-1 px-2">
                     <span className="min-w-0 flex-1 break-words text-left text-[12px] font-semibold leading-[14px] text-[#102a43]" title={label}>
@@ -927,7 +963,7 @@ function ExceptionalAppraisalGrid({
                   </div>
                 </th>
               ))}
-              <th className={H + " sticky top-0 right-0 z-[90] min-w-[250px] border-l border-l-[#c9d8ec]"} style={{ boxShadow: FROZEN_SHADOW_RIGHT }}>
+              <th className={H + " sticky top-0 right-0 z-[90] min-w-[300px] border-l border-l-[#c9d8ec]"} style={{ width: actionColumnWidth, boxShadow: FROZEN_SHADOW_RIGHT }}>
                 <div className="flex min-h-[46px] w-full items-center gap-1 px-2">
                   <span className="min-w-0 flex-1 text-left text-[12px] font-semibold leading-[14px] text-[#102a43]">
                     Action
@@ -967,7 +1003,7 @@ function ExceptionalAppraisalGrid({
                     onEmployeeInfo?.(employee);
                   }}
                 >
-                  <td className={C + " sticky left-0 z-30 w-[250px] min-w-[250px] max-w-[250px] border-r-[#c9d8ec]"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW }}>
+                  <td className={C + " sticky left-0 z-30 w-[280px] min-w-[280px] max-w-[280px] border-r-[#c9d8ec]"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW }}>
                     <button type="button" onClick={() => onEmployeeOpen?.(employee)} title="Open on the Detailed Screen" className="text-left font-extrabold text-[#1559A6] hover:underline">
                       {employee.empId} - {employee.name}
                     </button>
@@ -983,6 +1019,7 @@ function ExceptionalAppraisalGrid({
                   <td className={C + " text-right tabular-nums"}>{money(pb.committed)}</td>
                   <td className={C + " text-right tabular-nums"}>{money(pb.annual)}</td>
                   <td className={C + " text-right tabular-nums"}><div>{money(newBonusOf(employee, "PB", record))}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.pb_month || pb.requestRecords?.[0]?.payment_month || "—"}</div></td>
+                  <td className={C + " text-right tabular-nums"}>{money(rb.committed)}</td>
                   <td className={C + " text-right tabular-nums"}>{money(rb.annual)}</td>
                   <td className={C + " text-right tabular-nums"}><div>{money(newBonusOf(employee, "RB", record))}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.rb_month || rb.requestRecords?.[0]?.payment_month || "—"}</div></td>
                   <td className={C + " text-right tabular-nums"}>{money(totalCTCOf(employee, record))}</td>
@@ -993,7 +1030,7 @@ function ExceptionalAppraisalGrid({
                   <td className={C}>{approverOf(employee) || "—"}</td>
                   <td className={C}><span className="line-clamp-2" title={request.justification || ""}>{request.justification || "—"}</span></td>
                   <td className={C}><span className="line-clamp-2" title={remark}>{remark || "—"}</span></td>
-                  <td className={C + " sticky right-0 z-30 min-w-[250px] whitespace-nowrap border-l border-l-[#c9d8ec]"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW_RIGHT }}>
+                  <td className={C + " sticky right-0 z-30 min-w-[300px] whitespace-nowrap border-l border-l-[#c9d8ec]"} style={{ width: actionColumnWidth, backgroundColor: bg, boxShadow: FROZEN_SHADOW_RIGHT }}>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <ExceptionalStatusTag status={status} />
                       {onSendForApproval && !inactive && canSendForApproval(employee) && (
@@ -1028,6 +1065,7 @@ function ExceptionalAppraisalGrid({
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("PB", "committed"))}</td>
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("PB", "annual"))}</td>
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("PB", "newAmount"))}</td>
+              <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("RB", "committed"))}</td>
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("RB", "annual"))}</td>
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("RB", "newAmount"))}</td>
               <td className={F + " sticky bottom-0 z-20"} />
