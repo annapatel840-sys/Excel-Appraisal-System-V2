@@ -3167,27 +3167,44 @@ async function enrichPreviousAppraisalValues(
     // from the selected prior closed payroll cycle. Same-year New Joiner
     // payroll wins for that employee; otherwise selectedPayroll is the latest
     // closed Annual cycle. Do not use the old current/base-pay field first.
-    const basePayPayroll =
-      priorExceptionalPayroll &&
-      firstNonEmpty(priorExceptionalPayroll.row, [
+    // Current Annual Base Pay must carry forward the previous cycle's
+    // New Base Pay. Exceptional appraisal rows may store that value as
+    // new_base_salary, while Payroll_Data normally stores it as new_base_pay.
+    // Treat zero/blank values as missing so an empty alias cannot mask a
+    // positive New Base Pay field on the same archived payroll row.
+    const newBasePayFromCycle = (row) => {
+      if (!row) return 0;
+      const raw = firstNonEmpty(row, [
         "new_base_pay",
         "newBasePay",
-      ]) !== ""
-        ? priorExceptionalPayroll.row
-        : selectedPayroll;
-    const payrollAnnualBasePayRaw = basePayPayroll
-      ? firstNonEmpty(basePayPayroll, [
-          "new_base_pay",
-          "newBasePay",
-          "current_annual_base_pay",
-          "currentAnnualBasePay",
-          "current_base_pay",
-          "base_pay",
-          "basePay",
-          "annual_base_pay",
-          "annualBasePay",
-        ])
-      : "";
+        "new_base_salary",
+        "newBaseSalary",
+      ]);
+      const amount = raw === "" ? 0 : payrollAmount(raw);
+      return Number.isFinite(amount) && amount > 0 ? amount : 0;
+    };
+    const basePaySources = [
+      priorExceptionalPayroll?.row,
+      selectedPayroll,
+    ].filter(Boolean);
+    const basePayPayroll =
+      basePaySources.find((row) => newBasePayFromCycle(row) > 0) ||
+      selectedPayroll;
+    const selectedNewBasePay = newBasePayFromCycle(basePayPayroll);
+    const payrollAnnualBasePayRaw =
+      selectedNewBasePay > 0
+        ? selectedNewBasePay
+        : basePayPayroll
+          ? firstNonEmpty(basePayPayroll, [
+              "current_annual_base_pay",
+              "currentAnnualBasePay",
+              "current_base_pay",
+              "base_pay",
+              "basePay",
+              "annual_base_pay",
+              "annualBasePay",
+            ])
+          : "";
     const payrollAnnualBasePay =
       payrollAnnualBasePayRaw !== ""
         ? payrollAmount(payrollAnnualBasePayRaw)
