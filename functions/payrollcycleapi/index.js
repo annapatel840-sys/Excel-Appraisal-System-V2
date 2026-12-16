@@ -20744,13 +20744,13 @@ async function routeRequest(req, res, identity, resource, a) {
             // The installment count selected in the archived Annual cycle is
             // stored on Payroll_Data. Use that value for the Exceptional month
             // schedule instead of a possibly stale Employee_Master value.
-            item.pbInstallment = Number(row.pb_installment ?? row.pbInstallment ?? item.pbInstallment) || 0;
+            item.pbInstallment = Number(row.pb_installment ?? row.pbInstallment) || item.pbInstallment || 0;
           }
           item.pbDue = Math.max(item.pbDue, pbDue);
           if (rbAnnual >= item.rbAnnual) {
             item.rbAnnual = rbAnnual;
             item.rbMonth = String(row.month_rb || row.monthRB || item.rbMonth || "");
-            item.rbInstallment = Number(row.rb_installment ?? row.rbInstallment ?? item.rbInstallment) || 0;
+            item.rbInstallment = Number(row.rb_installment ?? row.rbInstallment) || item.rbInstallment || 0;
           }
           item.rbDue = Math.max(item.rbDue, rbDue);
           amountsByEmployee.set(key, item);
