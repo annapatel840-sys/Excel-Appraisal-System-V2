@@ -1476,7 +1476,10 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     updateCell,
     updateLinkedCells,
     readOnlyCycle,
+    cycleId: storeCycleId,
+    cycleType: storeCycleType,
   } = useAppraisal();
+  const cycleId = String(storeCycleType || "").trim().toLowerCase() === "exceptional" ? storeCycleId : "";
   const cachedAudit = useDeferredValue(audit);
   const budgetContext = useBudget();
   const [selectedCycleType] = useSelectedCycleType();
