@@ -2229,10 +2229,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     // Committed / annual / paid / due describe the PREVIOUS position. They are saved
     // only when the stored row has no value yet; changing New PB must never rewrite
     // them (before, every save fed the computed total back in and it kept growing).
-    const storedAgg = (exceptionalBonusRecords || []).find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
-    // committed / annual / paid / due are INPUTS kept in Bonus_Details: the screen never writes them.
-    // (Original: written when the stored value was empty.)
-    const storedEmpty = (field) => false && (storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "");
+    const storedAgg = exceptionalCurrentConsolidatedRow ||
+      (exceptionalBonusRecords || []).find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
+    const storedEmpty = (field) => storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "";
     const record = {
       emp_id: employee.empId, record_type: "CONSOLIDATED", bonus_type: "PB/RB", source: "Exceptional request",
       pb_new_amount: pbNew, pb_delta: pbDelta,
