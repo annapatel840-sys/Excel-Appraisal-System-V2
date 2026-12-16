@@ -1465,7 +1465,7 @@ function ckBindPanel(){var i,r=document;
  var cjd=document.querySelectorAll("[data-ckcjd]");for(i=0;i<cjd.length;i++)cjd[i].onclick=function(){var a=this.getAttribute("data-ckcjd").split("|"),T=ckRT(a[0]),R=T.arr[T.i];if(!R||!R.cj)return;R.cj.splice(+a[1],1);if(!R.cj.length)delete R.cj;CK.rmsg="";render();};}
 function ckZg(k){if(!CK.cmp)return -1;var m=/^(hk|pb|rb|tr|hp|pp|rp|tp)[0-2]?$/.exec(k);return m&&ckCmpOn(CK.sel,{hk:"hk",hp:"hk",pb:"pb",pp:"pb",rb:"rb",rp:"rb",tr:"tr",tp:"tr"}[m[1]])?({hk:0,hp:0,pb:1,pp:1,rb:2,rp:2,tr:3,tp:3})[m[1]]:-1;}
 function ckRaw(x,k){var p=x.p;if(/^xc?:/.test(k))return ckXRaw(x,k);if(/^[pr]p[0-2]$/.test(k)){var qp=p.prev&&p.prev[+k.slice(2)];return qp&&qp.hk!==undefined&&qp.has!==false?(k.charAt(0)==="p"?qp.pb:qp.rb):null;}if(/^tp[0-2]$/.test(k)){var q0=p.prev&&p.prev[+k.slice(2)];return q0&&q0.hk!==undefined&&q0.has!==false?q0.hk+q0.pb+q0.rb:null;}if(/^hp[0-2]$/.test(k)){var q=p.prev&&p.prev[+k.slice(2)];return q&&q.hk!==undefined&&q.has!==false?q.hk:null;}return k==="name"?p.name:k==="cm"?p.cm:k==="mr"?p.mr:k==="tot"?p.tot:k==="promo"?(p.promo?"Yes":"No"):k==="wex"?p.wex:k==="lp"?(function(){var y=ckYs(p);return y.st==="ok"?ckFd(y.date):y.st==="never"?"Never promoted":"New";})():k==="ys"?(function(){var y=ckYs(p);return y.st==="never"?null:y.v;})():k==="hk"?p.hk:k==="pb"?p.pb:k==="rb"?p.rb:k==="tr"?p.hk+p.pb+p.rb:k==="past"?x.past:k==="peer"?x.peer:k==="rr"?p.rr:k==="gm"?p.gm:k==="fl"?(x.tags?x.tags.join(", "):(x.why||"")):k==="rt"?(x.bad===true?"Check: does not justify":x.bad===false?"Looks justified":(x.note||"–")):0;}
-function ckTxt(x,k){var p=x.p;if(k==="fl")return x.tags.slice();if(k==="name")return [p.name+" ("+p.id+")"];if(/^xc?:/.test(k)){var r0=ckRaw(x,k);return [r0===null?"–":typeof r0==="number"?ckFmt(r0):String(r0)];}var r=ckRaw(x,k);return [r===null?"–":typeof r==="number"?(k==="mr"?String(r):r.toFixed(1)):String(r)];}
+function ckTxt(x,k){var p=x.p;if(k==="fl")return x.tags.slice();if(k==="name")return [p.name+" ("+p.id+")"];if(/^xc?:/.test(k)){var r0=ckRaw(x,k);return [r0===null?"–":typeof r0==="number"?String(ckFmt(r0)):String(r0)];}var r=ckRaw(x,k);return [r===null?"–":typeof r==="number"?(k==="mr"?String(r):r.toFixed(1)):String(r)];}
 /* Added (Appraisal Sheet) columns: keys "x:<id>" and, for compare columns, "xc:<id>:<cycle>". They use the same filter / sort menu as the built-in columns. */
 function ckXRaw(x,k){var a=k.split(":"),p=x.p,f=CKXF.filter(function(z){return z[0]===a[1];})[0],v;if(!f)return null;
  if(a[0]==="xc"){v=ckLyv(f[1],p,+a[2]);return typeof v==="number"&&isFinite(v)?v:null;}
@@ -1490,7 +1490,7 @@ function ckTest(r,op,val,isNum){op=ckOpN(op);if(r===null||r===undefined)return f
  var s=String(r).toLowerCase(),q=String(val).toLowerCase();
  return op==="equals"?s===q:op==="notEquals"?s!==q:op==="startsWith"?s.indexOf(q)===0:op==="endsWith"?(s.length>=q.length&&s.slice(s.length-q.length)===q):op==="notContains"?s.indexOf(q)<0:s.indexOf(q)>=0;}
 function ckCfOk(x,k){var f=CK.cf[k];if(!ckCfAct(f))return true;var tx=ckTxt(x,k);
- if(f.sel&&f.sel.length&&!tx.some(function(s){return f.sel.indexOf(s)>=0;}))return false;
+ if(f.sel&&f.sel.length&&!tx.some(function(s){return f.sel.indexOf(String(s))>=0;}))return false;
  if(f.op&&f.val!==""&&f.val!==undefined){var r=ckRaw(x,k),isN=typeof r==="number",a=ckTest(r,f.op,f.val,isN);
   if(f.op2&&f.val2!==""&&f.val2!==undefined){var b=ckTest(r,f.op2,f.val2,isN);return f.join==="or"?(a||b):(a&&b);}
   return a;}
