@@ -486,6 +486,10 @@ const normalizeHistoryRecordRaw = (record) => {
       String(record.pb_installment).trim() !== ""
         ? String(record.pb_installment).trim()
         : "",
+    // Keep the raw Payroll_Data Retention Bonus separate from any
+    // legacy calculated Retention Bonus used by the general history view.
+    payrollRetentionBonus: Number(record?.retention_bonus) || 0,
+    payrollNewBasePay: Number(record?.new_base_pay) || 0,
     retentionBonus:
       record?.retention_bonus !== null &&
       record?.retention_bonus !== undefined &&
@@ -2043,9 +2047,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   // Payroll_Data New Base Pay, not the previous cycle's PB/RB-to-be-paid fields.
   const exceptionalPayrollBase = useMemo(() => {
     if (!exceptionalMode) return null;
-    const value = Number(priorCycles[0]?.newBasePay) || 0;
+    const value = Number(priorCycles[0]?.payrollNewBasePay) || Number(exceptionalAppraisalRecord.current_annual_base_pay) || 0;
     return value > 0 ? value : null;
-  }, [exceptionalMode, priorCycles]);
+  }, [exceptionalMode, priorCycles, exceptionalAppraisalRecord.current_annual_base_pay]);
   const currentBaseOverride = exceptionalPayrollBase ?? exceptionBase;
 
   // The employee as the calculations should see it.
@@ -2447,10 +2451,10 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       // Keep PB To Be Paid separate from the actual Performance Bonus amount.
       last_archived_pb_to_be_paid: previousPayrollRecord
         ? Number(previousPayrollRecord.pbToBePaid) || 0
-        : Number(exceptionalAppraisalRecord.last_archived_pb_to_be_paid) || 0,
+        : Number(exceptionalAppraisalRecord.pb_to_be_paid ?? exceptionalAppraisalRecord.pbToBePaid ?? exceptionalAppraisalRecord.last_archived_pb_to_be_paid) || 0,
       pb_for_this_year: previousPayrollRecord
         ? Number(previousPayrollRecord.performanceBonus) || 0
-        : Number(exceptionalAppraisalRecord.pb_for_this_year) || 0,
+        : Number(exceptionalAppraisalRecord.previous_year_performance_bonus ?? exceptionalAppraisalRecord.pb_for_this_year) || 0,
       new_base_salary: mirroredBase,
       new_pb: newPBAmount,
       new_rb: newRBAmount,
@@ -3167,7 +3171,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.performanceBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent summary={exceptionalPrevPBSummary} amount={Number(last?.performanceBonus) || 0} installment={last?.pbInstallment || null} /* Payroll_Data: previous Performance Bonus only */ />}
+                            prev={<ExceptionalBonusCurrent summary={exceptionalPrevPBSummary} amount={Number(last?.performanceBonus) || Number(exceptionalAppraisalRecord.previous_year_performance_bonus) || 0} installment={last?.pbInstallment || null} /* Payroll_Data: previous Performance Bonus only */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalPBSummary} />}
                           >
                             <ExceptionalBonusProposed
@@ -3357,7 +3361,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.retentionBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalPrevRBSummary} amount={Number(last?.retentionBonus) || 0} /* Payroll_Data: previous Retention Bonus only */ />}
+                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalPrevRBSummary} amount={Number(last?.payrollRetentionBonus) || Number(exceptionalAppraisalRecord.previous_year_retention_bonus) || 0} /* Payroll_Data: previous Retention Bonus only */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalRBSummary} />}
                           >
                             <ExceptionalBonusProposed
