@@ -996,7 +996,7 @@ function ExceptionalAppraisalGrid({
 // Build the Exceptional employee list from both the shared employee rows and
 // the cycle's own Exceptional_Appraisal_Sheet records. Newly added Exceptional
 // employees may not exist in the Annual Appraisal Sheet rows supplied by SheetPage.
-export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses = [], historyBonuses = [], previousCycle = null, requests = [] } = {}) {
+export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses = [], historyBonuses = [], previousBonuses = [], previousCycle = null, requests = [] } = {}) {
   const requestByEmployee = new Map();
   [...requests]
     .sort((a, b) => Date.parse(b.created_at || b.CREATEDTIME || 0) - Date.parse(a.created_at || a.CREATEDTIME || 0))
@@ -1009,6 +1009,14 @@ export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses =
   appraisal.forEach((record) => {
     const key = keyOf(record);
     if (key) appraisalByEmployee.set(key, record);
+  });
+
+  const previousBonusByEmployee = new Map();
+  previousBonuses.forEach((record) => {
+    const key = keyOf(record);
+    if (!key) return;
+    if (!previousBonusByEmployee.has(key)) previousBonusByEmployee.set(key, []);
+    previousBonusByEmployee.get(key).push(record);
   });
 
   const bonusByEmployee = new Map();
@@ -1050,6 +1058,7 @@ export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses =
     name: row.name || row.employee_name,
     appraisalRecord: appraisalByEmployee.get(key) || {},
     bonusRecords: bonusByEmployee.get(key) || [],
+    previousBonusRecords: previousBonusByEmployee.get(key) || [],
     requestRecord: requestByEmployee.get(key) || {},
     previousCycle,
   }));
@@ -1078,12 +1087,13 @@ export function ExceptionalBonusView({
   const appraisal = Array.isArray(data.appraisal) ? data.appraisal : [];
   const bonuses = Array.isArray(data.bonuses) ? data.bonuses : [];
   const historyBonuses = Array.isArray(data.historyBonuses) ? data.historyBonuses : [];
+  const previousBonuses = Array.isArray(data.previousBonuses) ? data.previousBonuses : [];
   const requests = Array.isArray(data.requests) ? data.requests : [];
   const employees = useMemo(() => {
-    const all = buildExceptionalEmployees(rows, { appraisal, bonuses, historyBonuses, previousCycle: data.previousCycle || null, requests });
+    const all = buildExceptionalEmployees(rows, { appraisal, bonuses, historyBonuses, previousBonuses, previousCycle: data.previousCycle || null, requests });
     return onlyEmpKeys ? all.filter((employee) => onlyEmpKeys.has(keyOf(employee))) : all;
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [rows, data.appraisal, data.bonuses, data.historyBonuses, data.requests, onlyEmpKeys]);
+  }, [rows, data.appraisal, data.bonuses, data.historyBonuses, data.previousBonuses, data.requests, onlyEmpKeys]);
 
   const saveAppraisal = (row, field, value) =>
     onSave?.("APPRAISAL", { emp_id: row.empId, [field]: value });
