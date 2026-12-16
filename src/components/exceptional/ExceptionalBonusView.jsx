@@ -771,13 +771,13 @@ function ExceptionalAppraisalGrid({
     ["employee", "Employee", "Emp ID - Name · Designation"],
     ["employment", "Status", "employment"],
     ["currentBase", "Current Annual Base Pay", ""],
+    ["hike", "Hike Amount", "% · effective"],
+    ["newBase", "New Base Pay", ""],
     ["lastPB", "Last Archived PB to be Paid", ""],
     ["pbYear", "PB for This Year", ""],
     ["newPB", "New PB", "amount · month"],
     ["rbYear", "RB for This Year", ""],
     ["newRB", "New RB", "amount · month"],
-    ["hike", "Hike Amount", "% · effective"],
-    ["newBase", "New Base Pay", ""],
     ["totalCTC", "Total CTC with Rewards", ""],
     ["targetCriteria", "Target PB Criteria", ""],
     ["targetPB", "Target PB for Next Year", ""],
@@ -798,13 +798,13 @@ function ExceptionalAppraisalGrid({
     { key: "exc_employee", label: "Employee", kind: "text", get: (employee) => employee.empId + " - " + employee.name },
     { key: "exc_employment", label: "Status", kind: "text", get: (employee) => employmentOf(employee) },
     { key: "exc_currentBase", label: "Current Annual Base Pay", kind: "number", get: (employee) => Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay) || 0 },
+    { key: "exc_hike", label: "Hike Amount", kind: "number", get: (employee) => Number(employee.appraisalRecord?.hike_amount) || 0 },
+    { key: "exc_newBase", label: "New Base Pay", kind: "number", get: (employee) => Number(employee.appraisalRecord?.new_base_salary) || ((Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay) || 0) + (Number(employee.appraisalRecord?.hike_amount) || 0)) },
     { key: "exc_lastPB", label: "Last Archived PB to be Paid", kind: "number", get: (employee) => Number(getSummary(employee, "PB").committed) || 0 },
     { key: "exc_pbYear", label: "PB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "PB").annual) || 0 },
     { key: "exc_newPB", label: "New PB", kind: "number", get: (employee) => Number(getSummary(employee, "PB").newAmount) || 0 },
     { key: "exc_rbYear", label: "RB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "RB").annual) || 0 },
     { key: "exc_newRB", label: "New RB", kind: "number", get: (employee) => Number(getSummary(employee, "RB").newAmount) || 0 },
-    { key: "exc_hike", label: "Hike Amount", kind: "number", get: (employee) => Number(employee.appraisalRecord?.hike_amount) || 0 },
-    { key: "exc_newBase", label: "New Base Pay", kind: "number", get: (employee) => Number(employee.appraisalRecord?.new_base_salary) || ((Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay) || 0) + (Number(employee.appraisalRecord?.hike_amount) || 0)) },
     { key: "exc_totalCTC", label: "Total CTC with Rewards", kind: "number", get: (employee) => { const r=employee.appraisalRecord||{}; const base=Number(r.new_base_salary)||((Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay)||0)+(Number(r.hike_amount)||0)); return Number(r.total_ctc_with_rewards)||base+(Number(getSummary(employee,"PB").newAmount)||0)+(Number(getSummary(employee,"RB").newAmount)||0); } },
     { key: "exc_targetCriteria", label: "Target PB Criteria", kind: "text", get: (employee) => employee.appraisalRecord?.target_pb_criteria || "" },
     { key: "exc_targetPB", label: "Target PB for Next Year", kind: "number", get: (employee) => numberOrBlank(employee.appraisalRecord?.target_pb_next_year) },
@@ -951,16 +951,16 @@ function ExceptionalAppraisalGrid({
                   </td>
                   <td className={C}>{employmentOf(employee) || "—"}</td>
                   <td className={C + " text-right tabular-nums"}>{money(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay)}</td>
-                  <td className={C + " text-right tabular-nums"}>{money(pb.committed)}</td>
-                  <td className={C + " text-right tabular-nums"}>{money(pb.annual)}</td>
-                  <td className={C + " text-right tabular-nums"}><div>{money(record.new_pb ?? pb.newAmount)}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.pb_month || pb.requestRecords?.[0]?.payment_month || "—"}</div></td>
-                  <td className={C + " text-right tabular-nums"}>{money(rb.annual)}</td>
-                  <td className={C + " text-right tabular-nums"}><div>{money(record.new_rb ?? rb.newAmount)}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.rb_month || rb.requestRecords?.[0]?.payment_month || "—"}</div></td>
                   <td className={C + " text-right tabular-nums"}>
                     <div>{money(record.hike_amount)}</div>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{hikePercent !== "" ? hikePercent + "%" : "—"} · {effective || "—"}</div>
                   </td>
                   <td className={C + " text-right tabular-nums"}>{money(record.new_base_salary || ((Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay) || 0) + (Number(record.hike_amount) || 0)))}</td>
+                  <td className={C + " text-right tabular-nums"}>{money(pb.committed)}</td>
+                  <td className={C + " text-right tabular-nums"}>{money(pb.annual)}</td>
+                  <td className={C + " text-right tabular-nums"}><div>{money(record.new_pb ?? pb.newAmount)}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.pb_month || pb.requestRecords?.[0]?.payment_month || "—"}</div></td>
+                  <td className={C + " text-right tabular-nums"}>{money(rb.annual)}</td>
+                  <td className={C + " text-right tabular-nums"}><div>{money(record.new_rb ?? rb.newAmount)}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.rb_month || rb.requestRecords?.[0]?.payment_month || "—"}</div></td>
                   <td className={C + " text-right tabular-nums"}>{money(record.total_ctc_with_rewards || ((Number(record.new_base_salary) || ((Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay) || 0) + (Number(record.hike_amount) || 0)) + (Number(pb.newAmount) || 0) + (Number(rb.newAmount) || 0)))}</td>
                   <td className={C}>{record.target_pb_criteria || "—"}</td>
                   <td className={C + " text-right tabular-nums"}>{record.target_pb_next_year == null || record.target_pb_next_year === "" ? "—" : money(record.target_pb_next_year)}</td>
@@ -997,16 +997,23 @@ function ExceptionalAppraisalGrid({
           <tfoot>
             <tr className="font-extrabold text-[#102A43]">
               <td className={F + " sticky bottom-0 left-0 z-30"} style={{ boxShadow: FROZEN_SHADOW }}>Total · {filteredEmployees.length}</td>
-              <td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20 text-right"}>{money(filteredEmployees.reduce((sum, employee) => sum + (Number(employee.appraisalRecord?.hike_amount) || 0), 0))}</td>
+              <td className={F + " sticky bottom-0 z-20"} />
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("PB", "committed"))}</td>
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("PB", "annual"))}</td>
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("PB", "newAmount"))}</td>
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("RB", "annual"))}</td>
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("RB", "newAmount"))}</td>
-              <td className={F + " sticky bottom-0 z-20 text-right"}>{money(filteredEmployees.reduce((sum, employee) => sum + (Number(employee.appraisalRecord?.hike_amount) || 0), 0))}</td>
-               
-              <td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} />
-              <td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20"} />
+              <td className={F + " sticky bottom-0 z-20"} />
               <td className={F + " sticky bottom-0 right-0 z-30 border-l border-l-[#c9d8ec]"} />
             </tr>
           </tfoot>
