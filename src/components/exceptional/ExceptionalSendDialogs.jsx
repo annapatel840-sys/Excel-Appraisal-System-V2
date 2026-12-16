@@ -26,7 +26,16 @@ export async function submitExceptionalForApproval({ cycleId, employee, data, re
   // Stored rows + the Detailed Screen's draft: the draft is written to Bonus_Details only here, on send.
   const bonusRecords = mergeBonusDraft((data.bonuses || []).filter((item) => employeeKey(item) === key), details.bonusDraft);
   const draftRows = (details.bonusDraft || []).filter((item) => String(item.record_type || "").trim().toUpperCase() !== "CONSOLIDATED");
-  const summaryRow = { ...employee, empId, appraisalRecord, bonusRecords, requestRecord: request };
+  const summaryRow = {
+    ...employee,
+    empId,
+    appraisalRecord,
+    bonusRecords,
+    consolidatedBonus: (data.consolidatedBonus || []).find((row) =>
+      employeeKey(row) === key &&
+      String(row.appraisal_cycle_id?.ROWID || row.appraisal_cycle_id?.rowid || row.appraisal_cycle_id?.id || row.appraisal_cycle_id || "") === String(cycleId)),
+    requestRecord: request,
+  };
   const pb = getExceptionalBonusSummary(summaryRow, "PB");
   const rb = getExceptionalBonusSummary(summaryRow, "RB");
   const nextUnpaidMonth = (summary, fallback) =>
