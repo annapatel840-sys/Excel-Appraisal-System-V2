@@ -110,13 +110,16 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
   );
   const pager = usePagination(filtered);
   const monthTotals = {};
-  FY_MONTHS.forEach((month) => { monthTotals[month] = 0; });
+  FY_MONTHS.forEach((month) => { monthTotals[month] = { paid: 0, due: 0 }; });
   let totalPaid = 0;
   let totalDue = 0;
   filtered.forEach((entry) => {
     totalPaid += entry.paid;
     totalDue += entry.due;
-    FY_MONTHS.forEach((month) => { monthTotals[month] += entry.cells[month]?.paid || 0; });
+    FY_MONTHS.forEach((month) => {
+      monthTotals[month].paid += entry.cells[month]?.paid || 0;
+      monthTotals[month].due += entry.cells[month]?.due || 0;
+    });
   });
 
   return (
@@ -179,7 +182,11 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
           <tfoot>
             <tr>
               <td colSpan={2} className={HEAD + " sticky bottom-0 left-0 z-40"} style={{ boxShadow: FROZEN_SHADOW_L }}>Month total · {filtered.length} employees</td>
-              {FY_MONTHS.map((month) => <td key={month} className={HEAD + " sticky bottom-0 text-right"}>{monthTotals[month] ? fmt(monthTotals[month]) : "—"}</td>)}
+              {FY_MONTHS.map((month) => <td key={month} className={HEAD + " sticky bottom-0 text-right"}>
+                {monthTotals[month].paid > 0 && <span className="block">{fmt(monthTotals[month].paid)} <small className="text-[9px]">Paid</small></span>}
+                {monthTotals[month].due > 0 && <span className="block text-[#2f6fed]">{fmt(monthTotals[month].due)} <small className="text-[9px]">Due</small></span>}
+                {!monthTotals[month].paid && !monthTotals[month].due && "—"}
+              </td>)}
               <td className={HEAD + " sticky bottom-0 right-0 z-40 text-right"} style={{ right: 140, boxShadow: FROZEN_SHADOW_R }}>{fmt(totalPaid)}</td>
               <td className={HEAD + " sticky bottom-0 right-0 z-40 text-right"} style={{ boxShadow: FROZEN_SHADOW_R }}>{fmt(totalDue)}</td>
             </tr>
