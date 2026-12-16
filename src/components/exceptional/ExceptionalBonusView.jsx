@@ -9,7 +9,6 @@ import { getSelectedEmpId } from "@/lib/selected-employee";
 import { ExceptionalPayoutGrid } from "./ExceptionalPayoutGrid";
 import { ReviewButtons } from "./ExceptionalReview";
 import { ExceptionalStatusTag } from "./ExceptionalStatusTag";
-import { ExceptionalApprovalTrail } from "./ExceptionalApprovalTrail";
 import {
   appraisalStatusOf,
   canReview,
@@ -270,7 +269,7 @@ export function getExceptionalBonusSummary(row, kind) {
   const due = Math.max(0, committed + annual - paid);
   const annualPaidForThisYear = 0;
   const approvedNewAmount = appraisalStatusOf(row) === "Approved" ? newAmount : 0;
-  const thisYear = annual + approvedNewAmount;
+  const thisYear = annual + priorCycleToBePaid;
   // Keep the agreed positive-only delta calculation.
   const delta = Math.max(0, paid + newAmount - (committed + annual));
   const committedMonth =
@@ -746,46 +745,19 @@ function ExceptionalAppraisalGrid({
   const columns = [
     ["employee", "Employee", "Emp ID - Name · Designation"],
     ["employment", "Status", "employment"],
-    ["reason", "Reason / Offer CTC", "reason · offer CTC"],
+    ["reason", "Reason", ""],
     ["approver", "Current Approver", ""],
     ["hike", "Hike Amount", "% · effective"],
-    ["pb", "PB for This Year", "new PB · months · paid · pending"],
-    ["rb", "RB for This Year", "new RB · months · paid · pending"],
+    ["pb", "PB for This Year", ""],
+    ["rb", "RB for This Year", ""],
     ["targetPB", "Target PB for Next Year", ""],
     ["newTitle", "New Title", ""],
-    ["delta", "Delta", "from Exceptional budget"],
     ["justification", "Justification", ""],
     ["lastRemark", "Comp. Manager Remark", ""],
   ];
   // Payout uploads are stored as separate Bonus_Details rows, not as
   // Exceptional request schedule rows. Use those upload rows for actual paid
   // month counts and amounts in the Appraisal Sheet.
-  const requestPaid = (summary) =>
-    (summary.payoutRecords || []).reduce(
-      (sum, item) => sum + (Number(item.paid_amount) || 0),
-      0,
-    );
-  const paidMonthCount = (summary) =>
-    new Set(
-      (summary.payoutRecords || [])
-        .filter((item) => Number(item.paid_amount) > 0 || isPaid(item))
-        .map((item) => String(item.payment_month || "").trim().slice(0, 3).toLowerCase())
-        .filter(Boolean),
-    ).size;
-  const scheduledMonthCount = (summary) =>
-    Math.max(
-      Number(summary.installmentCount) || 0,
-      (summary.requestRecords || []).filter((item) => item.payment_month).length,
-      1,
-    );
-  const pendingMonthCount = (summary) =>
-    Math.max(0, scheduledMonthCount(summary) - paidMonthCount(summary));
-  const requestPending = (summary) => {
-    const requested =
-      summary.requestRecords.reduce((sum, item) => sum + (Number(item.installment_amount) || Number(item.new_request_amount) || 0), 0) ||
-      summary.newAmount;
-    return Math.max(0, requested - requestPaid(summary));
-  };
   const hikePercentOf = (employee, record) => {
     const basePay = Number(employee.currentAnnualBasePay || employee.current_annual_base_pay || employee.current_base_pay) || 0;
     return record.hike_percentage ?? record.hike_percent ?? (basePay ? (((Number(record.hike_amount) || 0) / basePay) * 100).toFixed(2) : "");
@@ -796,14 +768,13 @@ function ExceptionalAppraisalGrid({
   const filterColumns = [
     { key: "exc_employee", label: "Employee", kind: "text", get: (employee) => employee.empId + " - " + employee.name },
     { key: "exc_employment", label: "Status", kind: "text", get: (employee) => employmentOf(employee) },
-    { key: "exc_reason", label: "Reason / Offer CTC", kind: "text", get: (employee) => [employee.appraisalRecord?.reason || "", employee.appraisalRecord?.offer_ctc == null ? "" : String(employee.appraisalRecord.offer_ctc)].filter(Boolean).join(" ") },
+    { key: "exc_reason", label: "Reason", kind: "text", get: (employee) => employee.appraisalRecord?.reason || "" },
     { key: "exc_approver", label: "Current Approver", kind: "text", get: (employee) => approverOf(employee) },
     { key: "exc_hike", label: "Hike Amount", kind: "number", get: (employee) => Number(employee.appraisalRecord?.hike_amount) || 0 },
     { key: "exc_pb", label: "PB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "PB").thisYear) || 0 },
     { key: "exc_rb", label: "RB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "RB").thisYear) || 0 },
     { key: "exc_targetPB", label: "Target PB for Next Year", kind: "number", get: (employee) => numberOrBlank(employee.appraisalRecord?.target_pb_next_year) },
     { key: "exc_newTitle", label: "New Title", kind: "text", get: (employee) => employee.appraisalRecord?.new_title || "" },
-    { key: "exc_delta", label: "Delta", kind: "number", get: (employee) => exceptionalDeltaOf(employee, getSummary) },
     { key: "exc_justification", label: "Justification", kind: "text", get: (employee) => employee.requestRecord?.justification || "" },
     { key: "exc_lastRemark", label: "Comp. Manager Remark", kind: "text", get: (employee) => lastRemarkOf(employee.requestRecord) || "" },
     { key: "exc_status", label: "Action", kind: "text", get: (employee) => appraisalStatusOf(employee) },
@@ -873,7 +844,6 @@ function ExceptionalAppraisalGrid({
 .exc-sel > td:first-child { box-shadow: inset 5px 0 0 #102a43, inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }
 .exc-sel > td:last-child { box-shadow: inset -2px 0 0 #102a43, inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }`;
   const rowBg = (index) => (index % 2 ? "#E8EDF4" : "#ffffff");
-  const totalDelta = filteredEmployees.reduce((sum, employee) => sum + exceptionalDeltaOf(employee, getSummary), 0);
 
   return (
     <div className="flex min-h-0 flex-col overflow-hidden rounded-[12px] border border-[#e5e7eb] bg-white" style={{ fontFamily: INTER }}>
@@ -920,9 +890,9 @@ function ExceptionalAppraisalGrid({
               const status = appraisalStatusOf(employee);
               const hikePercent = hikePercentOf(employee, record);
               const effective = record.effective_date || record.effectiveDate || "";
-              const delta = exceptionalDeltaOf(employee, getSummary);
               const remark = lastRemarkOf(request);
-              const bg = rowBg(rowIndex);
+              const inactive = employmentOf(employee) === "Inactive";
+              const bg = inactive ? "#FEE2E2" : rowBg(rowIndex);
               const selected = selectedEmpKey && keyOf(employee) === selectedEmpKey;
               const rowKey = keyOf(employee);
               return (
@@ -941,50 +911,35 @@ function ExceptionalAppraisalGrid({
                       {employee.empId} - {employee.name}
                     </button>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{employee.designation || "—"}</div>
-                    <ExceptionalApprovalTrail employee={employee} stacked />
                   </td>
                   <td className={C}>{employmentOf(employee) || "—"}</td>
-                  <td className={C}>
-                    <div>{record.reason || "—"}</div>
-                    <div className="mt-px text-[10.5px] font-normal text-[#556880]">
-                      Offer CTC · {record.offer_ctc == null || record.offer_ctc === "" ? "—" : money(record.offer_ctc)}
-                    </div>
-                  </td>
+                  <td className={C}>{record.reason || "—"}</td>
                   <td className={C}>{approverOf(employee) || "—"}</td>
                   <td className={C + " text-right tabular-nums"}>
                     <div>{money(record.hike_amount)}</div>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{hikePercent !== "" ? hikePercent + "%" : "—"} · {effective || "—"}</div>
                   </td>
-                  <td className={C + " text-right tabular-nums"}>
-                    <div>{money(pb.thisYear)}</div>
-                    <div className="mt-px text-[10.5px] font-normal text-[#556880]">{scheduledMonthCount(pb)} month(s) · {paidMonthCount(pb)} paid · {pendingMonthCount(pb)} pending · Paid {money(requestPaid(pb))} · Pending {money(requestPending(pb))}</div>
-                  </td>
-                  <td className={C + " text-right tabular-nums"}>
-                    <div>{money(rb.thisYear)}</div>
-                    <div className="mt-px text-[10.5px] font-normal text-[#556880]">{scheduledMonthCount(rb)} month(s) · {paidMonthCount(rb)} paid · {pendingMonthCount(rb)} pending · Paid {money(requestPaid(rb))} · Pending {money(requestPending(rb))}</div>
-                  </td>
+                  <td className={C + " text-right tabular-nums"}>{money(pb.thisYear)}</td>
+                  <td className={C + " text-right tabular-nums"}>{money(rb.thisYear)}</td>
                   <td className={C + " text-right tabular-nums"}>{record.target_pb_next_year == null || record.target_pb_next_year === "" ? "—" : money(record.target_pb_next_year)}</td>
                   <td className={C}>{record.new_title || "—"}</td>
-                  <td className={C + " text-right tabular-nums " + (delta > 0 ? "text-[#B54708]" : delta < 0 ? "text-[#15803D]" : "")}>
-                    {delta > 0 ? "+" : delta < 0 ? "−" : ""}{money(Math.abs(delta))}
-                  </td>
                   <td className={C}><span className="line-clamp-2" title={request.justification || ""}>{request.justification || "—"}</span></td>
                   <td className={C}><span className="line-clamp-2" title={remark}>{remark || "—"}</span></td>
                   <td className={C + " sticky right-0 z-30 min-w-[250px] whitespace-nowrap border-l border-l-[#c9d8ec]"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW_RIGHT }}>
                     <div className="flex flex-wrap items-center gap-1.5">
                       <ExceptionalStatusTag status={status} />
-                      {onSendForApproval && canSendForApproval(employee) && (
+                      {onSendForApproval && !inactive && canSendForApproval(employee) && (
                         <button type="button" disabled={busy} onClick={() => onSendForApproval(employee)} className={PILL}>
                           {requestStatusOf(employee) === "sent back" ? "Resend" : "Send for approval"}
                         </button>
                       )}
-                      {onWithdraw && canWithdraw(employee) && (
+                      {onWithdraw && !inactive && canWithdraw(employee) && (
                         <button type="button" disabled={busy || withdrawingKey === rowKey} onClick={() => onWithdraw(employee)} className={PILL + " !border-[#B42318] !text-[#B42318] hover:!bg-[#FEF2F2]"}>
                           {withdrawingKey === rowKey ? "Withdrawing…" : "Withdraw"}
                         </button>
                       )}
-                      {onReview && canReview(employee) && <ReviewButtons employee={employee} onReview={onReview} disabled={busy} />}
-                      {onRemove && status !== "In approval" && status !== "Approved" && (
+                      {onReview && !inactive && canReview(employee) && <ReviewButtons employee={employee} onReview={onReview} disabled={busy} />}
+                      {onRemove && !inactive && status !== "In approval" && status !== "Approved" && (
                         <button type="button" disabled={busy} onClick={() => onRemove(employee)} className={PILL + " !border-[#B42318] !text-[#B42318] hover:!bg-[#FEF2F2]"}>
                           Remove
                         </button>
@@ -1000,10 +955,9 @@ function ExceptionalAppraisalGrid({
               <td className={F + " sticky bottom-0 left-0 z-30"} style={{ boxShadow: FROZEN_SHADOW }}>Total · {filteredEmployees.length}</td>
               <td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} />
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(filteredEmployees.reduce((sum, employee) => sum + (Number(employee.appraisalRecord?.hike_amount) || 0), 0))}</td>
-              <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("PB", "newAmount"))}</td>
-              <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("RB", "newAmount"))}</td>
+              <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("PB", "thisYear"))}</td>
+              <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("RB", "thisYear"))}</td>
               <td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} />
-              <td className={F + " sticky bottom-0 z-20 text-right"}>{totalDelta > 0 ? "+" : totalDelta < 0 ? "−" : ""}{money(Math.abs(totalDelta))}</td>
               <td className={F + " sticky bottom-0 z-20"} /><td className={F + " sticky bottom-0 z-20"} />
               <td className={F + " sticky bottom-0 right-0 z-30 border-l border-l-[#c9d8ec]"} />
             </tr>
