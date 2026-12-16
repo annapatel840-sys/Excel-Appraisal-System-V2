@@ -891,18 +891,10 @@ const buildHistoryView = (
     .slice(0, lastNormalAt < 0 ? olderRecords.length : lastNormalAt)
     .filter(isExceptionRecord);
   const exceptionBase = Number(newerExceptions[0]?.newBasePay) || 0;
-  // No exception and the row carries no base pay (e.g. an Exceptional-cycle
-  // row): use the New Base Pay of the newest earlier cycle in the history.
-  const priorBase =
-    exceptionBase > 0 || Number(row.currentAnnualBasePay) > 0
-      ? 0
-      : Number(olderRecords.find((r) => Number(r.newBasePay) > 0)?.newBasePay) || 0;
   const viewRow =
     exceptionBase > 0 && Number(row.currentAnnualBasePay) !== exceptionBase
       ? { ...row, currentAnnualBasePay: exceptionBase }
-      : priorBase > 0
-        ? { ...row, currentAnnualBasePay: priorBase }
-        : row;
+      : row;
 
   return [
     {

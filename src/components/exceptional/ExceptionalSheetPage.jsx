@@ -378,10 +378,10 @@ export function ExceptionalSheetPage() {
           const rb = getExceptionalBonusSummary(summaryRow, "RB");
           const hike = Number(record.hike_amount) || 0;
           // Previous-position columns are written only when not stored yet.
-          const storedAgg = employeeBonuses.find((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED") || {};
-          // committed / annual / paid / due are INPUTS kept in Bonus_Details: the screen never writes them.
-    // (Original: written when the stored value was empty.)
-    const storedEmpty = (field) => false && (storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "");
+          const storedAgg = (data.consolidatedBonus || []).find((item) =>
+            empKey(item) === employeeKey &&
+            String(item.appraisal_cycle_id?.ROWID || item.appraisal_cycle_id?.rowid || item.appraisal_cycle_id?.id || item.appraisal_cycle_id || "") === String(cycleId)) || {};
+          const storedEmpty = (field) => storedAgg[field] === undefined || storedAgg[field] === null || storedAgg[field] === "";
           await payrollCycleRequest("exceptional-data", {
             method: "POST",
             body: {
@@ -391,8 +391,6 @@ export function ExceptionalSheetPage() {
                 {
                   emp_id: record.emp_id,
                   record_type: "CONSOLIDATED",
-                  bonus_type: "PB/RB",
-                  source: "Exceptional request",
                   hike_amount: hike,
                   ...(pb.hasCommittedSource && storedEmpty("pb_committed_this_fy")
                     ? { pb_committed_this_fy: pb.committed }
@@ -403,7 +401,6 @@ export function ExceptionalSheetPage() {
                   ...(pb.hasPaidSource && storedEmpty("pb_paid_amount") ? { pb_paid_amount: pb.paid } : {}),
                   ...(pb.hasDueSource && storedEmpty("pb_due_amount") ? { pb_due_amount: pb.due } : {}),
                   pb_new_amount: pb.newAmount,
-                  pb_delta: pb.delta,
                   ...(rb.hasCommittedSource && storedEmpty("rb_committed_this_fy")
                     ? { rb_committed_this_fy: rb.committed }
                     : {}),
@@ -413,11 +410,9 @@ export function ExceptionalSheetPage() {
                   ...(rb.hasPaidSource && storedEmpty("rb_paid_amount") ? { rb_paid_amount: rb.paid } : {}),
                   ...(rb.hasDueSource && storedEmpty("rb_due_amount") ? { rb_due_amount: rb.due } : {}),
                   rb_new_amount: rb.newAmount,
-                  rb_delta: rb.delta,
                   total_to_be_paid_this_fy: pb.committed + rb.committed,
                   total_paid_amount: pb.paid + rb.paid,
                   total_new_bonus: pb.newAmount + rb.newAmount,
-                  total_bonus_delta: pb.delta + rb.delta,
                   budget_delta: hike + pb.delta + rb.delta,
                 },
               ],
@@ -532,7 +527,7 @@ export function ExceptionalSheetPage() {
   );
 
   const allEmployees = useMemo(
-    () => buildExceptionalEmployees(rows, { appraisal: data.appraisal, bonuses: data.bonuses, historyBonuses: data.historyBonuses, previousBonuses: data.previousBonuses, previousCycle: data.previousCycle, requests }),
+    () => buildExceptionalEmployees(rows, { appraisal: data.appraisal, bonuses: data.bonuses, historyBonuses: data.historyBonuses, previousCycle: data.previousCycle, requests }),
     [rows, data, requests],
   );
   // Budget Master amount: the Org amount for HR, the own Tech-ED allocation
@@ -682,7 +677,6 @@ export function ExceptionalSheetPage() {
               empId: String(activeEmployee.empId || activeEmployee.emp_id || ""),
               name: activeEmployee.name || activeEmployee.employee_name || "",
               currentAnnualBasePay: Number(activeEmployee.currentAnnualBasePay ?? activeEmployee.current_annual_base_pay ?? activeEmployee.current_base_pay ?? 0) || 0,
-              hikeAmount: Number(activeEmployee.appraisalRecord?.hike_amount ?? activeEmployee.hikeAmount) || 0,
             }
           : null;
         const exceptionalHistoryGrid = historyGrid
