@@ -452,16 +452,11 @@ export function buildExceptionalAggregateRecord(row, kind, newAmount) {
   const record = {
     emp_id: row.empId,
     record_type: "CONSOLIDATED",
-    bonus_type: "PB/RB",
-    source: "Exceptional request",
     pb_new_amount: nextPB.newAmount,
-    pb_delta: nextPB.delta,
     rb_new_amount: nextRB.newAmount,
-    rb_delta: nextRB.delta,
     total_to_be_paid_this_fy: nextPB.committed + nextRB.committed,
     total_paid_amount: nextPB.paid + nextRB.paid,
     total_new_bonus: nextPB.newAmount + nextRB.newAmount,
-    total_bonus_delta: nextPB.delta + nextRB.delta,
     hike_amount: hike,
     budget_delta: hike + nextPB.delta + nextRB.delta,
   };
