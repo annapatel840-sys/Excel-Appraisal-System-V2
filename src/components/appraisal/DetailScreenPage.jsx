@@ -1790,12 +1790,13 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   };
   const exceptionalPrevPBSummary = useMemo(() => withConsolidated(exceptionalPrevPBBase, "pb"), [exceptionalPrevPBBase, exceptionalConsolidatedRow]);
   const exceptionalPrevRBSummary = useMemo(() => withConsolidated(exceptionalPrevRBBase, "rb"), [exceptionalPrevRBBase, exceptionalConsolidatedRow]);
+  // New Exceptional PB/RB each has its own manually selected month.
+  // Do not inherit the archived Annual installment month here: that schedule
+  // is displayed separately in the PB/RB month grids.
   const exceptionalPBMonth = exceptionalAppraisalRecord.pb_month ||
-    exceptionalPBSummary?.requestRecords[0]?.payment_month ||
-    exceptionalPBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || baseEmployee?.monthPB || "";
+    exceptionalPBSummary?.requestRecords[0]?.payment_month || "";
   const exceptionalRBMonth = exceptionalAppraisalRecord.rb_month ||
-    exceptionalRBSummary?.requestRecords[0]?.payment_month ||
-    exceptionalRBSummary?.annualRecords.find((record) => !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()))?.payment_month || baseEmployee?.monthRB || "";
+    exceptionalRBSummary?.requestRecords[0]?.payment_month || "";
   const employee = useMemo(() => {
     if (!exceptionalMode || !baseEmployee) return baseEmployee;
     return {
