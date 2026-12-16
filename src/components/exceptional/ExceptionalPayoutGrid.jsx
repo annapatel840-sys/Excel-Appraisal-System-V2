@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 
 import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
 import { useTableFilters } from "@/components/employee-master/FilterableTable";
-import { EMP_COL_WIDTH, FROZEN_SHADOW, GROUP_ROW_HEIGHT, GridColgroup, GridColumnFilter, HeadContent, THEAD_CLASS } from "./exceptionalGridUi";
+import { FROZEN_SHADOW, GROUP_ROW_HEIGHT, GridColgroup, GridColumnFilter, HeadContent, THEAD_CLASS } from "./exceptionalGridUi";
 import { appraisalStatusOf } from "./exceptional-status";
 
 const FY_MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
