@@ -1,7 +1,7 @@
 // Turns the real Appraisal Sheet rows into the "people" the Dashboard tab (Home mock) works with.
 // Previous cycles come from each person's own history (the same read the Detailed Screen uses).
 // A cycle with no history record for that person counts as 0 (hike, PB, RB, amounts), never blank.
-import { COLUMNS, hikeAmount as calcHikeAmount } from "@/lib/appraisal-data";
+import { COLUMNS, hikeAmount as calcHikeAmount, totalRewardsHikeAmount } from "@/lib/appraisal-data";
 import { calcHikePct, cycleKeyOf, hasAtRisk, isPromoted, num, pctOfBase, ratingOf, recordHikePct } from "@/lib/dashboard-overview";
 import { toNum } from "@/lib/dashboard-analysis";
 
@@ -149,6 +149,8 @@ export function toPfPeople(rows, ctx = {}) {
       iv: toNum(r.interviewCount) ?? 0,
       hk,
       ha: calcHikeAmount(r),
+      // "Total Rewards Hike Amount" exactly as the Appraisal Sheet column works it out.
+      tra: totalRewardsHikeAmount(r),
       pb,
       rb,
       tp: pctOfBase(r.targetPBNextYear, base),
