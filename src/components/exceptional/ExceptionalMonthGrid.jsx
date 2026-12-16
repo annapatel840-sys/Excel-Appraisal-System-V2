@@ -4,8 +4,8 @@ import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
 import { useTableFilters } from "@/components/employee-master/FilterableTable";
 import { GridColumnFilter } from "./exceptionalGridUi";
 
-// PB / RB tabs are a read-only monthly view of actual payments from the
-// Bonus Payout Upload. Appraisal schedules and due amounts are shown elsewhere.
+// PB / RB tabs show the monthly schedule beside actual payments from the
+// Bonus Payout Upload. Due is the scheduled balance less uploaded payments.
 const FY_MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
 const fmt = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
 const monthKey = (value) => {
@@ -127,7 +127,7 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-[#e3e8ef] px-3 py-2 text-[11.5px] text-[#374151]">
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-sm border border-[#b8d9c4] bg-[#dff3e6]" /> Paid amount</span>
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-sm border border-[#2f6fed] bg-white" /> Due amount</span>
-        <span className="ml-auto text-[#6b7385]">Monthly values are taken only from the uploaded payout file · {kind}</span>
+        <span className="ml-auto text-[#6b7385]">Due follows the archived installment schedule; Paid follows the uploaded payout file · {kind}</span>
       </div>
       <div className="exc-scroll max-h-[calc(100dvh-300px)] min-h-[260px] overflow-auto">
         <table className="table-fixed border-separate border-spacing-0 text-xs" style={{ width: 230 + 196 + 12 * 80 + 140 + 140 }}>
@@ -193,7 +193,7 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
           </tfoot>
         </table>
       </div>
-      <ExceptionalPager pager={pager}>{cycleName} · Actual PB/RB payouts only</ExceptionalPager>
+      <ExceptionalPager pager={pager}>{cycleName} · Scheduled due and actual PB/RB payouts</ExceptionalPager>
     </div>
   );
 }
