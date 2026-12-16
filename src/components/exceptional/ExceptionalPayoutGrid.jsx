@@ -42,18 +42,33 @@ function linesFor(employee, getSummary) {
   const out = [];
   TYPES.forEach(([type]) => {
     const summary = getSummary(employee, type);
+    // Payout uploads are recorded against the previous (payroll) cycle. Compare
+    // them with that same cycle's schedule, not the current Exceptional request.
+    const previousRecords = Array.isArray(employee.previousBonusRecords)
+      ? employee.previousBonusRecords.filter((record) =>
+          String(record.record_type || "").trim().toUpperCase() === type &&
+          String(record.bonus_type || type).trim().toUpperCase() === type &&
+          !["cancelled", "canceled", "withdrawn"].includes(String(record.payment_status || "").trim().toLowerCase()))
+      : [];
+    const usePreviousCycleLedger = previousRecords.length > 0;
+    const payoutRecords = usePreviousCycleLedger
+      ? previousRecords.filter((record) => /bonus payout upload/i.test(String(record.source || "")))
+      : (summary.payoutRecords || []);
+    const scheduleRecords = usePreviousCycleLedger
+      ? previousRecords.filter((record) => !/bonus payout upload/i.test(String(record.source || "")))
+      : [...summary.committedRecords, ...summary.annualRecords, ...summary.requestRecords];
     const payoutsByMonth = new Map();
-    (summary.payoutRecords || []).forEach((record) => {
+    payoutRecords.forEach((record) => {
       const month = monthKey(record.payment_month);
       if (!month) return;
       const previous = payoutsByMonth.get(month) || 0;
       payoutsByMonth.set(month, previous + (Number(record.paid_amount) || 0));
     });
     const scheduleByMonth = new Map();
-    [...summary.committedRecords, ...summary.annualRecords, ...summary.requestRecords].forEach((record) => {
+    scheduleRecords.forEach((record) => {
       const month = monthKey(record.payment_month);
       if (!month) return;
-      const scheduled = Number(record.installment_amount) || Number(record.due_amount) || Number(record.annual_amount) || Number(record.new_request_amount) || 0;
+      const scheduled = Number(record.installment_amount) || Number(record.due_amount) || Number(record.annual_amount) || Number(record.new_request_amount) || Number(record.committed_amount) || Number(record.eligible_amount) || 0;
       if (!scheduled) return;
       const previous = scheduleByMonth.get(month) || { scheduled: 0, request: false, paidInSource: false, source: record.source || "Annual" };
       previous.scheduled += scheduled;
