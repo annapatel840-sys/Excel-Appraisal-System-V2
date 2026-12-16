@@ -156,7 +156,21 @@ const BUDGET = [
 ];
 const STATUS_W = 112;
 const REQUEST_W = 150;
-const BUDGET_BG = " bg-[#FDF1DE]";
+const GROUP_COLORS = [
+  { header: "#DCEBFA", even: "#F1F6FD", odd: "#E6F0FC", text: "#173B63" }, // Performance Bonus
+  { header: "#D9F0EC", even: "#F0F8F6", odd: "#E4F3EF", text: "#115E59" }, // Retention Bonus
+  { header: "#E5EAF2", even: "#F4F6F9", odd: "#EAEFF5", text: "#334155" }, // All bonus types
+  { header: "#FCE8C5", even: "#FFF8EC", odd: "#FDF0DC", text: "#854D0E" }, // Budget
+];
+const groupIndexForColumn = (index) => index < 6 ? 0 : index < 12 ? 1 : index < 16 ? 2 : 3;
+const groupHeaderStyle = (index) => {
+  const color = GROUP_COLORS[groupIndexForColumn(index)];
+  return { backgroundColor: color.header, color: color.text };
+};
+const groupCellStyle = (index, rowIndex) => {
+  const color = GROUP_COLORS[groupIndexForColumn(index)];
+  return { backgroundColor: rowIndex % 2 ? color.odd : color.even };
+};
 const COLUMN_WIDTHS = [EMP_COL_WIDTH, STATUS_W, REQUEST_W, ...Array(18).fill(NUM_COL_WIDTH)];
 const TABLE_WIDTH = COLUMN_WIDTHS.reduce((sum, width) => sum + width, 0);
 
@@ -220,10 +234,10 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
             <tr style={{ height: GROUP_ROW_HEIGHT }}>
               <th className={GROUP + " sticky top-0 left-0 z-[90] border-b-[#CBD5E1]"} style={{ height: GROUP_ROW_HEIGHT, boxShadow: FROZEN_SHADOW }} />
               <th className={GROUP + " sticky top-0 z-[60] border-b-[#CBD5E1]"} style={{ height: GROUP_ROW_HEIGHT }} colSpan={2} />
-              <th className={GROUP + " sticky top-0 z-[60] border-b-[#173B63]"} style={{ height: GROUP_ROW_HEIGHT }} colSpan={6}>Performance Bonus (PB)</th>
-              <th className={GROUP + " sticky top-0 z-[60] border-b-[#2F6FED]"} style={{ height: GROUP_ROW_HEIGHT }} colSpan={6}>Retention Bonus (RB)</th>
-              <th className={GROUP + " sticky top-0 z-[60] border-b-[#475569]"} style={{ height: GROUP_ROW_HEIGHT }} colSpan={4}>All bonus types</th>
-              <th className={GROUP + " sticky top-0 z-[60] border-b-[#D97706]" + BUDGET_BG} style={{ height: GROUP_ROW_HEIGHT }} colSpan={2}>Budget</th>
+              <th className={GROUP + " sticky top-0 z-[60] border-b-[#173B63]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(0) }} colSpan={6}>Performance Bonus (PB)</th>
+              <th className={GROUP + " sticky top-0 z-[60] border-b-[#2F6FED]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(6) }} colSpan={6}>Retention Bonus (RB)</th>
+              <th className={GROUP + " sticky top-0 z-[60] border-b-[#475569]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(12) }} colSpan={4}>All bonus types</th>
+              <th className={GROUP + " sticky top-0 z-[60] border-b-[#D97706]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(16) }} colSpan={2}>Budget</th>
             </tr>
             <tr>
               <th className={HEAD + " sticky left-0 z-[90]"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 62, boxShadow: FROZEN_SHADOW }}>
@@ -236,7 +250,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
                 <HeadContent label="Request status" filter={filterFor("exc_con_requestStatus")} minHeight={62} />
               </th>
               {headings.map(([label, sub], index) => (
-                <th key={index} className={HEAD + " sticky z-[60]" + (index >= 16 ? BUDGET_BG : "")} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 62 }}>
+                <th key={index} className={HEAD + " sticky z-[60]"} style={{ top: GROUP_ROW_HEIGHT, boxSizing: "border-box", height: 62, ...groupHeaderStyle(index) }}>
                   <HeadContent label={label} sub={sub} filter={filterFor(filterKeyOf(index))} minHeight={62} />
                 </th>
               ))}
@@ -255,7 +269,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
                     <div className="mt-px truncate text-[10.5px] font-normal text-[#556880]">{employee.designation || "—"}</div>
                   </td>
                   {values.map((value, index) => (
-                    <td key={index} className={CELL + (index < 2 ? " text-left" : " text-right")}>
+                    <td key={index} className={CELL + (index < 2 ? " text-left" : " text-right")} style={index >= 2 ? groupCellStyle(index - 2, rowIndex) : undefined}>
                       {index === 1 ? <ExceptionalStatusTag status={value} label={value} /> : index >= 2 ? fmt(value) : value}
                     </td>
                   ))}
@@ -266,7 +280,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
               <td className={FOOT + " sticky bottom-0 left-0 z-40 text-left"} style={{ boxShadow: FROZEN_SHADOW }}>Total · {lines.length}</td>
               <td className={FOOT + " sticky bottom-0 z-[35]"} />
               <td className={FOOT + " sticky bottom-0 z-[35]"} />
-              {totals.map((value, index) => <td key={index} className={FOOT + " sticky bottom-0 z-[35] text-right"}>{fmt(value)}</td>)}
+              {totals.map((value, index) => <td key={index} className={FOOT + " sticky bottom-0 z-[35] text-right"} style={groupHeaderStyle(index)}>{fmt(value)}</td>)}
             </tr>
           </tbody>
         </table>
