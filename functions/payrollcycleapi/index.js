@@ -13578,6 +13578,7 @@ async function refreshConsolidatedBonus(tables, { cycle, employees, bonusRows })
     // Do not create a zero-filled summary solely because a payout file arrived
     // before the employee's consolidated row exists. The normal Exceptional save
     // creates that row with its source values; payout uploads then refresh it.
+    if (!existing) continue;
     const values = {
       ...buildConsolidatedValues(cycleRows, existing || {}),
       appraisal_cycle_id: cycle.sourceRowId || cycle.id,
