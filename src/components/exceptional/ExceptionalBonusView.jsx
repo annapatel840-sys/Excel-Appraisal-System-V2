@@ -900,7 +900,7 @@ function ExceptionalAppraisalGrid({
                   className={"cursor-pointer " + (selected ? "exc-sel" : "")}
                   style={{ background: bg }}
                   title={inactive ? "Inactive in Employee Master — processing is blocked until reactivated." : undefined}
-                  onClick={(event) => {}
+                  onClick={(event) => {
                     if (event.target.closest("button, a, input, select, textarea")) return;
                     onEmployeeInfo?.(employee);
                   }}
