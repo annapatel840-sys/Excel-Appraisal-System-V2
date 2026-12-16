@@ -952,9 +952,9 @@ function ExceptionalAppraisalGrid({
                   <td className={C + " text-right tabular-nums"}>{money(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay)}</td>
                   <td className={C + " text-right tabular-nums"}>{money(pb.committed)}</td>
                   <td className={C + " text-right tabular-nums"}>{money(pb.annual)}</td>
-                  <td className={C + " text-right tabular-nums"}><div>{money(pb.newAmount)}</div><div className="text-[10.5px] font-normal text-[#556880]">{pb.requestRecords?.[0]?.payment_month || record.pb_month || "—"}</div></td>
+                  <td className={C + " text-right tabular-nums"}><div>{money(record.new_pb ?? pb.newAmount)}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.pb_month || pb.requestRecords?.[0]?.payment_month || "—"}</div></td>
                   <td className={C + " text-right tabular-nums"}>{money(rb.annual)}</td>
-                  <td className={C + " text-right tabular-nums"}><div>{money(rb.newAmount)}</div><div className="text-[10.5px] font-normal text-[#556880]">{rb.requestRecords?.[0]?.payment_month || record.rb_month || "—"}</div></td>
+                  <td className={C + " text-right tabular-nums"}><div>{money(record.new_rb ?? rb.newAmount)}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.rb_month || rb.requestRecords?.[0]?.payment_month || "—"}</div></td>
                   <td className={C + " text-right tabular-nums"}>
                     <div>{money(record.hike_amount)}</div>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{hikePercent !== "" ? hikePercent + "%" : "—"} · {effective || "—"}</div>
