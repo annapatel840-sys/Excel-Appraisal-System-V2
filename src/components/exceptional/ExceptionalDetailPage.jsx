@@ -25,7 +25,7 @@
 //   const role = String(access.role || catalystUser?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");
 //   const isTechEd = role.includes("teched");
 
-//   const [data, setData] = useState({ appraisal: [], bonuses: [] });
+//   const [data, setData] = useState({ appraisal: [], bonuses: [], consolidatedBonus: [] });
 //   const [requests, setRequests] = useState([]);
 //   const [sending, setSending] = useState(false);
 //   const [withdrawing, setWithdrawing] = useState(false);
@@ -258,7 +258,7 @@ export function ExceptionalDetailPage() {
 
   const load = useCallback(async () => {
     if (!cycleId) {
-      setData({ appraisal: [], bonuses: [] });
+      setData({ appraisal: [], bonuses: [], consolidatedBonus: [] });
       setRequests([]);
       return;
     }
