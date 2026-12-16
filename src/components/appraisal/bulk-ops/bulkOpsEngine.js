@@ -7989,7 +7989,8 @@ export function createBulkOps(root, cfg) {
   renderRules();
   render();
   if (apiMode()) loadAll();
-  if (cfg.loadBatches) syncBatches(true);
+  // loadAll() syncs History once the rows are in; only sync here when it does not run.
+  if (cfg.loadBatches && !apiMode()) syncBatches(true);
 
   /* ===== v51: Summary main chart: the user picks the statistic, the measure and the grouping ===== */
   var HC_KEY = "bulkHero_v1",

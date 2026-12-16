@@ -67,7 +67,7 @@ import { ExceptionalSidePanel } from "@/components/exceptional/ExceptionalSidePa
 import { kindOfRowLabel } from "@/components/exceptional/exceptional-panel-data";
 import { cycleNameWithoutLocation } from "@/lib/cycle-name";
 
-const APPRAISAL_HISTORY_API_URL = catalystFunctionUrl("appraisalhistoryapi");
+import { fetchEmployeeHistory } from "@/lib/employee-history";
 const NAVY = "#12304f";
 const TEAL = "#14a3a3";
 /* Ledger look: Inter. Load it once in index.html:
@@ -600,20 +600,11 @@ export function prefetchDetailHistory(
   if (existing) return existing;
 
   const promise = (async () => {
-    const params = new URLSearchParams({ emp_id: employeeKey });
-    if (cycleName) params.set("cycle_name", cycleName);
-    const response = await catalystFetch(
-      `${APPRAISAL_HISTORY_API_URL}?${params.toString()}`,
-      background && !fast ? {} : { priority: "high" },
-    );
-    if (!response.ok) {
-      throw new Error(`History request failed (${response.status}).`);
-    }
-    const result = await response.json();
-    if (!result?.success) {
-      throw new Error(result?.message || "Failed to load history.");
-    }
-    const records = Array.isArray(result?.data) ? result.data : [];
+    // Raw records are shared with the Exceptional Sheet side panel.
+    const records = await fetchEmployeeHistory(employeeKey, {
+      cycleName,
+      fetchOptions: background && !fast ? {} : { priority: "high" },
+    });
     return records.map(normalizeHistoryRecord).sort(sortHistoryDesc);
   })();
 

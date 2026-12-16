@@ -222,7 +222,10 @@ const employeeKey = (value) =>
 // sourced from Bonus_Details / prior payroll and saved to the
 // Exceptional tables. Approval reuses Exceptional_Appraisal_Requests.
 export function ExceptionalDetailPage() {
-  const { cycleId, readOnlyCycle } = useAppraisal();
+  const { cycleId: storeCycleId, cycleType: storeCycleType, readOnlyCycle } = useAppraisal();
+  // Right after switching from Annual the store still holds the Annual cycle;
+  // exceptional-data rejects that id with 409, so wait for the Exceptional one.
+  const cycleId = String(storeCycleType || "").trim().toLowerCase() === "exceptional" ? storeCycleId : "";
   const access = useAccess();
   const catalystUser = useCatalystUser();
   const role = String(access.role || catalystUser?.role || "").trim().toLowerCase().replace(/[^a-z0-9]/g, "");

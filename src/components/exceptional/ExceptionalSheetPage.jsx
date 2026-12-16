@@ -10,6 +10,7 @@ import { useViewAs } from "@/lib/view-as-store";
 import { useCurrentCycleName } from "@/lib/current-cycle";
 import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
+import { fetchEmployeeHistory } from "@/lib/employee-history";
 import { ExceptionalTableTools } from "./ExceptionalTableTools";
 import { openExceptionalDetail } from "./exceptional-routes";
 import { showNotice } from "@/lib/show-notice";
@@ -98,7 +99,10 @@ const DOCKED_SHEET_CSS = `
 `;
 
 export function ExceptionalSheetPage() {
-  const { readOnlyCycle, cycleId, rows = [] } = useAppraisal();
+  const { readOnlyCycle, cycleId: storeCycleId, cycleType: storeCycleType, rows = [] } = useAppraisal();
+  // Right after switching from Annual the store still holds the Annual cycle;
+  // exceptional-data rejects that id with 409, so wait for the Exceptional one.
+  const cycleId = String(storeCycleType || "").trim().toLowerCase() === "exceptional" ? storeCycleId : "";
   const access = useAccess();
   const catalystUser = useCatalystUser();
   const currentCycleName = useCurrentCycleName();
@@ -304,20 +308,19 @@ export function ExceptionalSheetPage() {
     if (activeEmpId) setSelectedEmpId(activeEmpId);
   }, [activeEmpId]);
 
+  const historyReloadSeenRef = useRef(historyReload);
   useEffect(() => {
     const empId = activeEmployee?.empId || activeEmployee?.emp_id;
     if (!empId) return undefined;
     let cancelled = false;
     setHistoryLoading(true);
     setHistoryError("");
-    const params = new URLSearchParams({ emp_id: String(empId) });
-    if (currentCycleName) params.set("cycle_name", currentCycleName);
-    catalystFetch(catalystFunctionUrl("appraisalhistoryapi") + "?" + params.toString())
-      .then(async (response) => {
-        if (!response.ok) throw new Error("Unable to load employee appraisal history (" + response.status + ").");
-        const result = await response.json();
-        if (!result?.success) throw new Error(result?.message || "Unable to load employee appraisal history.");
-        if (!cancelled) setEmployeeHistory(Array.isArray(result.data) ? result.data : []);
+    // Shared with the Detailed Screen; the Reload button (historyReload) reads it again.
+    const fresh = historyReloadSeenRef.current !== historyReload;
+    historyReloadSeenRef.current = historyReload;
+    fetchEmployeeHistory(empId, { cycleName: currentCycleName, fresh })
+      .then((records) => {
+        if (!cancelled) setEmployeeHistory(records);
       })
       .catch((error) => {
         if (!cancelled) {

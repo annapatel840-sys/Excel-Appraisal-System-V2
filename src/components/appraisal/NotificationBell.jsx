@@ -10,19 +10,49 @@ import { openExceptionalDetail } from "@/components/exceptional/exceptional-rout
 /* Shared by every screen: notices -> bell items (budget, bulk edit, upload,
    status change). The Appraisal Sheet adds its own "Edited" item on top. */
 // Exceptional appraisals waiting for this user's approval; checked every minute.
+// Every screen mounts its own bell, so the check is shared: changing screens
+// reuses the last answer if it is under a minute old instead of asking again.
+const APPROVALS_EVERY_MS = 60000;
+const approvals = { rows: [], at: 0, inflight: null, timer: null, stopped: false, subscribers: new Set() };
+
+function checkApprovals(force) {
+  if (approvals.stopped) return;
+  if (approvals.inflight) return;
+  if (!force && Date.now() - approvals.at < APPROVALS_EVERY_MS) return;
+  approvals.inflight = payrollCycleRequest("exceptional-requests", { fresh: true })
+    .then((result) => {
+      const list = Array.isArray(result) ? result : result?.data || [];
+      approvals.rows = list.filter((row) => row.can_review);
+      approvals.at = Date.now();
+      approvals.subscribers.forEach((notify) => notify(approvals.rows));
+    })
+    .catch(() => {
+      // stop asking once it fails
+      approvals.stopped = true;
+      clearInterval(approvals.timer);
+      approvals.timer = null;
+    })
+    .finally(() => {
+      approvals.inflight = null;
+    });
+}
+
 function useApprovalItems() {
-  const [rows, setRows] = useState([]);
+  const [rows, setRows] = useState(approvals.rows);
   useEffect(() => {
-    const load = () =>
-      payrollCycleRequest("exceptional-requests", { fresh: true })
-        .then((result) => {
-          const list = Array.isArray(result) ? result : result?.data || [];
-          setRows(list.filter((row) => row.can_review));
-        })
-        .catch(() => clearInterval(timer)); // stop asking once it fails
-    const timer = setInterval(load, 60000);
-    load();
-    return () => clearInterval(timer);
+    approvals.subscribers.add(setRows);
+    setRows(approvals.rows);
+    checkApprovals(false);
+    if (!approvals.timer && !approvals.stopped) {
+      approvals.timer = setInterval(() => checkApprovals(true), APPROVALS_EVERY_MS);
+    }
+    return () => {
+      approvals.subscribers.delete(setRows);
+      if (!approvals.subscribers.size) {
+        clearInterval(approvals.timer);
+        approvals.timer = null;
+      }
+    };
   }, []);
   return rows.map((row) => ({
     key: "approval-" + row.ROWID + "-" + (row.approval?.current || ""),
