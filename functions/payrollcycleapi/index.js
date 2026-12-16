@@ -20521,12 +20521,44 @@ async function routeRequest(req, res, identity, resource, a) {
         master.reporting_manager ?? master.reporting_manager_id ??
           row.reporting_manager ?? row.reporting_manager_id,
       );
+      const previousPayroll = previousPayrollByEmployee.get(empId.toLowerCase()) || {};
+      const previousNewBasePay = Number(
+        previousPayroll.new_base_pay ?? previousPayroll.newBasePay ??
+        previousPayroll.new_base_salary ?? previousPayroll.newBaseSalary ?? 0
+      ) || 0;
+      const previousPerformanceBonus = Number(
+        previousPayroll.performance_bonus ?? previousPayroll.performanceBonus ?? 0
+      ) || 0;
+      const previousRetentionBonus = Number(
+        previousPayroll.retention_bonus ?? previousPayroll.retentionBonus ?? 0
+      ) || 0;
       return {
         ...master,
         ...row,
         emp_id: empId || String(master.emp_id || ""),
         employee_name: String(row.employee_name || master.emp_name || master.employee_name || master.name || ""),
         designation: String(row.designation || master.designation || ""),
+        // Previous-cycle compensation is read from Payroll_Data for this
+        // employee and the immediately preceding archived cycle. Do not use
+        // Employee_Master base pay or PB/RB-to-be-paid as a bonus substitute.
+        current_annual_base_pay: previousNewBasePay,
+        currentAnnualBasePay: previousNewBasePay,
+        previous_year_performance_bonus: previousPerformanceBonus,
+        previousYearPerformanceBonus: previousPerformanceBonus,
+        previous_year_retention_bonus: previousRetentionBonus,
+        previousYearRetentionBonus: previousRetentionBonus,
+        pb_to_be_paid: Number(previousPayroll.pb_to_be_paid ?? previousPayroll.pbToBePaid ?? 0) || 0,
+        pbToBePaid: Number(previousPayroll.pb_to_be_paid ?? previousPayroll.pbToBePaid ?? 0) || 0,
+        rb_to_be_paid: Number(previousPayroll.rb_to_be_paid ?? previousPayroll.rbToBePaid ?? 0) || 0,
+        rbToBePaid: Number(previousPayroll.rb_to_be_paid ?? previousPayroll.rbToBePaid ?? 0) || 0,
+        month_pb: String(previousPayroll.month_pb ?? previousPayroll.monthPB ?? ""),
+        monthPB: String(previousPayroll.month_pb ?? previousPayroll.monthPB ?? ""),
+        month_rb: String(previousPayroll.month_rb ?? previousPayroll.monthRB ?? ""),
+        monthRB: String(previousPayroll.month_rb ?? previousPayroll.monthRB ?? ""),
+        pb_installment: Number(previousPayroll.pb_installment ?? previousPayroll.pbInstallment ?? 0) || 0,
+        pbInstallment: Number(previousPayroll.pb_installment ?? previousPayroll.pbInstallment ?? 0) || 0,
+        bonus_source_cycle_name: previousCycle?.name || previousCycle?.cycle_name || "",
+        bonusSourceCycleName: previousCycle?.name || previousCycle?.cycle_name || "",
         comp_manager: compManager,
         comp_manager_display: compManager,
         appraiser_tech_ed: techEd,
@@ -20609,6 +20641,33 @@ async function routeRequest(req, res, identity, resource, a) {
         return String(master?.emp_id || master?.employee_id || rawValue || "").trim();
       };
 
+      // Temporary Payroll_Data source for the immediately previous cycle.
+      // Keep the previous Bonus_Details implementation below commented out
+      // until the permanent source is confirmed.
+      const previousPayrollByEmployee = new Map();
+      if (priorCycle) {
+        const priorIds = sourceCycleIds(priorCycle);
+        const priorName = String(priorCycle.name || priorCycle.cycle_name || "").trim().toLowerCase();
+        payrollRows.forEach((row) => {
+          const cycleRef = referenceId(
+            row.appraisal_cycle_id || row.appraisal_cycle_name || row.cycle_id || ""
+          );
+          const cycleText = String(
+            row.appraisal_cycle_name || row.appraisal_year || row.fy_year || row.cycle_name || row.cycle || ""
+          ).trim().toLowerCase();
+          if (!priorIds.has(cycleRef) && !(priorName && cycleText === priorName)) return;
+          const empId = businessEmployeeId(row.emp_id || row.employee_id || row.emp_ID);
+          if (!empId) return;
+          const key = empId.toLowerCase();
+          const previous = previousPayrollByEmployee.get(key);
+          const rowTime = String(row.MODIFIEDTIME || row.CREATEDTIME || row.ROWID || "");
+          const previousTime = String(previous?.MODIFIEDTIME || previous?.CREATEDTIME || previous?.ROWID || "");
+          if (!previous || rowTime.localeCompare(previousTime, undefined, { numeric: true }) > 0) {
+            previousPayrollByEmployee.set(key, row);
+          }
+        });
+      }
+
       // Build the history sources explicitly before reading them.
       // The immediately previous cycle supplies committed history; the
       // latest Annual cycle separately supplies the current-year baseline.
@@ -20637,90 +20696,96 @@ async function routeRequest(req, res, identity, resource, a) {
         const sourceIds = sourceCycleIds(sourceCycle);
         const sourceName = String(sourceCycle.name || sourceCycle.cycle_name || "").trim().toLowerCase();
 
-        if (sourceInfo.kind === "committed") {
-          // Previous Exceptional PB/RB is stored in Bonus_Details, not Payroll_Data.
-          // Roll up its installment rows into one committed record per employee/type.
-          const priorExceptionalRows = bonusRows.filter((row) =>
-            sourceIds.has(referenceId(row.appraisal_cycle_id || row.cycle_id || "")),
-          );
-          const grouped = new Map();
-          const aggregateKeys = new Set();
-          // The consolidated row carries the final archived PB/RB totals,
-          // including the annual baseline and any approved Exceptional change.
-          priorExceptionalRows.forEach((row) => {
-            if (String(row.record_type || "").trim().toUpperCase() !== "CONSOLIDATED") return;
-            const empId = businessEmployeeId(row.emp_id || row.employee_id);
-            if (!empId) return;
-            for (const type of ["PB", "RB"]) {
-              const prefix = type.toLowerCase();
-              const amount =
-                Number(row[prefix + "_committed_this_fy"]) ||
-                (Number(row[prefix + "_annual_amount"]) || 0) +
-                (Number(row[prefix + "_new_amount"]) || 0);
-              if (amount <= 0) continue;
-              const paid = Number(row[prefix + "_paid_amount"]) || 0;
-              const due = Number(row[prefix + "_due_amount"]) || Math.max(0, amount - paid);
-              const key = empId.toLowerCase() + "|" + type;
-              grouped.set(key, { emp_id: empId, type, amount, paid, due, month: "" });
-              aggregateKeys.add(key);
-            }
-          });
-          // Older Exceptional cycles may not have a consolidated row. In that
-          // case, fall back to their installment/request rows without double counting.
-          priorExceptionalRows.forEach((row) => {
-            const type = String(row.record_type || "").trim().toUpperCase();
-            if (!["PB", "RB"].includes(type)) return;
-            const status = String(row.payment_status || "").trim().toLowerCase();
-            if (["cancelled", "canceled", "withdrawn"].includes(status)) return;
-            const source = String(row.source || "").trim().toLowerCase();
-            const amount =
-              Number(row.new_request_amount) ||
-              Number(row.installment_amount) ||
-              Number(row.committed_amount) ||
-              Number(row.eligible_amount) ||
-              0;
-            if (!amount || (!/exceptional|request/.test(source) && !(Number(row.new_request_amount) > 0))) return;
-            const empId = businessEmployeeId(row.emp_id || row.employee_id);
-            if (!empId) return;
-            const key = empId.toLowerCase() + "|" + type;
-            if (aggregateKeys.has(key)) return;
-            const item = grouped.get(key) || {
-              emp_id: empId, type, amount: 0, paid: 0, due: null, month: "",
-            };
-            item.amount += amount;
-            item.paid += Number(row.paid_amount) ||
-              (["paid", "completed", "settled"].includes(status) ? amount : 0);
-            if (!item.month && row.payment_month) item.month = String(row.payment_month);
-            grouped.set(key, item);
-          });
-          for (const item of grouped.values()) {
-            historyBonuses.push({
-              emp_id: item.emp_id,
-              record_type: item.type,
-              bonus_type: item.type,
-              source: "Previous cycle committed",
-              committed_amount: item.amount,
-              eligible_amount: item.amount,
-              installment_amount: item.amount,
-              paid_amount: item.paid,
-              due_amount: Number.isFinite(item.due) && item.due >= 0 ? item.due : Math.max(0, item.amount - item.paid),
-              payment_month: item.month,
-              payment_status: item.paid >= item.amount ? "Paid" : "Due",
-              historical_cycle_id: String(sourceCycle.sourceRowId || sourceCycle.id),
-              historical_cycle_name: String(sourceCycle.name || sourceCycle.cycle_name || ""),
-            });
-          }
-          continue;
-        }
+        /*
+         * TEMPORARILY DISABLED: previous Exceptional-cycle Bonus_Details source.
+         * Retained here for review after the user's discussion with their colleague.
+         *
+                 if (sourceInfo.kind === "committed") {
+                   // Previous Exceptional PB/RB is stored in Bonus_Details, not Payroll_Data.
+                   // Roll up its installment rows into one committed record per employee/type.
+                   const priorExceptionalRows = bonusRows.filter((row) =>
+                     sourceIds.has(referenceId(row.appraisal_cycle_id || row.cycle_id || "")),
+                   );
+                   const grouped = new Map();
+                   const aggregateKeys = new Set();
+                   // The consolidated row carries the final archived PB/RB totals,
+                   // including the annual baseline and any approved Exceptional change.
+                   priorExceptionalRows.forEach((row) => {
+                     if (String(row.record_type || "").trim().toUpperCase() !== "CONSOLIDATED") return;
+                     const empId = businessEmployeeId(row.emp_id || row.employee_id);
+                     if (!empId) return;
+                     for (const type of ["PB", "RB"]) {
+                       const prefix = type.toLowerCase();
+                       const amount =
+                         Number(row[prefix + "_committed_this_fy"]) ||
+                         (Number(row[prefix + "_annual_amount"]) || 0) +
+                         (Number(row[prefix + "_new_amount"]) || 0);
+                       if (amount <= 0) continue;
+                       const paid = Number(row[prefix + "_paid_amount"]) || 0;
+                       const due = Number(row[prefix + "_due_amount"]) || Math.max(0, amount - paid);
+                       const key = empId.toLowerCase() + "|" + type;
+                       grouped.set(key, { emp_id: empId, type, amount, paid, due, month: "" });
+                       aggregateKeys.add(key);
+                     }
+                   });
+                   // Older Exceptional cycles may not have a consolidated row. In that
+                   // case, fall back to their installment/request rows without double counting.
+                   priorExceptionalRows.forEach((row) => {
+                     const type = String(row.record_type || "").trim().toUpperCase();
+                     if (!["PB", "RB"].includes(type)) return;
+                     const status = String(row.payment_status || "").trim().toLowerCase();
+                     if (["cancelled", "canceled", "withdrawn"].includes(status)) return;
+                     const source = String(row.source || "").trim().toLowerCase();
+                     const amount =
+                       Number(row.new_request_amount) ||
+                       Number(row.installment_amount) ||
+                       Number(row.committed_amount) ||
+                       Number(row.eligible_amount) ||
+                       0;
+                     if (!amount || (!/exceptional|request/.test(source) && !(Number(row.new_request_amount) > 0))) return;
+                     const empId = businessEmployeeId(row.emp_id || row.employee_id);
+                     if (!empId) return;
+                     const key = empId.toLowerCase() + "|" + type;
+                     if (aggregateKeys.has(key)) return;
+                     const item = grouped.get(key) || {
+                       emp_id: empId, type, amount: 0, paid: 0, due: null, month: "",
+                     };
+                     item.amount += amount;
+                     item.paid += Number(row.paid_amount) ||
+                       (["paid", "completed", "settled"].includes(status) ? amount : 0);
+                     if (!item.month && row.payment_month) item.month = String(row.payment_month);
+                     grouped.set(key, item);
+                   });
+                   for (const item of grouped.values()) {
+                     historyBonuses.push({
+                       emp_id: item.emp_id,
+                       record_type: item.type,
+                       bonus_type: item.type,
+                       source: "Previous cycle committed",
+                       committed_amount: item.amount,
+                       eligible_amount: item.amount,
+                       installment_amount: item.amount,
+                       paid_amount: item.paid,
+                       due_amount: Number.isFinite(item.due) && item.due >= 0 ? item.due : Math.max(0, item.amount - item.paid),
+                       payment_month: item.month,
+                       payment_status: item.paid >= item.amount ? "Paid" : "Due",
+                       historical_cycle_id: String(sourceCycle.sourceRowId || sourceCycle.id),
+                       historical_cycle_name: String(sourceCycle.name || sourceCycle.cycle_name || ""),
+                     });
+                   }
+                   continue;
+                 }
+         
+                  */
 
         // Archived Payroll_Data stores the cycle foreign key in
         // appraisal_cycle_name and the Employee_Master ROWID in emp_id.
         const sourcePayroll = payrollRows.filter((row) => {
           const cycleRef = referenceId(
-            row.appraisal_cycle_name || row.appraisal_cycle_id || row.cycle_id || "",
+            row.appraisal_cycle_id || row.appraisal_cycle_name || row.cycle_id || "",
           );
           const cycleText = String(
-            row.appraisal_year || row.fy_year || row.cycle_name || row.cycle || "",
+            row.appraisal_cycle_name || row.appraisal_year || row.fy_year || row.cycle_name || row.cycle || "",
           ).trim().toLowerCase();
           return sourceIds.has(cycleRef) || Boolean(sourceName && cycleText === sourceName);
         });
@@ -20843,12 +20908,17 @@ async function routeRequest(req, res, identity, resource, a) {
               (priorCycle && sourceCycleIds(priorCycle).has(referenceId(row.appraisal_cycle_id)))) &&
             inVisibleScope(row)),
           historyBonuses: visibleHistory,
-          // Bonus_Details rows of the previous closed cycle: feeds the Detailed
-          // Screen's previous-cycle panel (paid / pending / committed / Inst.).
-          previousBonuses: priorCycle
-            ? bonusRows.filter((row) =>
-                sourceCycleIds(priorCycle).has(referenceId(row.appraisal_cycle_id)) && inVisibleScope(row))
-            : [],
+          /*
+           * TEMPORARILY DISABLED: previous-cycle Bonus_Details rows.
+           * The Detailed Screen is reading previous PB/RB from Payroll_Data
+           * for this test. Keep the old query here for the source decision tomorrow.
+           *
+           * previousBonuses: priorCycle
+           *   ? bonusRows.filter((row) =>
+           *       sourceCycleIds(priorCycle).has(referenceId(row.appraisal_cycle_id)) && inVisibleScope(row))
+           *   : [],
+           */
+          previousBonuses: [],
           previousCycle: priorCycle ? {
             id: String(priorCycle.id),
             name: String(priorCycle.name || priorCycle.cycle_name || ""),
