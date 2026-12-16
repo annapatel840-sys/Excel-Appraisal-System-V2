@@ -949,6 +949,7 @@ function ExceptionalAppraisalGrid({
                     </button>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{employee.designation || "—"}</div>
                   </td>
+                  <td className={C}>{employmentOf(employee) || "—"}</td>
                   <td className={C + " text-right tabular-nums"}>{money(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay)}</td>
                   <td className={C + " text-right tabular-nums"}>{money(pb.committed)}</td>
                   <td className={C + " text-right tabular-nums"}>{money(pb.annual)}</td>
