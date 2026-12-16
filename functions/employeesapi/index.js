@@ -3172,17 +3172,26 @@ async function enrichPreviousAppraisalValues(
     // new_base_salary, while Payroll_Data normally stores it as new_base_pay.
     // Treat zero/blank values as missing so an empty alias cannot mask a
     // positive New Base Pay field on the same archived payroll row.
-    const newBasePayFromCycle = (row) => {
-      if (!row) return 0;
-      const raw = firstNonEmpty(row, [
+    const positivePayrollAmount = (value) => {
+      if (value === undefined || value === null || String(value).trim() === "") return 0;
+      const amount = payrollAmount(value);
+      return Number.isFinite(amount) && amount > 0 ? amount : 0;
+    };
+    const firstPositivePayrollField = (row, fields) => {
+      for (const field of fields) {
+        const raw = firstNonEmpty(row, [field]);
+        const amount = positivePayrollAmount(raw);
+        if (amount > 0) return amount;
+      }
+      return 0;
+    };
+    const newBasePayFromCycle = (row) =>
+      firstPositivePayrollField(row, [
         "new_base_pay",
         "newBasePay",
         "new_base_salary",
         "newBaseSalary",
       ]);
-      const amount = raw === "" ? 0 : payrollAmount(raw);
-      return Number.isFinite(amount) && amount > 0 ? amount : 0;
-    };
     const basePaySources = [
       priorExceptionalPayroll?.row,
       selectedPayroll,
@@ -3191,24 +3200,18 @@ async function enrichPreviousAppraisalValues(
       basePaySources.find((row) => newBasePayFromCycle(row) > 0) ||
       selectedPayroll;
     const selectedNewBasePay = newBasePayFromCycle(basePayPayroll);
-    const payrollAnnualBasePayRaw =
-      selectedNewBasePay > 0
-        ? selectedNewBasePay
-        : basePayPayroll
-          ? firstNonEmpty(basePayPayroll, [
-              "current_annual_base_pay",
-              "currentAnnualBasePay",
-              "current_base_pay",
-              "base_pay",
-              "basePay",
-              "annual_base_pay",
-              "annualBasePay",
-            ])
-          : "";
     const payrollAnnualBasePay =
-      payrollAnnualBasePayRaw !== ""
-        ? payrollAmount(payrollAnnualBasePayRaw)
-        : Number(employee.current_annual_base_pay || 0);
+      selectedNewBasePay ||
+      firstPositivePayrollField(basePayPayroll, [
+        "current_annual_base_pay",
+        "currentAnnualBasePay",
+        "current_base_pay",
+        "base_pay",
+        "basePay",
+        "annual_base_pay",
+        "annualBasePay",
+      ]) ||
+      positivePayrollAmount(employee.current_annual_base_pay);
     const master = empKey ? employeeMasterMap.get(empKey) : null;
     const masterId = String(master?.ROWID ?? master?.rowid ?? master?.id ?? "")
       .trim()
