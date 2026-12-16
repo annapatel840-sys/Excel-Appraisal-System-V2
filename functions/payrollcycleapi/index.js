@@ -20438,7 +20438,7 @@ async function routeRequest(req, res, identity, resource, a) {
       const priorCycle = cycles
         .filter((item) => {
           if (String(item.id) === String(cycle.id)) return false;
-          if (!["closed", "archived"].includes(String(item.status || "").toLowerCase()) && !item.archived) return false;
+          if (String(item.status || "").toLowerCase() !== "archived" && !item.archived) return false;
           const process = String(cycleProcessOf(item)).toLowerCase();
           if (!["annual", "exceptional"].includes(process)) return false;
           const year = cycleYear(item);
@@ -20457,7 +20457,7 @@ async function routeRequest(req, res, identity, resource, a) {
       const annualSourceCycle = cycles
         .filter((item) => {
           if (String(item.id) === String(cycle.id)) return false;
-          if (!["closed", "archived"].includes(String(item.status || "").toLowerCase()) && !item.archived) return false;
+          if (String(item.status || "").toLowerCase() !== "archived" && !item.archived) return false;
           if (String(cycleProcessOf(item)).toLowerCase() !== "annual") return false;
           const year = cycleYear(item);
           return year > 0 && currentYear > 0 &&
