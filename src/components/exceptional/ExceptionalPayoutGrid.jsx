@@ -50,7 +50,6 @@ function linesFor(employee, getSummary) {
           String(record.bonus_type || type).trim().toUpperCase() === type &&
           !["cancelled", "canceled", "withdrawn"].includes(String(record.payment_status || "").trim().toLowerCase()))
       : [];
-    const usePreviousCycleLedger = previousRecords.length > 0;
     const previousPayoutRecords = previousRecords.filter((record) =>
       /bonus payout upload/i.test(String(record.source || "")),
     );
