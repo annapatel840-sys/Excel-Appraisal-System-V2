@@ -8313,8 +8313,8 @@
 //     const masterByRowId = new Map(masters.map((master) => [String(master.ROWID || master.rowid || "").trim(), master]));
 //     const numberFields = recordType === "APPRAISAL"
 //       ? ["offer_ctc", "hike_amount", "hike_percentage", "new_base_salary", "target_pb_next_year",
-        "last_archived_pb_to_be_paid", "pb_for_this_year", "current_annual_base_pay",
-        "total_ctc_with_rewards", "new_pb", "new_rb"]
+//         "last_archived_pb_to_be_paid", "pb_for_this_year", "current_annual_base_pay",
+//         "total_ctc_with_rewards", "new_pb", "new_rb"]
 //       : [...allowedBonus].filter((key) => !["record_type", "bonus_type", "source", "payment_month", "payment_status", "paid_date", "repay_if_leaves", "remarks", "emp_id"].includes(key) && !["installment_no", "retention_period_months"].includes(key));
 //     const integerFields = ["installment_no", "retention_period_months"];
 //     const booleanFields = ["repay_if_leaves"];
