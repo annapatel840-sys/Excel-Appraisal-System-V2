@@ -52,15 +52,15 @@ function payoutRow(employee, kind, getSummary) {
     Boolean(monthKey(record.payment_month)) &&
     Number(record.installment_amount || record.due_amount || record.annual_amount || record.new_request_amount || record.committed_amount || record.eligible_amount) > 0,
   );
-  // Prefer a previous Exceptional cycle's actual dated schedule when present.
-  // Otherwise use the Annual installments generated from Payroll_Data.
-  const schedules = previousScheduleRecords.length
-    ? previousScheduleRecords
-    : [
-        ...(summary.committedRecords || []),
-        ...(summary.annualRecords || []),
-        ...(approved ? summary.requestRecords || [] : []),
-      ];
+  // Keep both sources: Annual installment months and any dated requests
+  // from the immediately previous Exceptional cycle. Payout uploads remain
+  // separate so they reduce only the matching month's scheduled balance.
+  const schedules = [
+    ...previousScheduleRecords,
+    ...(summary.committedRecords || []).filter((record) => monthKey(record.payment_month)),
+    ...(summary.annualRecords || []),
+    ...(approved ? summary.requestRecords || [] : []),
+  ];
   schedules.forEach((record) => {
     const month = monthKey(record.payment_month);
     const amount = Number(record.installment_amount) ||
