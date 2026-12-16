@@ -527,7 +527,7 @@ export function ExceptionalSheetPage() {
   );
 
   const allEmployees = useMemo(
-    () => buildExceptionalEmployees(rows, { appraisal: data.appraisal, bonuses: data.bonuses, historyBonuses: data.historyBonuses, previousCycle: data.previousCycle, requests }),
+    () => buildExceptionalEmployees(rows, { appraisal: data.appraisal, bonuses: data.bonuses, historyBonuses: data.historyBonuses, previousBonuses: data.previousBonuses, previousCycle: data.previousCycle, requests }),
     [rows, data, requests],
   );
   // Budget Master amount: the Org amount for HR, the own Tech-ED allocation
