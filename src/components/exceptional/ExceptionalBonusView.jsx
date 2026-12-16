@@ -141,7 +141,6 @@ export function getExceptionalBonusSummary(row, kind) {
   );
   const hasValue = (value) =>
     value !== undefined && value !== null && value !== "";
-  const previousExceptional = String(row?.previousCycle?.process || "").trim().toLowerCase() === "exceptional";
   // For the temporary source test, the enriched Exceptional appraisal
   // row carries the previous Payroll_Data record. Prefer it over any stale
   // shared Employee/Annual row values.
