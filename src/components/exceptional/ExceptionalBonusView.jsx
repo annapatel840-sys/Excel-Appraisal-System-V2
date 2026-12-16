@@ -253,11 +253,9 @@ export function getExceptionalBonusSummary(row, kind) {
   const newAmount =
     newFromDetails > 0
       ? newFromDetails
-      : aggregateNewValue !== null && aggregateNewValue > 0
-        ? aggregateNewValue
-        : hasValue(appraisalNewValue)
-          ? Number(appraisalNewValue) || 0
-          : aggregateNewValue || 0;
+      : hasValue(appraisalNewValue)
+        ? Number(appraisalNewValue) || 0
+        : aggregateNewValue || 0;
   // Committed this FY = previous-cycle bonus + the previous-cycle amount still
   // to be paid. The latest Annual bonus remains a separate "For This Year" value.
   const priorExceptionalRecords = committedRecords.filter((record) =>
