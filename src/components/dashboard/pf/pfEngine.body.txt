@@ -1034,7 +1034,7 @@ function ckHikeChart(S,Lh,ttl){ttl=ttl||"";var seen=[];Lh=Lh.filter(function(x){
 function ckMean(a){a=a.filter(function(v){return v!==null&&v!==undefined&&isFinite(v);});return a.length?a.reduce(function(x,y){return x+y;},0)/a.length:0;}
 function ckMed(a){var s=a.slice().sort(function(x,y){return x-y;}),m=Math.floor(s.length/2);return s.length%2?s[m]:(s[m-1]+s[m])/2;}
 var CKGN=[["org","Organisation guideline","Organisation"],["ted","Tech ED guideline (given by HR)","Tech ED"],["cm","Comp Manager guideline (given by Tech ED)","Comp Manager"],["fixed","A fixed %","Fixed"]];
-var CKRF=[["mr","Manager Rating"],["tot","Overall experience (yrs)"],["wex","Org. experience (yrs)"],["rr","RR %"],["gm","Gross margin"],["cr","Client rating"]];
+var CKRF=[["mr","Manager Rating"],["tot","Overall experience (yrs)"],["wex","Org. experience (yrs)"],["rr","RR %"],["gm","Gross margin"],["cr","Client rating"],["trp","Total Reward Hike %"]];
 function ckHike(S){var H=CK.hk,out=[];
  var orgB=ckMean(P.map(ckBp)),teB={};(opts&&opts.people?[]:["Tech Ed 1","Tech Ed 2"]).forEach(function(te){teB[te]=ckMean(P.filter(function(p){return p.te===te;}).map(ckBp));});var ov=function(x,b){return x!==undefined&&x!==""?+x:b;};
  var pd=CKDIMS.filter(function(d){return H.pe.d[d[0]];}).map(function(d){return d[0];}),pg={},pk=function(p){return pd.map(function(d){return ckDv(p,d);}).join("|");};
@@ -1393,7 +1393,7 @@ var CKJOIN=[["and","AND"],["or","OR"],["andnot","AND NOT"],["ornot","OR NOT"]];
 /* "equals" ignores float noise (e.g. 2.98 shown as 3.0), the same 0.05 the column filters use. */
 function ckCmp(a,o,v){return o===">="?a>=v:o===">"?a>v:o==="<="?a<=v:o==="<"?a<v:Math.abs(a-v)<0.05;}
 /* A blank Manager Rating has no value, so it never meets "at least / more than / less than" rating conditions; it only meets a check for 0 (equals 0, at most 0), which is how a blank shows on the sheet. */
-function ckVal(p,f,o,v){return (f==="mr"&&!p.mr)?((o==="="||o==="<=")&&+v===0?0:undefined):p[f];}
+function ckVal(p,f,o,v){if(f==="trp"){var tq=p.x?parseFloat(String(p.x["Total Rewards Hike%"]).replace(/,/g,"")):NaN;return isFinite(tq)?tq:(p.x?undefined:p.trh);}return (f==="mr"&&!p.mr)?((o==="="||o==="<=")&&+v===0?0:undefined):p[f];}
 function ckWhen(r,p){var a=ckVal(p,r.f,r.o,r.v),res=a!==undefined&&a!==null&&ckCmp(a,r.o,+r.v);(r.cj||[]).forEach(function(q){var b=ckVal(p,q.f,q.o,q.v),c=b!==undefined&&b!==null&&ckCmp(b,q.o,+q.v);res=q.j==="or"?(res||c):q.j==="andnot"?(res&&!c):q.j==="ornot"?(res||!c):(res&&c);});return res;}
 function ckCjHtml(r,i,op){var h="";(r.cj||[]).forEach(function(q,x){h+='<div style="margin-top:6px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">'+op(i,"cj"+x+"j",q.j||"and",CKJOIN)+op(i,"cj"+x+"f",q.f,CKRF)+op(i,"cj"+x+"o",q.o,CKOP)+'<input type="number" step="any" data-ckr="'+i+':cj'+x+'v" value="'+q.v+'" style="width:56px"><button class="btn" type="button" data-ckcjd="'+i+'|'+x+'" title="Remove this condition" aria-label="Remove this condition"></button></div>';});return h+'<div style="margin-top:6px"><button class="btn" type="button" data-ckcj="'+i+'" style="padding:2px 10px">+ Add condition</button>'+((r.cj||[]).length?'<span class="mut" style="margin-left:8px">Read left to right: ((first AND/OR next) AND/OR next) \u2026</span>':'')+'</div>';}
 /* One custom rule = one sub card. Its own on/off switch is cc.<card>.f.rule<ix>. */
