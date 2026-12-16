@@ -1754,45 +1754,55 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   const exceptionalRBSummary = useMemo(() => exceptionalMode
     ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalBonusRecords, consolidatedBonus: exceptionalCurrentConsolidatedRow }, "RB")
     : null, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalBonusRecords, exceptionalCurrentConsolidatedRow]);
-  // Previous closed cycle's Bonus_Details rows -> previous-cycle PB/RB schedule and payout history.
-  // Falls back to the current cycle's rows when the previous cycle has none.
-  const exceptionalPrevBonusRecords = useMemo(() => {
-    if (!exceptionalMode || !baseEmployee) return [];
-    const key = String(baseEmployee.empId || "").trim().toLowerCase();
-    return (exceptionalData.previousBonuses || []).filter((record) => String(record.emp_id || "").trim().toLowerCase() === key);
-  }, [exceptionalMode, exceptionalData.previousBonuses, baseEmployee?.empId]);
-  const exceptionalPrevPBBase = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.some((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED" && r.pb_committed_this_fy !== null && r.pb_committed_this_fy !== undefined && r.pb_committed_this_fy !== "")
-    ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalPrevBonusRecords }, "PB")
-    : exceptionalPBSummary, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPrevBonusRecords, exceptionalPBSummary]);
-  const exceptionalPrevRBBase = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.some((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED" && r.rb_committed_this_fy !== null && r.rb_committed_this_fy !== undefined && r.rb_committed_this_fy !== "")
-    ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalPrevBonusRecords }, "RB")
-    : exceptionalRBSummary, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPrevBonusRecords, exceptionalRBSummary]);
-  // Consilidated_Bonus holds ONE row per employee for the most recent previous cycle:
-  //   box     = {pb|rb}_committed_this_fy   (already "to be paid this FY + for this year")
-  //   paid    = {pb|rb}_paid_amount         (kept up to date when a paid file is uploaded)
-  //   pending = {pb|rb}_due_amount          (= box - paid)
-  // The previous-cycle panel reads it; without a row it falls back to the older source.
-  const exceptionalConsolidatedRow = useMemo(() => {
-    if (!exceptionalMode || !baseEmployee) return null;
-    const key = String(baseEmployee.empId || "").trim().toLowerCase();
-    const previousCycleId = String(exceptionalData.previousCycle?.id || "");
-    return (exceptionalData.consolidatedBonus || []).find((row) =>
-      String(row.emp_id || "").trim().toLowerCase() === key &&
-      previousCycleId &&
-      String(row.appraisal_cycle_id?.ROWID || row.appraisal_cycle_id?.rowid || row.appraisal_cycle_id?.id || row.appraisal_cycle_id || "") === previousCycleId) || null;
-  }, [exceptionalMode, exceptionalData.consolidatedBonus, exceptionalData.previousCycle?.id, baseEmployee?.empId]);
-  const withConsolidated = (base, prefix) => {
-    const row = exceptionalConsolidatedRow;
-    const has = (v) => v !== null && v !== undefined && v !== "";
-    if (!base || !row || !has(row[prefix + "_committed_this_fy"])) return base;
-    const box = Number(row[prefix + "_committed_this_fy"]) || 0;
-    const paid = Number(row[prefix + "_paid_amount"]) || 0;
-    const due = has(row[prefix + "_due_amount"]) ? Number(row[prefix + "_due_amount"]) || 0 : Math.max(0, box - paid);
-    const inst = prefix === "pb" && has(row.installment_no) ? Number(row.installment_no) : base?.ledger?.installmentNo ?? null;
-    return { ...base, ledger: { ...(base.ledger || {}), committed: box, paid, due, installmentNo: inst } };
-  };
-  const exceptionalPrevPBSummary = useMemo(() => withConsolidated(exceptionalPrevPBBase, "pb"), [exceptionalPrevPBBase, exceptionalConsolidatedRow]);
-  const exceptionalPrevRBSummary = useMemo(() => withConsolidated(exceptionalPrevRBBase, "rb"), [exceptionalPrevRBBase, exceptionalConsolidatedRow]);
+  /*
+   * TEMPORARILY DISABLED: previous-cycle Bonus_Details / Consolidated_Bonus
+   * summaries. The previous-cycle PB/RB amounts now come directly from the
+   * Payroll_Data history record below. This code is retained for review after
+   * the user's discussion with their colleague.
+   *
+   * // Previous closed cycle's Bonus_Details rows -> previous-cycle PB/RB schedule and payout history.
+   *   // Falls back to the current cycle's rows when the previous cycle has none.
+   *   const exceptionalPrevBonusRecords = useMemo(() => {
+   *     if (!exceptionalMode || !baseEmployee) return [];
+   *     const key = String(baseEmployee.empId || "").trim().toLowerCase();
+   *     return (exceptionalData.previousBonuses || []).filter((record) => String(record.emp_id || "").trim().toLowerCase() === key);
+   *   }, [exceptionalMode, exceptionalData.previousBonuses, baseEmployee?.empId]);
+   *   const exceptionalPrevPBBase = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.some((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED" && r.pb_committed_this_fy !== null && r.pb_committed_this_fy !== undefined && r.pb_committed_this_fy !== "")
+   *     ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalPrevBonusRecords }, "PB")
+   *     : exceptionalPBSummary, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPrevBonusRecords, exceptionalPBSummary]);
+   *   const exceptionalPrevRBBase = useMemo(() => exceptionalMode && exceptionalPrevBonusRecords.some((r) => String(r.record_type || "").toUpperCase() === "CONSOLIDATED" && r.rb_committed_this_fy !== null && r.rb_committed_this_fy !== undefined && r.rb_committed_this_fy !== "")
+   *     ? getExceptionalBonusSummary({ ...baseEmployee, empId: baseEmployee?.empId, appraisalRecord: exceptionalAppraisalRecord, bonusRecords: exceptionalPrevBonusRecords }, "RB")
+   *     : exceptionalRBSummary, [exceptionalMode, baseEmployee, exceptionalAppraisalRecord, exceptionalPrevBonusRecords, exceptionalRBSummary]);
+   *   // Consilidated_Bonus holds ONE row per employee for the most recent previous cycle:
+   *   //   box     = {pb|rb}_committed_this_fy   (already "to be paid this FY + for this year")
+   *   //   paid    = {pb|rb}_paid_amount         (kept up to date when a paid file is uploaded)
+   *   //   pending = {pb|rb}_due_amount          (= box - paid)
+   *   // The previous-cycle panel reads it; without a row it falls back to the older source.
+   *   const exceptionalConsolidatedRow = useMemo(() => {
+   *     if (!exceptionalMode || !baseEmployee) return null;
+   *     const key = String(baseEmployee.empId || "").trim().toLowerCase();
+   *     const previousCycleId = String(exceptionalData.previousCycle?.id || "");
+   *     return (exceptionalData.consolidatedBonus || []).find((row) =>
+   *       String(row.emp_id || "").trim().toLowerCase() === key &&
+   *       previousCycleId &&
+   *       String(row.appraisal_cycle_id?.ROWID || row.appraisal_cycle_id?.rowid || row.appraisal_cycle_id?.id || row.appraisal_cycle_id || "") === previousCycleId) || null;
+   *   }, [exceptionalMode, exceptionalData.consolidatedBonus, exceptionalData.previousCycle?.id, baseEmployee?.empId]);
+   *   const withConsolidated = (base, prefix) => {
+   *     const row = exceptionalConsolidatedRow;
+   *     const has = (v) => v !== null && v !== undefined && v !== "";
+   *     if (!base || !row || !has(row[prefix + "_committed_this_fy"])) return base;
+   *     const box = Number(row[prefix + "_committed_this_fy"]) || 0;
+   *     const paid = Number(row[prefix + "_paid_amount"]) || 0;
+   *     const due = has(row[prefix + "_due_amount"]) ? Number(row[prefix + "_due_amount"]) || 0 : Math.max(0, box - paid);
+   *     const inst = prefix === "pb" && has(row.installment_no) ? Number(row.installment_no) : base?.ledger?.installmentNo ?? null;
+   *     return { ...base, ledger: { ...(base.ledger || {}), committed: box, paid, due, installmentNo: inst } };
+   *   };
+   *   const exceptionalPrevPBSummary = useMemo(() => withConsolidated(exceptionalPrevPBBase, "pb"), [exceptionalPrevPBBase, exceptionalConsolidatedRow]);
+   *   const exceptionalPrevRBSummary = useMemo(() => withConsolidated(exceptionalPrevRBBase, "rb"), [exceptionalPrevRBBase, exceptionalConsolidatedRow]);
+   * 
+   */
+  const exceptionalPrevPBSummary = null;
+  const exceptionalPrevRBSummary = null;
   // New Exceptional PB/RB each has its own manually selected month.
   // Do not inherit the archived Annual installment month here: that schedule
   // is displayed separately in the PB/RB month grids.
@@ -2029,14 +2039,23 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       : null;
   }, [priorCycles, normalPrior]);
 
+  // Exceptional Current Annual Base Pay is the immediately previous cycle's
+  // Payroll_Data New Base Pay, not the previous cycle's PB/RB-to-be-paid fields.
+  const exceptionalPayrollBase = useMemo(() => {
+    if (!exceptionalMode) return null;
+    const value = Number(priorCycles[0]?.newBasePay) || 0;
+    return value > 0 ? value : null;
+  }, [exceptionalMode, priorCycles]);
+  const currentBaseOverride = exceptionalPayrollBase ?? exceptionBase;
+
   // The employee as the calculations should see it.
   const calcEmployee = useMemo(() => {
     if (!employee) return employee;
-    if (exceptionBase === null) return employee;
-    if (Number(employee.currentAnnualBasePay) === exceptionBase)
+    if (currentBaseOverride === null) return employee;
+    if (Number(employee.currentAnnualBasePay) === currentBaseOverride)
       return employee;
-    return { ...employee, currentAnnualBasePay: exceptionBase };
-  }, [employee, exceptionBase]);
+    return { ...employee, currentAnnualBasePay: currentBaseOverride };
+  }, [employee, currentBaseOverride]);
 
   const derived = useMemo(() => {
     if (!calcEmployee) return null;
@@ -3141,7 +3160,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.performanceBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent summary={exceptionalPrevPBSummary} amount={last ? Number(last.pbToBePaid) || 0 : null} annualAmount={last ? Number(last.performanceBonus) || 0 : null} installment={last?.pbInstallment || null} /* Payroll_Data: pb_to_be_paid and performance_bonus are shown separately */ />}
+                            prev={<ExceptionalBonusCurrent summary={exceptionalPrevPBSummary} amount={Number(last?.performanceBonus) || 0} installment={last?.pbInstallment || null} /* Payroll_Data: previous Performance Bonus only */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalPBSummary} />}
                           >
                             <ExceptionalBonusProposed
@@ -3331,7 +3350,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.retentionBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalPrevRBSummary} amount={last ? Number(last.rbToBePaid) || 0 : null} annualAmount={last ? Number(last.retentionBonus) || 0 : null} /* Payroll_Data: rb_to_be_paid and retention_bonus are shown separately */ />}
+                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalPrevRBSummary} amount={Number(last?.retentionBonus) || 0} /* Payroll_Data: previous Retention Bonus only */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalRBSummary} />}
                           >
                             <ExceptionalBonusProposed
