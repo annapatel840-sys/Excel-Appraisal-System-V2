@@ -38,17 +38,27 @@ export async function submitExceptionalForApproval({ cycleId, employee, data, re
   };
   const pb = getExceptionalBonusSummary(summaryRow, "PB");
   const rb = getExceptionalBonusSummary(summaryRow, "RB");
-  const nextUnpaidMonth = (summary, fallback) =>
-    summary.annualRecords.find((record) =>
-      !["paid", "completed", "settled"].includes(String(record.payment_status || "").toLowerCase()) && record.payment_month,
-    )?.payment_month || fallback || "";
+  // New Exceptional PB/RB months are explicit user selections. Never
+  // silently reuse an Annual installment month for a new request.
+  const selectedPBMonth =
+    pb.requestRecords.find((record) => String(record.payment_month || "").trim())?.payment_month ||
+    appraisalRecord.pb_month || employee.monthPB || employee.pb_month || "";
+  const selectedRBMonth =
+    rb.requestRecords.find((record) => String(record.payment_month || "").trim())?.payment_month ||
+    appraisalRecord.rb_month || employee.monthRB || employee.rb_month || "";
+  if (pb.newAmount > 0 && !String(selectedPBMonth || "").trim()) {
+    throw new Error("Select a month for New PB before sending for approval.");
+  }
+  if (rb.newAmount > 0 && !String(selectedRBMonth || "").trim()) {
+    throw new Error("Select a month for New RB before sending for approval.");
+  }
 
   const scheduleRows = [];
   if (!pb.requestRecords.length && pb.newAmount > 0) {
     scheduleRows.push(schedulePayload(summaryRow, "PB", null, {
       source: "Exceptional request",
       installment_no: 1,
-      payment_month: nextUnpaidMonth(pb, employee.monthPB),
+      payment_month: selectedPBMonth,
       installment_amount: pb.newAmount,
       new_request_amount: pb.newAmount,
       payment_status: "Pending",
@@ -58,7 +68,7 @@ export async function submitExceptionalForApproval({ cycleId, employee, data, re
     scheduleRows.push(schedulePayload(summaryRow, "RB", null, {
       source: "Exceptional request",
       installment_no: 1,
-      payment_month: nextUnpaidMonth(rb, employee.monthRB),
+      payment_month: selectedRBMonth,
       installment_amount: rb.newAmount,
       new_request_amount: rb.newAmount,
       payment_status: "Pending",
