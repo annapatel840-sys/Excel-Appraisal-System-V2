@@ -787,8 +787,14 @@ function ExceptionalAppraisalGrid({
     ["justification", "Justification", ""],
     ["lastRemark", "Comp. Manager Remark", ""],
   ];
+  const currentBaseOf = (employee, record = employee.appraisalRecord || {}) =>
+    Number(record.current_annual_base_pay ?? employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay) || 0;
+  const newBaseOf = (employee, record = employee.appraisalRecord || {}) =>
+    Number(record.new_base_salary ?? (currentBaseOf(employee, record) + (Number(record.hike_amount) || 0))) || 0;
+  const totalCTCOf = (employee, record = employee.appraisalRecord || {}) =>
+    Number(record.total_ctc_with_rewards ?? (newBaseOf(employee, record) + (Number(record.new_pb ?? getSummary(employee, "PB").newAmount) || 0) + (Number(record.new_rb ?? getSummary(employee, "RB").newAmount) || 0))) || 0;
   const hikePercentOf = (employee, record) => {
-    const basePay = Number(employee.currentAnnualBasePay || employee.current_annual_base_pay || employee.current_base_pay || record.current_annual_base_pay) || 0;
+    const basePay = currentBaseOf(employee, record);
     return record.hike_percentage ?? record.hike_percent ?? (basePay ? (((Number(record.hike_amount) || 0) / basePay) * 100).toFixed(2) : "");
   };
   // Header filters: the same boxed funnel + Excel-style menu as the annual Appraisal Sheet.
@@ -797,15 +803,15 @@ function ExceptionalAppraisalGrid({
   const filterColumns = [
     { key: "exc_employee", label: "Employee", kind: "text", get: (employee) => employee.empId + " - " + employee.name },
     { key: "exc_employment", label: "Status", kind: "text", get: (employee) => employmentOf(employee) },
-    { key: "exc_currentBase", label: "Current Annual Base Pay", kind: "number", get: (employee) => Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay ?? employee.appraisalRecord?.current_annual_base_pay) || 0 },
+    { key: "exc_currentBase", label: "Current Annual Base Pay", kind: "number", get: (employee) => currentBaseOf(employee) },
     { key: "exc_hike", label: "Hike Amount", kind: "number", get: (employee) => Number(employee.appraisalRecord?.hike_amount) || 0 },
-    { key: "exc_newBase", label: "New Base Pay", kind: "number", get: (employee) => Number(employee.appraisalRecord?.new_base_salary) || ((Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay ?? employee.appraisalRecord?.current_annual_base_pay) || 0) + (Number(employee.appraisalRecord?.hike_amount) || 0)) },
+    { key: "exc_newBase", label: "New Base Pay", kind: "number", get: (employee) => newBaseOf(employee) },
     { key: "exc_lastPB", label: "Last Archived PB to be Paid", kind: "number", get: (employee) => Number(getSummary(employee, "PB").committed) || 0 },
     { key: "exc_pbYear", label: "PB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "PB").annual) || 0 },
     { key: "exc_newPB", label: "New PB", kind: "number", get: (employee) => Number(employee.appraisalRecord?.new_pb ?? getSummary(employee, "PB").newAmount) || 0 },
     { key: "exc_rbYear", label: "RB for This Year", kind: "number", get: (employee) => Number(getSummary(employee, "RB").annual) || 0 },
     { key: "exc_newRB", label: "New RB", kind: "number", get: (employee) => Number(employee.appraisalRecord?.new_rb ?? getSummary(employee, "RB").newAmount) || 0 },
-    { key: "exc_totalCTC", label: "Total CTC with Rewards", kind: "number", get: (employee) => { const r=employee.appraisalRecord||{}; const base=Number(r.new_base_salary)||((Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay ?? r.current_annual_base_pay)||0)+(Number(r.hike_amount)||0)); const pb=Number(r.new_pb ?? getSummary(employee,"PB").newAmount)||0; const rb=Number(r.new_rb ?? getSummary(employee,"RB").newAmount)||0; return Number(r.total_ctc_with_rewards)||base+pb+rb; } },
+    { key: "exc_totalCTC", label: "Total CTC with Rewards", kind: "number", get: (employee) => totalCTCOf(employee) },
     { key: "exc_targetCriteria", label: "Target PB Criteria", kind: "text", get: (employee) => employee.appraisalRecord?.target_pb_criteria || "" },
     { key: "exc_targetPB", label: "Target PB for Next Year", kind: "number", get: (employee) => numberOrBlank(employee.appraisalRecord?.target_pb_next_year) },
     { key: "exc_newTitle", label: "New Title", kind: "text", get: (employee) => employee.appraisalRecord?.new_title || "" },
@@ -956,18 +962,18 @@ function ExceptionalAppraisalGrid({
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{employee.designation || "—"}</div>
                   </td>
                   <td className={C}>{employmentOf(employee) || "—"}</td>
-                  <td className={C + " text-right tabular-nums"}>{money(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay ?? record.current_annual_base_pay)}</td>
+                  <td className={C + " text-right tabular-nums"}>{money(currentBaseOf(employee, record))}</td>
                   <td className={C + " text-right tabular-nums"}>
                     <div>{money(record.hike_amount)}</div>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{hikePercent !== "" ? hikePercent + "%" : "—"} · {effective || "—"}</div>
                   </td>
-                  <td className={C + " text-right tabular-nums"}>{money(record.new_base_salary || ((Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay ?? record.current_annual_base_pay) || 0) + (Number(record.hike_amount) || 0)))}</td>
+                  <td className={C + " text-right tabular-nums"}>{money(newBaseOf(employee, record))}</td>
                   <td className={C + " text-right tabular-nums"}>{money(pb.committed)}</td>
                   <td className={C + " text-right tabular-nums"}>{money(pb.annual)}</td>
                   <td className={C + " text-right tabular-nums"}><div>{money(record.new_pb ?? pb.newAmount)}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.pb_month || pb.requestRecords?.[0]?.payment_month || "—"}</div></td>
                   <td className={C + " text-right tabular-nums"}>{money(rb.annual)}</td>
                   <td className={C + " text-right tabular-nums"}><div>{money(record.new_rb ?? rb.newAmount)}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.rb_month || rb.requestRecords?.[0]?.payment_month || "—"}</div></td>
-                  <td className={C + " text-right tabular-nums"}>{money(record.total_ctc_with_rewards || ((Number(record.new_base_salary) || ((Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay ?? record.current_annual_base_pay) || 0) + (Number(record.hike_amount) || 0)) + (Number(record.new_pb ?? pb.newAmount) || 0) + (Number(record.new_rb ?? rb.newAmount) || 0)))}</td>
+                  <td className={C + " text-right tabular-nums"}>{money(totalCTCOf(employee, record))}</td>
                   <td className={C}>{record.target_pb_criteria || "—"}</td>
                   <td className={C + " text-right tabular-nums"}>{record.target_pb_next_year == null || record.target_pb_next_year === "" ? "—" : money(record.target_pb_next_year)}</td>
                   <td className={C}>{record.new_title || "—"}</td>
