@@ -4,8 +4,8 @@ import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
 import { useTableFilters } from "@/components/employee-master/FilterableTable";
 import { GridColumnFilter } from "./exceptionalGridUi";
 
-// PB / RB tabs show the monthly schedule beside actual payments from the
-// Bonus Payout Upload. Due is the scheduled balance less uploaded payments.
+// PB / RB tabs show the monthly scheduled amounts only. Paid and remaining
+// balances are tracked in the separate Bonus Payout tab.
 const FY_MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
 const fmt = (value) => new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
 const monthKey = (value) => {
@@ -116,8 +116,6 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
       kind: "number",
       get: (entry) => (entry.cells[month]?.paid || 0) + (entry.cells[month]?.due || 0),
     })),
-    { key: "exc_pbrb_paid", label: "Paid total", kind: "number", get: (entry) => entry.paid },
-    { key: "exc_pbrb_due", label: "Due total", kind: "number", get: (entry) => entry.due },
   ];
   const tf = useTableFilters(allRows, filterColumns);
   const filtered = tf.rows;
@@ -130,48 +128,39 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
   );
   const pager = usePagination(filtered);
   const monthTotals = {};
-  FY_MONTHS.forEach((month) => { monthTotals[month] = { paid: 0, due: 0 }; });
-  let totalPaid = 0;
-  let totalDue = 0;
+  FY_MONTHS.forEach((month) => { monthTotals[month] = 0; });
   filtered.forEach((entry) => {
-    totalPaid += entry.paid;
-    totalDue += entry.due;
     FY_MONTHS.forEach((month) => {
-      monthTotals[month].paid += entry.cells[month]?.paid || 0;
-      monthTotals[month].due += entry.cells[month]?.due || 0;
+      monthTotals[month] +=
+        (entry.cells[month]?.paid || 0) + (entry.cells[month]?.due || 0);
     });
   });
 
   return (
     <div className="flex min-h-0 flex-col rounded-xl border border-[#e5e7eb] bg-white">
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 border-b border-[#e3e8ef] px-3 py-2 text-[11.5px] text-[#374151]">
-        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-sm border border-[#b8d9c4] bg-[#dff3e6]" /> Paid amount</span>
-        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-3 w-3 rounded-sm border border-[#2f6fed] bg-white" /> Due amount</span>
-        <span className="ml-auto text-[#6b7385]">Due follows the archived installment schedule; Paid follows the uploaded payout file · {kind}</span>
+      <div className="border-b border-[#e3e8ef] px-3 py-2 text-[11.5px] text-[#6b7385]">
+        Monthly scheduled amounts · {kind}
       </div>
       <div className="exc-scroll max-h-[calc(100dvh-300px)] min-h-[260px] overflow-auto">
-        <table className="table-fixed border-separate border-spacing-0 text-xs" style={{ width: 230 + 196 + 12 * 80 + 140 + 140 }}>
+        <table className="table-fixed border-separate border-spacing-0 text-xs" style={{ width: 270 + 210 + 12 * 100 }}>
           <colgroup>
-            <col style={{ width: 230 }} />
-            <col style={{ width: 196 }} />
-            {FY_MONTHS.map((month) => <col key={month} style={{ width: 80 }} />)}
-            <col style={{ width: 140 }} />
-            <col style={{ width: 140 }} />
+            <col style={{ width: 270 }} />
+            <col style={{ width: 210 }} />
+            {FY_MONTHS.map((month) => <col key={month} style={{ width: 100 }} />)}
           </colgroup>
           <thead className="sticky top-0 z-[100]">
             <tr>
               <th className={HEAD + " left-0 z-[90]"} style={{ boxShadow: FROZEN_SHADOW_L }}>{headCell("Employee", "employee")}</th>
-              <th className={HEAD + " z-[90]"} style={{ left: "230px", borderRight: "2px solid #b8c4d6", boxShadow: FROZEN_SHADOW_L }}>{headCell("Status", "status")}</th>
+              <th className={HEAD + " z-[90]"} style={{ left: "270px", borderRight: "2px solid #b8c4d6", boxShadow: FROZEN_SHADOW_L }}>{headCell("Status", "status")}</th>
               {FY_MONTHS.map((month) => (
                 <th key={month} className={HEAD + " text-center"}>{headCell(labels[month], "m_" + month)}</th>
               ))}
-              <th className={HEAD + " z-[90] text-right"} style={{ right: 140, boxShadow: FROZEN_SHADOW_R }}>{headCell("Paid total", "paid")}</th>
-              <th className={HEAD + " z-[90] text-right"} style={{ right: 0, boxShadow: FROZEN_SHADOW_R }}>{headCell("Due total", "due")}</th>
+
             </tr>
           </thead>
           <tbody>
             {!pager.total && (
-              <tr><td colSpan={FY_MONTHS.length + 4} className={TD + " py-6 text-center text-slate-500"}>No employees match the current filters.</td></tr>
+              <tr><td colSpan={FY_MONTHS.length + 2} className={TD + " py-6 text-center text-slate-500"}>No employees match the current filters.</td></tr>
             )}
             {pager.pageRows.map((entry, index) => {
               const blocked = isInactive(entry.employee);
@@ -182,19 +171,17 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
                   <button type="button" onClick={() => onEmployeeInfo?.(entry.employee)} className="block text-left font-bold text-[#1d4ed8] hover:underline">{entry.employee.empId} - {entry.employee.name}</button>
                   <small className="block text-[10.5px] text-[#6b7385]">{entry.employee.designation || ""}</small>
                 </td>
-                <td className={TD + " text-[#374151]"} style={{ position: "sticky", left: "230px", zIndex: 30, background: rowBackground, borderRight: "2px solid #b8c4d6", fontWeight: blocked ? 700 : 400, color: blocked ? "#991B1B" : "#374151" }}>{entry.status}</td>
+                <td className={TD + " text-[#374151]"} style={{ position: "sticky", left: "270px", zIndex: 30, background: rowBackground, borderRight: "2px solid #b8c4d6", fontWeight: blocked ? 700 : 400, color: blocked ? "#991B1B" : "#374151" }}>{entry.status}</td>
                 {FY_MONTHS.map((month) => {
                   const cell = entry.cells[month];
                   return (
                     <td key={month} className={TD + " text-right tabular-nums"} style={blocked ? { background: "#FEE2E2", color: "#991B1B" } : { background: rowBackground }}>
-                      {cell?.paid > 0 && <span className="block rounded-sm bg-[#dff3e6] px-1 py-0.5 font-bold text-[#14532d]">{fmt(cell.paid)} <small className="text-[9px] uppercase">Paid</small></span>}
-                      {cell?.due > 0 && <span className="mt-1 block rounded-sm border border-[#2f6fed] px-1 py-0.5 font-bold text-[#2f6fed]">{fmt(cell.due)} <small className="text-[9px] uppercase">Due</small></span>}
-                      {!cell?.paid && !cell?.due && "—"}
+                      {(cell?.paid || 0) + (cell?.due || 0) > 0
+                        ? fmt((cell?.paid || 0) + (cell?.due || 0))
+                        : "—"}
                     </td>
                   );
                 })}
-                <td className={TD + " text-right font-extrabold tabular-nums"} style={{ position: "sticky", right: 140, zIndex: 30, background: rowBackground, boxShadow: FROZEN_SHADOW_R }}>{fmt(entry.paid)}</td>
-                <td className={TD + " text-right font-extrabold tabular-nums"} style={{ position: "sticky", right: 0, zIndex: 30, background: rowBackground, boxShadow: FROZEN_SHADOW_R }}>{fmt(entry.due)}</td>
               </tr>
               );
             })}
@@ -203,17 +190,13 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
             <tr>
               <td colSpan={2} className={HEAD + " sticky bottom-0 left-0 z-40"} style={{ boxShadow: FROZEN_SHADOW_L }}>Month total · {filtered.length} employees</td>
               {FY_MONTHS.map((month) => <td key={month} className={HEAD + " sticky bottom-0 text-right"}>
-                {monthTotals[month].paid > 0 && <span className="block">{fmt(monthTotals[month].paid)} <small className="text-[9px]">Paid</small></span>}
-                {monthTotals[month].due > 0 && <span className="mt-1 inline-block rounded-sm border border-[#2f6fed] px-1 py-0.5 font-bold text-[#2f6fed]">{fmt(monthTotals[month].due)} <small className="text-[9px]">Due</small></span>}
-                {!monthTotals[month].paid && !monthTotals[month].due && "—"}
+                {monthTotals[month] > 0 ? fmt(monthTotals[month]) : "—"}
               </td>)}
-              <td className={HEAD + " sticky bottom-0 right-0 z-40 text-right"} style={{ right: 140, boxShadow: FROZEN_SHADOW_R }}>{fmt(totalPaid)}</td>
-              <td className={HEAD + " sticky bottom-0 right-0 z-40 text-right"} style={{ boxShadow: FROZEN_SHADOW_R }}>{fmt(totalDue)}</td>
             </tr>
           </tfoot>
         </table>
       </div>
-      <ExceptionalPager pager={pager}>{cycleName} · Scheduled due and actual PB/RB payouts</ExceptionalPager>
+      <ExceptionalPager pager={pager}>{cycleName} · PB/RB monthly schedule</ExceptionalPager>
     </div>
   );
 }
