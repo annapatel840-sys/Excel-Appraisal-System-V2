@@ -34,7 +34,7 @@
 
 //   const load = useCallback(async () => {
 //     if (!cycleId) {
-//       setData({ appraisal: [], bonuses: [] });
+//       setData({ appraisal: [], bonuses: [], consolidatedBonus: [] });
 //       setRequests([]);
 //       return;
 //     }
@@ -273,6 +273,7 @@ export function ExceptionalDetailPage() {
     setData({
       appraisal: Array.isArray(result?.appraisal) ? result.appraisal : [],
       bonuses: Array.isArray(result?.bonuses) ? result.bonuses : [],
+      consolidatedBonus: Array.isArray(result?.consolidatedBonus) ? result.consolidatedBonus : [],
     });
     setRequests(
       (Array.isArray(requestRows) ? requestRows : []).sort(
@@ -307,6 +308,9 @@ export function ExceptionalDetailPage() {
               : row,
           ),
         }));
+      } else if (recordType === "BONUS" && records.some((row) => String(row.record_type || "").toUpperCase() === "CONSOLIDATED")) {
+        // Aggregate rows are stored in Consolidated_Bonus, not Bonus_Details.
+        await load();
       } else if (recordType === "BONUS") {
         setData((current) => ({
           ...current,
