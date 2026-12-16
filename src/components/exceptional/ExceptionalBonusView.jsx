@@ -788,11 +788,14 @@ function ExceptionalAppraisalGrid({
     ["lastRemark", "Comp. Manager Remark", ""],
   ];
   const currentBaseOf = (employee, record = employee.appraisalRecord || {}) =>
-    Number(record.current_annual_base_pay ?? employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay) || 0;
+    Number(record.current_annual_base_pay) ||
+    Number(employee.currentAnnualBasePay ?? employee.current_annual_base_pay ?? employee.current_base_pay) || 0;
   const newBaseOf = (employee, record = employee.appraisalRecord || {}) =>
-    Number(record.new_base_salary ?? (currentBaseOf(employee, record) + (Number(record.hike_amount) || 0))) || 0;
+    Number(record.new_base_salary) ||
+    (currentBaseOf(employee, record) + (Number(record.hike_amount) || 0));
   const totalCTCOf = (employee, record = employee.appraisalRecord || {}) =>
-    Number(record.total_ctc_with_rewards ?? (newBaseOf(employee, record) + (Number(record.new_pb ?? getSummary(employee, "PB").newAmount) || 0) + (Number(record.new_rb ?? getSummary(employee, "RB").newAmount) || 0))) || 0;
+    Number(record.total_ctc_with_rewards) ||
+    (newBaseOf(employee, record) + (Number(record.new_pb ?? getSummary(employee, "PB").newAmount) || 0) + (Number(record.new_rb ?? getSummary(employee, "RB").newAmount) || 0));
   const hikePercentOf = (employee, record) => {
     const basePay = currentBaseOf(employee, record);
     return record.hike_percentage ?? record.hike_percent ?? (basePay ? (((Number(record.hike_amount) || 0) / basePay) * 100).toFixed(2) : "");
