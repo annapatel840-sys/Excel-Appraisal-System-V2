@@ -20,12 +20,13 @@ const isPaidRecord = (record) =>
   ["paid", "completed", "settled"].includes(String(record?.payment_status || "").trim().toLowerCase()) ||
   Boolean(record?.paid_date);
 
-// Colours from the reference: green paid, blue due, amber short, grey hold.
-const CELL_BG = { Paid: "#EEF8F1", Due: "#FFF8EB", Short: "#FEF2F2", Hold: "#F6F7F9" };
+// Green = paid, blue = due, amber = short, red = overpaid/review, grey = hold.
+const CELL_BG = { Paid: "#EEF8F1", Due: "#FFF8EB", Short: "#FEF2F2", Review: "#FCE7E7", Hold: "#F6F7F9" };
 const MARK = {
   Paid: { text: "✓ paid", color: "#15803D" },
   Short: { text: "short", color: "#B7791F" },
   Due: { text: "due", color: "#2f6fed" },
+  Review: { text: "review overpaid", color: "#B91C1C" },
   Hold: { text: "hold", color: "#6B7280" },
 };
 
@@ -66,17 +67,24 @@ function linesFor(employee, getSummary) {
       const schedule = scheduleByMonth.get(month);
       const scheduled = schedule?.scheduled || 0;
       const paid = payoutsByMonth.get(month) || 0;
-      const status = paid > 0
-        ? paid >= scheduled && scheduled > 0 ? "Paid" : scheduled > 0 ? "Short" : "Paid"
-        : schedule?.request && !appraisalApproved
-          ? "Hold"
-          : schedule?.paidInSource ? "Paid" : "Due";
+      // The carried-forward monthly schedule is always due in this cycle.
+      // Only payments uploaded for this cycle reduce that balance.
+      const outstanding = Math.max(0, scheduled - paid);
+      const status = schedule?.request && !appraisalApproved && paid <= 0
+        ? "Hold"
+        : paid > scheduled && scheduled > 0
+          ? "Review"
+          : paid >= scheduled && scheduled > 0
+            ? "Paid"
+            : paid > 0
+              ? "Short"
+              : "Due";
       const amount = paid > 0 ? paid : scheduled;
       if (!amount) return;
       out.push({
         type, month, amount, status,
-        source: schedule?.source || "Bonus Payout Upload",
-        scheduled, paid,
+        source: schedule?.source || "Annual",
+        scheduled, paid, outstanding,
       });
     });
   });
@@ -173,11 +181,14 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
     const monthNumber = (month) => FY_MONTHS.indexOf(month) + 1;
     payoutRows.forEach(({ employee, type, month, amount, note }) => {
       const summary = getSummary(employee, type);
-      const target = [...summary.committedRecords, ...summary.annualRecords, ...summary.requestRecords]
-        .find((record) => monthKey(record.payment_month) === month);
-      const scheduled = target
-        ? Number(target.installment_amount) || Number(target.due_amount) || Number(target.annual_amount) || Number(target.new_request_amount) || 0
-        : 0;
+      const targets = [...summary.committedRecords, ...summary.annualRecords, ...summary.requestRecords]
+        .filter((record) => monthKey(record.payment_month) === month);
+      const scheduled = targets.reduce((sum, record) =>
+        sum + (Number(record.installment_amount) || Number(record.due_amount) || Number(record.annual_amount) || Number(record.new_request_amount) || 0), 0);
+      if (scheduled <= 0) {
+        skipped.push("No schedule for " + employee.empId + " " + type + " " + month);
+        return;
+      }
       records.push({
         emp_id: employee.empId,
         record_type: type,
@@ -244,7 +255,7 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
         ? "New joiner offer"
         : "Annual";
   const liveSum = (row, predicate = () => true) =>
-    row.lines.filter((line) => line.status !== "Hold" && predicate(line)).reduce((sum, line) => sum + line.amount, 0);
+    row.lines.filter((line) => line.status !== "Hold" && predicate(line)).reduce((sum, line) => sum + line.paid, 0);
   const filterColumns = [
     { key: "exc_pay_employee", label: "Employee", kind: "text", get: (row) => row.employee.empId + " - " + row.employee.name },
     { key: "exc_pay_covered", label: "Covered by", kind: "text", get: coveredOf },
@@ -270,13 +281,15 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
   const sumOf = (items, predicate = () => true) => items.filter(predicate).reduce((sum, line) => sum + line.amount, 0);
   const everyLine = filteredRows.flatMap((row) => row.lines);
   const totals = {
-    paid: sumOf(everyLine, (l) => l.status === "Paid" || l.status === "Short"),
-    due: sumOf(everyLine, (l) => l.status === "Due"),
-    hold: sumOf(everyLine, (l) => l.status === "Hold"),
+    // Paid card is actual cash uploaded, including partial payments.
+    paid: everyLine.reduce((sum, line) => sum + (line.status === "Hold" ? 0 : line.paid), 0),
+    // Due card is the remaining scheduled balance, including Short rows.
+    due: everyLine.reduce((sum, line) => sum + (line.status === "Hold" ? 0 : line.outstanding), 0),
+    hold: sumOf(everyLine, (line) => line.status === "Hold""),
   };
   const statusOf = (items) => {
     const seen = new Set(items.map((item) => item.status));
-    return seen.has("Short") ? "Short" : seen.has("Due") ? "Due" : seen.has("Paid") ? "Paid" : "Hold";
+    return seen.has("Review") ? "Review" : seen.has("Short") ? "Short" : seen.has("Due") ? "Due" : seen.has("Paid") ? "Paid" : "Hold";
   };
   const cellLines = (row, type, month) => row.lines.filter((line) => line.type === type && line.month === month);
   const counted = (items) => items.filter((line) => line.status !== "Hold");
@@ -329,7 +342,7 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
           Status
           <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className="h-8 rounded-md border border-[#d1d5db] bg-white px-2">
             <option value="">All</option>
-            {["Due", "Paid", "Short", "Hold"].map((status) => <option key={status}>{status}</option>)}
+            {["Due", "Paid", "Short", "Review", "Hold"].map((status) => <option key={status}>{status}</option>)}
           </select>
         </label>
         <div className="flex min-w-[300px] flex-1">
