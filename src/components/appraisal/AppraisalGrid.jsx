@@ -3690,7 +3690,8 @@ export function AppraisalGrid({
       }
 
       const basePay = Number(row.currentAnnualBasePay || 0);
-      const amount = Number((Number(plainNumberText(raw)) || 0).toFixed(2));
+      // Whole rupees only (AS-20); a pasted decimal is rounded.
+      const amount = Math.round(Number(plainNumberText(raw)) || 0);
       const pct = hikePctFromAmount(basePay, amount);
 
       const changed =
@@ -4635,10 +4636,10 @@ export function AppraisalGrid({
             ? (raw) => payFloorMessage(row, col.key, raw, !!modified[cellKey])
             : undefined
         }
-        // Hike Amount accepts at most 2 decimal places: extra digits are
-        // simply not appended.
+        // Hike Amount is a whole number (test case AS-20): a "." is simply
+        // not typed.
         rejectChange={(value) =>
-          col.key === "hikeAmount" && /[.]\d{3,}/.test(value)
+          col.key === "hikeAmount" && /[.]/.test(value)
         }
         onMouseDown={(event) => {
           if (col.key !== "newTitle") return;

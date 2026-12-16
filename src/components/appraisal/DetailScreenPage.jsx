@@ -1122,8 +1122,11 @@ function EditInput({
   invalid = false,
   className = "",
   locked = false,
+  // Whole numbers only (no "."), e.g. Hike Amount (test case AS-20).
+  wholeNumber = false,
 }) {
   const controlled = value !== undefined;
+  const notAllowed = wholeNumber ? /[^0-9,]/ : /[^0-9.,]/;
   const valueProps = controlled ? { value } : { defaultValue };
   return (
     <input
@@ -1136,7 +1139,7 @@ function EditInput({
       onChange={(e) => {
         // Numbers only: drop letters/symbols, keep digits, commas and one dot.
         const raw = e.target.value;
-        let clean = raw.replace(/[^0-9.,]/g, "");
+        let clean = raw.replace(wholeNumber ? /[^0-9,]/g : /[^0-9.,]/g, "");
         const firstDot = clean.indexOf(".");
         if (firstDot > -1)
           clean =
@@ -1146,11 +1149,11 @@ function EditInput({
         if (onLive) onLive(clean);
       }}
       onBeforeInput={(e) => {
-        if (e.data && /[^0-9.,]/.test(e.data)) e.preventDefault();
+        if (e.data && notAllowed.test(e.data)) e.preventDefault();
       }}
       onPaste={(e) => {
         const t = (e.clipboardData?.getData("text") || "").trim();
-        if (/[^0-9.,]/.test(t)) e.preventDefault();
+        if (notAllowed.test(t)) e.preventDefault();
       }}
       onBlur={(e) => {
         // An emptied field (or a lone "." / ",") becomes 0 instead of
@@ -2382,11 +2385,13 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   /* Hike Amount and Hike% are linked inputs. Editing either one
      recalculates the other off currentAnnualBasePay. */
   const handleHikeAmountChange = (raw) => {
-    const hike = parseAmount(raw);
-    if (hike === "") {
+    const parsed = parseAmount(raw);
+    if (parsed === "") {
       setHikeErr(HIKE_EMPTY_MSG);
       return;
     }
+    // Whole rupees only (test case AS-20).
+    const hike = Math.round(Number(parsed));
     const base = baseNow;
     if (base && (Number(hike) / base) * 100 > 100) {
       setHikeErr(HIKE_MAX_MSG + " Not saved.");
@@ -2904,6 +2909,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                                       draft.hikeStr ?? fmt(employee.hikeAmount)
                                     }
                                     onLive={liveHikeAmount}
+                                    wholeNumber
                                     onCommit={(v) => {
                                       handleHikeAmountChange(v);
                                       clearDraft(HIKE_DRAFT_KEYS);
