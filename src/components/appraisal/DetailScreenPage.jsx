@@ -2383,10 +2383,17 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     const exceptionalCurrentBase = [
       calcEmployee?.currentAnnualBasePay,
       calcEmployee?.current_annual_base_pay,
+      calcEmployee?.current_base_pay,
+      calcEmployee?.base_pay,
       employee?.currentAnnualBasePay,
       employee?.current_annual_base_pay,
+      employee?.current_base_pay,
+      employee?.base_pay,
+      employee?.rawEmployee?.current_annual_base_pay,
       baseEmployee?.currentAnnualBasePay,
       baseEmployee?.current_annual_base_pay,
+      baseEmployee?.current_base_pay,
+      baseEmployee?.base_pay,
     ]
       .map((value) => Number(String(value ?? "").replace(/[₹,\\s]/g, "")))
       .find((value) => Number.isFinite(value) && value > 0) || 0;
