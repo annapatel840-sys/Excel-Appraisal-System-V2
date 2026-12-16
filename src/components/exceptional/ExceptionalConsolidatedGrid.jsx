@@ -235,7 +235,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
               <th className={GROUP + " sticky top-0 left-0 z-[90] border-b-[#CBD5E1]"} style={{ height: GROUP_ROW_HEIGHT, boxShadow: FROZEN_SHADOW }} />
               <th className={GROUP + " sticky top-0 z-[60] border-b-[#CBD5E1]"} style={{ height: GROUP_ROW_HEIGHT }} colSpan={2} />
               <th className={GROUP + " sticky top-0 z-[60] border-b-[#173B63]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(0) }} colSpan={6}>Performance Bonus (PB)</th>
-              <th className={GROUP + " sticky top-0 z-[60] border-b-[#2F6FED]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(6) }} colSpan={6}>Retention Bonus (RB)</th>
+              <th className={GROUP + " sticky top-0 z-[60] border-b-[#563080]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(6) }} colSpan={6}>Retention Bonus (RB)</th>
               <th className={GROUP + " sticky top-0 z-[60] border-b-[#475569]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(12) }} colSpan={4}>All bonus types</th>
               <th className={GROUP + " sticky top-0 z-[60] border-b-[#D97706]"} style={{ height: GROUP_ROW_HEIGHT, ...groupHeaderStyle(16) }} colSpan={2}>Budget</th>
             </tr>
