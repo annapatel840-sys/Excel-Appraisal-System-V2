@@ -852,14 +852,10 @@ function ExceptionalAppraisalGrid({
       : getSummary(employee, kind).newAmount) || 0;
   };
   const totalCTCOf = (employee, record = employee.appraisalRecord || {}) => {
-    const pb = getSummary(employee, "PB");
-    const rb = getSummary(employee, "RB");
     const calculated =
       newBaseOf(employee, record) +
       newBonusOf(employee, "PB", record) +
-      newBonusOf(employee, "RB", record) +
-      (Number(pb.committed) || 0) + (Number(pb.annual) || 0) +
-      (Number(rb.committed) || 0) + (Number(rb.annual) || 0);
+      newBonusOf(employee, "RB", record);
     return calculated > 0 ? calculated : Number(record.total_ctc_with_rewards) || 0;
   };
   const hikePercentOf = (employee, record) => {
