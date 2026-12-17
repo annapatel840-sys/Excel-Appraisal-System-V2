@@ -2935,25 +2935,46 @@ async function enrichPreviousAppraisalValues(
         const x = Number(String(v ?? 0).replace(/[₹,\s]/g, ""));
         return Number.isFinite(x) ? x : 0;
       };
-      const pbRaw = pick(["performance_bonus"]);
-      const rbRaw = pick(["retention_bonus"]);
+      const totalPbRaw = pick(["total_pb", "totalPB"]);
+      const allocatedPbRaw = pick([
+        "allocated_pb_amount",
+        "allocatedPBAmount",
+        "allocated_pb",
+        "target_pb_allocated_for_may",
+      ]);
+      const offeredPbRaw = pick([
+        "new_pb_to_be_offered",
+        "newPBToBeOffered",
+        "performance_bonus",
+      ]);
+      const rbRaw = pick(["new_rb", "newRB", "retention_bonus"]);
       const joiningRaw = pick(["joining_bonus", "joiningBonus"]);
       const newBaseRaw = pick(["new_base_pay", "newBasePay"]);
       const hikeRaw = pick(["hike_amount", "hikeAmount"]);
       const base = n(pick(["current_annual_base_pay", "base_pay", "basePay"]));
       if (!(base > 0)) return null;
-      // Rebuild the historic Total CTC whenever the payroll row has any of its
-      // reward components. Requiring BOTH PB and RB left older rows unchanged
-      // when one bonus column was blank, which also omitted Joining Bonus.
-      const hasRewardComponents = [pbRaw, rbRaw, joiningRaw, newBaseRaw, hikeRaw].some(
-        (value) => value !== "" && value !== undefined && value !== null,
-      );
+      // Rebuild from the same PB/RB/JB components as ctcFromComponents. A
+      // missing PB or RB field is zero; it must not prevent Joining Bonus
+      // from refreshing an already-stored historical total.
+      const hasRewardComponents = [
+        totalPbRaw,
+        allocatedPbRaw,
+        offeredPbRaw,
+        rbRaw,
+        joiningRaw,
+        newBaseRaw,
+        hikeRaw,
+      ].some((value) => value !== "" && value !== undefined && value !== null);
       if (!hasRewardComponents) return null;
       const newBase =
         newBaseRaw !== "" && newBaseRaw !== undefined && n(newBaseRaw) > 0
           ? n(newBaseRaw)
           : base + n(hikeRaw);
-      return newBase + n(joiningRaw) + n(pbRaw) + n(rbRaw);
+      const pb =
+        totalPbRaw !== "" && totalPbRaw !== undefined
+          ? n(totalPbRaw)
+          : n(allocatedPbRaw) + n(offeredPbRaw);
+      return newBase + pb + n(rbRaw) + n(joiningRaw);
     })();
     const payrollCtcParsed =
       payrollPartsCtc !== null
