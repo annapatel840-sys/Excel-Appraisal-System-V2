@@ -683,9 +683,65 @@ const cycleLookupId = (value) => {
   return String(value).trim();
 };
 
+// Newest cycle first, by EFFECTIVE DATE, then YEAR AND MONTH:
+// 01-10-2025 is newer than 01-04-2025, and "Exceptional October 2025" is newer
+// than "Exceptional April 2025". A name with no month ("Annual 2025") sits at
+// the start of its year. A purely numeric appraisal_cycle_name is an unresolved
+// master ROWID, not a name, so it is ignored.
+const MONTH_ABBRS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const historyYearOrder = (value) => {
+  const year = String(value || "").trim();
+  const fiscal = year.match(/(\d{4})\s*[-/–]\s*(\d{2,4})/);
+  if (fiscal)
+    return Number(fiscal[2].length === 2 ? `20${fiscal[2]}` : fiscal[2]) * 100 + 1;
+  const full = year.match(/(?:19|20)\d{2}/);
+  if (full) {
+    const monthName = year.match(
+      /\b(jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:t(?:ember)?)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\b/i,
+    );
+    const monthNo = monthName
+      ? MONTH_ABBRS.indexOf(monthName[1].slice(0, 3).toLowerCase()) + 1
+      : 0;
+    return Number(full[0]) * 100 + monthNo;
+  }
+  const short = year.match(
+    /(?:Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Jan|Feb|Mar)[-\s](\d{2})/i,
+  );
+  return short ? Number(`20${short[1]}`) * 100 : 0;
+};
+const historyRankOf = (record) => {
+  const name =
+    typeof record.appraisal_cycle_name === "string" &&
+    !/^\d+$/.test(record.appraisal_cycle_name.trim())
+      ? record.appraisal_cycle_name
+      : "";
+  return historyYearOrder(name) || historyYearOrder(record.appraisal_year);
+};
+// The cycle's effective date (Appraisal_Cycle_Master.effective_date) as
+// yyyymmdd, or 0 when unknown.
+const historyEffectiveKey = (record) => {
+  const text = String(record.cycle_effective_date || "").trim();
+  if (!text) return 0;
+  const iso = text.match(/(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) return Number(iso[1]) * 10000 + Number(iso[2]) * 100 + Number(iso[3]);
+  const parsed = new Date(text);
+  return Number.isNaN(parsed.getTime())
+    ? 0
+    : parsed.getFullYear() * 10000 + (parsed.getMonth() + 1) * 100 + parsed.getDate();
+};
+// A row without an effective date is placed by its cycle name's year and
+// month (same yyyymmdd scale, as the 1st of that month).
+const historyDateKey = (record) =>
+  historyEffectiveKey(record) || historyRankOf(record) * 100 + 1;
+const compareHistoryNewestFirst = (a, b) =>
+  historyDateKey(b) - historyDateKey(a) ||
+  historyRankOf(b) - historyRankOf(a) ||
+  String(b.appraisal_year || "").localeCompare(String(a.appraisal_year || ""));
+
 const withAppraisalCycleNames = async (app, records) => {
   const cycleTable = app.datastore().table(APPRAISAL_CYCLE_TABLE_ID);
   const cycleNames = new Map();
+  const cycleEffectiveDates = new Map();
 
   // Always read the Appraisal_Cycle_Master rows and build a ROWID -> cycle_name
   // map. Payroll_Data.appraisal_cycle_name stores the master ROWID, not its name.
@@ -713,6 +769,8 @@ const withAppraisalCycleNames = async (app, records) => {
         "",
     ).trim();
     if (id && name) cycleNames.set(id, name);
+    const effective = cycle.effective_date ?? cycle.effectiveDate ?? "";
+    if (id && effective) cycleEffectiveDates.set(id, String(effective).trim());
   }
 
   const getForeignKeyId = (value) => {
@@ -744,8 +802,11 @@ const withAppraisalCycleNames = async (app, records) => {
       ...record,
       appraisal_cycle_name: resolvedName || rawText,
       appraisalCycleName: resolvedName || rawText,
+      // The cycle's effective date, used to order the history newest first.
+      cycle_effective_date: (id && cycleEffectiveDates.get(id)) || "",
     };
-  });
+    // Names and dates are known now, so they can take part in the order.
+  }).sort(compareHistoryNewestFirst);
 };
 
 const getAllPreviousAppraisalRecords = async (table) => {
@@ -1071,26 +1132,7 @@ const getHistory = async (app, table, empId, diag) => {
       return Array.from(recordKeys).some((key) => wantedKeys.has(key));
     })
     .map(withHistoryAliases)
-    .sort((a, b) => {
-      const yearOrder = (value) => {
-        const year = String(value || "").trim();
-        const fiscal = year.match(/(\d{4})\s*[-/–]\s*(\d{2,4})/);
-        if (fiscal)
-          return Number(fiscal[2].length === 2 ? `20${fiscal[2]}` : fiscal[2]);
-        const full = year.match(/(?:19|20)\d{2}/);
-        if (full) return Number(full[0]);
-        const short = year.match(
-          /(?:Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec|Jan|Feb|Mar)[-\s](\d{2})/i,
-        );
-        return short ? Number(`20${short[1]}`) : 0;
-      };
-      return (
-        yearOrder(b.appraisal_year) - yearOrder(a.appraisal_year) ||
-        String(b.appraisal_year || "").localeCompare(
-          String(a.appraisal_year || ""),
-        )
-      );
-    });
+    .sort(compareHistoryNewestFirst);
 
   console.log("History records for", empId, ":", history.length);
 
