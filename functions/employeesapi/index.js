@@ -2710,10 +2710,12 @@ async function enrichPreviousAppraisalValues(
               historyCycleRank(b.cycle) - historyCycleRank(a.cycle) ||
               b.rowTime.localeCompare(a.rowTime, undefined, { numeric: true }),
           )[0] || null;
-    // Location cycles reuse matching shared-cycle payroll first, then apply
-    // the existing New Joiner / prior Annual fallback for remaining employees.
+    // Payroll_Data is authoritative for the employee's prior-cycle values.
+    // Prefer the employee's own same-year New Joiner row, then the matching
+    // location-specific prior Annual row. A shared All Locations row is only
+    // a fallback; it must not override a more specific employee payroll row.
     const selectedPayrollSource =
-      sharedSourcePayroll || sameYearNewJoinerPayroll || priorAnnualPayroll;
+      sameYearNewJoinerPayroll || priorAnnualPayroll || sharedSourcePayroll;
     const selectedPayroll =
       selectedPayrollSource?.row || currentPayroll || null;
     const selectedPayrollCycle = selectedPayrollSource?.cycle || null;
@@ -2976,11 +2978,18 @@ async function enrichPreviousAppraisalValues(
           : n(allocatedPbRaw) + n(offeredPbRaw);
       return newBase + pb + n(rbRaw) + n(joiningRaw);
     })();
+    // Payroll_Data's stored Total CTC with Rewards is the source of truth.
+    // Component reconstruction is only a fallback when that payroll total is
+    // genuinely blank/invalid; otherwise it can discard a corrected payroll
+    // amount (for example, a manually reconciled bonus component).
+    const storedPayrollCtc = payrollCtcValue !== ""
+      ? Number(String(payrollCtcValue).replace(/[₹,\\s]/g, ""))
+      : NaN;
     const payrollCtcParsed =
-      payrollPartsCtc !== null
-        ? payrollPartsCtc
-        : payrollCtcValue !== ""
-          ? Number(String(payrollCtcValue).replace(/[₹,\s]/g, ""))
+      Number.isFinite(storedPayrollCtc) && storedPayrollCtc > 0
+        ? storedPayrollCtc
+        : payrollPartsCtc !== null
+          ? payrollPartsCtc
           : ctcFromComponents(selectedPayroll || {});
     // Prefer a matching shared-cycle value, then a complete New Joiner row;
     // incomplete payroll totals must not override valid Annual history.
