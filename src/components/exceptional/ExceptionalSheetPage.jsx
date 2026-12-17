@@ -404,7 +404,7 @@ export function ExceptionalSheetPage() {
           const employeeKey = String(sourceRecord.emp_id || sourceRecord.empId || "").trim().toLowerCase();
           if (employeeKey) {
             const employeeBonuses = data.bonuses.filter((item) => empKey(item) === employeeKey);
-            const employeeAppraisal = data.appraisal.find((item) => empKey(item) === employeeKey) || {};
+            const employeeAppraisal = reportData.appraisal.find((item) => empKey(item) === employeeKey) || {};
             const baseEmployee = rows.find((item) => empKey(item) === employeeKey) || {};
             const summaryRow = {
               ...baseEmployee,
@@ -554,7 +554,7 @@ export function ExceptionalSheetPage() {
         throw error;
       }
     },
-    [cycleId, readOnly, loadExceptionalData, data, rows],
+    [cycleId, readOnly, loadExceptionalData, data, reportData, historyBaseByEmployee, rows],
   );
 
   const requestsByEmployee = useMemo(() => {
