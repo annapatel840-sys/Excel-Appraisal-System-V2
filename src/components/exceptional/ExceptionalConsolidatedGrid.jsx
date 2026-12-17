@@ -179,8 +179,7 @@ const TABLE_WIDTH = COLUMN_WIDTHS.reduce((sum, width) => sum + width, 0);
 
 export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSummary, onEmployeeInfo }) {
   // Same header filter as the Appraisal Sheet tab (funnel + Excel-style menu, text / number filters, sort).
-  const statusOf = (employee) =>
-    employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "—";
+  const statusOf = (employee) => employmentStatusOf(employee) || "—";
   const num = (getter) => (employee) => Number(getter(employee)) || 0;
   const allGetters = [
     (employee) => getSummary(employee, "PB").committed + getSummary(employee, "RB").committed,
@@ -204,7 +203,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
     const pb = getSummary(employee, "PB");
     const rb = getSummary(employee, "RB");
     const values = [
-      employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "—",
+      statusOf(employee),
       employee.requestRecord?.request_status || "Not submitted",
       ...PB.map(([, , key]) => pb[key]),
       ...RB.map(([, , key]) => rb[key]),
