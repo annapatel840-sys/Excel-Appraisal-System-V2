@@ -131,6 +131,7 @@ export function ExceptionalSheetPage() {
   const notesRootRef = useRef(null);
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [historyBaseByEmployee, setHistoryBaseByEmployee] = useState({});
+  const syncedBasePayRef = useRef(new Set());
   const [requests, setRequests] = useState([]);
   const [isMatrixApprover, setIsMatrixApprover] = useState(false);
   const [matrixTrigger, setMatrixTrigger] = useState(""); // Approval Matrix trigger this login starts requests for (besides Tech-ED)
@@ -272,6 +273,61 @@ export function ExceptionalSheetPage() {
         : record;
     }),
   }), [data, historyBaseByEmployee]);
+
+  // Persist the Detailed Screen's authoritative prior-cycle base pay on the
+  // Exceptional_Appraisal_Sheet row. The in-memory overlay above keeps the
+  // grid correct immediately; this write makes the value survive refreshes.
+  useEffect(() => {
+    if (!cycleId || !data.appraisal?.length) return;
+    const pending = [];
+    for (const record of data.appraisal) {
+      const employeeKey = empKey(record);
+      const employeeId = String(record.emp_id || record.empId || "").trim();
+      const basePay = Number(historyBaseByEmployee[employeeKey]) || 0;
+      if (!employeeKey || !employeeId || basePay <= 0) continue;
+      const storedBase = Number(record.current_annual_base_pay ?? record.currentAnnualBasePay) || 0;
+      if (Math.abs(storedBase - basePay) < 0.01) continue;
+      const syncKey = `${cycleId}|${employeeKey}|${basePay}`;
+      if (syncedBasePayRef.current.has(syncKey)) continue;
+      syncedBasePayRef.current.add(syncKey);
+      pending.push({ employeeKey, employeeId, basePay, syncKey });
+    }
+    if (!pending.length) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        for (let index = 0; index < pending.length; index += 200) {
+          const batch = pending.slice(index, index + 200);
+          await payrollCycleRequest("exceptional-data", {
+            method: "POST",
+            body: {
+              cycleId,
+              recordType: "APPRAISAL",
+              records: batch.map(({ employeeId, basePay }) => ({
+                emp_id: employeeId,
+                current_annual_base_pay: basePay,
+              })),
+            },
+          });
+          if (!cancelled) {
+            const savedByEmployee = new Map(batch.map(({ employeeKey, basePay }) => [employeeKey, basePay]));
+            setData((current) => ({
+              ...current,
+              appraisal: (current.appraisal || []).map((record) => {
+                const savedBase = savedByEmployee.get(empKey(record));
+                return savedBase > 0
+                  ? { ...record, current_annual_base_pay: savedBase, currentAnnualBasePay: savedBase }
+                  : record;
+              }),
+            }));
+          }
+        }
+      } catch (error) {
+        console.error("[Exceptional Report] Unable to persist prior-cycle Current Annual Base Pay:", error);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [cycleId, data.appraisal, historyBaseByEmployee]);
 
   const removeFromExceptional = useCallback(async () => {
     const target = removeTarget;
