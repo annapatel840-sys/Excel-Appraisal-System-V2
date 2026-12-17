@@ -1723,7 +1723,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
               </>
             ) : (
               <>
-                {ratingsBody}
+                <div className="rat-body">{ratingsBody}</div>
                 <div className="dl" style={{ marginTop: 8 }}>
                   <b>{promos}</b> promotions{" "}
                   <span className="mut">

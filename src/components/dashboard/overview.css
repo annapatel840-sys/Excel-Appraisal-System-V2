@@ -380,3 +380,7 @@
 .ovw .balrow > .tile:nth-child(4) { border-top-color: #86d3cb; }
 .ovw .balrow > .tile:nth-child(5) { border-top-color: #bcc3cd; }
 .ovw .balrow > .tile:nth-child(6) { border-top-color: #f0a3a3; }
+
+/* Ratings tab: Bar, Columns and Donut share one height, with the content centred in it. */
+.ovw .rat-body { min-height: 160px; display: flex; flex-direction: column; justify-content: center; }
+.ovw .rat-body > .sleg { justify-content: center; margin-top: 14px; }
