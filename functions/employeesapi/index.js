@@ -1700,7 +1700,7 @@ function rowEmployeeKey(raw, employeeMasterMap) {
 function ctcFromComponents(row) {
   if (!row) return null;
   const num = (value) => {
-    const parsed = Number(String(value ?? 0).replace(/[₹,\\s]/g, ""));
+    const parsed = Number(String(value ?? 0).replace(/[₹,\s]/g, ""));
     return Number.isFinite(parsed) ? parsed : 0;
   };
   const baseRaw =
