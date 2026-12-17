@@ -527,7 +527,7 @@ export function AppShell({ children, headerActions, notifications }) {
       { to: "/sheet", label: "Appraisal Sheet", icon: Table2 },
       { to: "/detail-screen", label: "Detailed Screen", icon: BookOpen },
     ] : [
-      { to: "/exceptional-sheet", label: "Appraisal Sheet", icon: Table2 },
+      { to: "/exceptional-sheet", label: "Exceptional Report", icon: Table2 },
       { to: "/exceptional-detail", label: "Detailed Screen", icon: BookOpen },
     ]),
     ...(isTechEd
@@ -613,7 +613,7 @@ export function AppShell({ children, headerActions, notifications }) {
           },
           isExceptionalCycle && access.canScreen("appraisalSheet") && {
             to: "/exceptional-sheet",
-            label: "Appraisal Sheet",
+            label: "Exceptional Report",
             icon: Table2,
           },
           isExceptionalCycle && access.canScreen("detailScreen") && {
