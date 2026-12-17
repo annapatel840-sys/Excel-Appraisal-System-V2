@@ -144,6 +144,18 @@ export const canReview = (employee) =>
 
 // Exceptional budget impact: approved hike + new PB + new RB.
 export function exceptionalDeltaOf(employee, getSummary) {
+  const employmentStatus = String(
+    employee?.status ??
+      employee?.employmentStatus ??
+      employee?.employeeStatus ??
+      employee?.employment_status ??
+      employee?.employee_status ??
+      "",
+  ).trim().toLowerCase();
+  // Keep inactive employees visible in the report, but release their entire
+  // Exceptional budget impact until Employee_Master marks them Active again.
+  if (employmentStatus === "inactive") return 0;
+
   const hike = Number(employee?.appraisalRecord?.hike_amount) || 0;
   const newPB = Number(getSummary(employee, "PB").newAmount) || 0;
   const newRB = Number(getSummary(employee, "RB").newAmount) || 0;
