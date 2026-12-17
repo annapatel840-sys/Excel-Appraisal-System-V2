@@ -763,9 +763,7 @@ const approverOf = (employee) => {
   );
 };
 const employmentOf = (employee) => {
-  // Exceptional roster rows are sourced from Employee_Master. Use its
-  // employment status only; never fall back to appraisal/request status.
-  const status = String(employee?.status ?? "").trim().toLowerCase();
+  const status = employmentStatusOf(employee);
   if (status === "active") return "Active";
   if (status === "inactive") return "Inactive";
   return "";
@@ -1170,7 +1168,20 @@ export function buildExceptionalEmployees(rows = [], { appraisal = [], bonuses =
       designation: existing.designation || record.designation,
       // The Exceptional API enriches each appraisal row with the current
       // Employee_Master status. Prefer it over a stale shared/Annual row.
-      status: record.status || existing.status || existing.emp_status || "Active",
+      status:
+        record.status ||
+        record.employmentStatus ||
+        record.employeeStatus ||
+        record.employment_status ||
+        record.employee_status ||
+        record.emp_status ||
+        existing.status ||
+        existing.employmentStatus ||
+        existing.employeeStatus ||
+        existing.employment_status ||
+        existing.employee_status ||
+        existing.emp_status ||
+        "Active",
     });
   });
 
