@@ -1678,6 +1678,73 @@ function cloneBudgetBundle(bundle) {
   };
 }
 
+// Payroll history is only needed for employees that actually exist on an
+// Appraisal_Sheet. Reading every Payroll_Data row made Budget Master GET scan
+// the entire payroll archive on every cache miss. Query employee IDs in small
+// batches instead, retaining all cycle rows for those employees so the
+// existing prior-cycle/New-Joiner source selection remains unchanged.
+async function getPayrollRowsForAppraisalEmployees(app, appraisalRows) {
+  const employeeIds = Array.from(
+    new Set(
+      (appraisalRows || [])
+        .map((row) =>
+          String(
+            firstValue(row, [
+              "emp_id",
+              "empId",
+              "employee_id",
+              "employeeId",
+              "employee_id_text",
+            ]) || "",
+          ).trim(),
+        )
+        .filter(Boolean),
+    ),
+  );
+  if (!employeeIds.length) return [];
+
+  const zcql = app.zcql();
+  const rows = [];
+  const seen = new Set();
+  const chunkSize = 80;
+  for (let offset = 0; offset < employeeIds.length; offset += chunkSize) {
+    const ids = employeeIds
+      .slice(offset, offset + chunkSize)
+      .map((id) => "'" + id.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'");
+    let last = "0";
+    for (let guard = 0; guard < 10000; guard += 1) {
+      const query =
+        "SELECT * FROM Payroll_Data WHERE emp_id IN (" +
+        ids.join(",") +
+        ") AND ROWID > " +
+        last +
+        " ORDER BY ROWID ASC LIMIT 300";
+      const result = await whenNotBusy(() => zcql.executeZCQLQuery(query));
+      const page = (result || []).map(
+        (item) => (item && (item.Payroll_Data || Object.values(item)[0])) || {},
+      );
+      for (const row of page) {
+        const rowId = String(row.ROWID || "");
+        if (!rowId || !seen.has(rowId)) {
+          rows.push(row);
+          if (rowId) seen.add(rowId);
+        }
+      }
+      if (page.length < 300) break;
+      let max = last;
+      for (const row of page) {
+        const id = String(row.ROWID || "");
+        try {
+          if (BigInt(id) > BigInt(max)) max = id;
+        } catch (_) {}
+      }
+      if (max === last) break;
+      last = max;
+    }
+  }
+  return rows;
+}
+
 async function readBudgetSourceSnapshot(app) {
   if (
     budgetReadCache &&
@@ -1694,16 +1761,20 @@ async function readBudgetSourceSnapshot(app) {
       const read = getAllRows(app, tableName);
       sourceRows[key] = await (optional ? read.catch(() => []) : read);
     };
-    await Promise.all([
-      readSource("appraisalRows", "Appraisal_Sheet", false),
-      readSource("payrollRows", "Payroll_Data", false),
-    ]);
+    // Read the Appraisal Sheet first. Payroll history is then restricted to
+    // employee IDs present in that sheet, rather than scanning the payroll
+    // archive for employees unrelated to any generated appraisal.
+    await readSource("appraisalRows", "Appraisal_Sheet", false);
+    sourceRows.payrollRows = await getPayrollRowsForAppraisalEmployees(
+      app,
+      sourceRows.appraisalRows,
+    );
     await Promise.all([
       readSource("masterEmployeeRows", "Employee_Master", true),
       readSource("eligibilityRows", "Eligibility_List", true),
+      readSource("cycleRows", "Appraisal_Cycle_Master", false),
+      readSource("locationRows", "Location_Master", true),
     ]);
-    await readSource("cycleRows", "Appraisal_Cycle_Master", false);
-    await readSource("locationRows", "Location_Master", true);
     const snapshot = { rawBundle, sourceRows };
     if (cacheVersion === budgetReadCacheVersion) {
       budgetReadCache = { at: Date.now(), snapshot };
