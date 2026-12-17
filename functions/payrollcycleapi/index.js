@@ -20973,9 +20973,10 @@ async function routeRequest(req, res, identity, resource, a) {
       "emp_id", "employee_name", "designation", "reason", "offer_ctc", "hike_amount",
       "hike_percentage", "effective_date", "new_base_salary", "target_pb_next_year",
       "new_title", "appraisal_status", "created_by", "updated_by",
-      "last_archived_pb_to_be_paid", "pb_for_this_year", "pb_month",
+      "last_archived_pb_to_be_paid", "last_archived_rb_to_be_paid",
+      "pb_for_this_year", "rb_for_this_year", "pb_month", "rb_month",
       "current_annual_base_pay", "total_ctc_with_rewards", "target_pb_criteria",
-      "new_pb", "new_rb", "rb_month",
+      "new_pb", "new_rb",
     ]);
     const allowedBonus = new Set([
       "emp_id", "pb_committed_this_fy", "pb_annual_amount", "pb_paid_amount", "pb_due_amount",
@@ -20993,7 +20994,8 @@ async function routeRequest(req, res, identity, resource, a) {
     const numberFields = recordType === "APPRAISAL"
       ? [
           "offer_ctc", "hike_amount", "hike_percentage", "new_base_salary", "target_pb_next_year",
-          "last_archived_pb_to_be_paid", "pb_for_this_year", "current_annual_base_pay",
+          "last_archived_pb_to_be_paid", "last_archived_rb_to_be_paid",
+          "pb_for_this_year", "rb_for_this_year", "current_annual_base_pay",
           "total_ctc_with_rewards", "new_pb", "new_rb",
         ]
       : [...allowedBonus].filter((key) => !["record_type", "bonus_type", "source", "payment_month", "payment_status", "paid_date", "repay_if_leaves", "remarks", "emp_id"].includes(key) && !["installment_no", "retention_period_months"].includes(key));
