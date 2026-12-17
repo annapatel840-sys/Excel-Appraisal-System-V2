@@ -254,6 +254,12 @@ function AppRoutes() {
     };
 
     window.addEventListener("popstate", onPopState);
+    // useExceptionalCycleRouting (above) runs its first effect before this
+    // listener exists. On a refresh of /sheet or /detail-screen while
+    // Exceptional is the saved Cycle Type it already moved the URL to the
+    // Exceptional screen; without this catch-up the screen stayed on
+    // "Loading Exceptional cycle…" for good.
+    onPopState();
 
     return () => {
       window.removeEventListener("popstate", onPopState);
