@@ -38,7 +38,7 @@ import { approverRoleOf, canReview, computeExceptionalBudget, exceptionalDeltaOf
 import { submitExceptionalForApproval, useExceptionalSendFlow } from "./ExceptionalSendDialogs";
 import { useExceptionalWithdraw } from "./ExceptionalWithdraw";
 
-const BASE_TABS = ["Appraisal Sheet", "Consolidated", "PB", "RB"];
+const BASE_TABS = ["Exceptional Report", "Consolidated", "PB", "RB"];
 const money = (value) =>
   new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(
     Number(value) || 0,
@@ -262,7 +262,7 @@ export function ExceptionalSheetPage() {
           confirmAnnualRemoval: availableEmployees.some((employee) => employee.annualActive && selectedEmployeeIds.includes(employee.empId)),
         },
       });
-      showNotice(selectedEmployeeIds.length + " employee(s) added to the Exceptional Appraisal Sheet.");
+      showNotice(selectedEmployeeIds.length + " employee(s) added to the Exceptional Report.");
       setAddEmployeeOpen(false);
       setSelectedEmployeeIds([]);
       await loadExceptionalData();
@@ -383,6 +383,36 @@ export function ExceptionalSheetPage() {
           const pb = getExceptionalBonusSummary(summaryRow, "PB");
           const rb = getExceptionalBonusSummary(summaryRow, "RB");
           const hike = Number(record.hike_amount) || 0;
+          const currentAnnualBasePay = Number(
+            summaryRow.appraisalRecord?.current_annual_base_pay ??
+            summaryRow.appraisalRecord?.currentAnnualBasePay ??
+            summaryRow.currentAnnualBasePay ??
+            summaryRow.current_annual_base_pay ?? 0
+          ) || 0;
+          const newBasePay = currentAnnualBasePay + hike;
+          const newPB = Number(record.new_pb ?? pb.newAmount) || 0;
+          const newRB = Number(record.new_rb ?? rb.newAmount) || 0;
+          const totalCTCWithRewards =
+            newBasePay + newPB + newRB +
+            (Number(rb.committed) || 0) + (Number(rb.annual) || 0) +
+            (Number(pb.committed) || 0) + (Number(pb.annual) || 0);
+          await payrollCycleRequest("exceptional-data", {
+            method: "POST",
+            body: {
+              cycleId,
+              recordType: "APPRAISAL",
+              records: [{
+                emp_id: record.emp_id,
+                current_annual_base_pay: currentAnnualBasePay,
+                new_base_salary: newBasePay,
+                last_archived_pb_to_be_paid: Number(pb.committed) || 0,
+                pb_for_this_year: Number(pb.annual) || 0,
+                new_pb: newPB,
+                new_rb: newRB,
+                total_ctc_with_rewards: totalCTCWithRewards,
+              }],
+            },
+          });
           // Previous-position columns are written only when not stored yet.
           const storedAgg = (data.consolidatedBonus || []).find((item) =>
             empKey(item) === employeeKey &&
