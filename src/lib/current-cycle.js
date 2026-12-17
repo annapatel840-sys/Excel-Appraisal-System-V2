@@ -66,6 +66,7 @@ function load(selectedLocation, cycleType) {
         key,
         picked
           ? {
+              id: String(picked.id ?? picked.ROWID ?? picked.rowid ?? "").trim(),
               status: String(picked.status ?? picked.cycle_status ?? "Active").trim(),
               start: String(picked.start ?? picked.start_date ?? "").trim(),
               end: String(picked.end ?? picked.end_date ?? picked.close_date ?? "").trim(),

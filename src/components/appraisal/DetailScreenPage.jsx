@@ -1941,7 +1941,12 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     (empId) => {
       const employeeKey = String(empId || "").trim();
       if (!employeeKey) return Promise.resolve([]);
-      const requestKey = `${employeeKey}::${normalizeYearKey(currentCycleName)}`;
+      // appraisalhistoryapi returns the same records whatever cycle_name is sent
+      // (it only orders the Tech-ED access check), so read without one: the
+      // request is then shared with the startup prefetch in App.jsx instead of
+      // a second read under the "Apr-26" placeholder before the real cycle
+      // name has loaded, and a third once it has.
+      const requestKey = `${employeeKey}::${normalizeYearKey("")}`;
 
       const existing = historyPromiseRef.current.get(requestKey);
       if (existing) return existing;
@@ -1951,9 +1956,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
         [employeeKey]: { loading: true, data: [], error: "" },
       }));
 
-      const promise = prefetchDetailHistory(employeeKey, {
-        cycleName: currentCycleName,
-      });
+      const promise = prefetchDetailHistory(employeeKey);
       historyPromiseRef.current.set(requestKey, promise);
       promise
         .then((data) => {
@@ -1980,7 +1983,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
         });
       return promise;
     },
-    [currentCycleName],
+    [],
   );
 
   const employeeAt = (offset) => {
@@ -2001,10 +2004,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
         if (cancelled) return;
         [nextEmpId, prevEmpId].forEach((id) => {
           if (id)
-            prefetchDetailHistory(id, {
-              background: true,
-              cycleName: currentCycleName,
-            }).catch(() => {});
+            prefetchDetailHistory(id, { background: true }).catch(() => {});
         });
       });
     return () => {

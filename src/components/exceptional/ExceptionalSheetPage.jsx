@@ -12,6 +12,7 @@ import { payrollCycleRequest } from "@/lib/payroll-cycle-api";
 import { loadExceptionalApprover } from "./exceptional-approver";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { fetchEmployeeHistory } from "@/lib/employee-history";
+import { useExceptionalCycleId } from "./use-exceptional-cycle-id";
 import { ExceptionalTableTools } from "./ExceptionalTableTools";
 import { openExceptionalDetail } from "./exceptional-routes";
 import { showNotice } from "@/lib/show-notice";
@@ -104,7 +105,8 @@ export function ExceptionalSheetPage() {
   const { readOnlyCycle, cycleId: storeCycleId, cycleType: storeCycleType, rows = [] } = useAppraisal();
   // Right after switching from Annual the store still holds the Annual cycle;
   // exceptional-data rejects that id with 409, so wait for the Exceptional one.
-  const cycleId = String(storeCycleType || "").trim().toLowerCase() === "exceptional" ? storeCycleId : "";
+  // The header's Exceptional cycle is used until the store has loaded it.
+  const cycleId = useExceptionalCycleId(storeCycleId, storeCycleType);
   const access = useAccess();
   const catalystUser = useCatalystUser();
   const currentCycleName = useCurrentCycleName();
