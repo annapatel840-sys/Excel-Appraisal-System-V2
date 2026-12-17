@@ -1004,7 +1004,7 @@ function normalizeNumericEditValue(field, value) {
   if (!NUMERIC_EDIT_FIELDS.has(field)) return value;
   if (value === null || value === undefined || String(value).trim() === "")
     return 0;
-  const numericValue = Number(String(value).replace(/[₹,\\s]/g, ""));
+  const numericValue = Number(String(value).replace(/[₹,\s]/g, ""));
   if (!Number.isFinite(numericValue)) {
     throw new access.HttpError(400, field + " must be a valid number.");
   }
