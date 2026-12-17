@@ -51,6 +51,8 @@ import {
   targetPair,
 } from "@/lib/dashboard-overview";
 
+import { savePeopleFilter } from "@/lib/sheet-people-filter";
+
 import "./overview.css";
 
 /* The Overview shows the rows the Appraisal store already narrowed to the
@@ -383,7 +385,11 @@ export function PeopleList({ list, onClose, canOpenSheet }) {
             <button
               className="btn pri"
               type="button"
-              onClick={() => go("/sheet")}
+              disabled={shown.length === 0}
+              onClick={() => {
+                savePeopleFilter(shown, list.title);
+                go("/sheet");
+              }}
             >
               Open Appraisal Sheet ›
             </button>

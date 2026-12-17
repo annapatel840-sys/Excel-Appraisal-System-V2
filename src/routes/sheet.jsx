@@ -788,6 +788,7 @@
 // }
 
 import { cloneElement, startTransition, useEffect, useMemo, useRef, useState } from "react";
+import { clearPeopleFilter, readPeopleFilter } from "@/lib/sheet-people-filter";
 import {
   ChevronDown,
   Download,
@@ -1004,6 +1005,12 @@ export function SheetPage({
   // History starts hidden; the user turns it on with the toggle when needed.
   const [showHistory, setShowHistory] = useState(false);
   const [showEditedOnly, setShowEditedOnly] = useState(false);
+  // People handed over by the Dashboard's "Open Appraisal Sheet" button.
+  const [peopleFilter, setPeopleFilter] = useState(readPeopleFilter);
+  const dropPeopleFilter = () => {
+    clearPeopleFilter();
+    setPeopleFilter(null);
+  };
 
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
@@ -1061,14 +1068,18 @@ export function SheetPage({
   );
 
   const filtered = useMemo(() => {
+    const ids = peopleFilter && new Set(peopleFilter.ids);
+    const peopleRows = ids
+      ? appraisalRows.filter((row) => ids.has(String(row.empId || "").trim()))
+      : appraisalRows;
     const baseRows = showEditedOnly
-      ? appraisalRows.filter((row) =>
+      ? peopleRows.filter((row) =>
           editedEmployeeIds.has(String(row.empId || "").trim()),
         )
-      : appraisalRows;
+      : peopleRows;
 
     return applyFilters(baseRows, filters, search);
-  }, [appraisalRows, editedEmployeeIds, filters, search, showEditedOnly]);
+  }, [appraisalRows, editedEmployeeIds, filters, search, showEditedOnly, peopleFilter]);
 
   const setFilter = (key, f) =>
     setFilters((prev) => {
@@ -1191,7 +1202,10 @@ export function SheetPage({
             // Turning "edited only" on also clears the search and column
             // filters, so the rows shown always match the count in this
             // notification (otherwise a leftover filter hides some of them).
-            if (!showEditedOnly) setFilters({});
+            if (!showEditedOnly) {
+              setFilters({});
+              dropPeopleFilter();
+            }
             setShowEditedOnly((previous) => !previous);
             setSearch("");
           },
@@ -1485,6 +1499,19 @@ export function SheetPage({
             </div>
           )}
 
+          {peopleFilter && (
+            <div className="flex flex-wrap items-center gap-1.5 px-0.5">
+              <button
+                type="button"
+                onClick={dropPeopleFilter}
+                className="inline-flex items-center gap-1 rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-medium text-primary hover:bg-primary/20"
+              >
+                {peopleFilter.label} ({filtered.length})
+                <X className="size-3" />
+              </button>
+            </div>
+          )}
+
           {showEditedOnly && (
             <div className="flex flex-wrap items-center gap-1.5 px-0.5">
               <button
@@ -1514,6 +1541,7 @@ export function SheetPage({
               setFilters({});
               setSearch("");
               setShowEditedOnly(false);
+              dropPeopleFilter();
             }}
             selected={selected}
             toggleSelected={(id, on) =>
