@@ -7,8 +7,9 @@
    cycle of that location AND that type. It only filters what is shown.
 
    Every mounted component is notified when it changes. The choice is kept per
-   signed-in account in localStorage, so a refresh lands on the same cycle type
-   until it is changed by hand. Picking another location does NOT change it: the
+   signed-in account, per browser tab (sessionStorage, falling back to the
+   last choice in localStorage for a new tab), so a refresh lands on that tab's
+   cycle type until it is changed by hand. Picking another location does NOT change it: the
    chosen Cycle Type applies to every location. It starts at Annual on a new
    sign-in and when the employee's home location changes (see location-store).
    ============================================================ */
@@ -29,13 +30,39 @@ export const canonicalCycleType = (value) =>
 const STORAGE_KEY_PREFIX = "appraisal.selectedCycleType.v1:";
 let activeUserKey = "";
 const storageKeyForUser = (userKey) => STORAGE_KEY_PREFIX + encodeURIComponent(norm(userKey) || "anonymous");
-const persist = (value) => {
-  if (!activeUserKey) return;
+// Two tabs can show different choices (e.g. Annual in one, Exceptional in
+// the other). Each tab keeps its own copy in sessionStorage, which survives a
+// refresh of that tab only; localStorage keeps the last choice made in any
+// tab, which a NEW tab starts from. Reads prefer this tab's copy.
+const readTabFirst = (key) => {
   try {
-    window.localStorage.setItem(storageKeyForUser(activeUserKey), value);
+    if (typeof window === "undefined") return null;
+    const own = window.sessionStorage.getItem(key);
+    if (own !== null) return own;
   } catch (_) {
     /* storage is optional */
   }
+  try {
+    return window.localStorage.getItem(key);
+  } catch (_) {
+    return null;
+  }
+};
+const writeBoth = (key, value) => {
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch (_) {
+    /* storage is optional */
+  }
+  try {
+    window.localStorage.setItem(key, value);
+  } catch (_) {
+    /* storage is optional */
+  }
+};
+const persist = (value) => {
+  if (!activeUserKey) return;
+  writeBoth(storageKeyForUser(activeUserKey), value);
 };
 
 let selected = DEFAULT_CYCLE_TYPE;
@@ -64,7 +91,7 @@ export function restoreCycleTypeForUser(userKey, reset = false) {
   activeUserKey = who;
   let saved = "";
   try {
-    saved = reset ? "" : canonicalCycleType(window.localStorage.getItem(storageKeyForUser(who)));
+    saved = reset ? "" : canonicalCycleType(readTabFirst(storageKeyForUser(who)));
   } catch (_) {
     /* storage is optional */
   }

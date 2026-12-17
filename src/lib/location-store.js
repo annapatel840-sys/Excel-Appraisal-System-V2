@@ -2,7 +2,8 @@
    Signed-in user's location selection.
 
    One Location Master value (name or code) is shared by every screen for the
-   current user. It is persisted per account in localStorage and every mounted
+   current user. It is persisted per account and per browser tab
+   (sessionStorage, with localStorage as a new tab's start) and every mounted
    component is notified when it changes.
 
    The list of locations is never hard-coded. LocationMasterControl
@@ -24,14 +25,37 @@ const norm = (value) => String(value ?? "").trim().toLowerCase();
 const storageKeyForUser = (userKey) =>
   STORAGE_KEY_PREFIX + encodeURIComponent(norm(userKey) || "anonymous");
 
-const readStored = (userKey) => {
+// Two tabs can show different choices (e.g. Annual in one, Exceptional in
+// the other). Each tab keeps its own copy in sessionStorage, which survives a
+// refresh of that tab only; localStorage keeps the last choice made in any
+// tab, which a NEW tab starts from. Reads prefer this tab's copy.
+const readTabFirst = (key) => {
   try {
     if (typeof window === "undefined") return null;
-    return window.localStorage.getItem(storageKeyForUser(userKey));
+    const own = window.sessionStorage.getItem(key);
+    if (own !== null) return own;
+  } catch (_) {
+    /* storage is optional */
+  }
+  try {
+    return window.localStorage.getItem(key);
   } catch (_) {
     return null;
   }
 };
+const writeBoth = (key, value) => {
+  try {
+    window.sessionStorage.setItem(key, value);
+  } catch (_) {
+    /* storage is optional */
+  }
+  try {
+    window.localStorage.setItem(key, value);
+  } catch (_) {
+    /* storage is optional */
+  }
+};
+const readStored = (userKey) => readTabFirst(storageKeyForUser(userKey));
 
 const homeKeyForUser = (userKey) =>
   HOME_KEY_PREFIX + encodeURIComponent(norm(userKey) || "anonymous");
@@ -81,19 +105,11 @@ export function setSelectedLocation(value) {
   const next = isAllLocations(value) ? ALL_LOCATIONS : String(value).trim();
   const key = storageKeyForUser(activeUserKey);
   if (next === selected) {
-    try {
-      window.localStorage.setItem(key, next);
-    } catch (_) {
-      /* storage is optional */
-    }
+    writeBoth(key, next);
     return;
   }
   selected = next;
-  try {
-    window.localStorage.setItem(key, next);
-  } catch (_) {
-    /* storage is optional */
-  }
+  writeBoth(key, next);
   emit();
   if (typeof window !== "undefined") {
     window.dispatchEvent(new CustomEvent(EVENT_NAME, { detail: next }));
@@ -115,8 +131,8 @@ export function applyHomeLocationOnSignIn(userKey, homeLocation) {
   const homeChanged =
     !!employeeHome && norm(previousHome) !== norm(employeeHome);
   selected = (homeChanged ? employeeHome : readStored(who) || home) || home;
+  writeBoth(storageKeyForUser(who), selected);
   try {
-    window.localStorage.setItem(storageKeyForUser(who), selected);
     if (employeeHome || !previousHome)
       window.localStorage.setItem(homeKeyForUser(who), home);
   } catch (_) {
