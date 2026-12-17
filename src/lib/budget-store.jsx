@@ -18,7 +18,7 @@ import {
   managerIdentityMatches,
   currentUserMatchesManager,
 } from "@/lib/view-as-store";
-import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
+import { catalystFetch, catalystFunctionUrl, onCatalystWrite } from "@/lib/catalyst-api";
 import {
   appraisalRosterSettled,
   fetchAppraisalRoster,
@@ -67,6 +67,21 @@ function saveBudgetSnapshot(scope, payload) {
     console.warn("Could not cache Budget Master data:", error);
   }
 }
+
+// Budget utilisation, Org / Tech-ED budget base and Updated Budget are worked
+// out by budgetmasterapi from the current Appraisal Sheet on every read. Any
+// save (a Hike / PB / RB edit, an employee added to or made Eligible on the
+// sheet, a generate ...) makes the loaded copy out of date. Budget screens
+// read it again when they open on a different screen from the last load.
+let budgetDataStale = false;
+let budgetLoadedOnPath = "";
+if (typeof window !== "undefined") {
+  onCatalystWrite(() => {
+    budgetDataStale = true;
+  });
+}
+const currentPath = () =>
+  typeof window === "undefined" ? "" : String(window.location?.pathname || "");
 
 function invalidateBudgetSnapshot(scope) {
   try {
@@ -471,6 +486,9 @@ export function BudgetProvider({ children }) {
 
   const runLoad = useCallback(
     async (generation) => {
+      // Saves made after this point mark the data stale again.
+      budgetDataStale = false;
+      budgetLoadedOnPath = currentPath();
       const isCurrentLoad = () => loadGenerationRef.current === generation;
       if (isCurrentLoad()) {
         setLoading(!initialBudget);
@@ -811,6 +829,16 @@ export function BudgetProvider({ children }) {
   // All callers use the same in-flight load. A new load starts only after
   // the current one has finished (or when a later refresh is requested).
   const reloadShared = useCallback(() => load(), [load]);
+
+  // Called when a budget screen opens: read again only if something was saved
+  // since the last load and the user has moved to another screen (so panels
+  // opening inside the same screen do not re-read the budget after each edit).
+  const refreshIfStale = useCallback(() => {
+    if (!dataWantedRef.current || !budgetDataStale) return;
+    if (currentPath() === budgetLoadedOnPath) return;
+    invalidateBudgetSnapshot(budgetSnapshotScope);
+    load();
+  }, [budgetSnapshotScope, load]);
 
   // The provider wraps every screen, but only screens that use budget data
   // (useBudget) need it. Nothing loads until the first such screen mounts.
@@ -1686,6 +1714,7 @@ export function BudgetProvider({ children }) {
         error,
         reload: reloadShared,
         requestData,
+        refreshIfStale,
         updateBudget,
         budgetAuditLog,
         hierarchy,
@@ -1703,8 +1732,13 @@ export function BudgetProvider({ children }) {
 export function useBudget({ requestOnMount = true } = {}) {
   const ctx = useContext(BudgetContext);
   const requestData = ctx?.requestData;
+  const refreshIfStale = ctx?.refreshIfStale;
   useEffect(() => {
-    if (requestOnMount && requestData) requestData();
+    if (!requestOnMount) return;
+    if (requestData) requestData();
+    if (refreshIfStale) refreshIfStale();
+    // Only on mount: a screen opening is when stale budget data is re-read.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [requestData, requestOnMount]);
   if (!ctx) throw new Error("useBudget must be used within BudgetProvider");
   return ctx;
