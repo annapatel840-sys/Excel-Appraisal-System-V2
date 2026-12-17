@@ -1434,7 +1434,16 @@ function ckFLab(f){if(f==="desg")return "Designation";var a=CKRF.filter(function
 var CKALLD="All designations",CKOPD=[["=","equals"],["!=","does not equal"]];
 function ckDesgVals(cur){var l=[CKALLD].concat(ckDesgs());if(cur&&l.indexOf(cur)<0)l.push(cur);return l;}
 function ckOpsH(i,k,q){return ckSelH(i,k,q.o,q.f==="desg"?CKOPD:CKOP2);}
-function ckVHtml(i,k,q){if(q.f==="desg"){var cur=ckVFix("desg",q.v);return '<select data-ckr="'+i+':'+k+'" style="max-width:240px">'+ckDesgVals(cur).map(function(d){return '<option value="'+ckEsc(d)+'"'+(d===cur?' selected':'')+'>'+ckEsc(d)+'</option>';}).join("")+'</select>';}return '<input type="number"'+ckVA(q)+' data-ckr="'+i+':'+k+'" value="'+ckVF(q)+'" style="width:56px">';}
+function ckVHtml(i,k,q){if(q.f==="desg"){var cur=ckVFix("desg",q.v);return '<span class="ckcb"><input type="hidden" data-ckr="'+i+':'+k+'" value="'+ckEsc(cur)+'"><button type="button" class="ckcb-b" data-ckcbb="1" title="Click to search and pick a designation"><span>'+ckEsc(cur)+'</span><i>\u25BE</i></button><div class="ckcb-m" hidden><input type="text" class="ckcb-s" data-ckcbs="1" placeholder="Search designation" autocomplete="off"><div class="ckcb-l">'+ckDesgVals(cur).map(function(d){return '<div class="ckcb-o'+(d===cur?' on':'')+'" data-ckcbo="'+ckEsc(d)+'">'+ckEsc(d)+'</div>';}).join("")+'<div class="ckcb-n" hidden>No match</div></div></div></span>';}return '<input type="number"'+ckVA(q)+' data-ckr="'+i+':'+k+'" value="'+ckVF(q)+'" style="width:56px">';}
+/* Searchable designation menu (delegated, survives re-renders) */
+(function(){if(window.__ckcb)return;window.__ckcb=1;
+ var closeAll=function(ex){var m=document.querySelectorAll(".ckcb-m"),i;for(i=0;i<m.length;i++)if(m[i]!==ex)m[i].hidden=true;};
+ var filt=function(box){var q=box.querySelector(".ckcb-s").value.trim().toLowerCase(),os=box.querySelectorAll(".ckcb-o"),n=0,i,f=null;for(i=0;i<os.length;i++){var ok=!q||os[i].textContent.toLowerCase().indexOf(q)>=0;os[i].style.display=ok?"":"none";if(ok){n++;if(!f)f=os[i];}}box.querySelector(".ckcb-n").hidden=n>0;return f;};
+ var pick=function(box,v){var h=box.parentNode.querySelector('input[type=hidden]');h.value=v;box.hidden=true;h.dispatchEvent(new Event("change",{bubbles:true}));};
+ document.addEventListener("click",function(e){var t=e.target,b=t.closest&&t.closest("[data-ckcbb]");if(b){var m=b.parentNode.querySelector(".ckcb-m"),open=m.hidden;closeAll(m);m.hidden=!open;if(open){var si=m.querySelector(".ckcb-s");si.value="";filt(m);si.focus();var on=m.querySelector(".ckcb-o.on");if(on&&on.scrollIntoView)on.scrollIntoView({block:"nearest"});}return;}var o=t.closest&&t.closest("[data-ckcbo]");if(o){pick(o.closest(".ckcb-m"),o.getAttribute("data-ckcbo"));return;}if(!(t.closest&&t.closest(".ckcb-m")))closeAll(null);});
+ document.addEventListener("input",function(e){var t=e.target;if(t&&t.getAttribute&&t.getAttribute("data-ckcbs"))filt(t.closest(".ckcb-m"));});
+ document.addEventListener("keydown",function(e){var t=e.target;if(!(t&&t.getAttribute&&t.getAttribute("data-ckcbs")))return;var m=t.closest(".ckcb-m");if(e.key==="Escape"){m.hidden=true;}else if(e.key==="Enter"){e.preventDefault();var f=filt(m);if(f)pick(m,f.getAttribute("data-ckcbo"));}});
+})();
 function ckCatItems(cid,card,cur){var out=[],seen={},c=CK.cat.l.filter(function(y){return y.id===cid;})[0];
  if(!c)return out;
  if(c.auto)return [["desg","Designation"]];

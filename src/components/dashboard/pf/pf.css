@@ -442,3 +442,16 @@
 .pfx .ag.ckfz th[data-ckfl] .cres{display:none!important}
 .pfx .ag.ckfz td[data-ckfl] .src{white-space:nowrap}
 .pfx .ag.ckfz td[data-ckfl]{min-width:0!important}
+
+/* Searchable designation menu in rule conditions */
+.pfx .ckcb{position:relative;display:inline-block}
+.pfx .ckcb-b{display:inline-flex;align-items:center;justify-content:space-between;gap:10px;min-width:220px;max-width:300px;height:36px;padding:0 12px;border:1.5px solid #9db8ee;border-radius:12px;background:#fff;color:#102A43;font-weight:700;font-size:14px;cursor:pointer;text-align:left}
+.pfx .ckcb-b span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pfx .ckcb-m{position:absolute;left:0;top:calc(100% + 4px);z-index:60;width:300px;max-width:86vw;background:#fff;border:1px solid #9fb4ce;border-radius:10px;box-shadow:0 8px 24px rgba(15,30,55,.18);padding:8px}
+.pfx .ckcb-m[hidden]{display:none}
+.pfx .ckcb-s{width:100%;box-sizing:border-box;height:34px;padding:4px 10px;border:1.5px solid #c9d2df;border-radius:8px;font-size:13.5px;margin-bottom:6px}
+.pfx .ckcb-l{max-height:240px;overflow-y:auto}
+.pfx .ckcb-o{padding:6px 10px;border-radius:6px;font-size:13.5px;font-weight:600;color:#102A43;cursor:pointer}
+.pfx .ckcb-o:hover{background:#E6EEF8}
+.pfx .ckcb-o.on{background:#1D3B5E;color:#fff}
+.pfx .ckcb-n{padding:8px 10px;color:#64748b;font-size:13px}
