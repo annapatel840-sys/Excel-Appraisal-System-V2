@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
 import { useTableFilters } from "@/components/employee-master/FilterableTable";
 import { FROZEN_SHADOW, GROUP_ROW_HEIGHT, GridColgroup, GridColumnFilter, HeadContent, THEAD_CLASS } from "./exceptionalGridUi";
-import { appraisalStatusOf } from "./exceptional-status";
+import { appraisalStatusOf, isInactiveEmployee } from "./exceptional-status";
 
 const FY_MONTHS = ["Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec", "Jan", "Feb", "Mar"];
 const TYPES = [
@@ -182,7 +182,7 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
       const type = String(cells[typeIndex] || "").trim().toUpperCase();
       const month = monthKey(cells[monthIndex]);
       const amount = Number(String(cells[amountIndex] || "").replace(/[^0-9.-]/g, ""));
-      if (!employee || !["PB", "RB"].includes(type) || !month || !Number.isFinite(amount) || amount <= 0) {
+      if (!employee || isInactiveEmployee(employee) || !["PB", "RB"].includes(type) || !month || !Number.isFinite(amount) || amount <= 0) {
         skipped.push(index + 2);
         return;
       }
@@ -439,13 +439,14 @@ export function ExceptionalPayoutGrid({ employees = [], cycleName, getSummary, o
               const bg = rowIndex % 2 ? "#E8EDF4" : "#ffffff";
               const rowTotal = sumOf(counted(row.lines));
               const covered = coveredOf(row);
+              const inactive = isInactiveEmployee(row.employee);
               return (
-                <tr key={row.employee.empId} style={{ background: bg }}>
+                <tr key={row.employee.empId} data-inactive={inactive ? "true" : undefined} className={inactive ? "[&_*]:!text-[#B42318]" : ""} style={{ background: bg }}>
                   <td className={CELL + " sticky left-0 z-30 text-left"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW }}>
-                    <button type="button" onClick={() => onEmployeeInfo?.(row.employee)} className="text-left font-extrabold text-[#1559A6] hover:underline">
+                    <button type="button" onClick={() => onEmployeeInfo?.(row.employee)} className={"text-left font-extrabold hover:underline " + (inactive ? "text-[#B42318]" : "text-[#1559A6]")}>
                       {row.employee.empId} - {row.employee.name}
                     </button>
-                    <div className="mt-px text-[10.5px] font-normal text-[#556880]">{row.employee.designation || "—"}</div>
+                    <div className={"mt-px text-[10.5px] font-normal " + (inactive ? "text-[#B42318]" : "text-[#556880]")}>{row.employee.designation || "—"}</div>
                   </td>
                   <td className={CELL + " text-left font-normal text-[#556880]"}>{covered}</td>
                   {groups.map((group) => {
