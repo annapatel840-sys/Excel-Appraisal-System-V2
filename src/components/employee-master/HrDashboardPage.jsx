@@ -1,7 +1,7 @@
 import { money as formatMoney } from "@/lib/currency-format";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import "./hr-dashboard.css";
-import { Filter } from "lucide-react";
+import { Filter, Info } from "lucide-react";
 
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import {
@@ -91,6 +91,29 @@ const desUnmappedReason = (d, options) => {
   if (t === "G" && !d.groupId) return "Group: no group chosen";
   return "";
 };
+// What the HR Assistant understands. "ask" examples are clickable (they need no name).
+const ASK_HELP = [
+  {
+    h: "A person",
+    t: "Type a name or an employee ID, e.g. EMP105 or Neha Agarwal (the full name). Shows their status, Tech-ED, Comp Manager and everything pending for them. A Tech-ED also shows team size and budget.",
+  },
+  {
+    h: "Why someone is listed",
+    t: "e.g. \u201cWhy is EMP105 listed\u201d \u2014 the reason and the screen to fix it in.",
+  },
+  {
+    h: "A Tech-ED's open items",
+    t: "e.g. \u201cWhat is pending for Sarmistha Acharya\u201d.",
+  },
+  {
+    h: "Overview",
+    ask: ["Pending for each Tech-ED", "Who has the most", "Where to start", "Oldest", "No comp manager"],
+  },
+  {
+    h: "A topic",
+    ask: ["No payroll", "Eligibility", "Delegation", "Budget", "Letters", "Designation", "Requests"],
+  },
+];
 const COLS = [
   "Screen",
   "Employee / From",
@@ -428,6 +451,23 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
   const [answer, setAnswer] = useState("");
   const [question, setQuestion] = useState("");
   const [sugOpen, setSugOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const helpRef = useRef(null);
+  useEffect(() => {
+    if (!helpOpen) return undefined;
+    const onDown = (e) => {
+      if (helpRef.current && !helpRef.current.contains(e.target)) setHelpOpen(false);
+    };
+    const onKey = (e) => {
+      if (e.key === "Escape") setHelpOpen(false);
+    };
+    document.addEventListener("mousedown", onDown);
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.removeEventListener("mousedown", onDown);
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [helpOpen]);
   const seq = useRef(0);
   const budgetReload = useRef(null);
   budgetReload.current = budget.reload;
@@ -1542,6 +1582,50 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
           <section className="hrd-card hrd-card-ask">
             <div className="hrd-ch">
               <h3>Ask the HR Assistant</h3>
+              <span className="hrd-help" ref={helpRef}>
+                <button
+                  type="button"
+                  className="hrd-help-btn"
+                  aria-label="What can I ask?"
+                  title="What can I ask?"
+                  aria-expanded={helpOpen}
+                  onClick={() => setHelpOpen((v) => !v)}
+                >
+                  <Info size={15} />
+                </button>
+                {helpOpen && (
+                  <div className="hrd-help-pop" role="dialog" aria-label="What can I ask?">
+                    <div className="hd">What can I ask?</div>
+                    <p className="lead">
+                      Answers come only from the list on the left, for the selected location and cycle. Nothing is changed.
+                    </p>
+                    {ASK_HELP.map((g) => (
+                      <div key={g.h} className="grp">
+                        <b>{g.h}</b>
+                        {g.t && <span>{g.t}</span>}
+                        {g.ask && (
+                          <div className="q">
+                            {g.ask.map((x) => (
+                              <button
+                                key={x}
+                                type="button"
+                                onClick={() => {
+                                  setHelpOpen(false);
+                                  setSugOpen(false);
+                                  setQuestion(x);
+                                  ask(x);
+                                }}
+                              >
+                                {x}
+                              </button>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </span>
             </div>
             <div className="hrd-cb hrd-ask">
               <div className="in">
@@ -1615,7 +1699,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
                 dangerouslySetInnerHTML={{
                   __html:
                     answer ||
-                    "Type a name or a topic. Answers come from the list on the left.",
+                    "Type a name or a topic. Answers come from the list on the left. Click \u24D8 to see what you can ask.",
                 }}
               />
             </div>
