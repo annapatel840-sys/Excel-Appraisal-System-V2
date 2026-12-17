@@ -69,8 +69,8 @@ const C = {
   track: "#EEF1F4",
   target: "#B8C0CC",
 };
-const RATING_COLORS = ["#DCE1E7", "#A9C4E4", "#6F9BD0", "#3E6FA8", "#1D3B5E"];
-const LIGHT = new Set(["#DCE1E7", "#A9C4E4", "#EEF1F4", "#B8C0CC"]);
+const RATING_COLORS = ["#D1D5DB", "#FCD27D", "#93C5FD", "#41A3C6", "#4F4DCC"];
+const LIGHT = new Set(["#FCD27D", "#93C5FD", "#D1D5DB", "#DCE1E7", "#A9C4E4", "#EEF1F4", "#B8C0CC"]);
 const MAX_PEOPLE_SHOWN = 500;
 
 export const go = (to) => {
@@ -1759,32 +1759,58 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                 {budgetBody}
               </>
             ) : panel === "p" ? (
-              <div className="promo-grid">
-                {[
-                  [
-                    promoView === "y" ? "Promoted" : "Not Promoted",
-                    `${inr(promoStats.count)} people`,
-                    `${n ? ((promoStats.count / n) * 100).toFixed(1) : 0}% of ${inr(n)}`,
-                  ],
-                  ["Average hike %", promoStats.hike, "Per person"],
-                  ["Average total reward hike %", promoStats.reward, "Per person"],
-                ].map(([title, value, note]) => (
-                  <div key={title} className="rat-card">
-                    <span className="mut">{title}</span>
-                    <b className="promo-val">{value}</b>
-                    <span className="mut">{note}</span>
+              <div className="pm">
+                <h4 className="ovw-h">Promotion Metrics &amp; Success Rate</h4>
+                <div className="pm-top">
+                  {[
+                    ["y", "Total Promoted", promos],
+                    ["n", "Not Promoted", n - promos],
+                  ].map(([k, title, count]) => (
+                    <div key={k} className={`pm-col${promoView === k ? " on" : ""}`}>
+                      <div className="pm-label">
+                        <span>{title}</span>
+                        {k === "y" ? <em>{inr(count)} Approved</em> : null}
+                      </div>
+                      <b>{inr(count)} people</b>
+                      <small>{n ? ((count / n) * 100).toFixed(1) : 0}% of scope</small>
+                    </div>
+                  ))}
+                  <div className="pm-col">
+                    <div className="pm-label">
+                      <strong>{inr(promos)} Promoted</strong>
+                      <strong>{inr(n)} People</strong>
+                    </div>
+                    <div className="pm-track">
+                      <i style={{ width: `${n ? (promos / n) * 100 : 0}%` }} />
+                    </div>
+                    <small>{n ? ((promos / n) * 100).toFixed(1) : 0}% promotion rate</small>
                   </div>
-                ))}
+                </div>
+                <div className="pm-box">
+                  {[
+                    ["Avg Hike", promoStats.hike],
+                    ["Avg Total Reward Hike", promoStats.reward],
+                  ].map(([title, value]) => (
+                    <div key={title}>
+                      <span>
+                        {title} for {promoView === "y" ? "Promoted" : "Not Promoted"}
+                      </span>
+                      <b>{value}</b>
+                    </div>
+                  ))}
+                </div>
               </div>
             ) : (
               <>
-                <div className="rat-body">{ratingsBody}</div>
-                <div className="dl" style={{ marginTop: 8 }}>
-                  <b>{promos}</b> promotions{" "}
+                <div className="rat-head">
+                  <h4 className="ovw-h">
+                    Rating Distribution by Count &amp; % ({inr(n)} People)
+                  </h4>
                   <span className="mut">
-                    ({n ? ((promos / n) * 100).toFixed(1) : 0}% of {inr(n)} people)
+                    <b>{promos}</b> promotions ({n ? ((promos / n) * 100).toFixed(1) : 0}%)
                   </span>
                 </div>
+                <div className="rat-body">{ratingsBody}</div>
               </>
             )}
           </div>
