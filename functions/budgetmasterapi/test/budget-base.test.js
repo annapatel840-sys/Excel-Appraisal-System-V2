@@ -399,9 +399,9 @@ async function t(name, fn) {
             emp_status: "Active",
             eligibility: "Eligible",
           },
-          // Employee_Master can lag the generated cycle roster. The sheet's
-          // current-cycle Active + Eligible values must take precedence, so E3
-          // remains in the budget base despite the stale master status.
+          // Employee_Master is the live employment-status source. A stale
+          // Active status on the generated sheet must not keep inactive E3
+          // in the current Annual budget base.
           {
             emp_id: "E3",
             emp_name: "Cycle Active Employee",
