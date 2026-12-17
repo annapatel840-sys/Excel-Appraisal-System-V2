@@ -1698,70 +1698,46 @@ function rowEmployeeKey(raw, employeeMasterMap) {
 }
 
 function ctcFromComponents(row) {
-  const fields = [
-    "current_annual_base_pay",
-    "currentAnnualBasePay",
-    "current_base_pay",
-    "base_pay",
-    "basePay",
-    "hike_amount",
-    "hikeAmount",
-    "current_hike_amount",
-    "allocated_pb_amount",
-    "allocatedPBAmount",
-    "allocated_pb",
-    "allocatedPB",
-    "target_pb_allocated_for_may",
-    "new_pb_to_be_offered",
-    "newPBToBeOffered",
-    "performance_bonus",
-    "total_pb",
-    "new_rb",
-    "newRB",
-    "retention_bonus",
-    "joining_bonus",
-    "joiningBonus",
-  ];
-  const hasComponents = fields.some(
-    (key) =>
-      row?.[key] !== undefined &&
-      row?.[key] !== null &&
-      String(row[key]).trim() !== "",
-  );
-  if (!hasComponents) return null;
+  if (!row) return null;
   const num = (value) => {
-    const parsed = Number(String(value ?? 0).replace(/[₹,\s]/g, ""));
+    const parsed = Number(String(value ?? 0).replace(/[₹,\\s]/g, ""));
     return Number.isFinite(parsed) ? parsed : 0;
   };
-  const base = num(
-    row?.current_annual_base_pay ??
-      row?.currentAnnualBasePay ??
-      row?.current_base_pay ??
-      row?.base_pay ??
-      row?.basePay,
-  );
+  const baseRaw =
+    row.current_annual_base_pay ??
+    row.currentAnnualBasePay ??
+    row.current_base_pay ??
+    row.base_pay ??
+    row.basePay;
+  if (baseRaw === undefined || baseRaw === null || String(baseRaw).trim() === "")
+    return null;
+  const base = num(baseRaw);
   const hike = num(
-    row?.hike_amount ?? row?.hikeAmount ?? row?.current_hike_amount,
+    row.hike_amount ?? row.hikeAmount ?? row.current_hike_amount,
   );
-  const storedTotalPb = row?.total_pb ?? row?.totalPB;
+  const directPerformanceBonus =
+    row.performance_bonus ?? row.performanceBonus;
+  const totalPb = row.total_pb ?? row.totalPB;
   const pb =
-    storedTotalPb !== undefined &&
-    storedTotalPb !== null &&
-    String(storedTotalPb).trim() !== ""
-      ? num(storedTotalPb)
-      : num(
-          row?.allocated_pb_amount ??
-            row?.allocatedPBAmount ??
-            row?.allocated_pb ??
-            row?.target_pb_allocated_for_may,
-        ) +
-        num(
-          row?.new_pb_to_be_offered ??
-            row?.newPBToBeOffered ??
-            row?.performance_bonus,
-        );
-  const retention = num(row?.new_rb ?? row?.newRB ?? row?.retention_bonus);
-  const joining = num(row?.joining_bonus ?? row?.joiningBonus);
+    directPerformanceBonus !== undefined &&
+    directPerformanceBonus !== null &&
+    String(directPerformanceBonus).trim() !== ""
+      ? num(directPerformanceBonus)
+      : totalPb !== undefined &&
+          totalPb !== null &&
+          String(totalPb).trim() !== ""
+        ? num(totalPb)
+        : num(
+            row.allocated_pb_amount ??
+              row.allocatedPBAmount ??
+              row.allocated_pb ??
+              row.target_pb_allocated_for_may,
+          ) +
+          num(row.new_pb_to_be_offered ?? row.newPBToBeOffered);
+  const retention = num(
+    row.retention_bonus ?? row.new_rb ?? row.newRB,
+  );
+  const joining = num(row.joining_bonus ?? row.joiningBonus);
   return base + hike + pb + retention + joining;
 }
 
@@ -2930,66 +2906,19 @@ async function enrichPreviousAppraisalValues(
     // + joining bonus + performance bonus + retention bonus. A stored total that disagrees with
     // those parts (typed or uploaded by hand) is not used for "Previous Total Rewards"; the parts win.
     // Only when the row carries both bonus columns, so a row that holds just a total is left alone.
-    const payrollPartsCtc = (() => {
-      if (!selectedPayroll) return null;
-      const pick = (keys) => firstNonEmpty(selectedPayroll, keys);
-      const n = (v) => {
-        const x = Number(String(v ?? 0).replace(/[₹,\s]/g, ""));
-        return Number.isFinite(x) ? x : 0;
-      };
-      const totalPbRaw = pick(["total_pb", "totalPB"]);
-      const allocatedPbRaw = pick([
-        "allocated_pb_amount",
-        "allocatedPBAmount",
-        "allocated_pb",
-        "target_pb_allocated_for_may",
-      ]);
-      const offeredPbRaw = pick([
-        "new_pb_to_be_offered",
-        "newPBToBeOffered",
-        "performance_bonus",
-      ]);
-      const rbRaw = pick(["new_rb", "newRB", "retention_bonus"]);
-      const joiningRaw = pick(["joining_bonus", "joiningBonus"]);
-      const newBaseRaw = pick(["new_base_pay", "newBasePay"]);
-      const hikeRaw = pick(["hike_amount", "hikeAmount"]);
-      const base = n(pick(["current_annual_base_pay", "base_pay", "basePay"]));
-      if (!(base > 0)) return null;
-      // Rebuild from the same PB/RB/JB components as ctcFromComponents. A
-      // missing PB or RB field is zero; it must not prevent Joining Bonus
-      // from refreshing an already-stored historical total.
-      const hasRewardComponents = [
-        totalPbRaw,
-        allocatedPbRaw,
-        offeredPbRaw,
-        rbRaw,
-        joiningRaw,
-        newBaseRaw,
-        hikeRaw,
-      ].some((value) => value !== "" && value !== undefined && value !== null);
-      if (!hasRewardComponents) return null;
-      const newBase =
-        newBaseRaw !== "" && newBaseRaw !== undefined && n(newBaseRaw) > 0
-          ? n(newBaseRaw)
-          : base + n(hikeRaw);
-      const pb =
-        totalPbRaw !== "" && totalPbRaw !== undefined
-          ? n(totalPbRaw)
-          : n(allocatedPbRaw) + n(offeredPbRaw);
-      return newBase + pb + n(rbRaw) + n(joiningRaw);
-    })();
-    // Payroll_Data's stored Total CTC with Rewards is the source of truth.
-    // Component reconstruction is only a fallback when that payroll total is
-    // genuinely blank/invalid; otherwise it can discard a corrected payroll
-    // amount (for example, a manually reconciled bonus component).
+    const payrollPartsCtc = selectedPayroll
+      ? ctcFromComponents(selectedPayroll)
+      : null;
     const storedPayrollCtc = payrollCtcValue !== ""
       ? Number(String(payrollCtcValue).replace(/[₹,\s]/g, ""))
       : NaN;
+    // The five Payroll_Data components are authoritative for Previous
+    // Total Rewards. Use the stored aggregate only when component data is absent.
     const payrollCtcParsed =
-      Number.isFinite(storedPayrollCtc) && storedPayrollCtc > 0
-        ? storedPayrollCtc
-        : payrollPartsCtc !== null
-          ? payrollPartsCtc
+      payrollPartsCtc !== null
+        ? payrollPartsCtc
+        : Number.isFinite(storedPayrollCtc) && storedPayrollCtc > 0
+          ? storedPayrollCtc
           : ctcFromComponents(selectedPayroll || {});
     // Use the selected authoritative Payroll_Data row for this employee;
     // only fall back to other historical sources when its total is unavailable.
