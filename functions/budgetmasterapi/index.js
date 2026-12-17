@@ -7690,6 +7690,45 @@ function currentCtc(row) {
 }
 
 function previousCtc(record) {
+  // Match employeesapi's authoritative payroll-parts calculation even when a
+  // stored total exists but omitted Joining Bonus. Only rebuild when both PB
+  // and RB source columns and a usable base pay are present.
+  const payrollBase = firstValue(record, [
+    "current_annual_base_pay",
+    "currentAnnualBasePay",
+    "current_base_pay",
+    "base_pay",
+    "basePay",
+  ]);
+  const payrollPB = firstValue(record, ["performance_bonus"]);
+  const payrollRB = firstValue(record, ["retention_bonus"]);
+  const parsedPayrollBase = n(payrollBase);
+  if (
+    payrollBase !== "" &&
+    payrollBase !== null &&
+    payrollBase !== undefined &&
+    parsedPayrollBase > 0 &&
+    payrollPB !== "" &&
+    payrollPB !== null &&
+    payrollPB !== undefined &&
+    payrollRB !== "" &&
+    payrollRB !== null &&
+    payrollRB !== undefined
+  ) {
+    const newBaseRaw = firstValue(record, ["new_base_pay", "newBasePay"]);
+    const newBase =
+      newBaseRaw !== "" && newBaseRaw !== null && newBaseRaw !== undefined && n(newBaseRaw) > 0
+        ? n(newBaseRaw)
+        : parsedPayrollBase +
+          n(firstValue(record, ["hike_amount", "hikeAmount"]));
+    return (
+      newBase +
+      n(firstValue(record, ["joining_bonus", "joiningBonus"])) +
+      n(payrollPB) +
+      n(payrollRB)
+    );
+  }
+
   const raw = firstValue(record, [
     "total_ctc_with_rewards",
     "total_CTC_with_rewards",
