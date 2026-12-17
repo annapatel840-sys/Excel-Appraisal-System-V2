@@ -8904,7 +8904,7 @@ const BUDGET_BASE_FIELD_OPTIONS = [
   { key: "current_annual_base_pay", label: "Current Annual Base Pay" },
 ];
 const PREVIOUS_TOTAL_REWARDS_INFO =
-  "Previous Total Rewards is the Total CTC with Rewards from each employee's latest cycle, as shown on the Appraisal Sheet: Current Annual Base Pay + Hike Amount + Performance Bonus + Retention Bonus.";
+  "Previous Total Rewards is the Total CTC with Rewards from each employee's latest cycle, as shown on the Appraisal Sheet: New Base Pay (Current Annual Base Pay + Hike Amount) + Joining Bonus + Performance Bonus + Retention Bonus. Joining Bonus is included in the employee's Previous Total Rewards and the Org Budget Base.";
 
 function readOriginalSnapshots() {
   if (typeof window === "undefined") return {};
