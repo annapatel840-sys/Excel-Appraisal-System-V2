@@ -4219,8 +4219,8 @@ async function calculateBudgetBases(
   //   3. matching shared All Locations payroll as a fallback
   //   4. current-cycle payroll only when no prior source is available
   // Both Previous Total Rewards and configurable Budget Base fields below
-  // must use this one selected row. Payroll_Data.total_ctc_with_rewards wins
-  // when populated; components are only a fallback for a blank total.
+  // must use this one selected row. The five payroll component fields determine
+  // the total; the stored aggregate is not used when component data is present.
   // ---------------------------------------------------------------------
   const parityCurrentCycle = activeCycleRow || currentCycle || null;
   const parityCurrentId = String(currentCycleId || "").trim();
@@ -4465,8 +4465,8 @@ async function calculateBudgetBases(
             : "current-payroll";
       return { value: selectedCtc, source, latestRow };
     }
-    // Payroll history exists but its authoritative stored total is unusable:
-    // do not substitute another cycle or a stale Appraisal_Sheet snapshot.
+    // Payroll history exists but its five component fields cannot produce a
+    // usable total: do not substitute another cycle or a stale Appraisal_Sheet snapshot.
     const hasHistory = Boolean(selectedPayrollRow || sharedSource || sameYearNewJoiner || priorAnnual);
     return {
       value: sheetRowCtc,
