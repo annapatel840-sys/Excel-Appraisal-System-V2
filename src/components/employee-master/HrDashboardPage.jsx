@@ -47,6 +47,7 @@ import { useLetters } from "@/lib/letters-store";
  *   Budget       -> BudgetProvider (already follows the selected location)
  *   Letters      -> letters store (the Letters screen's own state)
  *   Designation  -> designationmasterapi                    (active designations with no next designation mapped)
+ *   No payroll   -> payrollcycleapi ?resource=payroll        (people of this cycle with no payroll history row)
  *   Cycle        -> payrollcycleapi ?resource=cycles
  */
 
@@ -63,13 +64,14 @@ const SCREENS = {
     open: "Budget Distribution",
   },
   let: { label: "Letters", tab: "letters", open: "Letters" },
+  pay: { label: "No payroll", tab: "payroll-upload", open: "Payroll Upload" },
   des: {
     label: "Designation",
     tab: "designation-master",
     open: "Designation Master",
   },
 };
-const ORDER = ["des", "elig", "del", "bud", "let", "req"];
+const ORDER = ["des", "elig", "pay", "del", "bud", "let", "req"];
 const DESIGNATION_TYPES = {
   S: "Single Designation",
   M: "Multiple Designations",
@@ -419,6 +421,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
   const [roster, setRoster] = useState(null); // raw delegation rows
   const [reqs, setReqs] = useState(null); // raw delegation requests
   const [desMaster, setDesMaster] = useState(null); // Designation Master data
+  const [payroll, setPayroll] = useState(null); // Payroll_Data rows (history)
   const [status, setStatus] = useState({}); // key -> { s: "loading"|"ok"|"error", msg }
   const [checkedAt, setCheckedAt] = useState(null);
   const [sel, setSel] = useState("all");
@@ -450,6 +453,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
         setRoster(null);
         setReqs(null);
         setDesMaster(null);
+        setPayroll(null);
       }
       setStatus({
         cycle: { s: "loading" },
@@ -457,6 +461,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
         del: { s: "loading" },
         req: { s: "loading" },
         des: { s: "loading" },
+        pay: { s: "loading" },
       });
 
       const run = (key, task, apply) =>
@@ -521,6 +526,11 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
           "des",
           () => loadDesignationMaster({ fresh: true, location }),
           (d) => setDesMaster(d || { designations: [], options: {} }),
+        ),
+        run(
+          "pay",
+          () => payrollCycleRequest("payroll", { fresh: true }),
+          (rows) => setPayroll(Array.isArray(rows) ? rows : []),
         ),
       ]).then(() => {
         if (live()) setCheckedAt(new Date());
@@ -605,7 +615,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
 
   /* ---- rows per screen ---- */
   const rowsBy = useMemo(() => {
-    const out = { req: [], elig: [], del: [], bud: [], let: [], des: [] };
+    const out = { req: [], elig: [], del: [], bud: [], let: [], des: [], pay: [] };
 
     // Employees of this location (for scoping requests): from the delegation roster.
     const rosterIds = new Set(
@@ -826,12 +836,43 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
       ]);
     });
 
+    // No payroll: people in this cycle's Eligibility List (active, not Not Eligible, not Removed) with no
+    // payroll row from any other cycle. The Appraisal Sheet takes Current Annual Base Pay and the last
+    // rewards from that history, so without it their sheet row starts empty. Only listed once the payroll
+    // read worked: a failed read must never list everyone.
+    if (payroll && cycleId) {
+      const hasHistory = new Set();
+      payroll.forEach((r) => {
+        if (String(r.cycleId || "") === cycleId) return;
+        const id = norm(r.empId);
+        if (id) hasHistory.add(id);
+      });
+      const seenPay = new Set();
+      eligRows.forEach((e) => {
+        if (isInactiveStatus(e) || decisionOf(e) === "Not Eligible") return;
+        const id = norm(e.empId);
+        if (!id || seenPay.has(id) || hasHistory.has(id)) return;
+        seenPay.add(id);
+        const doj = String(e.doj || e.rawEmployee?.joining_date || e.rawEmployee?.date_of_joining || "").trim();
+        out.pay.push([
+          C("No payroll"),
+          C(labelFor(e.name, e.empId) || "—"),
+          pill("No payroll", "a"),
+          C(`No payroll history uploaded — the sheet has no base pay to start from${doj ? ` · joined ${doj.slice(0, 10)}` : ""}`),
+          C(labelOf(e.appraiser || e.rawEmployee?.appraiser_tech_ed) || "—"),
+          C("—"),
+          C(SCREENS.pay.open, null),
+        ]);
+      });
+    }
+
     return out;
   }, [
     reqs,
     roster,
     elig,
     desMaster,
+    payroll,
     location,
     cycleId,
     lettersState,
@@ -957,6 +998,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
     status.req?.s === "error" && "Requests",
     status.cycle?.s === "error" && "Cycle",
     status.des?.s === "error" && "Designation",
+    status.pay?.s === "error" && "Payroll",
     budget.error && "Budget",
   ].filter(Boolean);
   const errored = {
@@ -966,9 +1008,10 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
     bud: Boolean(budget.error),
     let: false,
     des: status.des?.s === "error",
+    pay: status.pay?.s === "error",
   };
   const loading =
-    ["cycle", "elig", "del", "req", "des"].some(
+    ["cycle", "elig", "del", "req", "des", "pay"].some(
       (k) => status[k]?.s === "loading",
     ) || budget.loading;
   const total = ORDER.reduce((a, k) => a + byScreen[k].length, 0);
@@ -982,6 +1025,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
       byScreen.bud,
       byScreen.let,
       byScreen.des,
+      byScreen.pay,
     ],
   ); // eslint-disable-line react-hooks/exhaustive-deps
   const shown = all.filter((x) => sel === "all" || x.k === sel);
@@ -1090,6 +1134,18 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
           : "Every active designation is mapped",
       });
     }
+    if (is("payroll", "payr") || t.startsWith("no pay")) {
+      const n = byScr("pay");
+      out.push({
+        h: "No payroll",
+        v: n.length
+          ? `${n.length} employee${n.length === 1 ? "" : "s"} with no payroll history: ${n
+              .slice(0, 3)
+              .map((x) => T(x.r[1]))
+              .join(", ")}${n.length > 3 ? "…" : ""}`
+          : "Everyone in this cycle has payroll history",
+      });
+    }
     if (is("requests", "request"))
       out.push({
         h: "Requests",
@@ -1174,6 +1230,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
         "Eligibility",
         `${escHtml(statusOf(eligRow) || "—")}${mine.some((x) => x.k === "elig") ? `<br>${escHtml(T(mine.find((x) => x.k === "elig").r[3]))}` : ""}`,
       );
+    if (mine.some((x) => x.k === "pay")) h += sec("Payroll", items("pay"));
     h += sec("Delegation", items("del"));
     const bt =
       te || (techName ? teRows.find((t) => sameOwner(t.name, techName)) : null);
@@ -1278,6 +1335,11 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
     } else if (/letter/.test(q)) {
       const l = byScreen.let;
       out = `<b>${l.length}</b> letters need action: ${l.filter((r) => T(r[2]) === "Failed").length} failed, ${l.filter((r) => T(r[2]) === "Reviewed").length} reviewed and ready to send, ${l.filter((r) => T(r[2]) === "Alert").length} with the sheet changed after the letter was made.`;
+    } else if (/payroll|no pay/.test(q)) {
+      const n = byScreen.pay;
+      out = n.length
+        ? `<b>${n.length}</b> employee${n.length === 1 ? "" : "s"} with no payroll history (upload it in Payroll Upload): ${n.map((r) => esc(T(r[1]))).join(", ")}.`
+        : "Everyone in this cycle has payroll history.";
     } else if (/designation/.test(q)) {
       const n = byScreen.des;
       out = n.length
@@ -1296,7 +1358,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
       );
       out = sc
         ? `<b>${byScreen[sc].length}</b> open in ${esc(SCREENS[sc].label)}.`
-        : "I can answer about a person, oldest items, who has the most, eligibility, delegation, letters, budget and requests.";
+        : "I can answer about a person, oldest items, who has the most, eligibility, no payroll, delegation, letters, budget and requests.";
     }
     setAnswer(out);
   };
@@ -1332,6 +1394,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
             status.req?.s === "error" && `Requests: ${status.req.msg}`,
             status.cycle?.s === "error" && `Cycle: ${status.cycle.msg}`,
             status.des?.s === "error" && `Designation: ${status.des.msg}`,
+            status.pay?.s === "error" && `Payroll: ${status.pay.msg}`,
             budget.error &&
               `Budget: ${typeof budget.error === "string" ? budget.error : budget.error?.message || "failed"}`,
           ]
