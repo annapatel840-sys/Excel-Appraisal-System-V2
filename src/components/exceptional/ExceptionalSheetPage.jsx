@@ -234,20 +234,26 @@ export function ExceptionalSheetPage() {
   // appraisalhistoryapi -> immediately previous cycle -> Payroll_Data new_base_pay,
   // falling back to the previous row's calculated New Base Pay.
   useEffect(() => {
-    const employeeIds = [...new Set((data.appraisal || []).map((record) => empKey(record)).filter(Boolean))];
+    const employeeIds = [...new Map((data.appraisal || [])
+      .map((record) => [
+        empKey(record),
+        String(record.emp_id || record.empId || "").trim(),
+      ])
+      .filter(([key, id]) => key && id)).entries()];
     if (!employeeIds.length) {
       setHistoryBaseByEmployee({});
       return undefined;
     }
     let cancelled = false;
-    Promise.all(employeeIds.map(async (employeeId) => {
+    Promise.all(employeeIds.map(async ([employeeKey, employeeId]) => {
       try {
+        // Keep the original Employee ID casing used by the Detailed Screen API.
         const history = await prefetchDetailHistory(employeeId);
         const previous = Array.isArray(history) ? history[0] : null;
         const basePay = Number(previous?.payrollNewBasePay) || Number(previous?.newBasePay) || 0;
-        return [employeeId, basePay];
+        return [employeeKey, basePay];
       } catch {
-        return [employeeId, 0];
+        return [employeeKey, 0];
       }
     })).then((entries) => {
       if (!cancelled) {
