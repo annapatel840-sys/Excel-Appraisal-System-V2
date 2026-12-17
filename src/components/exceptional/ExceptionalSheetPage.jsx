@@ -194,6 +194,7 @@ export function ExceptionalSheetPage() {
 
   const loadExceptionalData = useCallback(async () => {
     if (!cycleId) {
+      setHistoryBaseLoading(false);
       setData({ appraisal: [], bonuses: [] });
       setRequests([]);
       return;
