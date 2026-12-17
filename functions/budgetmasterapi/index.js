@@ -1688,7 +1688,7 @@ async function getPayrollRowsForAppraisalEmployees(app, appraisalRows) {
     new Set(
       (appraisalRows || [])
         .map((row) =>
-          String(
+          referenceText(
             firstValue(row, [
               "emp_id",
               "empId",
