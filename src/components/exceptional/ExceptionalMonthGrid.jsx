@@ -131,7 +131,7 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
   FY_MONTHS.forEach((month) => { monthTotals[month] = 0; });
   filtered.forEach((entry) => {
     FY_MONTHS.forEach((month) => {
-      monthTotals[month] += entry.cells[month]?.scheduled || 0;
+      if (!isInactive(entry.employee)) monthTotals[month] += entry.cells[month]?.scheduled || 0;
     });
   });
 
@@ -163,18 +163,18 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
             )}
             {pager.pageRows.map((entry, index) => {
               const blocked = isInactive(entry.employee);
-              const rowBackground = blocked ? "#FEE2E2" : index % 2 ? "#f7f9fc" : "#fff";
+              const rowBackground = index % 2 ? "#f7f9fc" : "#fff";
               return (
-              <tr key={entry.employee.empId} style={{ background: rowBackground }} title={blocked ? "Inactive in Employee Master — processing is blocked until reactivated." : undefined}>
+              <tr key={entry.employee.empId} style={{ background: rowBackground, color: blocked ? "#B42318" : undefined }} title={blocked ? "Inactive in Employee Master — excluded from Exceptional budget usage until reactivated." : undefined}>
                 <td className={TD + " whitespace-normal"} style={{ position: "sticky", left: 0, zIndex: 30, background: rowBackground, boxShadow: FROZEN_SHADOW_L }}>
-                  <button type="button" onClick={() => onEmployeeInfo?.(entry.employee)} className="block text-left font-bold text-[#1d4ed8] hover:underline">{entry.employee.empId} - {entry.employee.name}</button>
-                  <small className="block text-[10.5px] text-[#6b7385]">{entry.employee.designation || ""}</small>
+                  <button type="button" onClick={() => onEmployeeInfo?.(entry.employee)} className="block text-left font-bold hover:underline" style={{ color: blocked ? "#B42318" : "#1d4ed8" }}>{entry.employee.empId} - {entry.employee.name}</button>
+                  <small className="block text-[10.5px]" style={{ color: blocked ? "#B42318" : "#6b7385" }}>{entry.employee.designation || ""}</small>
                 </td>
-                <td className={TD + " text-[#374151]"} style={{ position: "sticky", left: "270px", zIndex: 30, background: rowBackground, borderRight: "2px solid #b8c4d6", fontWeight: blocked ? 700 : 400, color: blocked ? "#991B1B" : "#374151" }}>{entry.status}</td>
+                <td className={TD + " text-[#374151]"} style={{ position: "sticky", left: "270px", zIndex: 30, background: rowBackground, borderRight: "2px solid #b8c4d6", fontWeight: blocked ? 700 : 400, color: blocked ? "#B42318" : "#374151" }}>{entry.status}</td>
                 {FY_MONTHS.map((month) => {
                   const cell = entry.cells[month];
                   return (
-                    <td key={month} className={TD + " text-right tabular-nums"} style={blocked ? { background: "#FEE2E2", color: "#991B1B" } : { background: rowBackground }}>
+                    <td key={month} className={TD + " text-right tabular-nums"} style={{ background: rowBackground, color: blocked ? "#B42318" : undefined }}>
                       {cell?.scheduled > 0 ? fmt(cell.scheduled) : "—"}
                     </td>
                   );
