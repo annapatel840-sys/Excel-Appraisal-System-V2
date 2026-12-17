@@ -1765,7 +1765,7 @@ document.addEventListener("toggle",function(e){if(e.target&&e.target.id==="ckRsd
 document.addEventListener("dblclick",function(e){var t=e.target;if(t&&t.classList&&t.classList.contains("ckin")){t.readOnly=false;t.focus();t.select();}});document.addEventListener("focusout",function(e){var t=e.target;if(t&&t.classList&&t.classList.contains("ckin"))t.readOnly=true;});
 document.addEventListener("click",function(e){var t=e.target;if(!t||!t.closest)return;var b=t.closest("[data-cksm]");if(b){CK.cso=CK.cso?0:1;render();return;}if(CK.cso&&!t.closest(".cmpm")){CK.cso=0;render();}});
 function pfUpdate(np,names,busy){var m={};np.forEach(function(q){m[q.id]=q;});
- P.forEach(function(p){var q=m[p.id];if(q){p.prev=q.prev;p.cyc=q.cyc;p.ex=q.ex;}});
+ P.forEach(function(p){var q=m[p.id];if(q){p.prev=q.prev;p.cyc=q.cyc;p.ex=q.ex;p.lp=q.lp;}});
  if(names&&names.length){CKCL.length=0;names.slice(0,3).forEach(function(n){CKCL.push(n);});}
  HB=!!busy;
  (CK.pr||[]).forEach(function(q){var ix=+q.k.slice(1),c=CKXC[ix];P.forEach(function(p){var v=c[2](p);if(typeof v==="number"&&isFinite(v))p[q.k]=v;});});
