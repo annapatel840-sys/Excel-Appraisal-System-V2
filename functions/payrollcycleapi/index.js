@@ -20522,10 +20522,19 @@ async function routeRequest(req, res, identity, resource, a) {
           row.reporting_manager ?? row.reporting_manager_id,
       );
       const previousPayroll = previousPayrollByEmployee.get(empId.toLowerCase()) || {};
+      // New Base Pay of the previous cycle. When Payroll_Data has no new_base_pay for that row,
+      // use Base Pay + Hike Amount, exactly as the Employee History panel does, so the History
+      // panel's last row and this cycle's Current Base Pay always agree.
+      const previousBaseOnly = Number(
+        previousPayroll.base_pay ?? previousPayroll.current_annual_base_pay ?? previousPayroll.basePay ?? 0
+      ) || 0;
+      const previousHikeOnly = Number(previousPayroll.hike_amount ?? previousPayroll.hikeAmount ?? 0) || 0;
       const previousNewBasePay = Number(
         previousPayroll.new_base_pay ?? previousPayroll.newBasePay ??
         previousPayroll.new_base_salary ?? previousPayroll.newBaseSalary ?? 0
-      ) || 0;
+      ) || (previousBaseOnly > 0 ? previousBaseOnly + previousHikeOnly : 0) ||
+        // Last resort: the value already saved on this employee's Exceptional sheet row.
+        Number(row.current_annual_base_pay ?? row.currentAnnualBasePay ?? 0) || 0;
       const previousPerformanceBonus = Number(
         previousPayroll.performance_bonus ?? previousPayroll.performanceBonus ?? 0
       ) || 0;
@@ -21804,8 +21813,19 @@ async function routeRequest(req, res, identity, resource, a) {
         const savedRequest = await tables.exceptionalRequests.insertRow(payload);
         request = { ...payload, ROWID: savedRequest?.ROWID || savedRequest?.rowid || "" };
       }
-      if (!["approved", "sent back"].includes(String(request.request_status || "").trim().toLowerCase())) {
-        throw new ApiError("Only an approved or sent-back Exceptional request can be submitted for appraisal approval.", 409);
+      // A Withdrawn request is not final: the Tech-ED can edit it and send it again, and the
+      // approval restarts from the first level. The exception is a request the System withdrew
+      // when the Annual cycle started: that one is locked and can never be sent again.
+      const submitRequestStatus = String(request.request_status || "").trim().toLowerCase();
+      if (!["approved", "sent back", "withdrawn"].includes(submitRequestStatus)) {
+        throw new ApiError("Only an approved, sent-back or withdrawn Exceptional request can be submitted for appraisal approval.", 409);
+      }
+      const wasWithdrawn = submitRequestStatus === "withdrawn";
+      if (wasWithdrawn) {
+        const priorRequestData = (() => { try { return JSON.parse(request.request_data || "{}"); } catch (_) { return {}; } })();
+        if (priorRequestData.withdrawnBySystem) {
+          throw new ApiError("This request was withdrawn by the System when the Annual cycle started. It is locked and cannot be sent again.", 409);
+        }
       }
       const appraisalRows = await getAllRows(tables.exceptionalAppraisalSheet);
       const appraisal = appraisalRows.find((row) =>
@@ -21832,7 +21852,10 @@ async function routeRequest(req, res, identity, resource, a) {
         ),
       };
       const history = parseJson(request.history);
-      history.push({ action: "Appraisal submitted for approval", by: actor, at: now, status: "In approval" });
+      history.push({
+        action: wasWithdrawn ? "Appraisal sent again for approval after withdrawal" : "Appraisal submitted for approval",
+        by: actor, at: now, status: "In approval",
+      });
       const approvalChain = String(request.approval_chain || "").trim();
       const updated = {
         ROWID: rowId(request),
@@ -21859,7 +21882,7 @@ async function routeRequest(req, res, identity, resource, a) {
           action: "Exceptional appraisal sent for approval",
           details: { requestId: rowId(request), approvalStep: updated.approval_step },
           empId, employeeName: master.emp_name || master.name || "",
-          oldValue: appraisal.appraisal_status || "Draft", newValue: "Pending Approval",
+          oldValue: appraisal.appraisal_status || (wasWithdrawn ? "Withdrawn" : "Draft"), newValue: "Pending Approval",
         });
       } catch (auditError) {
         console.warn("[Exceptional] Appraisal submission audit write failed:", auditError?.message || auditError);
@@ -21883,8 +21906,11 @@ async function routeRequest(req, res, identity, resource, a) {
       const requestCycle = cycles.find((item) => String(item.id) === referenceId(request.appraisal_cycle_id));
       if (!isActiveExceptional(requestCycle))
         throw new ApiError("The linked Exceptional cycle is not active and open.", 409);
+      // A reason is required; it goes into the request history.
+      const withdrawReason = String(body.remarks || body.reason || "").trim().slice(0, 255);
+      if (!withdrawReason) throw new ApiError("Enter a reason to withdraw this request.", 400);
       const history = parseJson(request.history);
-      history.push({ action: "Withdrawn", by: actor, at: now, status: "Withdrawn", remarks: String(body.remarks || "").trim().slice(0, 255) });
+      history.push({ action: "Withdrawn", by: actor, at: now, status: "Withdrawn", remarks: withdrawReason });
       requestData.sheetStatus = "Withdrawn";
       if (String(requestData.approvalType || "").toUpperCase() === "APPRAISAL") {
         const appraisalRows = await getAllRows(tables.exceptionalAppraisalSheet);
@@ -21915,7 +21941,7 @@ async function routeRequest(req, res, identity, resource, a) {
           source: "Exceptional Request",
           cycle: requestCycle,
           action: "Exceptional request withdrawn",
-          details: { requestId, remarks: String(body.remarks || "").trim() },
+          details: { requestId, remarks: withdrawReason },
           empId: request.emp_id,
           oldValue: request.request_status,
           newValue: "Withdrawn",

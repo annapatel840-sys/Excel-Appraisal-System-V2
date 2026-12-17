@@ -859,6 +859,9 @@ const buildHistoryView = (
   records,
   row,
   currentCycleName = CURRENT_APPRAISAL_YEAR,
+  // Exceptional sheet only: when the row carries no Current Base Pay, take the previous
+  // cycle's New Base Pay from the history itself.
+  fallbackToLastNewBase = false,
 ) => {
   if (!row) {
     return [];
@@ -891,10 +894,16 @@ const buildHistoryView = (
     .slice(0, lastNormalAt < 0 ? olderRecords.length : lastNormalAt)
     .filter(isExceptionRecord);
   const exceptionBase = Number(newerExceptions[0]?.newBasePay) || 0;
+  const lastNewBase =
+    fallbackToLastNewBase && !(Number(row.currentAnnualBasePay) > 0)
+      ? Number(olderRecords[0]?.newBasePay) || 0
+      : 0;
   const viewRow =
     exceptionBase > 0 && Number(row.currentAnnualBasePay) !== exceptionBase
       ? { ...row, currentAnnualBasePay: exceptionBase }
-      : row;
+      : lastNewBase > 0
+        ? { ...row, currentAnnualBasePay: lastNewBase }
+        : row;
 
   return [
     {
@@ -3180,8 +3189,9 @@ export function AppraisalGrid({
         historyState?.data || [],
         liveHistoryRow,
         cycleDisplayNameForEmployee(liveHistoryRow),
+        exceptionalMode,
       ),
-    [historyState, liveHistoryRow, currentCycleName, selectedLocation],
+    [historyState, liveHistoryRow, currentCycleName, selectedLocation, exceptionalMode],
   );
 
   // History panel: Designation per cycle (Feedback & Rating), column order,

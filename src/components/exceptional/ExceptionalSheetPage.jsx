@@ -35,6 +35,7 @@ import { ExceptionalApprovalPending } from "./ExceptionalApprovalPending";
 import { ReviewButtons, useExceptionalReview } from "./ExceptionalReview";
 import { approverRoleOf, canReview, computeExceptionalBudget, exceptionalDeltaOf } from "./exceptional-status";
 import { submitExceptionalForApproval, useExceptionalSendFlow } from "./ExceptionalSendDialogs";
+import { useExceptionalWithdraw } from "./ExceptionalWithdraw";
 
 const BASE_TABS = ["Appraisal Sheet", "Consolidated", "PB", "RB"];
 const money = (value) =>
@@ -144,7 +145,6 @@ export function ExceptionalSheetPage() {
   const [historyReload, setHistoryReload] = useState(0);
   const [exceptionalPanelWidth, setExceptionalPanelWidth] = useState(320);
   const [sending, setSending] = useState(false);
-  const [withdrawingEmployeeKey, setWithdrawingEmployeeKey] = useState("");
   const [addEmployeeOpen, setAddEmployeeOpen] = useState(false);
   const [availableEmployees, setAvailableEmployees] = useState([]);
   const [selectedEmployeeIds, setSelectedEmployeeIds] = useState([]);
@@ -444,44 +444,16 @@ export function ExceptionalSheetPage() {
     return map;
   }, [requests]);
 
+  // Withdraw asks for a reason first (required). Withdrawn is not final: the row stays editable
+  // and "Send again for approval" appears.
+  const { askWithdraw, withdrawDialog, withdrawingKey: withdrawingEmployeeKey } = useExceptionalWithdraw({
+    cycleId,
+    readOnly,
+    onDone: loadExceptionalData,
+  });
   const withdrawForEmployee = useCallback(
-    async (row) => {
-      if (!cycleId || readOnly) return;
-      const key = empKey(row);
-      const request = requestsByEmployee.get(key) || {};
-      const status = String(request.request_status || "")
-        .trim()
-        .toLowerCase();
-      if (!["in approval", "sent back"].includes(status)) {
-        showNotice(
-          "Only an Exceptional appraisal that is In approval or Sent back can be withdrawn.",
-        );
-        return;
-      }
-      const requestId = String(
-        request.ROWID || request.rowid || request.id || "",
-      ).trim();
-      if (!requestId) {
-        showNotice("The Exceptional approval request ID is missing.");
-        return;
-      }
-      setWithdrawingEmployeeKey(key);
-      try {
-        await payrollCycleRequest("exceptional-requests", {
-          method: "POST",
-          body: { action: "withdraw", cycleId, requestId },
-        });
-        showNotice("Exceptional appraisal withdrawn.");
-        await loadExceptionalData();
-      } catch (error) {
-        showNotice(
-          error?.message || "Unable to withdraw this Exceptional appraisal.",
-        );
-      } finally {
-        setWithdrawingEmployeeKey("");
-      }
-    },
-    [cycleId, readOnly, requestsByEmployee, loadExceptionalData],
+    (row) => askWithdraw(row, requestsByEmployee.get(empKey(row)) || {}),
+    [askWithdraw, requestsByEmployee],
   );
   const selectedKey = empKey(selectedEmployee);
   const selectedAppraisal =
@@ -515,7 +487,10 @@ export function ExceptionalSheetPage() {
       cycleName: item.cycleName || item.cycle_name || item.appraisal_cycle_name || item.appraisal_cycle || item.appraisal_year || "",
       cycleType: item.cycleType || item.cycle_type || item.appraisal_cycle_type || "",
       year: item.year || item.appraisal_year || item.fy_year || "",
-      newBasePay: Number(item.newBasePay ?? item.new_base_pay ?? 0) || 0,
+      // New Base Pay falls back to Base Pay + Hike when the payroll row has no new_base_pay, the
+      // same rule as the history table, so the side panel and the history never disagree.
+      newBasePay: Number(item.newBasePay ?? item.new_base_pay ?? 0) ||
+        (Number(item.basePay ?? item.base_pay ?? item.current_base_pay ?? 0) || 0) + (Number(item.hikeAmount ?? item.hike_amount ?? 0) || 0),
       basePay: Number(item.basePay ?? item.base_pay ?? item.current_base_pay ?? 0) || 0,
       hikeAmount: Number(item.hikeAmount ?? item.hike_amount ?? 0) || 0,
       performanceBonus: Number(item.performanceBonus ?? item.performance_bonus ?? 0) || 0,
@@ -789,6 +764,7 @@ export function ExceptionalSheetPage() {
       overlays={
         <>
           {reviewDialog}
+          {withdrawDialog}
           <Dialog open={addEmployeeOpen} onOpenChange={setAddEmployeeOpen}>
             <DialogContent className="max-h-[85vh] overflow-hidden sm:max-w-[620px]">
               <DialogHeader>

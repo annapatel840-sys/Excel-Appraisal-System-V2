@@ -56,7 +56,7 @@ import { useCurrentCycleName } from "@/lib/current-cycle";
 import { useNotices, withPreviewBudgetNotice } from "@/lib/notices";
 import { cycleKey, useEmployeeFeedback } from "@/lib/employee-feedback";
 import { ExceptionalStatusTag } from "@/components/exceptional/ExceptionalStatusTag";
-import { APPROVAL_STAGE_LABEL, canReview, canonicalStatus, currentStageOf } from "@/components/exceptional/exceptional-status";
+import { APPROVAL_STAGE_LABEL, canReview, canonicalStatus, currentStageOf, isSystemWithdrawn } from "@/components/exceptional/exceptional-status";
 import { ExceptionalBonusCurrent, ExceptionalBonusProposed, ExceptionalBonusDiff } from "@/components/exceptional/ExceptionalBonusCells";
 import { useColumnResize } from "@/lib/use-column-resize";
 import { useSelectedLocation } from "@/lib/location-store";
@@ -1845,8 +1845,13 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
     ? canonicalStatus(exceptionalAppraisalRecord?.appraisal_status)
     : "";
   const reqStatusLc = currentExceptionalRequestStatus.toLowerCase();
+  // Withdrawn is not final: the Tech-ED can edit the request and send it again (approval restarts
+  // from the first level). Only a request the System withdrew when the Annual cycle started is
+  // locked for good.
+  const systemWithdrawn = exceptionalMode && isSystemWithdrawn(currentExceptionalRequest);
   const canSendNow = exceptionalMode
-    && (!reqStatusLc || ["approved", "sent back"].includes(reqStatusLc))
+    && !systemWithdrawn
+    && (!reqStatusLc || ["approved", "sent back", "withdrawn"].includes(reqStatusLc))
     && ["Draft", "Sent back", "Withdrawn"].includes(exceptionalAppraisalStatus);
   // Approval chain: Location HR -> Finance Controller -> HR. A reviewer's buttons
   // are live only while the appraisal waits at THEIR stage (server: can_review).
@@ -1862,12 +1867,17 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       ? "This approval is not routed to your login"
       : "Nothing waiting for your approval";
   const sendHint = canSendNow ? ""
+    : systemWithdrawn ? "Withdrawn by System when the Annual cycle started · locked"
     : exceptionalAppraisalStatus === "In approval" ? "Sent for approval · waiting for " + waitingLabel
     : exceptionalAppraisalStatus === "Approved" ? "Approved"
     : reqStatusLc === "in approval" ? "Waiting for HR to approve the request first"
     : !reqStatusLc ? "Complete the Draft and send for approval"
     : "Request is " + currentExceptionalRequestStatus;
-  exceptionalLockRef.current = exceptionalMode && ["In approval", "Approved", "Rejected", "Cancelled"].includes(exceptionalAppraisalStatus);
+  // Withdrawn stays editable (the fields are open for the Tech-ED to correct and send again),
+  // except when the System withdrew it: that one is locked.
+  exceptionalLockRef.current = exceptionalMode && (["In approval", "Approved", "Rejected", "Cancelled"].includes(exceptionalAppraisalStatus) || systemWithdrawn);
+  // The footer button saves and moves on only while the fields can be edited; otherwise it only moves on.
+  const footerCanEdit = detailEditable && !exceptionalLockRef.current;
 
   useEffect(() => {
     if (selectionSynced && employee?.empId) {
@@ -2047,7 +2057,15 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   // Payroll_Data New Base Pay, not the previous cycle's PB/RB-to-be-paid fields.
   const exceptionalPayrollBase = useMemo(() => {
     if (!exceptionalMode) return null;
-    const value = Number(priorCycles[0]?.payrollNewBasePay) || Number(exceptionalAppraisalRecord.current_annual_base_pay) || 0;
+    // Payroll_Data.new_base_pay first, then the value saved on the sheet row, and finally the
+    // previous row's New Base Pay as the History panel shows it (new_base_pay, or Base Pay + Hike
+    // when Payroll_Data has no new_base_pay). Without that last step an employee whose previous
+    // payroll row has no new_base_pay got Current Base Pay 0 here and -100% in the History row.
+    const value =
+      Number(priorCycles[0]?.payrollNewBasePay) ||
+      Number(exceptionalAppraisalRecord.current_annual_base_pay) ||
+      Number(priorCycles[0]?.newBasePay) ||
+      0;
     return value > 0 ? value : null;
   }, [exceptionalMode, priorCycles, exceptionalAppraisalRecord.current_annual_base_pay]);
   const currentBaseOverride = exceptionalPayrollBase ?? exceptionBase;
@@ -3783,7 +3801,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             className="rounded px-3.5 py-[5px] text-[12.5px] font-bold disabled:cursor-not-allowed disabled:opacity-50"
                             style={{ background: "#17365d", color: "#fff" }}
                           >
-                            {exceptionalSending ? "Sending…" : reqStatusLc === "sent back" ? "Resend for approval" : "Send for approval"}
+                            {exceptionalSending ? "Sending…" : reqStatusLc === "sent back" ? "Resend for approval" : reqStatusLc === "withdrawn" ? "Send again for approval" : "Send for approval"}
                           </button>
                         ) : null}
                       </>
@@ -3860,7 +3878,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                       className="rounded px-3.5 py-[5px] text-[12.5px] font-bold"
                       style={{ background: NAVY, color: "#fff" }}
                     >
-                      Save &amp; next ›
+                      {footerCanEdit ? "Save & next ›" : "Next ›"}
                     </button>
                   </div>
                 </div>

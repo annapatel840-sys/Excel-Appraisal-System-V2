@@ -12,7 +12,7 @@ export const STATUS_META = {
   "Sent back": { bg: "#F0B37E", fg: "#102A43", bucket: "reserved", help: "Returned to the Tech-ED" },
   Approved: { bg: "#102A43", fg: "#FFFFFF", bucket: "approved", help: "Approved" },
   Rejected: { bg: "#B42318", fg: "#FFFFFF", bucket: "released", help: "Stopped by an approver" },
-  Withdrawn: { bg: "#9CA3AF", fg: "#102A43", bucket: "released", help: "Pulled back by the Tech-ED" },
+  Withdrawn: { bg: "#9CA3AF", fg: "#102A43", bucket: "released", help: "Withdrawn – edit and send again" },
   Cancelled: { bg: "#6B7280", fg: "#FFFFFF", bucket: "released", help: "Cancelled" },
 };
 
@@ -46,11 +46,25 @@ export const requestStatusOf = (employee) =>
 
 // The Tech-ED may (re)send once the request is approved or sent back, unless
 // the appraisal itself is already approved or waiting with an approver.
+// A Withdrawn request is not final: it can be edited and sent again (approval restarts from the
+// first level). The one exception is a request the System withdrew when the Annual cycle started.
+export function isSystemWithdrawn(request) {
+  if (!request) return false;
+  if (norm(request.request_status) !== "withdrawn") return false;
+  try {
+    const data = typeof request.request_data === "string" ? JSON.parse(request.request_data || "{}") : request.request_data;
+    return Boolean(data?.withdrawnBySystem);
+  } catch {
+    return false;
+  }
+}
+
 export function canSendForApproval(employee) {
   const request = requestStatusOf(employee);
   const appraisal = appraisalStatusOf(employee);
   return (
-    (!request || ["approved", "sent back"].includes(request)) &&
+    (!request || ["approved", "sent back", "withdrawn"].includes(request)) &&
+    !isSystemWithdrawn(employee?.requestRecord) &&
     !["Approved", "In approval"].includes(appraisal)
   );
 }

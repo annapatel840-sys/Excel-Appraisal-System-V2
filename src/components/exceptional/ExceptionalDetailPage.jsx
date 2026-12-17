@@ -89,7 +89,7 @@
 //     const request = requests.find((item) => employeeKey(item) === key) || {};
 //     const requestStatus = String(request.request_status || "").toLowerCase();
 //     if (!["approved", "sent back"].includes(requestStatus)) {
-//       showNotice("The Exceptional request must be approved or sent back before submitting the appraisal.");
+//       showNotice("The Exceptional request must be approved, sent back or withdrawn before submitting the appraisal.");
 //       return;
 //     }
 
@@ -207,6 +207,7 @@ import { loadExceptionalApprover } from "./exceptional-approver";
 import { showNotice } from "@/lib/show-notice";
 import { useExceptionalReview } from "@/components/exceptional/ExceptionalReview";
 import { submitExceptionalForApproval, useExceptionalSendFlow } from "@/components/exceptional/ExceptionalSendDialogs";
+import { useExceptionalWithdraw } from "@/components/exceptional/ExceptionalWithdraw";
 import { approvalOf, approverRoleOf, computeExceptionalBudget, exceptionalDeltaOf } from "@/components/exceptional/exceptional-status";
 import { techEdOwnerForLogin, useBudget } from "@/lib/budget-store";
 import {
@@ -252,7 +253,6 @@ export function ExceptionalDetailPage() {
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [requests, setRequests] = useState([]);
   const [sending, setSending] = useState(false);
-  const [withdrawing, setWithdrawing] = useState(false);
   const [saving, setSaving] = useState(false);
   const pendingSavesRef = useRef(0);
 
@@ -345,8 +345,8 @@ export function ExceptionalDetailPage() {
     const request = requests.find((item) => employeeKey(item) === key) || {};
     const requestStatus = String(request.request_status || "").toLowerCase();
     // No request yet (employee added straight onto the sheet): sending the appraisal raises it.
-    if (requestStatus && !["approved", "sent back"].includes(requestStatus)) {
-      showNotice("The Exceptional request must be approved or sent back before submitting the appraisal.");
+    if (requestStatus && !["approved", "sent back", "withdrawn"].includes(requestStatus)) {
+      showNotice("The Exceptional request must be approved, sent back or withdrawn before submitting the appraisal.");
       return;
     }
 
@@ -364,38 +364,18 @@ export function ExceptionalDetailPage() {
     }
   }, [cycleId, readOnlyCycle, requests, data, load]);
 
-  const withdraw = useCallback(async (activeEmployee) => {
-    if (!activeEmployee || !cycleId) return;
-    if (readOnlyCycle) {
-      showNotice("This appraisal cycle is read-only.");
-      return;
-    }
+  // Withdraw asks for a reason first (required). Withdrawn is not final: the screen stays
+  // editable and "Send again for approval" appears.
+  const { askWithdraw, withdrawDialog, withdrawing } = useExceptionalWithdraw({
+    cycleId,
+    readOnly: readOnlyCycle,
+    onDone: load,
+  });
+  const withdraw = useCallback((activeEmployee) => {
+    if (!activeEmployee) return;
     const key = employeeKey(activeEmployee);
-    const request = requests.find((item) => employeeKey(item) === key) || {};
-    const status = String(request.request_status || "").toLowerCase();
-    if (!["in approval", "sent back"].includes(status)) {
-      showNotice("Only an Exceptional appraisal that is In approval or Sent back can be withdrawn.");
-      return;
-    }
-    const requestId = String(request.ROWID || request.rowid || request.id || "").trim();
-    if (!requestId) {
-      showNotice("The Exceptional approval request ID is missing.");
-      return;
-    }
-    setWithdrawing(true);
-    try {
-      await payrollCycleRequest("exceptional-requests", {
-        method: "POST",
-        body: { action: "withdraw", cycleId, requestId },
-      });
-      showNotice("Exceptional appraisal withdrawn.");
-      await load();
-    } catch (error) {
-      showNotice(error?.message || "Unable to withdraw this Exceptional appraisal.");
-    } finally {
-      setWithdrawing(false);
-    }
-  }, [cycleId, readOnlyCycle, requests, load]);
+    askWithdraw(activeEmployee, requests.find((item) => employeeKey(item) === key) || {});
+  }, [askWithdraw, requests]);
 
   // Budget figures for the "Send for approval" pop-up.
   const { budgetMasterRows = [], budgetDistributionRows = [], techEdOwners = [], activeBudgetCycleId = "" } = useBudget();
@@ -446,8 +426,8 @@ export function ExceptionalDetailPage() {
     const key = employeeKey(activeEmployee);
     const request = requests.find((item) => employeeKey(item) === key) || {};
     const requestState = String(request.request_status || "").toLowerCase();
-    if (requestState && !["approved", "sent back"].includes(requestState)) {
-      showNotice("The Exceptional request must be approved or sent back before submitting the appraisal.");
+    if (requestState && !["approved", "sent back", "withdrawn"].includes(requestState)) {
+      showNotice("The Exceptional request must be approved, sent back or withdrawn before submitting the appraisal.");
       return;
     }
     const appraisalRecord = data.appraisal.find((item) => employeeKey(item) === key) || {};
@@ -505,6 +485,7 @@ export function ExceptionalDetailPage() {
     <AppShell>
       {reviewDialog}
       {sendFlow.dialog}
+      {withdrawDialog}
       <DetailScreenPage
         exceptionalMode
         exceptionalData={data}

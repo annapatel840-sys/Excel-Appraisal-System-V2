@@ -1059,10 +1059,10 @@ function ExceptionalAppraisalGrid({
                   <td className={C}><span className="line-clamp-2" title={remark}>{remark || "—"}</span></td>
                   <td className={C + " sticky right-0 z-30 min-w-[300px] whitespace-nowrap border-l border-l-[#c9d8ec]"} style={{ width: actionColumnWidth, backgroundColor: bg, boxShadow: FROZEN_SHADOW_RIGHT }}>
                     <div className="flex flex-wrap items-center gap-1.5">
-                      <ExceptionalStatusTag status={status} />
+                      <ExceptionalStatusTag status={status} label={status === "Withdrawn" ? "Withdrawn – edit and send again" : undefined} />
                       {onSendForApproval && !inactive && canSendForApproval(employee) && (
                         <button type="button" disabled={busy} onClick={() => onSendForApproval(employee)} className={PILL}>
-                          {requestStatusOf(employee) === "sent back" ? "Resend" : "Send for approval"}
+                          {requestStatusOf(employee) === "sent back" ? "Resend" : requestStatusOf(employee) === "withdrawn" ? "Send again for approval" : "Send for approval"}
                         </button>
                       )}
                       {onWithdraw && !inactive && canWithdraw(employee) && (
