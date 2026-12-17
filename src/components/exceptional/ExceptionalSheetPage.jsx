@@ -387,9 +387,7 @@ export function ExceptionalSheetPage() {
             const hike = Number(employeeAppraisal.hike_amount) || 0;
             const newBasePay = currentAnnualBasePay + hike;
             const totalCTCWithRewards =
-              newBasePay + (Number(pb.newAmount) || 0) + (Number(rb.newAmount) || 0) +
-              (Number(rb.committed) || 0) + (Number(rb.annual) || 0) +
-              (Number(pb.committed) || 0) + (Number(pb.annual) || 0);
+              newBasePay + (Number(pb.newAmount) || 0) + (Number(rb.newAmount) || 0);
             await payrollCycleRequest("exceptional-data", {
               method: "POST",
               body: {
@@ -445,10 +443,7 @@ export function ExceptionalSheetPage() {
           const newBasePay = currentAnnualBasePay + hike;
           const newPB = Number(record.new_pb ?? pb.newAmount) || 0;
           const newRB = Number(record.new_rb ?? rb.newAmount) || 0;
-          const totalCTCWithRewards =
-            newBasePay + newPB + newRB +
-            (Number(rb.committed) || 0) + (Number(rb.annual) || 0) +
-            (Number(pb.committed) || 0) + (Number(pb.annual) || 0);
+          const totalCTCWithRewards = newBasePay + newPB + newRB;
           await payrollCycleRequest("exceptional-data", {
             method: "POST",
             body: {
