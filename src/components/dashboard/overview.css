@@ -384,3 +384,12 @@
 /* Ratings tab: Bar, Columns and Donut share one height, with the content centred in it. */
 .ovw .rat-body { min-height: 160px; display: flex; flex-direction: column; justify-content: center; }
 .ovw .rat-body > .sleg { justify-content: center; margin-top: 14px; }
+/* Rating cards under the bar, and the Promotion Metrics figures. */
+.ovw .rat-cards, .ovw .promo-grid { display: grid; gap: 10px; margin-top: 12px; }
+.ovw .rat-cards { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+.ovw .promo-grid { grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); }
+.ovw .rat-card { display: flex; flex-direction: column; gap: 3px; border: 1px solid #e5e7eb; border-radius: 8px; padding: 10px 12px; font-size: 12px; background: #fafbfc; }
+.ovw .rat-name { display: flex; gap: 6px; margin-bottom: 4px; }
+.ovw .rat-name i { width: 8px; height: 8px; border-radius: 50%; margin-top: 4px; flex: none; }
+.ovw .rat-name small { display: block; font-size: 10.5px; color: var(--muted); }
+.ovw .promo-val { font-size: 24px; }

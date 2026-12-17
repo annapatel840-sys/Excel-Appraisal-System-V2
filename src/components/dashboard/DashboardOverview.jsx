@@ -520,7 +520,8 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   const [unit, setUnit] = useState("n"); // n = numbers, p = percent
   const [tab, setTab] = useState("s"); // s = summary, a = recent activity
   const [ratingView, setRatingView] = useState("s");
-  const [panel, setPanel] = useState("b"); // b = budget, r = ratings
+  const [panel, setPanel] = useState("b"); // b = budget, r = ratings, p = promotion
+  const [promoView, setPromoView] = useState("y"); // y = promoted, n = not promoted
   const [budgetView, setBudgetView] = useState("t"); // t table, b bars, c columns
   const [open, setOpen] = useState({}); // expanded budget rows
   const [list, setList] = useState(null); // { title, rows }
@@ -853,6 +854,17 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
     color: RATING_COLORS[i],
   }));
 
+  // Average hike and average Total Reward hike for any group, as on the Summary cards.
+  const groupStats = (list) => ({
+    count: list.length,
+    hike: list.length ? `${avgHikePct(list).toFixed(2)}%` : "—",
+    reward: (() => {
+      const withPrev = list.filter((r) => num(r.previousAppraisalTotalCtcWithRewards) > 0);
+      return withPrev.length ? `${avgBy(withPrev, totalRewardsHikePct).toFixed(2)}%` : "—";
+    })(),
+  });
+  const promoStats = groupStats(rows.filter((r) => isPromoted(r) === (promoView === "y")));
+
   /* ---- compare with previous Annual cycles (same people only) ---- */
   const compareCycles = useCompareCycles();
   // History is always read here: last year's Target PB lives in each person's own history.
@@ -1129,9 +1141,24 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
             tip: `${p.label.split(" · ").slice(0, 2).join(" · ")}: ${p.value} (${n ? ((p.value / n) * 100).toFixed(1) : 0}%)`,
           }))}
         />
-        <Legend
-          items={ratingParts.map((p) => [`${p.label} · ${p.value}`, p.color])}
-        />
+        <div className="rat-cards">
+          {ratingParts.map((p, i) => {
+            const st = groupStats(rows.filter((x) => ratingOf(x) === i + 1));
+            return (
+              <div key={p.label} className="rat-card">
+                <div className="rat-name">
+                  <i style={{ background: p.color }} />
+                  <span>
+                    <b>Rating {i + 1}</b>
+                    <small>{MANAGER_RATING_LABELS[i + 1]}</small>
+                  </span>
+                </div>
+                <b>{inr(st.count)} people</b>
+                <span className="mut">{st.hike} avg hike</span>
+              </div>
+            );
+          })}
+        </div>
       </>
     );
 
@@ -1675,6 +1702,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                 {[
                   ["b", CMM ? "Budget" : `Budget by ${L0.n}`],
                   ["r", "Ratings Summary"],
+                  ["p", "Promotion Metrics"],
                 ].map(([k, label]) => (
                   <button
                     key={k}
@@ -1683,7 +1711,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                     aria-pressed={panel === k}
                     onClick={() => {
                       setPanel(k);
-                      if (k === "r") setList(null); // the People table belongs to the budget tab
+                      if (k !== "b") setList(null); // the People table belongs to the budget tab
                     }}
                   >
                     {label}
@@ -1698,6 +1726,15 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                     ["b", "Bars"],
                     ["c", "Columns"],
                     ["t", "Table"],
+                  ]}
+                />
+              ) : panel === "p" ? (
+                <Toggle
+                  value={promoView}
+                  onChange={setPromoView}
+                  options={[
+                    ["y", "Promoted"],
+                    ["n", "Not Promoted"],
                   ]}
                 />
               ) : (
@@ -1721,6 +1758,24 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                 ) : null}
                 {budgetBody}
               </>
+            ) : panel === "p" ? (
+              <div className="promo-grid">
+                {[
+                  [
+                    promoView === "y" ? "Promoted" : "Not Promoted",
+                    `${inr(promoStats.count)} people`,
+                    `${n ? ((promoStats.count / n) * 100).toFixed(1) : 0}% of ${inr(n)}`,
+                  ],
+                  ["Average hike %", promoStats.hike, "Per person"],
+                  ["Average total reward hike %", promoStats.reward, "Per person"],
+                ].map(([title, value, note]) => (
+                  <div key={title} className="rat-card">
+                    <span className="mut">{title}</span>
+                    <b className="promo-val">{value}</b>
+                    <span className="mut">{note}</span>
+                  </div>
+                ))}
+              </div>
             ) : (
               <>
                 <div className="rat-body">{ratingsBody}</div>
