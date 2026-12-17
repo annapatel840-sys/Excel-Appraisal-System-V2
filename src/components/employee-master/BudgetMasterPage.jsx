@@ -8891,6 +8891,21 @@ function recordBudgetAudit(kind, entries) {
 // in this browser, so later % changes only move the Updated figures.
 const ORIGINAL_SNAPSHOT_KEY = "excel-appraisal-budget-original-v1";
 
+// Budget Configuration (Annual). Keys match budgetmasterapi.
+const PREVIOUS_TOTAL_REWARDS_KEY = "previous_total_rewards";
+const BUDGET_BASE_FIELD_OPTIONS = [
+  { key: "performance_bonus", label: "Performance Bonus" },
+  { key: "hike_amount", label: "Hike Amount" },
+  { key: "retention_bonus", label: "Retention Bonus" },
+  { key: "target_performance_agreed", label: "Target Performance Agreed" },
+  { key: "joining_bonus", label: "Joining Bonus" },
+  { key: "rb_to_be_paid", label: "RB to be paid" },
+  { key: "pb_to_be_paid", label: "PB to be paid" },
+  { key: "current_annual_base_pay", label: "Current Annual Base Pay" },
+];
+const PREVIOUS_TOTAL_REWARDS_INFO =
+  "Previous Total Rewards is the Total CTC with Rewards from each employee's latest cycle, as shown on the Appraisal Sheet: Current Annual Base Pay + Hike Amount + Performance Bonus + Retention Bonus.";
+
 function readOriginalSnapshots() {
   if (typeof window === "undefined") return {};
   try {
@@ -9398,6 +9413,19 @@ const BUDGET_MASTER_CSS = `
 .bm-alert-error{border-color:#e7b5ad;background:#fff5f3;color:#7c2d12}
 .bm-alert button{border:0;background:none;font-weight:700;cursor:pointer}
 
+.bm-cfg{border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
+.bm-cfg-row{display:flex;flex-wrap:wrap;align-items:center;gap:8px 18px}
+.bm-cfg-opt{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:var(--navy);cursor:pointer}
+.bm-cfg-opt input{margin:0;accent-color:var(--main)}
+.bm-cfg-opt input:disabled+span{color:#9CA3AF}
+.bm-cfg-fields{display:flex;flex-wrap:wrap;gap:6px 16px;margin:8px 0 0 22px}
+.bm-cfg-fields label{display:inline-flex;align-items:center;gap:5px;cursor:pointer}
+.bm-cfg-fields input{margin:0;accent-color:var(--main)}
+.bm-cfg-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
+.bm-cfg-note{color:var(--muted);font-size:11.5px}
+.bm-cfg-note.warn{color:#7a4b00;font-weight:700}
+.bm-info-btn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:1px solid var(--info-border);border-radius:50%;background:var(--info-bg);color:var(--info);font-size:11px;font-weight:800;line-height:1;cursor:pointer;padding:0}
+.bm-info-pop{margin:8px 0 0 22px;max-width:640px;border:1px solid var(--info-border);border-radius:8px;background:#F4F8FF;color:var(--info);padding:8px 10px;line-height:1.5}
 .bm-pans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
 .bm-pan{min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px 12px;background:#fff}
 .bm-pan-head{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin-bottom:8px;font-size:12.5px}
@@ -9724,6 +9752,12 @@ function HRApplyBudget() {
   const [allPct, setAllPct] = useState("");
   const [error, setError] = useState("");
   const [savingOrg, setSavingOrg] = useState(false);
+  // Budget Configuration: which fields make up the Budget Base.
+  const [cfgMode, setCfgMode] = useState("");
+  const [cfgFields, setCfgFields] = useState([]);
+  const [cfgInfoOpen, setCfgInfoOpen] = useState(false);
+  const [cfgSaving, setCfgSaving] = useState(false);
+  const [cfgNotice, setCfgNotice] = useState("");
   const [origSnap, setOrigSnap] = useState(() => readOriginalSnapshots());
   const [history, setHistory] = useState({});
   const [auditState, setAuditState] = useState(() => readBudgetAudit());
@@ -9816,6 +9850,27 @@ function HRApplyBudget() {
     budgetMasterRows.find(
       (row) => String(row.appraisal_cycle_id) === String(selectedCycle),
     ) || null;
+  const savedCfgMode = String(selectedMaster?.budget_base_mode || "");
+  const savedCfgFields = Array.isArray(selectedMaster?.budget_base_field_list)
+    ? selectedMaster.budget_base_field_list
+    : [];
+  const savedCfgKey = savedCfgMode + ":" + savedCfgFields.join(",");
+  // Org % and the Tech-ED section stay locked until the base is calculated.
+  // An API without this setting (older build, cached snapshot) keeps the
+  // screen unlocked, as before.
+  const baseConfigured = selectedMaster
+    ? Object.prototype.hasOwnProperty.call(
+        selectedMaster,
+        "budget_base_configured",
+      )
+      ? Boolean(selectedMaster.budget_base_configured)
+      : true
+    : false;
+  useEffect(() => {
+    setCfgMode(savedCfgMode);
+    setCfgFields(savedCfgFields);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selectedCycle, savedCfgKey]);
 
 
   // Keep the provider's cycle ID for all budget calculations, but resolve
@@ -10891,6 +10946,94 @@ function HRApplyBudget() {
     }
   }
 
+  const cfgDraftKey =
+    cfgMode + ":" + (cfgMode === "fields" ? cfgFields.join(",") : "");
+  const cfgChanged = baseConfigured
+    ? cfgDraftKey !== savedCfgMode + ":" + savedCfgFields.join(",")
+    : Boolean(cfgMode);
+  const cfgValid =
+    cfgMode === "rewards" || (cfgMode === "fields" && cfgFields.length > 0);
+  const hasAllocations =
+    orgApplied || rows.some((row) => row.pctSet) || draftCount + stagedCount > 0;
+
+  function toggleCfgField(key) {
+    setCfgFields((current) => {
+      const next = current.includes(key)
+        ? current.filter((item) => item !== key)
+        : [...current, key];
+      // Keep the API's field order so the saved value compares stably.
+      return BUDGET_BASE_FIELD_OPTIONS.map((option) => option.key).filter(
+        (item) => next.includes(item),
+      );
+    });
+  }
+
+  async function calculateBudgetBase() {
+    const cycleId = String(
+      selectedCycle ||
+        activeCycle?.id ||
+        activeCycle?.appraisal_cycle_id ||
+        activeCycle?.ROWID ||
+        "",
+    ).trim();
+    if (!cycleId) {
+      setError("Select an appraisal cycle before calculating the budget.");
+      return;
+    }
+    if (!cfgValid) {
+      setError("Select Previous Total Rewards or at least one field.");
+      return;
+    }
+    const willClear = baseConfigured && cfgChanged && hasAllocations;
+    if (
+      willClear &&
+      typeof window !== "undefined" &&
+      !window.confirm(
+        "Changing the budget fields clears the Org % and every Tech-ED allocation for this cycle. You will need to apply them again.\n\nContinue?",
+      )
+    )
+      return;
+    setCfgSaving(true);
+    setError("");
+    setCfgNotice("");
+    try {
+      const result = await updateBudget(
+        selectedMaster?.id || "",
+        {
+          appraisal_cycle_id: cycleId,
+          fields:
+            cfgMode === "rewards" ? [PREVIOUS_TOTAL_REWARDS_KEY] : cfgFields,
+        },
+        "budgetconfig",
+        false,
+      );
+      if (result?.cleared) {
+        // Drop this cycle's first-allocation snapshots kept in the browser.
+        const nextSnap = { ...readOriginalSnapshots() };
+        delete nextSnap[cycleId];
+        writeOriginalSnapshots(nextSnap);
+        setOrigSnap(nextSnap);
+        setPending({});
+        setStaged({});
+        setStagedReasons({});
+        setRowReasons({});
+        setAllPct("");
+        setOrgPct("");
+        setOrgReason("");
+      }
+      await reloadBudget();
+      setCfgNotice(
+        result?.cleared && hasAllocations
+          ? "Budget base calculated. The Org % and Tech-ED allocations were cleared: apply them again."
+          : "Budget base calculated.",
+      );
+    } catch (saveError) {
+      setError(saveError.message || "The budget base could not be calculated.");
+    } finally {
+      setCfgSaving(false);
+    }
+  }
+
   function discard() {
     setPending({});
     setStaged({});
@@ -11201,6 +11344,104 @@ function HRApplyBudget() {
           </div>
         ) : null}
 
+        <div className="bm-cfg" aria-label="Budget configuration">
+          <div className="bm-pan-head">
+            <b>Budget Configuration</b>
+            <span className="bm-mut">
+              Select which fields make up the Budget Base
+            </span>
+          </div>
+          <div className="bm-cfg-row">
+            <label className="bm-cfg-opt">
+              <input
+                type="radio"
+                name="bm-cfg-mode"
+                checked={cfgMode === "rewards"}
+                disabled={!canConfig || cfgSaving}
+                onChange={() => setCfgMode("rewards")}
+              />
+              <span>Previous Total Rewards</span>
+            </label>
+            <button
+              type="button"
+              className="bm-info-btn"
+              aria-label="What is in Previous Total Rewards"
+              aria-expanded={cfgInfoOpen}
+              title={PREVIOUS_TOTAL_REWARDS_INFO}
+              onClick={() => setCfgInfoOpen((open) => !open)}
+            >
+              i
+            </button>
+            <label className="bm-cfg-opt">
+              <input
+                type="radio"
+                name="bm-cfg-mode"
+                checked={cfgMode === "fields"}
+                disabled={!canConfig || cfgSaving}
+                onChange={() => setCfgMode("fields")}
+              />
+              <span>Select fields from the latest cycle</span>
+            </label>
+          </div>
+          {cfgInfoOpen ? (
+            <div className="bm-info-pop" role="note">
+              {PREVIOUS_TOTAL_REWARDS_INFO}
+            </div>
+          ) : null}
+          {cfgMode === "fields" ? (
+            <div className="bm-cfg-fields">
+              {BUDGET_BASE_FIELD_OPTIONS.map((option) => (
+                <label key={option.key}>
+                  <input
+                    type="checkbox"
+                    checked={cfgFields.includes(option.key)}
+                    disabled={!canConfig || cfgSaving}
+                    onChange={() => toggleCfgField(option.key)}
+                  />
+                  <span>{option.label}</span>
+                </label>
+              ))}
+            </div>
+          ) : null}
+          <div className="bm-cfg-foot">
+            <span
+              className={
+                "bm-cfg-note" +
+                (!baseConfigured || (cfgChanged && hasAllocations)
+                  ? " warn"
+                  : "")
+              }
+            >
+              {cfgNotice
+                ? cfgNotice
+                : !baseConfigured
+                  ? "Calculate the budget to unlock the Org % and Tech-ED budget."
+                  : cfgChanged && hasAllocations
+                    ? "Calculating with new fields clears the Org % and Tech-ED allocations."
+                    : cfgChanged
+                      ? "Not calculated yet."
+                      : selectedMaster?.budget_base_legacy
+                        ? "Using Previous Total Rewards (this cycle's existing setting)."
+                        : "Budget base is calculated from these fields."}
+            </span>
+            <button
+              type="button"
+              className="bm-btn bm-btn-main"
+              disabled={
+                !canConfig ||
+                cfgSaving ||
+                savingOrg ||
+                cycleLoading ||
+                !activeCycle ||
+                !cfgValid
+              }
+              onClick={calculateBudgetBase}
+            >
+              {cfgSaving ? "Calculating…" : "Calculate Budget"}
+            </button>
+          </div>
+        </div>
+
         <div className="bm-pans">
           <div className="bm-pan">
             <div className="bm-pan-head">
@@ -11221,7 +11462,7 @@ function HRApplyBudget() {
                   step="0.1"
                   placeholder="0.00"
                   value={orgPct}
-                  disabled={!canEditPct || savingOrg}
+                  disabled={!canEditPct || savingOrg || !baseConfigured}
                   onFocus={selectOnFocus}
                   onChange={(e) => setOrgPct(e.target.value)}
                   aria-label="Organization budget percentage"
@@ -11236,7 +11477,7 @@ function HRApplyBudget() {
                   type="text"
                   placeholder="Reason"
                   value={orgReason}
-                  disabled={!canEditReason || savingOrg}
+                  disabled={!canEditReason || savingOrg || !baseConfigured}
                   onChange={(e) => setOrgReason(e.target.value)}
                   aria-label="Reason for organization percentage"
                 />
@@ -11246,7 +11487,16 @@ function HRApplyBudget() {
                 type="button"
                 className="bm-btn bm-btn-main"
                 disabled={
-                  !canEditPct || savingOrg || cycleLoading || !activeCycle
+                  !canEditPct ||
+                  savingOrg ||
+                  cycleLoading ||
+                  !activeCycle ||
+                  !baseConfigured
+                }
+                title={
+                  baseConfigured
+                    ? undefined
+                    : "Calculate the budget in Budget Configuration first"
                 }
                 onClick={applyOrgPercentage}
               >

@@ -1617,7 +1617,7 @@ export function BudgetProvider({ children }) {
       try {
         const ctx = auditRowsRef.current;
         const saved = result && result.data;
-        if (saved && ctx.user && ctx.cycleId) {
+        if (saved && ctx.user && ctx.cycleId && resource !== "budgetconfig") {
           const level =
             resource === "master"
               ? "org"

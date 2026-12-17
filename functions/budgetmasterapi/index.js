@@ -6751,6 +6751,52 @@ function idOf(row) {
   return String(value(row, "ROWID") || value(row, "rowid") || "");
 }
 
+// Budget base configuration (Annual). HR either uses Previous Total Rewards
+// as shown on the Appraisal Sheet, or picks fields that are summed from each
+// employee's latest cycle in Payroll_Data. Stored on Budget_Master as text:
+// "previous_total_rewards" or a comma list of the field keys below.
+const PREVIOUS_TOTAL_REWARDS = "previous_total_rewards";
+const BUDGET_BASE_FIELD_COLUMNS = {
+  performance_bonus: "performance_bonus",
+  hike_amount: "hike_amount",
+  retention_bonus: "retention_bonus",
+  target_performance_agreed: "target_performance_bonus_for_next_year",
+  joining_bonus: "joining_bonus",
+  rb_to_be_paid: "rb_to_be_paid",
+  pb_to_be_paid: "pb_to_be_paid",
+  current_annual_base_pay: "current_annual_base_pay",
+};
+const BUDGET_BASE_FIELD_KEYS = Object.keys(BUDGET_BASE_FIELD_COLUMNS);
+
+// -> { mode: "" | "rewards" | "fields", fields: [], text }
+function parseBudgetBaseFields(raw) {
+  const parts = String(raw === null || raw === undefined ? "" : raw)
+    .split(",")
+    .map((part) => part.trim().toLowerCase())
+    .filter(Boolean);
+  if (parts.includes(PREVIOUS_TOTAL_REWARDS))
+    return { mode: "rewards", fields: [], text: PREVIOUS_TOTAL_REWARDS };
+  const fields = BUDGET_BASE_FIELD_KEYS.filter((key) => parts.includes(key));
+  if (!fields.length) return { mode: "", fields: [], text: "" };
+  return { mode: "fields", fields, text: fields.join(",") };
+}
+
+// Payroll_Data values for every configurable field, from one history row.
+function budgetBaseHistoryFields(row) {
+  const out = {};
+  BUDGET_BASE_FIELD_KEYS.forEach((key) => {
+    out[key] = row ? n(value(row, BUDGET_BASE_FIELD_COLUMNS[key])) : 0;
+  });
+  return out;
+}
+
+function sumBudgetBaseFields(historyFields, fields) {
+  return (fields || []).reduce(
+    (sum, key) => sum + n(historyFields && historyFields[key]),
+    0,
+  );
+}
+
 function mapMaster(row) {
   const calculated = n(value(row, "calculated_budget"));
   const applied = n(value(row, "applied_budget"));
@@ -6776,6 +6822,23 @@ function mapMaster(row) {
       value(row, "budget_percentage") !== null &&
       value(row, "budget_percentage") !== undefined,
     org_budget_base: n(value(row, "org_budget_base")),
+    ...(() => {
+      const config = parseBudgetBaseFields(value(row, "budget_base_fields"));
+      const pctSet =
+        value(row, "budget_percentage") !== "" &&
+        value(row, "budget_percentage") !== null &&
+        value(row, "budget_percentage") !== undefined;
+      // Auto-created rows hold 0 %, which is not an applied Org %.
+      const legacy =
+        !config.mode && pctSet && n(value(row, "budget_percentage")) > 0;
+      return {
+        budget_base_fields: config.text,
+        budget_base_mode: legacy ? "rewards" : config.mode,
+        budget_base_field_list: config.fields,
+        budget_base_configured: Boolean(config.mode) || legacy,
+        budget_base_legacy: legacy,
+      };
+    })(),
     original_budget_base: n(
       value(row, "original_budget_base") || value(row, "original_base"),
     ),
@@ -9753,6 +9816,17 @@ async function calculateBudgetBases(
     cycleIdOf(activeCycleRow) ||
     String(bundle.master[0]?.appraisal_cycle_id || "");
   const currentCycle = currentCycleFor(currentCycleId);
+  // Budget base configuration saved on this cycle's Budget_Master row.
+  const activeBudgetMaster = activeCycleRow
+    ? (bundle.master || []).find((row) =>
+        cycleAliasesFor(activeCycleRow).includes(
+          cycleReference(row.appraisal_cycle_id).trim().toLowerCase(),
+        ),
+      ) || null
+    : null;
+  const activeBaseConfig = parseBudgetBaseFields(
+    activeBudgetMaster?.budget_base_fields,
+  );
   const currentCycleName = cycleNameOf(currentCycle) || currentCycleId;
   const currentYearFull = currentCycleName.match(/(?:19|20)\d{2}/);
   const currentYearShort = currentCycleName.match(
@@ -10001,19 +10075,22 @@ async function calculateBudgetBases(
     const selectedCtc = selectedPayrollRow
       ? previousCtc(selectedPayrollRow)
       : null;
+    // Latest cycle in history (any type) for the configurable budget base.
+    const latestRow = (sharedSource || prior)?.row || null;
     if (sharedSource && selectedCtc !== null && selectedCtc > 0)
-      return { value: selectedCtc, source: "shared" };
+      return { value: selectedCtc, source: "shared", latestRow };
     if (sameYearNewJoiner && selectedCtc !== null && selectedCtc > 0)
-      return { value: selectedCtc, source: "new-joiner" };
+      return { value: selectedCtc, source: "new-joiner", latestRow };
     const priorCtc = prior ? previousCtc(prior.row) : null;
     if (priorCtc !== null && priorCtc > 0)
-      return { value: priorCtc, source: "prior" };
+      return { value: priorCtc, source: "prior", latestRow };
     // Payroll history exists but its total is blank: the sheet shows the row's
     // own current CTC and does not reach back to an older payroll row.
     const hasHistory = Boolean(sharedSource || sameYearNewJoiner || prior);
     return {
       value: sheetRowCtc,
       source: hasHistory ? "current-after-history" : "current",
+      latestRow,
     };
   };
 
@@ -10468,6 +10545,16 @@ async function calculateBudgetBases(
       eligible_status: eligible ? "eligible" : "not eligible",
       base: previousAppraisalCtc,
       budget_base_value: budgetBaseValue,
+      budget_base_history_fields: budgetBaseHistoryFields(
+        sheetParity.latestRow,
+      ),
+      config_budget_base:
+        activeBaseConfig.mode === "fields"
+          ? sumBudgetBaseFields(
+              budgetBaseHistoryFields(sheetParity.latestRow),
+              activeBaseConfig.fields,
+            )
+          : null,
       // Previous-cycle expense is a separate allocation base: base pay +
       // previous hike + previous PB/RB/JB for this employee.
       last_year_expenses: lastYearExpenses,
@@ -10925,7 +11012,9 @@ async function calculateBudgetBases(
       eligible_status: employee.eligible_status,
       in_appraisal_sheet: Boolean(employee.in_appraisal_sheet),
       budget_base:
-        employee.previous_appraisal_total_ctc_with_rewards ?? employee.base,
+        employee.config_budget_base ??
+        employee.previous_appraisal_total_ctc_with_rewards ??
+        employee.base,
       previous_appraisal_total_ctc_with_rewards:
         employee.previous_appraisal_total_ctc_with_rewards,
       Previous_Appraisal_total_CTC_with_rewards:
@@ -11160,12 +11249,17 @@ async function calculateBudgetBases(
     // Do not prefer budget_base_value from the stored snapshot: it can be
     // stale for location cycles whose displayed value is enriched from the
     // matching shared/archived payroll history.
+    // When HR picked fields in Budget Configuration, the base is the sum of
+    // those fields from the employee's latest cycle instead.
     const sheetBaseValue = (employee) =>
-      n(
-        employee?.previous_appraisal_total_ctc_with_rewards ??
-          employee?.Previous_Appraisal_total_CTC_with_rewards ??
-          employee?.base,
-      );
+      employee?.config_budget_base !== null &&
+      employee?.config_budget_base !== undefined
+        ? n(employee.config_budget_base)
+        : n(
+            employee?.previous_appraisal_total_ctc_with_rewards ??
+              employee?.Previous_Appraisal_total_CTC_with_rewards ??
+              employee?.base,
+          );
 
     // Org Budget Base, Tech-Ed bases, Comp Manager bases and Current Count
     // must use exactly the same live roster: employees currently Active and
@@ -12733,6 +12827,152 @@ module.exports = async function (req, res) {
     const activeCycleNameForWrite = cycleNameOf(selectedCycleForWrite)
       .trim()
       .toLowerCase();
+
+    if (resource === "budgetconfig") {
+      if (a?.role !== "locationHr" && !isHR(a.user)) {
+        throw new access.HttpError(
+          403,
+          "Only HR can change the Budget Configuration.",
+        );
+      }
+      const requested = Array.isArray(body.fields)
+        ? body.fields
+        : String(body.fields || "").split(",");
+      const cleaned = requested
+        .map((field) => String(field || "").trim().toLowerCase())
+        .filter(Boolean);
+      const unknown = cleaned.filter(
+        (field) =>
+          field !== PREVIOUS_TOTAL_REWARDS &&
+          !BUDGET_BASE_FIELD_KEYS.includes(field),
+      );
+      if (unknown.length)
+        throw new access.HttpError(
+          400,
+          "Unknown budget base field: " + unknown.join(", "),
+        );
+      if (cleaned.includes(PREVIOUS_TOTAL_REWARDS) && cleaned.length > 1)
+        throw new access.HttpError(
+          400,
+          "Use either Previous Total Rewards or the individual fields, not both.",
+        );
+      const nextConfig = parseBudgetBaseFields(cleaned.join(","));
+      if (!nextConfig.mode)
+        throw new access.HttpError(
+          400,
+          "Select Previous Total Rewards or at least one field.",
+        );
+
+      const inCycleForWrite = (row) => {
+        const ref = cycleReference(value(row, "appraisal_cycle_id"))
+          .trim()
+          .toLowerCase();
+        return (
+          ref === String(activeCycleIdForWrite).toLowerCase() ||
+          ref === activeCycleNameForWrite
+        );
+      };
+      const masterTableForConfig = app.datastore().table(TABLES.master);
+      const masterColumnsForConfig = await getColumnNames(masterTableForConfig);
+      if (
+        masterColumnsForConfig &&
+        !masterColumnsForConfig.has("budget_base_fields")
+      )
+        throw new access.HttpError(
+          409,
+          "Budget_Master has no budget_base_fields column yet.",
+        );
+      let masterRow = budgetMasterRowsForWrite.find(inCycleForWrite) || null;
+      if (!masterRow) {
+        masterRow = await masterTableForConfig.insertRow({
+          appraisal_cycle_id: activeCycleIdForWrite,
+          budget_utilized: 0,
+          org_budget_base: 0,
+          calculated_budget: 0,
+          applied_budget: 0,
+        });
+      }
+      const previousMapped = mapMaster(masterRow);
+      const previousText = previousMapped.budget_base_legacy
+        ? PREVIOUS_TOTAL_REWARDS
+        : previousMapped.budget_base_fields;
+      const changed = previousText !== nextConfig.text;
+
+      const clearOriginals = (columns) => {
+        const out = {};
+        ["original_budget_base", "original_base", "original_headcount"].forEach(
+          (key) => {
+            if (!columns || columns.has(key)) out[key] = null;
+          },
+        );
+        return out;
+      };
+      let clearedRows = 0;
+      if (changed) {
+        const distTable = app.datastore().table(TABLES.distribution);
+        const compTableForConfig = app.datastore().table(TABLES.comp);
+        const [distColumns, compColumnsForConfig] = await Promise.all([
+          getColumnNames(distTable),
+          getColumnNames(compTableForConfig),
+        ]);
+        const distRows = (await getAllRows(app, "Budget_Distribution")).filter(
+          inCycleForWrite,
+        );
+        const distIds = new Set(distRows.map(idOf));
+        const compRows = (
+          await getAllRows(app, "Budget_Distribution_Comp")
+        ).filter(
+          (row) =>
+            inCycleForWrite(row) ||
+            distIds.has(referenceText(value(row, "budget_distribution_id"))),
+        );
+        const calcFields = (columns) =>
+          ["calculated_budget", "claculated_budget"].filter(
+            (key) => !columns || columns.has(key),
+          );
+        const resetRow = (row, columns) => {
+          const out = { ROWID: idOf(row), percentage: null, applied_budget: 0 };
+          calcFields(columns).forEach((key) => {
+            out[key] = 0;
+          });
+          return { ...out, ...clearOriginals(columns) };
+        };
+        const inBatches = async (table, rows) => {
+          for (let i = 0; i < rows.length; i += 100) {
+            await table.updateRows(rows.slice(i, i + 100));
+          }
+        };
+        await inBatches(
+          distTable,
+          distRows.map((row) => resetRow(row, distColumns)),
+        );
+        await inBatches(
+          compTableForConfig,
+          compRows.map((row) => resetRow(row, compColumnsForConfig)),
+        );
+        clearedRows = distRows.length + compRows.length;
+      }
+      const updatedMaster = await masterTableForConfig.updateRow({
+        ROWID: idOf(masterRow),
+        budget_base_fields: nextConfig.text,
+        ...(changed
+          ? {
+              budget_percentage: null,
+              calculated_budget: 0,
+              applied_budget: 0,
+              ...clearOriginals(masterColumnsForConfig),
+            }
+          : {}),
+      });
+      invalidateBudgetReadCache();
+      return sendJson(res, 200, {
+        success: true,
+        resource,
+        cleared: changed,
+        clearedRows,
+        data: mapMaster({ ...masterRow, ...updatedMaster }),
+      });
+    }
     if (
       requestedCycleId &&
       requestedCycleId !== activeCycleIdForWrite &&
