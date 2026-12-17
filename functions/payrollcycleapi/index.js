@@ -20528,10 +20528,15 @@ async function routeRequest(req, res, identity, resource, a) {
       const techEd = resolvePersonForPanel(
         master.appraiser_tech_ed ?? master.appraiser_tech_ed1 ?? row.appraiser_tech_ed,
       );
-      const reportingManager = resolvePersonForPanel(
-        master.reporting_manager ?? master.reporting_manager_id ??
-          row.reporting_manager ?? row.reporting_manager_id,
-      );
+      // Employee_Master stores the reporting manager in `repo_manager` (the
+      // Annual employees API reads that column first); `reporting_manager`
+      // only exists on some rows. Check both so "Reports to" is never blank.
+      const reportingManagerRaw =
+        master.repo_manager ?? master.reporting_manager ?? master.reporting_manager_id ??
+          row.repo_manager ?? row.reporting_manager ?? row.reporting_manager_id;
+      const reportingManager =
+        resolvePersonForPanel(reportingManagerRaw) ||
+        (typeof reportingManagerRaw === "string" ? reportingManagerRaw.trim() : "");
       const previousPayroll = previousPayrollByEmployee.get(empId.toLowerCase()) || {};
       // Payroll uploads/older archived cycles can have Current Annual Base
       // Pay populated while the derived new_base_pay column is blank. Prefer
@@ -20580,7 +20585,10 @@ async function routeRequest(req, res, identity, resource, a) {
         comp_manager_display: compManager,
         appraiser_tech_ed: techEd,
         appraiser_tech_ed_appraisal_sheet: techEd,
-        reporting_manager: reportingManager || master.reporting_manager || row.reporting_manager || "",
+        reporting_manager: reportingManager ||
+          (typeof master.repo_manager === "string" ? master.repo_manager : "") ||
+          (typeof master.reporting_manager === "string" ? master.reporting_manager : "") ||
+          (typeof row.reporting_manager === "string" ? row.reporting_manager : ""),
         reporting_manager_display: reportingManager,
         wissen_experience: master.wissen_experience ?? row.wissen_experience,
         total_experience: master.total_experience ?? row.total_experience,
