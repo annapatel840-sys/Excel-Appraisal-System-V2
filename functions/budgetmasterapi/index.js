@@ -1143,7 +1143,8 @@ function parseBudgetBaseFields(raw) {
   return { mode: "fields", fields, text: fields.join(",") };
 }
 
-// Payroll_Data values for every configurable field, from one history row.
+// Payroll_Data values for every configurable field, from the exact same
+// selected history row used for Previous Total Rewards.
 function budgetBaseHistoryFields(row) {
   const out = {};
   BUDGET_BASE_FIELD_KEYS.forEach((key) => {
@@ -4195,17 +4196,14 @@ async function calculateBudgetBases(
   // ---------------------------------------------------------------------
   // Appraisal Sheet parity: "Previous Total Rewards".
   //
-  // Org Budget Base MUST equal the sum of the Previous Total Rewards column
-  // shown on the Appraisal Sheet. The sheet (employeesapi) resolves that
-  // number per employee as:
-  //   1. shared-source-cycle payroll (location cycles), if its CTC > 0
-  //   2. same-year archived New Joiner payroll, if its CTC > 0
-  //   3. the employee's top-ranked archived PREVIOUS cycle payroll of ANY
-  //      type (latest row of that cycle; a blank latest row is NOT skipped)
-  //   4. the sheet row's own current Total CTC with Rewards
-  // Earlier code here used its own chain (Annual-only previous cycle, older
-  // payroll rows skipping blanks, current-cycle payroll, stale stored sheet
-  // value...), which drifted from the sheet and inflated the base.
+  // Resolve the exact same authoritative Payroll_Data row as employeesapi:
+  //   1. same-year archived New Joiner payroll for the employee, if applicable
+  //   2. employee-location prior archived Annual payroll
+  //   3. matching shared All Locations payroll as a fallback
+  //   4. current-cycle payroll only when no prior source is available
+  // Both Previous Total Rewards and configurable Budget Base fields below
+  // must use this one selected row. Payroll_Data.total_ctc_with_rewards wins
+  // when populated; components are only a fallback for a blank total.
   // ---------------------------------------------------------------------
   const parityCurrentCycle = activeCycleRow || currentCycle || null;
   const parityCurrentId = String(currentCycleId || "").trim();
