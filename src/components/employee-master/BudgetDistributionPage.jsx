@@ -808,8 +808,12 @@ export function BudgetDistributionPage() {
             <div className="scroll">
               <FilterStatus tf={tf} noun="records" />
               <div className="grid-wrap">
-              <table style={resizableTableStyle(rz, hrKeys)}>
-                <ResizableCols rz={rz} keys={hrKeys} />
+              <table style={{ tableLayout: "fixed", width: "100%", minWidth: 0, maxWidth: "none" }}>
+                <colgroup>
+                  {visibleCols.map((column) => (
+                    <col key={column.key} style={{ width: `${100 / Math.max(visibleCols.length, 1)}%` }} />
+                  ))}
+                </colgroup>
                 <thead>
                   <tr>
                     {visibleCols.map((c) => (
