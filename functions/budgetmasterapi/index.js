@@ -7700,14 +7700,27 @@ function previousCtc(record) {
     "base_pay",
     "basePay",
   ]);
-  const payrollPB = firstValue(record, ["performance_bonus"]);
-  const payrollRB = firstValue(record, ["retention_bonus"]);
+  const totalPbRaw = firstValue(record, ["total_pb", "totalPB"]);
+  const allocatedPbRaw = firstValue(record, [
+    "allocated_pb_amount",
+    "allocatedPBAmount",
+    "allocated_pb",
+    "target_pb_allocated_for_may",
+  ]);
+  const offeredPbRaw = firstValue(record, [
+    "new_pb_to_be_offered",
+    "newPBToBeOffered",
+    "performance_bonus",
+  ]);
+  const payrollRB = firstValue(record, ["new_rb", "newRB", "retention_bonus"]);
   const payrollJoining = firstValue(record, ["joining_bonus", "joiningBonus"]);
   const payrollNewBase = firstValue(record, ["new_base_pay", "newBasePay"]);
   const payrollHike = firstValue(record, ["hike_amount", "hikeAmount"]);
   const parsedPayrollBase = n(payrollBase);
   const hasRewardComponents = [
-    payrollPB,
+    totalPbRaw,
+    allocatedPbRaw,
+    offeredPbRaw,
     payrollRB,
     payrollJoining,
     payrollNewBase,
@@ -7720,18 +7733,18 @@ function previousCtc(record) {
     parsedPayrollBase > 0 &&
     hasRewardComponents
   ) {
-    const newBaseRaw = payrollNewBase;
     const newBase =
-      newBaseRaw !== "" && newBaseRaw !== null && newBaseRaw !== undefined && n(newBaseRaw) > 0
-        ? n(newBaseRaw)
-        : parsedPayrollBase +
-          n(payrollHike);
-    return (
-      newBase +
-      n(firstValue(record, ["joining_bonus", "joiningBonus"])) +
-      n(payrollPB) +
-      n(payrollRB)
-    );
+      payrollNewBase !== "" &&
+      payrollNewBase !== null &&
+      payrollNewBase !== undefined &&
+      n(payrollNewBase) > 0
+        ? n(payrollNewBase)
+        : parsedPayrollBase + n(payrollHike);
+    const pb =
+      totalPbRaw !== "" && totalPbRaw !== null && totalPbRaw !== undefined
+        ? n(totalPbRaw)
+        : n(allocatedPbRaw) + n(offeredPbRaw);
+    return newBase + pb + n(payrollRB) + n(payrollJoining);
   }
 
   const raw = firstValue(record, [
