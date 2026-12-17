@@ -30,8 +30,7 @@ function makeStore() {
           store.busy -= 1;
           throw Object.assign(new Error('Concurrency limit reached for the feature COMPONENT'), { statusCode: 429, code: 'TOO_MANY_REQUESTS' });
         }
-        const m = sql.match(/FROM\s+(\w+)\s+WHERE ROWID > (\d+)/i);
-        return (tables[m[1]] || []).filter((r) => BigInt(r.ROWID) > BigInt(m[2])).map((r) => ({ [m[1]]: { ...r } }));
+        return require('./zcql-mock').runQuery(tables, sql);
       },
     }),
     datastore: () => ({ table: (id) => tableApi(TABLE_IDS[id] || id) }),

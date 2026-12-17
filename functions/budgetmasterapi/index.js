@@ -1,1016 +1,19 @@
-// "use strict";
+"use strict";
 
-// const zlib = require("zlib");
-// const catalyst = require("zcatalyst-sdk-node");
-// const access = require("./accessCore");
+const zlib = require("zlib");
+const catalyst = require("zcatalyst-sdk-node");
+const access = require("./accessCore");
 
-// // These IDs are the Data Store table IDs from Catalyst Console → Data Store.
-// const TABLES = {
-//   master: "74008000000034565", // Budget_Master
-//   distribution: "74008000000033809", // Budget_Distribution
-//   comp: "74008000000023149", // Budget_Distribution_Comp
-//   payroll: "74008000000035326", // Payroll_Data
-//   cycles: "74008000000034190", // Appraisal_Cycle_Master
-//   eligibility: "74008000000057046", // Eligibility_List
-//   locations: "74008000000022481", // Location_Master
-// };
-
-// // CORS headers come from Catalyst (Authorized Domains); setting them here too
-// // gives the browser two Access-Control-Allow-Origin values and it rejects the response.
-// function sendJson(res, status, body) {
-//   res.writeHead(status, { "Content-Type": "application/json" });
-//   res.end(JSON.stringify(body));
-// }
-
-// // The budget GET carries the ~3,000-row employee roster (~2.6 MB of JSON).
-// // Gzip it when the caller asks (gz=1) and the browser accepts gzip, the same
-// // way employeesapi and payrollcycleapi do; level 1 takes tens of milliseconds.
-// const GZIP_MIN_BYTES = 32 * 1024;
-// function sendJsonCompressed(req, res, status, body) {
-//   let wantsGzip = false;
-//   try {
-//     wantsGzip =
-//       new URL(String(req.url || "/"), "http://local").searchParams.get("gz") ===
-//         "1" &&
-//       /\bgzip\b/i.test(
-//         String((req.headers && req.headers["accept-encoding"]) || ""),
-//       );
-//   } catch (_) {}
-//   const text = JSON.stringify(body);
-//   if (wantsGzip && Buffer.byteLength(text) >= GZIP_MIN_BYTES) {
-//     res.writeHead(status, {
-//       "Content-Type": "application/json; charset=utf-8",
-//       "Content-Encoding": "gzip",
-//       Vary: "Accept-Encoding",
-//     });
-//     return res.end(zlib.gzipSync(text, { level: 1 }));
-//   }
-//   res.writeHead(status, { "Content-Type": "application/json" });
-//   return res.end(text);
-// }
-
-// function value(row, key) {
-//   return row && row[key] !== undefined && row[key] !== null ? row[key] : "";
-// }
-
-// // Catalyst lookup columns may be returned as a scalar ROWID or an object.
-// // Normalize both forms before mapping the parent/child budget relationship.
-// function referenceText(raw) {
-//   if (raw === null || raw === undefined) return "";
-//   if (typeof raw !== "object") return String(raw).trim();
-//   for (const key of [
-//     "emp_id",
-//     "employee_id",
-//     "ROWID",
-//     "rowid",
-//     "id",
-//     "value",
-//     "display_value",
-//     "displayValue",
-//     "name",
-//     "assignment",
-//   ]) {
-//     const resolved = raw[key];
-//     if (resolved !== null && resolved !== undefined && String(resolved).trim())
-//       return referenceText(resolved);
-//   }
-//   return "";
-// }
-
-// // Original Count must come only from a dedicated snapshot field. Generic
-// // headcount is mutable in legacy deployments and therefore cannot be treated
-// // as an original baseline. If the schema has neither snapshot field, return
-// // blank so the API can report the missing persistence capability rather than
-// // displaying a count that changes with the live team.
-// function originalHeadcountValue(row) {
-//   const keys = Object.keys(row || {});
-//   const keyFor = (name) => keys.find((key) => key.toLowerCase() === name);
-//   for (const name of ["original_headcount", "allocation_headcount"]) {
-//     const key = keyFor(name);
-//     if (key && row[key] !== "" && row[key] !== null && row[key] !== undefined) {
-//       return row[key];
-//     }
-//   }
-//   return "";
-// }
-
-// function n(v) {
-//   if (typeof v === "number") return Number.isFinite(v) ? v : 0;
-//   if (v === null || v === undefined || v === "") return 0;
-//   // Catalyst imports can return Indian-grouped values such as "12,34,567.50".
-//   // Number("12,34,567.50") is NaN, which previously silently became zero.
-//   let text = String(v).trim();
-//   const negative = /^\(.*\)$/.test(text);
-//   // "1.25 L" / "1.25 Lakh" = 1,25,000; "2 Cr" / "2 Crore" = 2,00,00,000.
-//   const unit = text.match(/(lakhs?|lacs?|l|crores?|cr)\.?\s*\)?$/i);
-//   const scale = !unit ? 1 : /^c/i.test(unit[1]) ? 1e7 : 1e5;
-//   if (unit) text = text.slice(0, unit.index);
-//   text = text
-//     .replace(/[₹,\s]/g, "")
-//     .replace(/^(?:INR|Rs\.?)/i, "")
-//     .replace(/[^0-9.+-]/g, "");
-//   const parsed = Number(text) * scale;
-//   if (!Number.isFinite(parsed)) return 0;
-//   return negative ? -Math.abs(parsed) : parsed;
-// }
-
-// function idOf(row) {
-//   return String(value(row, "ROWID") || value(row, "rowid") || "");
-// }
-
-// function mapMaster(row) {
-//   const calculated = n(value(row, "calculated_budget"));
-//   const applied = n(value(row, "applied_budget"));
-//   const utilized = n(
-//     firstNonZeroValue(row, [
-//       "budget_utilized",
-//       "total_utilization",
-//       "utilized_amount",
-//       "utilized",
-//     ]),
-//   );
-//   return {
-//     // Catalyst system columns, so every screen can show "Last updated".
-//     updated_at: String(
-//       value(row, "MODIFIEDTIME") || value(row, "CREATEDTIME") || "",
-//     ),
-//     created_at: String(value(row, "CREATEDTIME") || ""),
-//     id: idOf(row),
-//     appraisal_cycle_id: cycleReference(value(row, "appraisal_cycle_id")),
-//     budget_percentage: n(value(row, "budget_percentage")),
-//     budget_percentage_is_set:
-//       value(row, "budget_percentage") !== "" &&
-//       value(row, "budget_percentage") !== null &&
-//       value(row, "budget_percentage") !== undefined,
-//     org_budget_base: n(value(row, "org_budget_base")),
-//     original_budget_base: n(
-//       value(row, "original_budget_base") || value(row, "original_base"),
-//     ),
-//     current_budget_base: n(
-//       value(row, "current_budget_base") || value(row, "current_base"),
-//     ),
-//     // Original Count is read only from its dedicated immutable snapshot column.
-//     original_headcount: originalHeadcountValue(row),
-//     original_headcount_is_persisted: originalHeadcountValue(row) !== "",
-//     headcount: firstValue(row, ["headcount"]),
-//     current_headcount: firstValue(row, ["current_headcount"]),
-//     budget_utilized: utilized,
-//     calculated_budget: calculated,
-//     applied_budget: applied,
-//     budget_remaining: applied - utilized,
-//     utilization_percentage: applied > 0 ? (utilized / applied) * 100 : 0,
-
-//     // Compatibility aliases for existing budget screens. These fields are
-//     // not stored in Budget_Master; they are derived or kept in browser state.
-//     budget_amount: calculated,
-//     additional_budget: 0,
-//     updated_budget: applied,
-//     status: "Active",
-//     tech_ed_id: "",
-//   };
-// }
-
-// function mapDistribution(row) {
-//   const calculated = n(
-//     firstNonZeroValue(row, ["calculated_budget", "claculated_budget"]),
-//   );
-//   const dedicatedOriginalCount = originalHeadcountValue(row);
-//   const applied = n(value(row, "applied_budget"));
-//   const utilized = n(
-//     firstNonZeroValue(row, [
-//       "total_utilization",
-//       "budget_utilized",
-//       "utilized_amount",
-//       "utilized",
-//     ]),
-//   );
-//   return {
-//     // Catalyst system columns, so every screen can show "Last updated".
-//     updated_at: String(
-//       value(row, "MODIFIEDTIME") || value(row, "CREATEDTIME") || "",
-//     ),
-//     created_at: String(value(row, "CREATEDTIME") || ""),
-//     id: idOf(row),
-//     appraisal_cycle_id: cycleReference(value(row, "appraisal_cycle_id")),
-//     // Preserve Catalyst lookup references as their actual ROWID/display value.
-//     // String(object) becomes "[object Object]", which breaks Tech-Ed ownership
-//     // filtering and hides the parent's own allocation from the signed-in user.
-//     // Normalize the Tech-Ed owner from whichever legacy/current column is
-//     // populated. Some existing Budget_Distribution rows store the owner under
-//     // tech_ed_id / tech_ed / appraiser_tech_ed rather than appraiser_tech_ed_id.
-//     // Budget_Distribution's actual Tech-Ed lookup column is appraiser_tech_ed.
-//     // Keep it canonical; the *_id and tech_ed names are compatibility aliases.
-//     appraiser_tech_ed: referenceText(value(row, "appraiser_tech_ed")),
-//     appraiser_tech_ed_id: referenceText(
-//       readField(row, [
-//         "appraiser_tech_ed",
-//         "appraiser_tech_ed_id",
-//         "tech_ed_id",
-//         "tech_ed",
-//       ]),
-//     ),
-//     tech_ed_id: referenceText(
-//       readField(row, [
-//         "appraiser_tech_ed",
-//         "tech_ed_id",
-//         "appraiser_tech_ed_id",
-//       ]),
-//     ),
-//     tech_ed: referenceText(readField(row, ["appraiser_tech_ed", "tech_ed"])),
-//     percentage:
-//       value(row, "percentage") === "" ||
-//       value(row, "percentage") === null ||
-//       value(row, "percentage") === undefined
-//         ? null
-//         : n(value(row, "percentage")),
-//     percentage_is_set:
-//       value(row, "percentage") !== "" &&
-//       value(row, "percentage") !== null &&
-//       value(row, "percentage") !== undefined,
-//     budget_base: n(value(row, "budget_base")),
-//     original_budget_base: n(value(row, "original_budget_base")),
-//     original_base: n(value(row, "original_base")),
-//     current_budget_base: n(value(row, "current_budget_base")),
-//     current_base: n(value(row, "current_base")),
-//     original_headcount: dedicatedOriginalCount,
-//     original_headcount_is_persisted: dedicatedOriginalCount !== "",
-//     current_headcount: firstValue(row, ["current_headcount"]),
-//     headcount: firstValue(row, ["headcount"]),
-//     calculated_budget: calculated,
-//     total_utilization: utilized,
-//     applied_budget: applied,
-//     utilization_percentage: applied > 0 ? (utilized / applied) * 100 : 0,
-//   };
-// }
-
-// function mapComp(row) {
-//   const applied = n(value(row, "applied_budget"));
-//   const utilized = n(
-//     firstNonZeroValue(row, [
-//       "total_utilization",
-//       "budget_utilized",
-//       "utilized_amount",
-//       "utilized",
-//     ]),
-//   );
-//   return {
-//     // Catalyst system columns, so every screen can show "Last updated".
-//     updated_at: String(
-//       value(row, "MODIFIEDTIME") || value(row, "CREATEDTIME") || "",
-//     ),
-//     created_at: String(value(row, "CREATEDTIME") || ""),
-//     id: idOf(row),
-//     comp_manager: referenceText(value(row, "comp_manager")),
-//     percentage: n(value(row, "percentage")),
-//     percentage_is_set:
-//       value(row, "percentage") !== "" &&
-//       value(row, "percentage") !== null &&
-//       value(row, "percentage") !== undefined,
-//     budget_base: n(value(row, "budget_base")),
-//     calculated_budget: n(
-//       firstNonZeroValue(row, ["calculated_budget", "claculated_budget"]),
-//     ),
-//     calculated_budget_is_set:
-//       (value(row, "calculated_budget") !== "" &&
-//         value(row, "calculated_budget") !== null &&
-//         value(row, "calculated_budget") !== undefined) ||
-//       (value(row, "claculated_budget") !== "" &&
-//         value(row, "claculated_budget") !== null &&
-//         value(row, "claculated_budget") !== undefined),
-//     total_utilization: utilized,
-//     applied_budget: applied,
-//     budget_distribution_id: referenceText(value(row, "budget_distribution_id")),
-//     appraisal_cycle_id: cycleReference(value(row, "appraisal_cycle_id")),
-//     original_budget_base: n(
-//       value(row, "original_budget_base") || value(row, "original_base"),
-//     ),
-//     current_budget_base: n(
-//       value(row, "current_budget_base") || value(row, "current_base"),
-//     ),
-//     original_headcount: originalHeadcountValue(row),
-//     original_headcount_is_persisted: originalHeadcountValue(row) !== "",
-//     headcount: firstValue(row, ["headcount"]),
-//     current_headcount: firstValue(row, ["current_headcount"]),
-//     utilization_percentage: applied > 0 ? (utilized / applied) * 100 : 0,
-//   };
-// }
-
-// function getUserField(user, key) {
-//   if (user && user[key] !== undefined && user[key] !== null)
-//     return String(user[key]).trim();
-//   return "";
-// }
-
-// function getUserRole(user) {
-//   let role = "";
-//   if (user && user.role_details) role = user.role_details.role_name || "";
-//   if (!role && user) role = user.role_name || "";
-//   if (!role && user) role = user.role || "";
-//   return String(role).trim().toLowerCase();
-// }
-
-// function isHR(user) {
-//   const role = getUserRole(user);
-//   return role === "hr" || role.indexOf("hr") !== -1;
-// }
-
-// function getUserValues(user) {
-//   const values = [];
-//   ["user_id", "email", "email_id", "display_name", "name"].forEach((key) => {
-//     const v = getUserField(user, key).toLowerCase();
-//     if (v) values.push(v);
-//   });
-//   const full = (
-//     getUserField(user, "first_name") +
-//     " " +
-//     getUserField(user, "last_name")
-//   )
-//     .trim()
-//     .toLowerCase();
-//   if (full) values.push(full);
-//   return values;
-// }
-
-// function matchesOwner(owner, a) {
-//   const text = referenceText(owner).trim().toLowerCase().replace(/\s+/g, " ");
-//   if (!text || !a || !a.user) return false;
-
-//   // Catalyst session payloads differ by login provider/version: some expose
-//   // empId, others emp_id / employee_id / ROWID. Include all stable aliases so
-//   // an allocation saved against the Employee_Master ID is visible to its owner.
-//   const userValues = [
-//     ...getUserValues(a.user),
-//     a.user.empId,
-//     a.user.emp_id,
-//     a.user.employeeId,
-//     a.user.employee_id,
-//     a.user.row_id,
-//     a.user.ROWID,
-//     a.user.id,
-//   ]
-//     .map((value) =>
-//       referenceText(value).trim().toLowerCase().replace(/\s+/g, " "),
-//     )
-//     .filter(Boolean);
-
-//   // Appraiser values use "Employee ID - Full Name". Employee IDs may
-//   // themselves contain hyphens (e.g. WIS-1234), so split only on the
-//   // spaced separator, never on a hyphen inside the ID.
-//   const parts = text.split(/\s+-\s+/);
-//   const ownerId = parts.length > 1 ? parts[0].trim() : text;
-//   const ownerName = parts.length > 1 ? parts.slice(1).join(" - ").trim() : "";
-//   return userValues.some(
-//     (value) =>
-//       value === text || value === ownerId || (ownerName && value === ownerName),
-//   );
-// }
-
-// async function checkAccess(req) {
-//   const userApp = catalyst.initialize(req);
-//   const adminApp = catalyst.initialize(req, { scope: "admin" });
-//   try {
-//     const params = req.queryParams || req.query || {};
-//     const urlParams = new URL(String(req.url || "/"), "http://local")
-//       .searchParams;
-//     const body = req.body && typeof req.body === "object" ? req.body : {};
-//     const context = {
-//       location:
-//         params.location || urlParams.get("location") || body.location || "",
-//       cycleId:
-//         body.cycle_id ||
-//         body.appraisal_cycle_id ||
-//         body.cycleId ||
-//         params.cycleId ||
-//         params.cycle_id ||
-//         urlParams.get("cycleId") ||
-//         urlParams.get("cycle_id") ||
-//         "",
-//     };
-//     return await access.check(userApp, adminApp, context);
-//   } catch (error) {
-//     if (access.isEnforced()) throw error;
-//     console.log("ACCESS dry-run: access check failed:", error && error.message);
-//     return { dryRun: true, enforced: false, denied: error };
-//   }
-// }
-
-// function requireBudgetScreen(a, level) {
-//   access.guard(a, function () {
-//     const keys = ["budgetAllocation", "budgetDistribution"];
-//     let ok = false;
-//     keys.some((key) => {
-//       try {
-//         access.requireScreen(a, key, level);
-//         ok = true;
-//         return true;
-//       } catch (error) {
-//         if (error instanceof access.HttpError) return false;
-//         throw error;
-//       }
-//     });
-//     if (!ok)
-//       throw new access.HttpError(
-//         403,
-//         "You do not have access to this budget screen.",
-//       );
-//   });
-// }
-
-// // Catalyst answers 429 "Concurrency limit reached" when too many Data Store
-// // calls run at once; wait briefly and retry instead of failing the screen.
-// async function whenNotBusy(fn) {
-//   for (let attempt = 0; ; attempt += 1) {
-//     try {
-//       return await fn();
-//     } catch (error) {
-//       const busy =
-//         error &&
-//         (error.statusCode === 429 || error.code === "TOO_MANY_REQUESTS");
-//       if (!busy || attempt >= 3) throw error;
-//       await new Promise((resolve) =>
-//         setTimeout(resolve, 250 * (attempt + 1) + Math.random() * 250),
-//       );
-//     }
-//   }
-// }
-
-// // Budget_Distribution_Comp rows of one Comp Manager under one Tech-Ed
-// // allocation: keeps the oldest (lowest ROWID), deletes the rest, returns the
-// // kept row's id (fallbackId if the re-read fails).
-// async function keepOneCompRow(app, compTable, parentId, compName, fallbackId) {
-//   let rows;
-//   try {
-//     rows = (await getAllRows(app, "Budget_Distribution_Comp")).filter(
-//       (row) =>
-//         String(value(row, "budget_distribution_id")) === String(parentId) &&
-//         ownerKey(value(row, "comp_manager")) === ownerKey(compName),
-//     );
-//   } catch (error) {
-//     console.warn(
-//       "Could not re-check Comp Manager budget rows:",
-//       error?.message || error,
-//     );
-//     return fallbackId;
-//   }
-//   if (!rows.length) return fallbackId;
-//   rows.sort((a, b) => (BigInt(idOf(a)) < BigInt(idOf(b)) ? -1 : 1));
-//   const keep = idOf(rows[0]);
-//   for (const extra of rows.slice(1)) {
-//     try {
-//       await compTable.deleteRow(idOf(extra));
-//     } catch (error) {
-//       // Another request removing the same duplicate is fine.
-//       console.warn(
-//         "Could not remove duplicate Comp Manager budget row " +
-//           idOf(extra) +
-//           ":",
-//         error?.message || error,
-//       );
-//     }
-//   }
-//   return keep;
-// }
-
-// async function getAllRows(app, tableName) {
-//   const rows = [];
-//   const zcql = app.zcql();
-//   let last = "0";
-
-//   // Budget tables are small today, but keep the read paged so this remains safe
-//   // when the cycle history grows. ZCQL avoids the Data Store getPagedRows
-//   // request hanging on this Advanced I/O endpoint.
-//   for (let guard = 0; guard < 10000; guard += 1) {
-//     const query =
-//       "SELECT * FROM " +
-//       tableName +
-//       " WHERE ROWID > " +
-//       last +
-//       " ORDER BY ROWID ASC LIMIT 300";
-//     const result = await whenNotBusy(() => zcql.executeZCQLQuery(query));
-//     const page = (result || []).map(
-//       (item) => (item && (item[tableName] || Object.values(item)[0])) || {},
-//     );
-
-//     rows.push(...page);
-
-//     if (page.length < 300) break;
-
-//     let max = last;
-//     for (const row of page) {
-//       const id = String(row.ROWID || "");
-//       try {
-//         if (BigInt(id) > BigInt(max)) max = id;
-//       } catch (_) {}
-//     }
-//     if (max === last) break;
-//     last = max;
-//   }
-
-//   return rows;
-// }
-
-// function parseJson(text) {
-//   if (!String(text || "").trim()) return {};
-//   try {
-//     return JSON.parse(text);
-//   } catch (_) {
-//     return {};
-//   }
-// }
-
-// function parseBody(req) {
-//   if (req.body && typeof req.body === "object")
-//     return Promise.resolve(req.body);
-//   if (typeof req.body === "string") return Promise.resolve(parseJson(req.body));
-//   if (typeof req.on !== "function" || req.readableEnded)
-//     return Promise.resolve({});
-//   return new Promise((resolve, reject) => {
-//     let text = "";
-//     req.on("data", (chunk) => {
-//       text += chunk.toString();
-//     });
-//     req.on("end", () => resolve(parseJson(text)));
-//     req.on("error", reject);
-//   });
-// }
-
-// function sendAccessError(res, error) {
-//   return sendJson(res, error.status || 403, {
-//     success: false,
-//     message: error.message,
-//     enforced: true,
-//   });
-// }
-
-// async function readBundle(app) {
-//   // Catalyst COMPONENT concurrency is shared across datastore scans. Read these
-//   // paged tables sequentially instead of starting three scans at once.
-//   const masterRows = await getAllRows(app, "Budget_Master");
-//   const distributionRows = await getAllRows(app, "Budget_Distribution");
-//   const compRows = await getAllRows(app, "Budget_Distribution_Comp");
-
-//   const byRowId = (rows) =>
-//     new Map(rows.map((row) => [idOf(row), row]).filter(([id]) => id));
-//   return {
-//     master: masterRows.map(mapMaster),
-//     techEd: distributionRows.map(mapDistribution),
-//     compManager: compRows.map(mapComp),
-//     // Stored rows as read, so the recalculation can skip writes that would
-//     // not change anything (see skipUnchangedWrites).
-//     raw: {
-//       master: byRowId(masterRows),
-//       distribution: byRowId(distributionRows),
-//       comp: byRowId(compRows),
-//     },
-//   };
-// }
-
-// // Shared, short-lived snapshot of the source tables used by Budget Master.
-// // Access is still checked on every request and filterOwn() still runs for the
-// // current user. A write request invalidates this cache before it can read or
-// // change any budget values.
-// const BUDGET_READ_CACHE_MS = 15000;
-// let budgetReadCache = null;
-// let budgetReadLoading = null;
-// let budgetReadCacheVersion = 0;
-
-// function invalidateBudgetReadCache() {
-//   budgetReadCacheVersion += 1;
-//   budgetReadCache = null;
-//   budgetReadLoading = null;
-// }
-
-// function cloneBudgetBundle(bundle) {
-//   const cloneRows = (rows) => (rows || []).map((row) => ({ ...row }));
-//   const cloneMap = (map) =>
-//     new Map(Array.from(map || [], ([key, row]) => [key, { ...row }]));
-//   return {
-//     master: cloneRows(bundle.master),
-//     techEd: cloneRows(bundle.techEd),
-//     compManager: cloneRows(bundle.compManager),
-//     raw: {
-//       master: cloneMap(bundle.raw?.master),
-//       distribution: cloneMap(bundle.raw?.distribution),
-//       comp: cloneMap(bundle.raw?.comp),
-//     },
-//   };
-// }
-
-// async function readBudgetSourceSnapshot(app) {
-//   if (
-//     budgetReadCache &&
-//     Date.now() - budgetReadCache.at < BUDGET_READ_CACHE_MS
-//   ) {
-//     return budgetReadCache.snapshot;
-//   }
-//   if (budgetReadLoading) return budgetReadLoading;
-//   const cacheVersion = budgetReadCacheVersion;
-//   budgetReadLoading = (async () => {
-//     const rawBundle = await readBundle(app);
-//     const sourceRows = {};
-//     const readSource = async (key, tableName, optional) => {
-//       const read = getAllRows(app, tableName);
-//       sourceRows[key] = await (optional ? read.catch(() => []) : read);
-//     };
-//     await Promise.all([
-//       readSource("appraisalRows", "Appraisal_Sheet", false),
-//       readSource("payrollRows", "Payroll_Data", false),
-//     ]);
-//     await Promise.all([
-//       readSource("masterEmployeeRows", "Employee_Master", true),
-//       readSource("eligibilityRows", "Eligibility_List", true),
-//     ]);
-//     await readSource("cycleRows", "Appraisal_Cycle_Master", false);
-//     await readSource("locationRows", "Location_Master", true);
-//     const snapshot = { rawBundle, sourceRows };
-//     if (cacheVersion === budgetReadCacheVersion) {
-//       budgetReadCache = { at: Date.now(), snapshot };
-//     }
-//     return snapshot;
-//   })();
-//   try {
-//     return await budgetReadLoading;
-//   } finally {
-//     budgetReadLoading = null;
-//   }
-// }
-
-// // Budget GET recalculates on every load. Writing back values that are already
-// // stored costs one Data Store round trip per row; skip those updates.
-// function sameStoredValue(stored, next) {
-//   if (stored === next) return true;
-//   const blank = (value) =>
-//     value === null || value === undefined || String(value).trim() === "";
-//   if (blank(stored) && blank(next)) return true;
-//   if (blank(stored) || blank(next)) return false;
-//   const a = Number(stored);
-//   const b = Number(next);
-//   if (Number.isFinite(a) && Number.isFinite(b)) {
-//     return Math.abs(a - b) <= 1e-6 * Math.max(1, Math.abs(a), Math.abs(b));
-//   }
-//   return String(stored).trim() === String(next).trim();
-// }
-
-// // Per-request write counters, returned with the GET response timing so a slow
-// // budget load can be traced without the function logs.
-// const WRITE_STATS = { written: 0, skipped: 0, ms: 0, fields: {} };
-
-// // The Data Store garbles a decimal amount of 1 crore or more that has a
-// // fractional part: 29415758.4 is stored as 2.9415, 17078436.27 as 1.7078
-// // (whole numbers such as 29166568 are stored correctly). That corrupted the
-// // saved budgets (e.g. an Original Budget of 1.86 shown as "2") and, because
-// // the stored value never matched the recalculated one, made every budget GET
-// // re-save ~23 rows. Budgets are shown in whole rupees, so round such amounts
-// // to whole rupees before they are written.
-// const DATASTORE_SAFE_DECIMAL_LIMIT = 1e7;
-// function storableRow(row) {
-//   if (!row || typeof row !== "object") return row;
-//   let copy = null;
-//   for (const key of Object.keys(row)) {
-//     const v = row[key];
-//     if (
-//       typeof v === "number" &&
-//       Number.isFinite(v) &&
-//       !Number.isInteger(v) &&
-//       Math.abs(v) >= DATASTORE_SAFE_DECIMAL_LIMIT
-//     ) {
-//       if (!copy) copy = { ...row };
-//       copy[key] = Math.round(v);
-//     }
-//   }
-//   return copy || row;
-// }
-
-// function skipUnchangedWrites(table, rawById) {
-//   if (!rawById) return table;
-//   return new Proxy(table, {
-//     get(target, prop) {
-//       if (prop === "insertRow") {
-//         return (row) => target.insertRow(storableRow(row));
-//       }
-//       if (prop !== "updateRow") {
-//         const member = target[prop];
-//         return typeof member === "function" ? member.bind(target) : member;
-//       }
-//       return async (requested) => {
-//         const update = storableRow(requested);
-//         const raw = rawById.get(String((update && update.ROWID) || ""));
-//         const unchanged =
-//           raw &&
-//           Object.keys(update).every(
-//             (key) =>
-//               key === "ROWID" ||
-//               (Object.prototype.hasOwnProperty.call(raw, key) &&
-//                 sameStoredValue(raw[key], update[key])),
-//           );
-//         if (unchanged) {
-//           WRITE_STATS.skipped += 1;
-//           return { ...raw };
-//         }
-//         // Field names only (never values): this goes back to every budget viewer.
-//         Object.keys(update).forEach((key) => {
-//           if (
-//             key !== "ROWID" &&
-//             !(
-//               raw &&
-//               Object.prototype.hasOwnProperty.call(raw, key) &&
-//               sameStoredValue(raw[key], update[key])
-//             )
-//           ) {
-//             WRITE_STATS.fields[key] = (WRITE_STATS.fields[key] || 0) + 1;
-//           }
-//         });
-//         const writeStartedAt = Date.now();
-//         const saved = await target.updateRow(update);
-//         WRITE_STATS.written += 1;
-//         WRITE_STATS.ms += Date.now() - writeStartedAt;
-//         if (raw) Object.assign(raw, update);
-//         return saved;
-//       };
-//     },
-//   });
-// }
-
-// function normalizedIdentity(raw) {
-//   if (raw === null || raw === undefined) return "";
-//   if (typeof raw === "object") {
-//     for (const key of [
-//       "emp_id",
-//       "employee_id",
-//       "ROWID",
-//       "rowid",
-//       "id",
-//       "value",
-//       "name",
-//     ]) {
-//       if (raw[key] !== undefined && raw[key] !== null) {
-//         const found = normalizedIdentity(raw[key]);
-//         if (found) return found;
-//       }
-//     }
-//     return "";
-//   }
-//   return String(raw)
-//     .trim()
-//     .split(/\s+-\s+/)[0]
-//     .trim()
-//     .toLowerCase();
-// }
-
-// function cycleNameOf(cycle) {
-//   return String(
-//     firstValue(cycle, [
-//       "cycle_name",
-//       "cycleName",
-//       "name",
-//       "appraisal_year",
-//       "appraisalYear",
-//     ]) || "",
-//   ).trim();
-// }
-
-// function cycleIdOf(cycle) {
-//   return String(firstValue(cycle, ["ROWID", "rowid", "id", "ID"]) || "").trim();
-// }
-
-// function isHistoricalCycle(cycle) {
-//   const status = String(
-//     firstValue(cycle, ["status", "cycle_status", "appraisal_status"]) || "",
-//   )
-//     .trim()
-//     .toLowerCase();
-//   const archivedValue = firstValue(cycle, [
-//     "archived",
-//     "is_archived",
-//     "isArchived",
-//   ]);
-//   const archived = [true, 1, "true", "1", "yes", "archived"].includes(
-//     typeof archivedValue === "string"
-//       ? archivedValue.trim().toLowerCase()
-//       : archivedValue,
-//   );
-//   // Closed is not history. Only an explicitly archived cycle may supply
-//   // prior payroll, appraisal, or budget history to a newer location cycle.
-//   return archived || status === "archived";
-// }
-
-// function isReusableSharedSourceCycle(cycle) {
-//   return isHistoricalCycle(cycle);
-// }
-
-// function cycleRank(cycle) {
-//   const dateValue = firstValue(cycle, [
-//     "start_date",
-//     "startDate",
-//     "effective_date",
-//     "effectiveDate",
-//   ]);
-//   if (dateValue) {
-//     const timestamp = Date.parse(String(dateValue));
-//     if (Number.isFinite(timestamp)) return timestamp;
-//   }
-//   const name = cycleNameOf(cycle);
-//   const monthYear = name.match(
-//     /\b(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*[-\s,]*(\d{2,4})\b/i,
-//   );
-//   if (monthYear) {
-//     const month = [
-//       "jan",
-//       "feb",
-//       "mar",
-//       "apr",
-//       "may",
-//       "jun",
-//       "jul",
-//       "aug",
-//       "sep",
-//       "oct",
-//       "nov",
-//       "dec",
-//     ].indexOf(monthYear[1].slice(0, 3).toLowerCase());
-//     let year = Number(monthYear[2]);
-//     if (year < 100) year += 2000;
-//     return new Date(year, month, 1).getTime();
-//   }
-//   const yearMatch = name.match(/(?:19|20)\d{2}/);
-//   return yearMatch ? new Date(Number(yearMatch[0]), 0, 1).getTime() : 0;
-// }
-
-// function cycleYearOf(cycle) {
-//   const name = cycleNameOf(cycle);
-//   const year = name.match(/(?:19|20)\d{2}/);
-//   if (year) return year[0];
-//   const shortYear = name.match(
-//     /(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[-\s]*(\d{2})/i,
-//   );
-//   return shortYear ? "20" + shortYear[1] : "";
-// }
-
-// // Is `candidate` a PREVIOUS cycle of `current`? Normally: its start date ranks
-// // before the current cycle's. An Exceptional cycle runs after the Annual cycle
-// // of its own year, but its own start date can be earlier than that Annual
-// // cycle's, so a date comparison alone skips the just-archived Annual cycle and
-// // falls back to an older one. For Exceptional, an Annual cycle of the same or
-// // an earlier year (other than the cycle itself) is a previous cycle. This is
-// // the same rule employeesapi uses for the Appraisal Sheet, so Org Budget Base
-// // equals the sheet's Previous Total Rewards total.
-// function isPreviousCycleOf(candidate, current) {
-//   if (!candidate || !current) return false;
-//   const candidateRank = cycleRank(candidate);
-//   const currentRank = cycleRank(current);
-//   if (candidateRank > 0 && currentRank > 0 && candidateRank < currentRank)
-//     return true;
-//   if (!/\bexceptional\b/i.test(cycleNameOf(current))) return false;
-//   const candidateId = cycleIdOf(candidate);
-//   const currentId = cycleIdOf(current);
-//   if (candidateId && currentId && candidateId === currentId) return false;
-//   if (
-//     cycleNameOf(candidate).toLowerCase() === cycleNameOf(current).toLowerCase()
-//   )
-//     return false;
-//   const candidateYear = Number(cycleYearOf(candidate));
-//   const currentYear = Number(cycleYearOf(current));
-//   return (
-//     /\bannual\b/i.test(cycleNameOf(candidate)) &&
-//     !/new[\s_-]*joiners?/i.test(cycleNameOf(candidate)) &&
-//     candidateYear > 0 &&
-//     currentYear > 0 &&
-//     candidateYear <= currentYear
-//   );
-// }
-
-// function cycleReference(raw) {
-//   if (raw === null || raw === undefined) return "";
-//   if (typeof raw === "object") {
-//     return String(
-//       raw.ROWID ??
-//         raw.rowid ??
-//         raw.id ??
-//         raw.ID ??
-//         raw.value ??
-//         raw.appraisal_cycle_name ??
-//         raw.cycle_name ??
-//         "",
-//     ).trim();
-//   }
-//   return String(raw).trim();
-// }
-
-// function currentCtc(row) {
-//   const stored = firstValue(row, [
-//     "total_ctc_with_rewards",
-//     "total_CTC_with_rewards",
-//     "total_ctc",
-//     "new_ctc",
-//     "newCTC",
-//     "totalCTCWithRewards",
-//     "total_ctc_with_rewards_current",
-//   ]);
-//   if (stored !== "" && stored !== null && stored !== undefined) {
-//     const parsed = Number(String(stored).replace(/[₹,\s]/g, ""));
-//     if (Number.isFinite(parsed)) return parsed;
-//   }
-//   // Match employeesapi: if the stored total is blank/invalid, reconstruct from
-//   // current Appraisal Sheet components rather than treating invalid text as 0.
-//   // The current Appraisal Sheet computes Total CTC with Rewards as next-year
-//   // base salary plus total bonus: (current base + hike) + (allocated PB + new PB + new RB).
-//   const base = n(
-//     firstValue(row, [
-//       "current_annual_base_pay",
-//       "currentAnnualBasePay",
-//       "current_base_pay",
-//       "base_pay",
-//     ]),
-//   );
-//   const hike = n(
-//     firstValue(row, ["hike_amount", "hikeAmount", "current_hike_amount"]),
-//   );
-//   const storedTotalPb = firstValue(row, ["total_pb", "totalPB"]);
-//   const pb =
-//     storedTotalPb !== "" &&
-//     storedTotalPb !== null &&
-//     storedTotalPb !== undefined
-//       ? n(storedTotalPb)
-//       : n(
-//           firstValue(row, [
-//             "allocated_pb_amount",
-//             "allocatedPBAmount",
-//             "target_pb_allocated_for_may",
-//             "targetPBAllocatedForMay",
-//           ]),
-//         ) +
-//         n(
-//           firstValue(row, [
-//             "new_pb_to_be_offered",
-//             "newPBToBeOffered",
-//             "current_performance_bonus",
-//           ]),
-//         );
-//   const retention = n(
-//     firstValue(row, ["new_rb", "newRB", "current_retention_bonus"]),
-//   );
-//   return base + hike + pb + retention;
-// }
-
-// function previousCtc(record) {
-  // Payroll_Data.total_ctc_with_rewards is authoritative. Do not silently
-  // replace a corrected stored total with a reconstruction from components.
-  const raw = firstValue(record, [
-    "total_ctc_with_rewards",
-    "total_CTC_with_rewards",
-    "totalCTCWithRewards",
-    "total_ctc",
-    "new_ctc",
-    "newCTC",
-  ]);
-  if (raw !== "" && raw !== null && raw !== undefined) {
-    const parsed = Number(String(raw).replace(/[₹,\s]/g, ""));
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-  }
-
-  // Rebuild only when Payroll_Data has no usable stored total.
-  // Formula: Current Annual Base Pay + Hike + Performance Bonus
-  // + Retention Bonus + Joining Bonus.
-  const pick = (names) => firstValue(record, names);
-  const number = (value) => {
-    const parsed = Number(String(value ?? 0).replace(/[₹,\s]/g, ""));
-    return Number.isFinite(parsed) ? parsed : 0;
-  };
-  const baseRaw = pick([
-    "current_annual_base_pay",
-    "currentAnnualBasePay",
-    "current_base_pay",
-    "base_pay",
-    "basePay",
-  ]);
-  if (baseRaw === "" || baseRaw === null || baseRaw === undefined) return null;
-  const base = number(baseRaw);
-  const hike = number(pick(["hike_amount", "hikeAmount", "current_hike_amount"]));
-  const newBaseRaw = pick(["new_base_pay", "newBasePay"]);
-  const newBase =
-    newBaseRaw !== "" && newBaseRaw !== null && newBaseRaw !== undefined && number(newBaseRaw) > 0
-      ? number(newBaseRaw)
-      : base + hike;
-  const totalPbRaw = pick(["total_pb", "totalPB"]);
-  const allocatedPbRaw = pick([
-    "allocated_pb_amount",
-    "allocatedPBAmount",
-    "allocated_pb",
-    "target_pb_allocated_for_may",
-  ]);
-  const offeredPbRaw = pick([
-    "new_pb_to_be_offered",
-    "newPBToBeOffered",
-    "performance_bonus",
-  ]);
-  const performanceBonus =
-    totalPbRaw !== "" && totalPbRaw !== null && totalPbRaw !== undefined
-      ? number(totalPbRaw)
-      : number(allocatedPbRaw) + number(offeredPbRaw);
-  const retention = number(pick(["new_rb", "newRB", "retention_bonus"]));
-  const joining = number(pick(["joining_bonus", "joiningBonus"]));
-  return newBase + performanceBonus + retention + joining;
-}
+// These IDs are the Data Store table IDs from Catalyst Console → Data Store.
+const TABLES = {
+  master: "74008000000034565", // Budget_Master
+  distribution: "74008000000033809", // Budget_Distribution
+  comp: "74008000000023149", // Budget_Distribution_Comp
+  payroll: "74008000000035326", // Payroll_Data
+  cycles: "74008000000034190", // Appraisal_Cycle_Master
+  eligibility: "74008000000057046", // Eligibility_List
+  locations: "74008000000022481", // Location_Master
+};
 
 function sendJson(res, status, body) {
   res.writeHead(status, { "Content-Type": "application/json" });
@@ -1652,14 +655,14 @@ async function readBundle(app) {
 // current user. A write request invalidates this cache before it can read or
 // change any budget values.
 const BUDGET_READ_CACHE_MS = 15000;
-let budgetReadCache = null;
-let budgetReadLoading = null;
+const budgetReadCache = new Map(); // "location|cycleType" -> { at, snapshot }
+const budgetReadLoading = new Map();
 let budgetReadCacheVersion = 0;
 
 function invalidateBudgetReadCache() {
   budgetReadCacheVersion += 1;
-  budgetReadCache = null;
-  budgetReadLoading = null;
+  budgetReadCache.clear();
+  budgetReadLoading.clear();
 }
 
 function cloneBudgetBundle(bundle) {
@@ -1678,113 +681,548 @@ function cloneBudgetBundle(bundle) {
   };
 }
 
-// Payroll history is only needed for employees that actually exist on an
-// Appraisal_Sheet. Reading every Payroll_Data row made Budget Master GET scan
-// the entire payroll archive on every cache miss. Query employee IDs in small
-// batches instead, retaining all cycle rows for those employees so the
-// existing prior-cycle/New-Joiner source selection remains unchanged.
-async function getPayrollRowsForAppraisalEmployees(app, appraisalRows) {
-  const employeeIds = Array.from(
-    new Set(
-      (appraisalRows || [])
-        .map((row) =>
-          referenceText(
-            firstValue(row, [
-              "emp_id",
-              "empId",
-              "employee_id",
-              "employeeId",
-              "employee_id_text",
-            ]) || "",
-          ).trim(),
-        )
-        .filter(Boolean),
-    ),
-  );
-  if (!employeeIds.length) return [];
+// ---------------------------------------------------------------------------
+// Request-scoped source reads.
+//
+// A Budget Master GET only ever calculates ONE cycle: the Active cycle of the
+// requested location / cycle type. Reading Appraisal_Sheet, Payroll_Data and
+// Eligibility_List for every cycle made the request exceed Catalyst's
+// execution time. The selected cycle is therefore resolved first (from the
+// small cycle / location tables) and the big tables are queried for that cycle
+// and for its employees only. Whenever scoping cannot be done safely (unknown
+// schema, legacy untagged rows, a failed query) the old full read is used, so
+// the numbers never silently change.
+// ---------------------------------------------------------------------------
+const SHEET_CYCLE_FIELDS = [
+  "cycle_id",
+  "appraisal_cycle_id",
+  "appraisal_cycle_name",
+  "cycleId",
+  "appraisalCycleId",
+  "appraisalCycleName",
+  "cycle",
+  "appraisal_cycle",
+  "appraisal_id",
+  "appraisalId",
+  "cycle_master_id",
+  "appraisal_cycle_master_id",
+];
+const PAYROLL_CYCLE_FIELDS = [
+  "appraisal_cycle_name",
+  "appraisal_cycle_id",
+  "appraisalCycleId",
+  "cycle_id",
+  "appraisalCycleName",
+  "cycle_name",
+];
+const ELIGIBILITY_CYCLE_FIELDS = ["appraisal_cycle_id", "cycle_id", "cycleId"];
+const SHEET_EMPLOYEE_FIELDS = [
+  "emp_id",
+  "empId",
+  "employee_id",
+  "employeeId",
+  "employee_id_text",
+];
 
-  const zcql = app.zcql();
-  const rows = [];
-  const seen = new Set();
-  const chunkSize = 80;
-  for (let offset = 0; offset < employeeIds.length; offset += chunkSize) {
-    const ids = employeeIds
-      .slice(offset, offset + chunkSize)
-      .map((id) => "'" + id.replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'");
-    let last = "0";
-    for (let guard = 0; guard < 10000; guard += 1) {
-      const query =
-        "SELECT * FROM Payroll_Data WHERE emp_id IN (" +
-        ids.join(",") +
-        ") AND ROWID > " +
-        last +
-        " ORDER BY ROWID ASC LIMIT 300";
-      const result = await whenNotBusy(() => zcql.executeZCQLQuery(query));
-      const page = (result || []).map(
-        (item) => (item && (item.Payroll_Data || Object.values(item)[0])) || {},
-      );
-      for (const row of page) {
-        const rowId = String(row.ROWID || "");
-        if (!rowId || !seen.has(rowId)) {
-          rows.push(row);
-          if (rowId) seen.add(rowId);
-        }
-      }
-      if (page.length < 300) break;
-      let max = last;
-      for (const row of page) {
-        const id = String(row.ROWID || "");
-        try {
-          if (BigInt(id) > BigInt(max)) max = id;
-        } catch (_) {}
-      }
-      if (max === last) break;
-      last = max;
+// lower-case column name -> { name, type }. null when the schema is unknown.
+const COLUMN_TYPE_CACHE = new Map();
+async function getColumnTypes(app, tableName) {
+  const cached = COLUMN_TYPE_CACHE.get(tableName);
+  if (cached && Date.now() - cached.at < COLUMN_CACHE_MS) return cached.types;
+  try {
+    const columns = await app.datastore().table(tableName).getAllColumns();
+    const types = new Map();
+    (columns || []).forEach((column) => {
+      const name = String(column.column_name || column.name || "").trim();
+      if (name)
+        types.set(name.toLowerCase(), {
+          name,
+          type: String(column.data_type || column.dataType || "")
+            .trim()
+            .toLowerCase(),
+        });
+    });
+    if (types.size) {
+      COLUMN_TYPE_CACHE.set(tableName, { at: Date.now(), types });
+      return types;
     }
+  } catch (_) {}
+  return null;
+}
+
+const isNumericColumnType = (type) =>
+  /foreign|int|decimal|double|number|bigint/.test(String(type || ""));
+const zcqlText = (value) =>
+  "'" + String(value).replace(/\\/g, "\\\\").replace(/'/g, "\\'") + "'";
+
+function cycleAliasList(cycles) {
+  const out = new Set();
+  (cycles || []).filter(Boolean).forEach((cycle) => {
+    const id = cycleIdOf(cycle);
+    const name = cycleNameOf(cycle);
+    const location = String(
+      firstValue(cycle, ["location", "cycle_location", "cycleLocation"]) || "",
+    ).trim();
+    [id, name, location && name ? location + " - " + name : ""]
+      .filter(Boolean)
+      .forEach((alias) => out.add(String(alias)));
+  });
+  return Array.from(out);
+}
+
+// "(col IN (...) OR col2 IN (...))" over the cycle columns the table really
+// has. Numeric / lookup columns get the cycle ROWIDs; text columns get ROWIDs
+// and names. null = could not build a safe filter.
+function buildCycleWhere(types, fields, cycles) {
+  if (!types) return null;
+  const aliases = cycleAliasList(cycles);
+  const parts = [];
+  const seen = new Set();
+  fields.forEach((field) => {
+    const column = types.get(field.toLowerCase());
+    if (!column || seen.has(column.name)) return;
+    seen.add(column.name);
+    const numeric = isNumericColumnType(column.type);
+    const list = aliases
+      .filter((alias) => !numeric || /^\d+$/.test(alias))
+      .map((alias) => (numeric ? alias : zcqlText(alias)));
+    if (list.length) parts.push(column.name + " IN (" + list.join(",") + ")");
+  });
+  return parts.length ? "(" + parts.join(" OR ") + ")" : null;
+}
+
+// Keyset-paged ZCQL read: SELECT ... WHERE <where> AND ROWID > last.
+async function getRowsWhere(app, tableName, where, seen) {
+  const rows = [];
+  const zcql = app.zcql();
+  let last = "0";
+  for (let guard = 0; guard < 10000; guard += 1) {
+    const query =
+      "SELECT * FROM " +
+      tableName +
+      " WHERE (" +
+      where +
+      ") AND ROWID > " +
+      last +
+      " ORDER BY ROWID ASC LIMIT 300";
+    const result = await whenNotBusy(() => zcql.executeZCQLQuery(query));
+    const page = (result || []).map(
+      (item) => (item && (item[tableName] || Object.values(item)[0])) || {},
+    );
+    for (const row of page) {
+      const rowId = String(row.ROWID || "");
+      if (seen && rowId) {
+        if (seen.has(rowId)) continue;
+        seen.add(rowId);
+      }
+      rows.push(row);
+    }
+    if (page.length < 300) break;
+    let max = last;
+    for (const row of page) {
+      try {
+        if (BigInt(String(row.ROWID || "")) > BigInt(max))
+          max = String(row.ROWID);
+      } catch (_) {}
+    }
+    if (max === last) break;
+    last = max;
   }
   return rows;
 }
 
-async function readBudgetSourceSnapshot(app) {
-  if (
-    budgetReadCache &&
-    Date.now() - budgetReadCache.at < BUDGET_READ_CACHE_MS
-  ) {
-    return budgetReadCache.snapshot;
+// Same selection as calculateBudgetBases (Active cycle of the requested
+// location / cycle type, else the latest open Closed one). calculateBudgetBases
+// re-checks the result and widens the read if the two ever disagree.
+function resolveRequestCycle(
+  cycleRows,
+  locationRows,
+  selectedLocation,
+  selectedCycleType,
+) {
+  const key = (raw) =>
+    String(raw ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/[^a-z0-9]/g, "");
+  const locText = (raw) =>
+    raw && typeof raw === "object"
+      ? String(
+          raw.location_name ||
+            raw.location_code ||
+            raw.name ||
+            raw.display_value ||
+            raw.value ||
+            raw.ROWID ||
+            raw.rowid ||
+            raw.id ||
+            "",
+        ).trim()
+      : String(raw || "").trim();
+  const truthy = (v) =>
+    [true, 1, "true", "1", "yes"].includes(
+      typeof v === "string" ? v.trim().toLowerCase() : v,
+    );
+  const requested = String(selectedLocation || "").trim();
+  const hasSelection = Boolean(requested);
+  const allSelected =
+    hasSelection && ["all", "all locations"].includes(requested.toLowerCase());
+  const aliases = new Set(
+    hasSelection && !allSelected ? [key(requested)].filter(Boolean) : [],
+  );
+  if (hasSelection && !allSelected) {
+    const matched = (locationRows || []).find((location) =>
+      [
+        firstValue(location, ["location_name", "name", "location"]),
+        firstValue(location, ["location_code", "code", "short_code"]),
+        idOf(location),
+      ]
+        .map(key)
+        .filter(Boolean)
+        .some((alias) => aliases.has(alias)),
+    );
+    if (matched)
+      [
+        firstValue(matched, ["location_name", "name", "location"]),
+        firstValue(matched, ["location_code", "code", "short_code"]),
+        idOf(matched),
+      ]
+        .map(key)
+        .filter(Boolean)
+        .forEach((alias) => aliases.add(alias));
   }
-  if (budgetReadLoading) return budgetReadLoading;
+  const wantedType = String(selectedCycleType || "")
+    .trim()
+    .toLowerCase();
+  const typeOf = (cycle) => {
+    const explicit = String(
+      firstValue(cycle, ["cycle_type", "type", "cycleType"]) || "",
+    )
+      .trim()
+      .toLowerCase();
+    const name = cycleNameOf(cycle)
+      .replace(/^.+?\s+-\s+(?=(annual|mid-year|exceptional|new joiner)\b)/i, "")
+      .trim()
+      .toLowerCase();
+    const match = (explicit || name).match(
+      /\b(annual|mid-year|exceptional|new joiner)\b/,
+    );
+    return match ? match[1] : "annual";
+  };
+  const matches = (cycle) => {
+    if (wantedType && typeOf(cycle) !== wantedType) return false;
+    const location = (
+      locText(
+        firstValue(cycle, ["location", "cycle_location", "cycleLocation"]),
+      ) || "All"
+    ).toLowerCase();
+    const normalized = ["all", "all locations"].includes(location)
+      ? "all"
+      : key(location);
+    if (!hasSelection) return true;
+    if (allSelected) return normalized === "all";
+    return aliases.has(normalized);
+  };
+  const statusOf = (cycle) =>
+    String(
+      firstValue(cycle, ["status", "cycle_status", "appraisal_status"]) || "",
+    )
+      .trim()
+      .toLowerCase();
+  const archivedOf = (cycle) =>
+    truthy(firstValue(cycle, ["archived", "is_archived", "isArchived"]));
+  const active = (cycleRows || []).find(
+    (cycle) => statusOf(cycle) === "active" && !archivedOf(cycle) && matches(cycle),
+  );
+  if (active) return active;
+  return (
+    (cycleRows || [])
+      .filter(
+        (cycle) =>
+          statusOf(cycle) === "closed" &&
+          !archivedOf(cycle) &&
+          !truthy(firstValue(cycle, ["hidden", "is_hidden"])) &&
+          matches(cycle),
+      )
+      .sort((a, b) => cycleRank(b) - cycleRank(a))[0] || null
+  );
+}
+
+// Cycles whose Payroll_Data can be selected for an employee of `current`:
+// the cycle itself, a shared (All Locations) source cycle, archived Annual
+// cycles before it, and a same-year archived New Joiner cycle.
+function relevantPayrollCycles(cycleRows, current, sharedSource) {
+  if (!current || cycleRank(current) <= 0) return null; // cannot bound it
+  const year = cycleYearOf(current);
+  const picked = new Map();
+  const add = (cycle) => {
+    if (cycle) picked.set(cycleIdOf(cycle) || cycleNameOf(cycle), cycle);
+  };
+  add(current);
+  add(sharedSource);
+  cycleRows.forEach((cycle) => {
+    if (!isHistoricalCycle(cycle)) return;
+    const name = cycleNameOf(cycle);
+    const newJoiner = /new[\s_-]*joiners?/i.test(name);
+    if (!newJoiner && !/\bannual\b/i.test(name)) return;
+    if (
+      isPreviousCycleOf(cycle, current) ||
+      (newJoiner && year && cycleYearOf(cycle) === year)
+    )
+      add(cycle);
+  });
+  return Array.from(picked.values());
+}
+
+function sharedSourceCycleFor(cycleRows, current) {
+  if (!current) return null;
+  const location = String(
+    firstValue(current, ["location", "cycle_location", "cycleLocation"]) || "",
+  ).trim();
+  if (!location || ["all", "all locations"].includes(location.toLowerCase()))
+    return null;
+  const name = cycleNameOf(current);
+  const canonical = name.toLowerCase().startsWith((location + " - ").toLowerCase())
+    ? name.slice(location.length + 3)
+    : name;
+  return (
+    cycleRows.find((candidate) => {
+      const candidateLocation = String(
+        firstValue(candidate, ["location", "cycle_location", "cycleLocation"]) ||
+          "",
+      )
+        .trim()
+        .toLowerCase();
+      return (
+        (!candidateLocation ||
+          ["all", "all locations", "alllocations"].includes(candidateLocation)) &&
+        isReusableSharedSourceCycle(candidate) &&
+        cycleYearOf(candidate) === cycleYearOf(current) &&
+        cycleNameOf(candidate).toLowerCase() === canonical.toLowerCase()
+      );
+    }) || null
+  );
+}
+
+function sheetEmployeeIds(rows) {
+  return Array.from(
+    new Set(
+      (rows || [])
+        .map((row) =>
+          referenceText(firstValue(row, SHEET_EMPLOYEE_FIELDS) || "").trim(),
+        )
+        .filter(Boolean),
+    ),
+  );
+}
+
+// Payroll_Data for the given employees (batched IN), optionally limited to the
+// cycles that can be used for them. A failed cycle-filtered query is retried
+// with the employee filter alone.
+async function getPayrollRowsForEmployees(app, employeeIds, cycles, masterRows = []) {
+  if (!employeeIds.length) return [];
+  const types = await getColumnTypes(app, "Payroll_Data");
+  // Payroll_Data.emp_id may hold the business Employee ID OR the
+  // Employee_Master ROWID (a lookup); employeeKeyFor() accepts both, so the
+  // filter must too. Pair every sheet employee with its master counterpart.
+  const rowIdByEmpId = new Map();
+  const empIdByRowId = new Map();
+  (masterRows || []).forEach((row) => {
+    const empId = String(
+      firstValue(row, ["emp_id", "empId", "employee_id"]) || "",
+    ).trim();
+    const rowId = idOf(row);
+    if (empId && rowId) {
+      rowIdByEmpId.set(empId.toLowerCase(), rowId);
+      empIdByRowId.set(rowId, empId);
+    }
+  });
+  const empColumn = types && types.get("emp_id");
+  const empNumeric = empColumn ? isNumericColumnType(empColumn.type) : false;
+  const keyValues = new Set();
+  employeeIds.forEach((id) => {
+    [id, rowIdByEmpId.get(id.toLowerCase()), empIdByRowId.get(id)]
+      .filter(Boolean)
+      .forEach((value) => {
+        if (!empNumeric || /^\d+$/.test(String(value))) keyValues.add(String(value));
+      });
+  });
+  employeeIds = Array.from(keyValues);
+  if (!employeeIds.length) return [];
+  // The row's cycle is read from the first non-empty of several columns, so
+  // only filter by cycle when exactly one such column exists.
+  const present = types
+    ? PAYROLL_CYCLE_FIELDS.filter((field) => types.has(field.toLowerCase()))
+    : [];
+  const cycleWhere =
+    cycles && cycles.length && present.length === 1
+      ? buildCycleWhere(types, present, cycles)
+      : null;
+  const rows = [];
+  const seen = new Set();
+  const chunkSize = 120;
+  for (let offset = 0; offset < employeeIds.length; offset += chunkSize) {
+    const empWhere =
+      "emp_id IN (" +
+      employeeIds
+        .slice(offset, offset + chunkSize)
+        .map((value) => (empNumeric ? value : zcqlText(value)))
+        .join(",") +
+      ")";
+    let chunk;
+    try {
+      chunk = await getRowsWhere(
+        app,
+        "Payroll_Data",
+        cycleWhere ? empWhere + " AND " + cycleWhere : empWhere,
+        seen,
+      );
+    } catch (error) {
+      if (!cycleWhere) throw error;
+      chunk = await getRowsWhere(app, "Payroll_Data", empWhere, seen);
+    }
+    rows.push(...chunk);
+  }
+  return rows;
+}
+
+// Appraisal_Sheet rows of the selected cycle only. Returns null when scoping is
+// not possible (caller then reads the whole table, as before).
+async function readScopedAppraisalRows(app, cycles) {
+  const types = await getColumnTypes(app, "Appraisal_Sheet");
+  for (const cycle of cycles.filter(Boolean)) {
+    const where = buildCycleWhere(types, SHEET_CYCLE_FIELDS, [cycle]);
+    if (!where) return null;
+    const rows = await getRowsWhere(app, "Appraisal_Sheet", where);
+    if (rows.length) return rows;
+  }
+  // Nothing tagged for this cycle. Legacy deployments keep one UNTAGGED roster,
+  // which the calculation then uses; only a cycle-tagged table means "empty".
+  const probe = await whenNotBusy(() =>
+    app
+      .zcql()
+      .executeZCQLQuery(
+        "SELECT * FROM Appraisal_Sheet WHERE ROWID > 0 ORDER BY ROWID ASC LIMIT 1",
+      ),
+  );
+  const first = (probe || [])
+    .map((item) => (item && (item.Appraisal_Sheet || Object.values(item)[0])) || {})[0];
+  if (!first) return [];
+  const tagged = SHEET_CYCLE_FIELDS.some(
+    (field) => cycleReference(first[field]) !== "",
+  );
+  return tagged ? [] : null;
+}
+
+async function readFullSourceRows(app, cycleRows, masterRows) {
+  const appraisalRows = await getAllRows(app, "Appraisal_Sheet");
+  const payrollRows = await getPayrollRowsForEmployees(
+    app,
+    sheetEmployeeIds(appraisalRows),
+    null,
+    masterRows,
+  );
+  const eligibilityRows = await getAllRows(app, "Eligibility_List").catch(
+    () => [],
+  );
+  return { appraisalRows, payrollRows, eligibilityRows };
+}
+
+async function readBudgetSourceSnapshot(app, selectedLocation = "", selectedCycleType = "") {
+  const scopeKey =
+    String(selectedLocation || "").trim().toLowerCase() +
+    "|" +
+    String(selectedCycleType || "").trim().toLowerCase();
+  const cached = budgetReadCache.get(scopeKey);
+  if (cached && Date.now() - cached.at < BUDGET_READ_CACHE_MS) {
+    return cached.snapshot;
+  }
+  if (budgetReadLoading.has(scopeKey)) return budgetReadLoading.get(scopeKey);
   const cacheVersion = budgetReadCacheVersion;
-  budgetReadLoading = (async () => {
+  const loading = (async () => {
     const rawBundle = await readBundle(app);
     const sourceRows = {};
     const readSource = async (key, tableName, optional) => {
       const read = getAllRows(app, tableName);
       sourceRows[key] = await (optional ? read.catch(() => []) : read);
     };
-    // Read the Appraisal Sheet first. Payroll history is then restricted to
-    // employee IDs present in that sheet, rather than scanning the payroll
-    // archive for employees unrelated to any generated appraisal.
-    await readSource("appraisalRows", "Appraisal_Sheet", false);
-    sourceRows.payrollRows = await getPayrollRowsForAppraisalEmployees(
-      app,
-      sourceRows.appraisalRows,
+    // Small tables first: they identify the one cycle this request needs.
+    await readSource("cycleRows", "Appraisal_Cycle_Master", false);
+    await readSource("locationRows", "Location_Master", true);
+    const isExceptional =
+      String(selectedCycleType || "").trim().toLowerCase() === "exceptional";
+    const cycle = resolveRequestCycle(
+      sourceRows.cycleRows,
+      sourceRows.locationRows,
+      selectedLocation,
+      selectedCycleType,
     );
-    await Promise.all([
-      readSource("masterEmployeeRows", "Employee_Master", true),
-      readSource("eligibilityRows", "Eligibility_List", true),
-      readSource("cycleRows", "Appraisal_Cycle_Master", false),
-      readSource("locationRows", "Location_Master", true),
-    ]);
+    // Needed to pair business Employee IDs with Employee_Master ROWIDs.
+    await readSource("masterEmployeeRows", "Employee_Master", true);
+    const sharedSource = sharedSourceCycleFor(sourceRows.cycleRows, cycle);
+    sourceRows.scope = {
+      cycleId: cycle ? cycleIdOf(cycle) : "",
+      cycleType: isExceptional ? "exceptional" : "",
+      widened: false,
+    };
+    // Exceptional budgets never use the Annual Appraisal_Sheet / payroll /
+    // eligibility tables, and a request with no matching cycle has no roster.
+    if (isExceptional || !cycle) {
+      sourceRows.appraisalRows = [];
+      sourceRows.payrollRows = [];
+      sourceRows.eligibilityRows = [];
+      sourceRows.allowEmptySheet = true;
+    } else {
+      let scoped = null;
+      try {
+        scoped = await readScopedAppraisalRows(app, [cycle, sharedSource]);
+      } catch (error) {
+        console.warn("Scoped Appraisal_Sheet read failed:", error?.message || error);
+      }
+      if (scoped) {
+        sourceRows.appraisalRows = scoped;
+        sourceRows.allowEmptySheet = scoped.length === 0;
+        sourceRows.payrollRows = await getPayrollRowsForEmployees(
+          app,
+          sheetEmployeeIds(scoped),
+          relevantPayrollCycles(sourceRows.cycleRows, cycle, sharedSource),
+          sourceRows.masterEmployeeRows,
+        );
+        let eligibility = null;
+        try {
+          const types = await getColumnTypes(app, "Eligibility_List");
+          const where = buildCycleWhere(types, ELIGIBILITY_CYCLE_FIELDS, [cycle]);
+          if (where) eligibility = await getRowsWhere(app, "Eligibility_List", where);
+        } catch (_) {
+          eligibility = null;
+        }
+        sourceRows.eligibilityRows =
+          eligibility ||
+          (await getAllRows(app, "Eligibility_List").catch(() => []));
+      } else {
+        Object.assign(
+          sourceRows,
+          await readFullSourceRows(
+            app,
+            sourceRows.cycleRows,
+            sourceRows.masterEmployeeRows,
+          ),
+        );
+        sourceRows.scope.widened = true;
+      }
+    }
     const snapshot = { rawBundle, sourceRows };
     if (cacheVersion === budgetReadCacheVersion) {
-      budgetReadCache = { at: Date.now(), snapshot };
+      budgetReadCache.set(scopeKey, { at: Date.now(), snapshot });
     }
     return snapshot;
   })();
+  budgetReadLoading.set(scopeKey, loading);
   try {
-    return await budgetReadLoading;
+    return await loading;
   } finally {
-    budgetReadLoading = null;
+    if (budgetReadLoading.get(scopeKey) === loading)
+      budgetReadLoading.delete(scopeKey);
   }
 }
 
@@ -3399,7 +2837,7 @@ async function calculateBudgetBases(
   // Reuse the single serialized source-table read set for both calculations
   // and owner/employee roster construction. Do not start parallel Data Store
   // scans: Catalyst COMPONENT limits can reject overlapping paged requests.
-  const {
+  let {
     appraisalRows,
     masterEmployeeRows,
     payrollRows,
@@ -3409,6 +2847,7 @@ async function calculateBudgetBases(
   } = sourceRows;
   if (
     !appraisalRows.length &&
+    !sourceRows.allowEmptySheet &&
     String(selectedCycleType || "").trim().toLowerCase() !== "exceptional"
   ) {
     throw new Error(
@@ -3690,6 +3129,20 @@ async function calculateBudgetBases(
   const activeSheetCycleName = activeSheetCycle
     ? cycleNameOf(activeSheetCycle)
     : "";
+  // The source rows were read for the cycle resolved in readBudgetSourceSnapshot.
+  // If this function resolved a different one, never calculate from a partial
+  // read: widen to the full tables (the previous behaviour).
+  if (
+    sourceRows.scope &&
+    !sourceRows.scope.widened &&
+    sourceRows.scope.cycleType !== "exceptional" &&
+    (activeSheetCycle ? cycleIdOf(activeSheetCycle) : "") !==
+      sourceRows.scope.cycleId
+  ) {
+    const widened = await readFullSourceRows(app, cycleRows, masterEmployeeRows);
+    ({ appraisalRows, payrollRows, eligibilityRows } = widened);
+    sourceRows.scope.widened = true;
+  }
 
   // Every active location/cycle needs its own Budget_Master parent row. Older
   // code required that row before it could discover the active cycle, leaving
@@ -6602,7 +6055,21 @@ module.exports = async function (req, res) {
       // already loads the full employee roster through employeesapi; scanning
       // both employee tables again here caused Catalyst's execution timeout.
       // Avoid overlapping multiple datastore scans on the same request.
-      const cachedSource = await readBudgetSourceSnapshot(app);
+      const earlyUrl = new URL(String(req.url || "/"), "http://local");
+      const earlyParams = req.queryParams || req.query || {};
+      const earlyLocation = String(
+        a?.role === "locationHr"
+          ? a.scope?.location || ""
+          : earlyParams.location || earlyUrl.searchParams.get("location") || "",
+      ).trim();
+      const earlyCycleType = String(
+        earlyParams.cycleType || earlyUrl.searchParams.get("cycleType") || "",
+      ).trim();
+      const cachedSource = await readBudgetSourceSnapshot(
+        app,
+        earlyLocation,
+        earlyCycleType,
+      );
       const rawBundle = cloneBudgetBundle(cachedSource.rawBundle);
       const sourceRows = cachedSource.sourceRows;
       logBudgetStage("shared budget/source snapshot ready", {
@@ -6612,7 +6079,16 @@ module.exports = async function (req, res) {
         appraisalRows: sourceRows.appraisalRows.length,
         payrollRows: sourceRows.payrollRows.length,
       });
-      const techEdOwners = await readTechEdOwners(app, sourceRows);
+      // Exceptional has no Annual Appraisal_Sheet rows to derive owners from;
+      // use the same Employee_Master candidate directory the response returns.
+      const techEdOwners =
+        earlyCycleType.toLowerCase() === "exceptional"
+          ? buildTechEdCandidateDirectory(
+              sourceRows.masterEmployeeRows || [],
+              earlyLocation,
+              sourceRows.locationRows || [],
+            )
+          : await readTechEdOwners(app, sourceRows);
       logBudgetStage("Tech-Ed owners resolved", {
         owners: techEdOwners.length,
       });

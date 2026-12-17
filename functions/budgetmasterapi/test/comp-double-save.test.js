@@ -29,10 +29,7 @@ function makeStore(data) {
     zcql: () => ({
       executeZCQLQuery: async (sql) => {
         await tick();
-        const m = sql.match(/FROM\s+(\w+)\s+WHERE ROWID > (\d+)/i);
-        const name = m[1];
-        const last = BigInt(m[2]);
-        return (tables[name] || []).filter((r) => BigInt(r.ROWID) > last).slice(0, 300).map((r) => ({ [name]: { ...r } }));
+        return require('./zcql-mock').runQuery(tables, sql);
       },
     }),
     datastore: () => ({ table: (id) => tableApi(TABLE_IDS[id] || id) }),
