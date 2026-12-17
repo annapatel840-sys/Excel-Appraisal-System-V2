@@ -10835,17 +10835,25 @@ async function calculateBudgetBases(
       // decision wins; when no decision exists, use the same Active + explicit/fallback
       // eligibility rule as employeesapi so Org Base includes exactly displayed staff.
       // The generated Appraisal_Sheet is the operational roster displayed
-      // by the Appraisal Sheet page. Do not re-apply a later Eligibility_List
-      // decision here: that can exclude a row still visible in the sheet and
-      // make Budget Master / Tech-Ed consumption lower than the Sheet total.
-      // Keep the same Active + Eligible filter used by src/routes/sheet.jsx.
+      // by the Appraisal Sheet page, but an eligibility change must reach the
+      // budget immediately: the cycle's Eligibility_List decision wins over
+      // the generated row's eligible_status. Making an employee Not Eligible
+      // removes them from Org / Tech-ED / Comp Manager budget base, Updated
+      // Budget and utilisation at once (Generate Appraisal Sheet is not
+      // needed for the budget). Rows without a decision keep the sheet value.
       const employeeStatus = String(employee.status || "").trim().toLowerCase();
       const active = employeeStatus === "active";
-      const eligible = active && Boolean(employee.eligible);
+      const eligible =
+        active &&
+        (cycleEligibility ? cycleEligibility.eligible : Boolean(employee.eligible));
       return {
         ...employee,
         eligible,
-        eligible_status: employee.eligible_status,
+        eligible_status: cycleEligibility
+          ? cycleEligibility.eligible
+            ? "Eligible"
+            : "Not Eligible"
+          : employee.eligible_status,
         base,
         previous_appraisal_total_ctc_with_rewards: base,
         Previous_Appraisal_total_CTC_with_rewards: base,
@@ -11286,9 +11294,10 @@ async function calculateBudgetBases(
     let orgUtilized = 0;
 
     // Tech-Ed and Comp Manager allocation bases must reconcile to Org Budget
-    // Base, so they also include every generated Appraisal Sheet employee.
-    // This is deliberately independent of status/eligibility filters.
-    appraisalSheetEmployees.forEach((employee) => {
+    // Base, so they use the same Active + Eligible roster (including the live
+    // Eligibility_List decision). A Not Eligible employee leaves their
+    // Tech-ED's base and allocated budget immediately.
+    cycleFilteredEmployees.forEach((employee) => {
       const techKey = ownerKey(employee.techEd);
       const compKey = ownerKey(employee.compManager);
       if (techKey) {
