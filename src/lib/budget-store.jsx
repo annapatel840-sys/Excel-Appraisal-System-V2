@@ -72,16 +72,23 @@ function saveBudgetSnapshot(scope, payload) {
 // out by budgetmasterapi from the current Appraisal Sheet on every read. Any
 // save (a Hike / PB / RB edit, an employee added to or made Eligible on the
 // sheet, a generate ...) makes the loaded copy out of date. Budget screens
-// read it again when they open on a different screen from the last load.
+// read it again when they open on a different screen from the one where the
+// save happened. A screen is the page plus its ?tab= (Eligibility List,
+// Budget Master and Budget Distribution can all be tabs of /employee-master).
 let budgetDataStale = false;
-let budgetLoadedOnPath = "";
+let budgetWriteScreen = "";
+const currentScreen = () => {
+  if (typeof window === "undefined") return "";
+  const path = String(window.location?.pathname || "");
+  const tab = new URLSearchParams(window.location?.search || "").get("tab") || "";
+  return tab ? path + "?tab=" + tab : path;
+};
 if (typeof window !== "undefined") {
   onCatalystWrite(() => {
     budgetDataStale = true;
+    budgetWriteScreen = currentScreen();
   });
 }
-const currentPath = () =>
-  typeof window === "undefined" ? "" : String(window.location?.pathname || "");
 
 function invalidateBudgetSnapshot(scope) {
   try {
@@ -488,7 +495,6 @@ export function BudgetProvider({ children }) {
     async (generation) => {
       // Saves made after this point mark the data stale again.
       budgetDataStale = false;
-      budgetLoadedOnPath = currentPath();
       const isCurrentLoad = () => loadGenerationRef.current === generation;
       if (isCurrentLoad()) {
         setLoading(!initialBudget);
@@ -830,12 +836,13 @@ export function BudgetProvider({ children }) {
   // the current one has finished (or when a later refresh is requested).
   const reloadShared = useCallback(() => load(), [load]);
 
-  // Called when a budget screen opens: read again only if something was saved
-  // since the last load and the user has moved to another screen (so panels
-  // opening inside the same screen do not re-read the budget after each edit).
+  // Called when a budget screen opens: read again if something was saved since
+  // the last load on another screen (an eligibility change, Generate Appraisal
+  // Sheet, a sheet edit ...). Panels opening on the screen where the save was
+  // made do not re-read the budget after each edit.
   const refreshIfStale = useCallback(() => {
     if (!dataWantedRef.current || !budgetDataStale) return;
-    if (currentPath() === budgetLoadedOnPath) return;
+    if (currentScreen() === budgetWriteScreen) return;
     invalidateBudgetSnapshot(budgetSnapshotScope);
     load();
   }, [budgetSnapshotScope, load]);
