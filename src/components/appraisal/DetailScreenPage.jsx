@@ -643,6 +643,17 @@ const isCurrentYearRecord = (record, currentCycleName = CURRENT_CYCLE) => {
   return normalizeYearKey(year) === currentCycleKey;
 };
 
+/** Returns exactly the older-cycle rows used by the Detailed Screen. */
+export function getPriorDetailHistory(records, currentCycleName = CURRENT_CYCLE) {
+  const legacyKey = normalizeYearKey(CURRENT_CYCLE);
+  const currentKey = normalizeYearKey(currentCycleName);
+  return (Array.isArray(records) ? records : []).filter(
+    (record) =>
+      !isCurrentYearRecord(record, currentCycleName) &&
+      !(legacyKey !== currentKey && normalizeYearKey(record.cycleName) === legacyKey),
+  );
+}
+
 const HISTORY_COLUMNS = [
   { key: "basePay", label: "Current Base Pay", formula: "(A)" },
   { key: "joiningBonus", label: "Joining Bonus", formula: "(B)" },
@@ -2019,18 +2030,10 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
 
   // Older cycles only (the current one is the live card), exactly like the
   // Appraisal Sheet: nothing is dropped or merged, newest first.
-  const priorCycles = useMemo(() => {
-    const legacyKey = normalizeYearKey(CURRENT_CYCLE);
-    const currentKey = normalizeYearKey(currentCycleName);
-    return historyRecords.filter(
-      (record) =>
-        !isCurrentYearRecord(record, currentCycleName) &&
-        !(
-          legacyKey !== currentKey &&
-          normalizeYearKey(record.cycleName) === legacyKey
-        ),
-    );
-  }, [historyRecords, currentCycleName]);
+  const priorCycles = useMemo(
+    () => getPriorDetailHistory(historyRecords, currentCycleName),
+    [historyRecords, currentCycleName],
+  );
 
   // Keep normalPrior only for calculations that intentionally need the last
   // Annual cycle (for example, identifying exceptions layered on top of it).
