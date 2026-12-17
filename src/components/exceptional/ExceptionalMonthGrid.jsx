@@ -24,17 +24,6 @@ function fyLabels() {
   return labels;
 }
 
-function employmentStatusOf(employee) {
-  return String(
-    employee?.status ||
-    employee?.employmentStatus ||
-    employee?.employeeStatus ||
-    employee?.employment_status ||
-    employee?.employee_status ||
-    "—"
-  ).trim() || "—";
-}
-
 function isInactive(employee) {
   return isInactiveEmployee(employee);
 }
@@ -94,7 +83,7 @@ function payoutRow(employee, kind, getSummary) {
   });
   const paid = Object.values(cells).reduce((sum, cell) => sum + cell.paid, 0);
   const due = Object.values(cells).reduce((sum, cell) => sum + cell.due, 0);
-  return { employee, status: employmentStatusLabel(employee), cells, paid, due };
+  return { employee, status: employmentStatusOf(employee), cells, paid, due };
 }
 
 const HEAD = "sticky top-0 z-[60] border-b border-r border-[#c9d8ec] bg-[#dfe8f3] px-2 py-2 text-left text-[12px] font-semibold text-[#102a43] whitespace-nowrap";
