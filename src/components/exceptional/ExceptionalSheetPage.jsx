@@ -13,6 +13,7 @@ import { loadExceptionalApprover } from "./exceptional-approver";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { fetchEmployeeHistory } from "@/lib/employee-history";
 import { useExceptionalCycleId } from "./use-exceptional-cycle-id";
+import { prefetchDetailHistory } from "@/components/appraisal/DetailScreenPage";
 import { ExceptionalTableTools } from "./ExceptionalTableTools";
 import { openExceptionalDetail } from "./exceptional-routes";
 import { showNotice } from "@/lib/show-notice";
@@ -129,6 +130,7 @@ export function ExceptionalSheetPage() {
   const [notesOpen, setNotesOpen] = useState(false);
   const notesRootRef = useRef(null);
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
+  const [historyBaseByEmployee, setHistoryBaseByEmployee] = useState({});
   const [requests, setRequests] = useState([]);
   const [isMatrixApprover, setIsMatrixApprover] = useState(false);
   const [matrixTrigger, setMatrixTrigger] = useState(""); // Approval Matrix trigger this login starts requests for (besides Tech-ED)
@@ -227,6 +229,43 @@ export function ExceptionalSheetPage() {
     } finally {
     }
   }, [cycleId]);
+
+  // Match the Detailed Screen's exact Current Annual Base Pay source:
+  // appraisalhistoryapi -> immediately previous cycle -> Payroll_Data new_base_pay,
+  // falling back to the previous row's calculated New Base Pay.
+  useEffect(() => {
+    const employeeIds = [...new Set((data.appraisal || []).map((record) => empKey(record)).filter(Boolean))];
+    if (!employeeIds.length) {
+      setHistoryBaseByEmployee({});
+      return undefined;
+    }
+    let cancelled = false;
+    Promise.all(employeeIds.map(async (employeeId) => {
+      try {
+        const history = await prefetchDetailHistory(employeeId);
+        const previous = Array.isArray(history) ? history[0] : null;
+        const basePay = Number(previous?.payrollNewBasePay) || Number(previous?.newBasePay) || 0;
+        return [employeeId, basePay];
+      } catch {
+        return [employeeId, 0];
+      }
+    })).then((entries) => {
+      if (!cancelled) {
+        setHistoryBaseByEmployee(Object.fromEntries(entries.filter(([, value]) => value > 0)));
+      }
+    });
+    return () => { cancelled = true; };
+  }, [cycleId, data.appraisal]);
+
+  const reportData = useMemo(() => ({
+    ...data,
+    appraisal: (data.appraisal || []).map((record) => {
+      const historyBase = Number(historyBaseByEmployee[empKey(record)]) || 0;
+      return historyBase > 0
+        ? { ...record, current_annual_base_pay: historyBase, currentAnnualBasePay: historyBase }
+        : record;
+    }),
+  }), [data, historyBaseByEmployee]);
 
   const removeFromExceptional = useCallback(async () => {
     const target = removeTarget;
@@ -383,7 +422,7 @@ export function ExceptionalSheetPage() {
             };
             const pb = getExceptionalBonusSummary(summaryRow, "PB");
             const rb = getExceptionalBonusSummary(summaryRow, "RB");
-            const currentAnnualBasePay = Number(employeeAppraisal.current_annual_base_pay ?? employeeAppraisal.currentAnnualBasePay ?? baseEmployee.currentAnnualBasePay ?? baseEmployee.current_annual_base_pay ?? 0) || 0;
+            const currentAnnualBasePay = Number(historyBaseByEmployee[employeeKey] ?? employeeAppraisal.current_annual_base_pay ?? employeeAppraisal.currentAnnualBasePay ?? baseEmployee.currentAnnualBasePay ?? baseEmployee.current_annual_base_pay ?? 0) || 0;
             const hike = Number(employeeAppraisal.hike_amount) || 0;
             const newBasePay = currentAnnualBasePay + hike;
             const totalCTCWithRewards =
@@ -437,6 +476,7 @@ export function ExceptionalSheetPage() {
           const rb = getExceptionalBonusSummary(summaryRow, "RB");
           const hike = Number(record.hike_amount) || 0;
           const currentAnnualBasePay = Number(
+            historyBaseByEmployee[employeeKey] ??
             summaryRow.appraisalRecord?.current_annual_base_pay ??
             summaryRow.appraisalRecord?.currentAnnualBasePay ??
             summaryRow.currentAnnualBasePay ??
@@ -809,7 +849,7 @@ export function ExceptionalSheetPage() {
           <ExceptionalBonusView
             rows={rows}
             tab={tab}
-            data={{ ...data, requests }}
+            data={{ ...reportData, requests }}
             cycleName={currentCycleName}
             onSave={saveExceptionalRecord}
             readOnly={true}
