@@ -13,7 +13,7 @@ import { loadExceptionalApprover } from "./exceptional-approver";
 import { catalystFetch, catalystFunctionUrl } from "@/lib/catalyst-api";
 import { fetchEmployeeHistory } from "@/lib/employee-history";
 import { useExceptionalCycleId } from "./use-exceptional-cycle-id";
-import { prefetchDetailHistory } from "@/components/appraisal/DetailScreenPage";
+import { getPriorDetailHistory, prefetchDetailHistory } from "@/components/appraisal/DetailScreenPage";
 import { ExceptionalTableTools } from "./ExceptionalTableTools";
 import { openExceptionalDetail } from "./exceptional-routes";
 import { showNotice } from "@/lib/show-notice";
@@ -250,7 +250,9 @@ export function ExceptionalSheetPage() {
       try {
         // Keep the original Employee ID casing used by the Detailed Screen API.
         const history = await prefetchDetailHistory(employeeId);
-        const previous = Array.isArray(history) ? history[0] : null;
+        // Match Detailed Screen exactly: exclude the live Exceptional row and
+        // use the immediately preceding Annual or Exceptional cycle.
+        const previous = getPriorDetailHistory(history, currentCycleName)[0] || null;
         const basePay = Number(previous?.payrollNewBasePay) || Number(previous?.newBasePay) || 0;
         return [employeeKey, basePay];
       } catch {
@@ -262,7 +264,7 @@ export function ExceptionalSheetPage() {
       }
     });
     return () => { cancelled = true; };
-  }, [cycleId, data.appraisal]);
+  }, [cycleId, currentCycleName, data.appraisal]);
 
   const reportData = useMemo(() => ({
     ...data,
