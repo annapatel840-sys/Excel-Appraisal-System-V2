@@ -2983,7 +2983,7 @@ async function enrichPreviousAppraisalValues(
     // genuinely blank/invalid; otherwise it can discard a corrected payroll
     // amount (for example, a manually reconciled bonus component).
     const storedPayrollCtc = payrollCtcValue !== ""
-      ? Number(String(payrollCtcValue).replace(/[₹,\\s]/g, ""))
+      ? Number(String(payrollCtcValue).replace(/[₹,\s]/g, ""))
       : NaN;
     const payrollCtcParsed =
       Number.isFinite(storedPayrollCtc) && storedPayrollCtc > 0
