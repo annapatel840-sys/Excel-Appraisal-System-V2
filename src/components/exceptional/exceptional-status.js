@@ -142,10 +142,12 @@ export function approvalTrailOf(employee) {
 export const canReview = (employee) =>
   requestStatusOf(employee) === "in approval" && employee?.requestRecord?.can_review !== false;
 
-// Exceptional budget impact of one employee: hike + PB delta + RB delta.
+// Exceptional budget impact: approved hike + new PB + new RB.
 export function exceptionalDeltaOf(employee, getSummary) {
   const hike = Number(employee?.appraisalRecord?.hike_amount) || 0;
-  return hike + getSummary(employee, "PB").delta + getSummary(employee, "RB").delta;
+  const newPB = Number(getSummary(employee, "PB").newAmount) || 0;
+  const newRB = Number(getSummary(employee, "RB").newAmount) || 0;
+  return hike + newPB + newRB;
 }
 
 // Splits the sheet's delta into Approved / Reserved / Draft buckets.
