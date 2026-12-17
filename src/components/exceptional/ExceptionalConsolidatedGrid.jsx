@@ -52,7 +52,7 @@
 //     const hike = Number(employee.appraisalRecord?.hike_amount) || 0;
 //     const bonusDelta = pb.delta + rb.delta;
 //     const values = [
-//       employee.status || employee.employmentStatus || employee.employeeStatus || employee.employment_status || employee.employee_status || "—",
+//       employmentStatusOf(employee) || "—",
 //       employee.requestRecord?.request_status || "Not submitted",
 //       ...PB.map(([, , key]) => pb[key]),
 //       ...RB.map(([, , key]) => rb[key]),
@@ -132,6 +132,7 @@
 import { useTableFilters } from "@/components/employee-master/FilterableTable";
 import { ExceptionalPager, usePagination } from "./ExceptionalPagination";
 import { ExceptionalStatusTag } from "./ExceptionalStatusTag";
+import { employmentStatusOf, isInactiveEmployee } from "./exceptional-status";
 import { CELL, EMP_COL_WIDTH, FOOT, FROZEN_SHADOW, GROUP, GROUP_ROW_HEIGHT, GridColumnFilter, GridColgroup, HEAD, HeadContent, NUM_COL_WIDTH, THEAD_CLASS, rowBg } from "./exceptionalGridUi";
 
 const fmt = (value) =>
@@ -190,7 +191,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
   ];
   const filterColumns = [
     { key: "exc_con_employee", label: "Employee", kind: "text", get: (employee) => employee.empId + " - " + employee.name },
-    { key: "exc_con_employment", label: "Status", kind: "text", get: statusOf },
+    { key: "exc_con_employment", label: "Status", kind: "text", get: (employee) => employmentStatusOf(employee) || "—" },
     { key: "exc_con_requestStatus", label: "Request status", kind: "text", get: (employee) => employee.requestRecord?.request_status || "Not submitted" },
     ...PB.map(([label, , field], index) => ({ key: "exc_con_pb" + index, label: "PB · " + label, kind: "number", get: num((employee) => getSummary(employee, "PB")[field]) })),
     ...RB.map(([label, , field], index) => ({ key: "exc_con_rb" + index, label, kind: "number", get: num((employee) => getSummary(employee, "RB")[field]) })),
@@ -216,7 +217,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
   const headings = [...PB, ...RB, ...ALL];
   const totals = Array.from({ length: headings.length }, (_, index) =>
     lines.reduce((sum, line) => {
-      const inactive = String(line.employee?.status ?? line.employee?.employmentStatus ?? line.employee?.employeeStatus ?? line.employee?.employment_status ?? line.employee?.employee_status ?? "").trim().toLowerCase() === "inactive";
+      const inactive = isInactiveEmployee(line.employee);
       return sum + (inactive ? 0 : Number(line.values[index + 2]) || 0);
     }, 0),
   );
@@ -257,7 +258,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
             {lines.length === 0 && employees.length > 0 && <tr><td colSpan={18} className="px-4 py-8 text-center text-xs text-slate-500">No employees match the current filters.</td></tr>}
             {pageLines.map(({ employee, values }, rowIndex) => {
               const bg = rowBg(rowIndex);
-              const inactive = String(employee?.status ?? employee?.employmentStatus ?? employee?.employeeStatus ?? employee?.employment_status ?? employee?.employee_status ?? "").trim().toLowerCase() === "inactive";
+              const inactive = isInactiveEmployee(employee);
               return (
                 <tr key={employee.empId} style={{ background: bg }} title={inactive ? "Inactive in Employee Master — excluded from Exceptional budget usage until reactivated." : undefined}>
                   <td className={CELL + " sticky left-0 z-30 text-left"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW, color: inactive ? "#B42318" : undefined }}>
