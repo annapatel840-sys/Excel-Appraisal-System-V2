@@ -144,41 +144,97 @@ function Legend({ items }) {
   );
 }
 
-function Donut({ parts, total }) {
-  const R = 44;
-  const CIRC = 2 * Math.PI * R;
-  let off = 0;
+// A raised, segmented ring for the ratings: slice sizes follow the counts, the
+// largest slice is lifted, and each slice carries its rating number.
+function Donut3D({ parts, total }) {
+  const [cx, cy, rx, hx, tilt, depth, lift] = [160, 112, 140, 66, 0.6, 30, 14];
+  const PI = Math.PI;
+  const at = (r, a, y) =>
+    `${(cx + r * Math.cos(a)).toFixed(2)},${(y + r * tilt * Math.sin(a)).toFixed(2)}`;
+  const arc = (r, a0, a1, y) => {
+    const steps = Math.max(2, Math.ceil((a1 - a0) / 0.05));
+    return Array.from({ length: steps + 1 }, (_, i) => at(r, a0 + ((a1 - a0) * i) / steps, y));
+  };
+  const shade = (hex, f) =>
+    `rgb(${[1, 3, 5].map((i) => Math.round(parseInt(hex.slice(i, i + 2), 16) * f)).join(",")})`;
+  const poly = (points, fill, key) => (
+    <path key={key} d={`M${points.join("L")}Z`} fill={fill} />
+  );
+
+  let start = -PI / 2;
+  const slices = parts
+    .map((p, i) => {
+      const a0 = start;
+      start += (p.value / (total || 1)) * 2 * PI;
+      return { ...p, a0, a1: start, no: i + 1, share: p.value / (total || 1) };
+    })
+    .filter((q) => q.value > 0);
+  const top = Math.max(...slices.map((q) => q.value), 0);
+  const raised = slices.find((q) => q.value === top);
+
+  // The curved sides of a slice that face the viewer: inner wall at the back, outer at the front.
+  const walls = (q, y, h) =>
+    [
+      [hx, -PI / 2, 0, 0.6],
+      [hx, PI, 1.5 * PI, 0.6],
+      [rx, 0, PI, 0.78],
+    ].map(([r, from, to, f], i) => {
+      const a0 = Math.max(q.a0, from);
+      const a1 = Math.min(q.a1, to);
+      return a1 > a0
+        ? poly(
+            [...arc(r, a0, a1, y), ...arc(r, a0, a1, y + h).reverse()],
+            shade(q.color, f),
+            `w${q.no}-${i}`,
+          )
+        : null;
+    });
+  const face = (q, a, y, key) =>
+    poly([at(hx, a, y), at(rx, a, y), at(rx, a, y + lift), at(hx, a, y + lift)], shade(q.color, 0.68), key);
+  const tip = (q) =>
+    `${q.label.split(" · ").slice(0, 2).join(" · ")}: ${q.value} (${(q.share * 100).toFixed(1)}%)`;
+  const cap = (q, y) => {
+    const mid = (q.a0 + q.a1) / 2;
+    const [lx, ly] = at((rx + hx) / 2, mid, y).split(",").map(Number);
+    const ink = LIGHT.has(q.color) ? "#1D3B5E" : "#fff";
+    return (
+      <g key={`t${q.no}`} data-tip={tip(q)}>
+        {poly([...arc(rx, q.a0, q.a1, y), ...arc(hx, q.a0, q.a1, y).reverse()], q.color)}
+        {q.share >= 0.04 ? (
+          <>
+            <circle cx={lx} cy={ly} r="13" fill="none" stroke={ink} strokeWidth="1.2" />
+            <text
+              x={lx}
+              y={ly + 4}
+              textAnchor="middle"
+              style={{ font: "700 11px Inter, Segoe UI, Arial, sans-serif", fill: ink }}
+            >
+              {String(q.no).padStart(2, "0")}
+            </text>
+          </>
+        ) : null}
+      </g>
+    );
+  };
+
   return (
     <div className="donut-wrap">
-      <svg width="120" height="120" viewBox="0 0 120 120">
-        {parts.map((p) => {
-          const len = (p.value / (total || 1)) * CIRC;
-          const el = (
-            <circle
-              key={p.label}
-              data-tip={`${p.label.split(" · ").slice(0, 2).join(" · ")}: ${p.value} (${((p.value / (total || 1)) * 100).toFixed(1)}%)`}
-              r={R}
-              cx="60"
-              cy="60"
-              fill="none"
-              stroke={p.color}
-              strokeWidth="20"
-              strokeDasharray={`${len.toFixed(2)} ${(CIRC - len).toFixed(2)}`}
-              strokeDashoffset={(-off).toFixed(2)}
-              transform="rotate(-90 60 60)"
-            />
-          );
-          off += len;
-          return el;
-        })}
+      <svg width="320" height="240" viewBox="0 0 320 240" style={{ maxWidth: "100%" }}>
+        {slices.map((q) => walls(q, cy, depth))}
+        {slices.map((q) => cap(q, cy))}
+        {raised ? (
+          <g>
+            {Math.cos(raised.a0) < 0 ? face(raised, raised.a0, cy - lift, "f0") : null}
+            {Math.cos(raised.a1) > 0 ? face(raised, raised.a1, cy - lift, "f1") : null}
+            {walls(raised, cy - lift, lift)}
+            {cap(raised, cy - lift)}
+          </g>
+        ) : null}
         <text
-          x="60"
-          y="64"
+          x={cx}
+          y={cy + 18}
           textAnchor="middle"
-          style={{
-            font: "600 16px Inter, Segoe UI, Arial, sans-serif",
-            fill: "#1D3B5E",
-          }}
+          style={{ font: "700 18px Inter, Segoe UI, Arial, sans-serif", fill: "#1D3B5E" }}
         >
           {total}
         </text>
@@ -521,7 +577,6 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   const [tab, setTab] = useState("s"); // s = summary, a = recent activity
   const [ratingView, setRatingView] = useState("s");
   const [panel, setPanel] = useState("b"); // b = budget, r = ratings, p = promotion
-  const [promoView, setPromoView] = useState("y"); // y = promoted, n = not promoted
   const [budgetView, setBudgetView] = useState("t"); // t table, b bars, c columns
   const [open, setOpen] = useState({}); // expanded budget rows
   const [list, setList] = useState(null); // { title, rows }
@@ -863,7 +918,6 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
       return withPrev.length ? `${avgBy(withPrev, totalRewardsHikePct).toFixed(2)}%` : "—";
     })(),
   });
-  const promoStats = groupStats(rows.filter((r) => isPromoted(r) === (promoView === "y")));
 
   /* ---- compare with previous Annual cycles (same people only) ---- */
   const compareCycles = useCompareCycles();
@@ -1104,7 +1158,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   /* ---- ratings tile ---- */
   const ratingsBody =
     ratingView === "d" ? (
-      <Donut parts={ratingParts} total={n} />
+      <Donut3D parts={ratingParts} total={n} />
     ) : ratingView === "c" ? (
       <div className="vcol">
         {ratingParts.map((p, i) => {
@@ -1154,8 +1208,8 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                   </span>
                 </div>
                 <b>{inr(st.count)} people</b>
-                <span className="mut">{st.hike} avg hike</span>
-                <span className="mut">{st.reward} avg total reward hike</span>
+                <span className="mut">{st.hike} Avg Hike</span>
+                <span className="mut">{st.reward} Avg Total Reward Hike</span>
               </div>
             );
           })}
@@ -1729,16 +1783,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                     ["t", "Table"],
                   ]}
                 />
-              ) : panel === "p" ? (
-                <Toggle
-                  value={promoView}
-                  onChange={setPromoView}
-                  options={[
-                    ["y", "Promoted"],
-                    ["n", "Not Promoted"],
-                  ]}
-                />
-              ) : (
+              ) : panel === "p" ? null : (
                 <Toggle
                   value={ratingView}
                   onChange={setRatingView}
@@ -1761,44 +1806,33 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
               </>
             ) : panel === "p" ? (
               <div className="prm">
-                <h4 className="ovw-h">Promotion Metrics &amp; Success Rate</h4>
-                <div className="prm-top">
+                <h4 className="ovw-h">Promotion Metrics</h4>
+                <div className="prm-rows">
                   {[
-                    ["y", "Total Promoted", promos],
-                    ["n", "Not Promoted", n - promos],
-                  ].map(([k, title, count]) => (
-                    <div key={k} className={`prm-col${promoView === k ? " on" : ""}`}>
-                      <div className="prm-label">
-                        <span>{title}</span>
-                        {k === "y" ? <em>{inr(count)} Approved</em> : null}
+                    ["Promoted", rows.filter(isPromoted)],
+                    ["Not Promoted", rows.filter((r) => !isPromoted(r))],
+                  ].map(([title, group]) => {
+                    const st = groupStats(group);
+                    return (
+                      <div key={title} className="prm-row">
+                        <div>
+                          <b>{title}</b>
+                          <span>
+                            {inr(st.count)} people ·{" "}
+                            {n ? ((st.count / n) * 100).toFixed(1) : 0}% of scope
+                          </span>
+                        </div>
+                        <div>
+                          <span>Avg Hike</span>
+                          <b>{st.hike}</b>
+                        </div>
+                        <div>
+                          <span>Avg Total Reward Hike</span>
+                          <b>{st.reward}</b>
+                        </div>
                       </div>
-                      <b>{inr(count)} people</b>
-                      <small>{n ? ((count / n) * 100).toFixed(1) : 0}% of scope</small>
-                    </div>
-                  ))}
-                  <div className="prm-col">
-                    <div className="prm-label">
-                      <strong>{inr(promos)} Promoted</strong>
-                      <strong>{inr(n)} People</strong>
-                    </div>
-                    <div className="prm-track">
-                      <i style={{ width: `${n ? (promos / n) * 100 : 0}%` }} />
-                    </div>
-                    <small>{n ? ((promos / n) * 100).toFixed(1) : 0}% promotion rate</small>
-                  </div>
-                </div>
-                <div className="prm-box">
-                  {[
-                    ["Avg Hike", promoStats.hike],
-                    ["Avg Total Reward Hike", promoStats.reward],
-                  ].map(([title, value]) => (
-                    <div key={title}>
-                      <span>
-                        {title} for {promoView === "y" ? "Promoted" : "Not Promoted"}
-                      </span>
-                      <b>{value}</b>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
             ) : (
