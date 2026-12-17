@@ -940,7 +940,7 @@ function ExceptionalAppraisalGrid({
     scrolledRef.current = true;
     container.scrollTop += row.getBoundingClientRect().top - container.getBoundingClientRect().top - container.clientHeight / 2;
   }, [pager.page, selectedEmpKey, pager.total]);
-  const total = (kind, key) => filteredEmployees.reduce((sum, employee) => {
+  const total = (kind, key) => filteredEmployees.filter((employee) => employmentOf(employee) !== "Inactive").reduce((sum, employee) => {
     if (key === "newAmount") {
       return sum + newBonusOf(employee, kind);
     }
@@ -955,7 +955,7 @@ function ExceptionalAppraisalGrid({
   const SELECT_CSS = `
 .exc-sel > td { box-shadow: inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }
 .exc-sel > td:first-child { box-shadow: inset 5px 0 0 #102a43, inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }
-.exc-sel > td:last-child { box-shadow: inset -2px 0 0 #102a43, inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }`;
+.exc-sel > td:last-child { box-shadow: inset -2px 0 0 #102a43, inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }\n.exc-inactive-row > td, .exc-inactive-row > td * { color: #B42318 !important; }`;
   const rowBg = (index) => (index % 2 ? "#E8EDF4" : "#ffffff");
   const appraisalColumnWidths = [
     280, 130, 175, 165, 160, 160, 180, 220, 165, 185,
@@ -1015,14 +1015,14 @@ function ExceptionalAppraisalGrid({
               const effective = record.effective_date || record.effectiveDate || "";
               const remark = lastRemarkOf(request);
               const inactive = employmentOf(employee) === "Inactive";
-              const bg = inactive ? "#FEE2E2" : rowBg(rowIndex);
+              const bg = rowBg(rowIndex);
               const selected = selectedEmpKey && keyOf(employee) === selectedEmpKey;
               const rowKey = keyOf(employee);
               return (
                 <tr
                   key={employee.empId}
                   data-emp-key={rowKey}
-                  className={"cursor-pointer " + (selected ? "exc-sel" : "")}
+                  className={"cursor-pointer " + (inactive ? "exc-inactive-row " : "") + (selected ? "exc-sel" : "")}
                   style={{ background: bg }}
                   title={inactive ? "Inactive in Employee Master — processing is blocked until reactivated." : undefined}
                   onClick={(event) => {
@@ -1087,7 +1087,7 @@ function ExceptionalAppraisalGrid({
               <td className={F + " sticky bottom-0 left-0 z-30"} style={{ boxShadow: FROZEN_SHADOW }}>Total · {filteredEmployees.length}</td>
               <td className={F + " sticky bottom-0 z-20"} />
               <td className={F + " sticky bottom-0 z-20"} />
-              <td className={F + " sticky bottom-0 z-20 text-right"}>{money(filteredEmployees.reduce((sum, employee) => sum + (Number(employee.appraisalRecord?.hike_amount) || 0), 0))}</td>
+              <td className={F + " sticky bottom-0 z-20 text-right"}>{money(filteredEmployees.filter((employee) => employmentOf(employee) !== "Inactive").reduce((sum, employee) => sum + (Number(employee.appraisalRecord?.hike_amount) || 0), 0))}</td>
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("PB", "newAmount"))}</td>
               <td className={F + " sticky bottom-0 z-20 text-right"}>{money(total("RB", "newAmount"))}</td>
               <td className={F + " sticky bottom-0 z-20"} />
