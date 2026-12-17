@@ -500,6 +500,7 @@ async function t(name, fn) {
         allocated_pb: "50,000",
         performance_bonus: "25,000",
         retention_bonus: "25,000",
+        joining_bonus: "10,000",
         pb_to_be_paid: "72,500",
         rb_to_be_paid: "31,250",
       });
@@ -520,8 +521,8 @@ async function t(name, fn) {
       assert.strictEqual(r.status, 200, JSON.stringify(r.json));
       assert.strictEqual(
         r.json.master[0].org_budget_base,
-        2500000 + 905000 + 500000,
-        "E3 is included because its generated Appraisal Sheet row is Active + Eligible; that current-cycle roster status takes precedence over stale Employee_Master Inactive + Not Eligible values",
+        2510000 + 905000,
+        "E3 is excluded because Employee_Master currently marks it Inactive, and E1's Previous Total Rewards includes its 10,000 joining bonus",
       );
       const existing = r.json.employeeRoster.find(
         (employee) => employee.emp_id === "E1",
@@ -531,7 +532,7 @@ async function t(name, fn) {
       );
       assert.strictEqual(
         existing.previous_appraisal_total_ctc_with_rewards,
-        2500000,
+        2510000,
       );
       assert.strictEqual(existing.last_appraisal_date, "Annual 2025");
       assert.strictEqual(
@@ -559,7 +560,7 @@ async function t(name, fn) {
         905000,
       );
       assert.strictEqual(fresh.last_appraisal_date, "New - 2026");
-      const orgBase = 2500000 + 905000;
+      const orgBase = 2510000 + 905000;
       const orgOriginal = orgBase * 0.08;
       assert.strictEqual(r.json.master[0].calculated_budget, orgOriginal);
       const techRow = r.json.techEd[0];
