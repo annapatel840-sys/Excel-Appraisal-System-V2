@@ -10145,6 +10145,11 @@ async function calculateBudgetBases(
       return { value: selectedCtc, source: "shared", latestRow };
     if (sameYearNewJoiner && selectedCtc !== null && selectedCtc > 0)
       return { value: selectedCtc, source: "new-joiner", latestRow };
+    // The selected prior Annual payroll is the same source employeesapi uses
+    // for Previous Total Rewards. Prefer its freshly rebuilt parts (including
+    // Joining Bonus) over a stale saved Appraisal_Sheet snapshot.
+    if (priorAnnual && selectedCtc !== null && selectedCtc > 0)
+      return { value: selectedCtc, source: "prior-annual", latestRow };
     const priorCtc = prior ? previousCtc(prior.row) : null;
     if (priorCtc !== null && priorCtc > 0)
       return { value: priorCtc, source: "prior", latestRow };
