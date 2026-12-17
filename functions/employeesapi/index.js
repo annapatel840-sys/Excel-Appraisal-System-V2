@@ -1699,45 +1699,62 @@ function rowEmployeeKey(raw, employeeMasterMap) {
 
 function ctcFromComponents(row) {
   if (!row) return null;
+  const pick = (names) => {
+    const keys = Object.keys(row);
+    for (const name of names) {
+      const actual = keys.find(
+        (key) => key.toLowerCase() === name.toLowerCase(),
+      );
+      if (
+        actual !== undefined &&
+        row[actual] !== null &&
+        row[actual] !== undefined &&
+        String(row[actual]).trim() !== ""
+      ) return row[actual];
+    }
+    return undefined;
+  };
   const num = (value) => {
-    const parsed = Number(String(value ?? 0).replace(/[₹,\s]/g, ""));
+    const parsed = Number(String(value ?? 0).replace(/[₹,\\s]/g, ""));
     return Number.isFinite(parsed) ? parsed : 0;
   };
-  const baseRaw =
-    row.current_annual_base_pay ??
-    row.currentAnnualBasePay ??
-    row.current_base_pay ??
-    row.base_pay ??
-    row.basePay;
-  if (baseRaw === undefined || baseRaw === null || String(baseRaw).trim() === "")
-    return null;
+  const baseRaw = pick([
+    "current_annual_base_pay",
+    "currentAnnualBasePay",
+    "current_base_pay",
+    "base_pay",
+    "basePay",
+  ]);
+  if (baseRaw === undefined) return null;
   const base = num(baseRaw);
-  const hike = num(
-    row.hike_amount ?? row.hikeAmount ?? row.current_hike_amount,
-  );
-  const directPerformanceBonus =
-    row.performance_bonus ?? row.performanceBonus;
-  const totalPb = row.total_pb ?? row.totalPB;
+  const hike = num(pick([
+    "hike_amount",
+    "hikeAmount",
+    "current_hike_amount",
+  ]));
+  const directPerformanceBonus = pick([
+    "performance_bonus",
+    "performanceBonus",
+  ]);
+  const totalPb = pick(["total_pb", "totalPB"]);
   const pb =
-    directPerformanceBonus !== undefined &&
-    directPerformanceBonus !== null &&
-    String(directPerformanceBonus).trim() !== ""
+    directPerformanceBonus !== undefined
       ? num(directPerformanceBonus)
-      : totalPb !== undefined &&
-          totalPb !== null &&
-          String(totalPb).trim() !== ""
+      : totalPb !== undefined
         ? num(totalPb)
-        : num(
-            row.allocated_pb_amount ??
-              row.allocatedPBAmount ??
-              row.allocated_pb ??
-              row.target_pb_allocated_for_may,
-          ) +
-          num(row.new_pb_to_be_offered ?? row.newPBToBeOffered);
-  const retention = num(
-    row.retention_bonus ?? row.new_rb ?? row.newRB,
-  );
-  const joining = num(row.joining_bonus ?? row.joiningBonus);
+        : num(pick([
+            "allocated_pb_amount",
+            "allocatedPBAmount",
+            "allocated_pb",
+            "target_pb_allocated_for_may",
+          ])) +
+          num(pick(["new_pb_to_be_offered", "newPBToBeOffered"]));
+  const retention = num(pick([
+    "retention_bonus",
+    "new_rb",
+    "newRB",
+  ]));
+  const joining = num(pick(["joining_bonus", "joiningBonus"]));
   return base + hike + pb + retention + joining;
 }
 
