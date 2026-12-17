@@ -20505,6 +20505,12 @@ async function routeRequest(req, res, identity, resource, a) {
       });
       return matches.length === 1 ? personLabelForPanel(matches[0]) : "";
     };
+    // Declared at handler scope (not inside the GET block) because
+    // enrichExceptionalAppraisalRow closes over them. The GET block below
+    // assigns priorCycle and fills previousPayrollByEmployee before the
+    // enrich function is ever called.
+    let priorCycle = null;
+    const previousPayrollByEmployee = new Map();
     const enrichExceptionalAppraisalRow = (row) => {
       const empId = String(row.emp_id || row.employee_id || "").trim();
       const master =
@@ -20594,7 +20600,7 @@ async function routeRequest(req, res, identity, resource, a) {
       };
       const processRank = (item) => String(cycleProcessOf(item)).toLowerCase() === "exceptional" ? 1 : 0;
       const currentYear = cycleYear(cycle);
-      const priorCycle = cycles
+      priorCycle = cycles
         .filter((item) => {
           if (String(item.id) === String(cycle.id)) return false;
           if (String(item.status || "").toLowerCase() !== "archived" && !item.archived) return false;
@@ -20644,7 +20650,6 @@ async function routeRequest(req, res, identity, resource, a) {
       // Temporary Payroll_Data source for the immediately previous cycle.
       // Keep the previous Bonus_Details implementation below commented out
       // until the permanent source is confirmed.
-      const previousPayrollByEmployee = new Map();
       if (priorCycle) {
         const priorIds = sourceCycleIds(priorCycle);
         const priorName = String(priorCycle.name || priorCycle.cycle_name || "").trim().toLowerCase();
