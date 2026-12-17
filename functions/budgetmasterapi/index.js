@@ -10152,9 +10152,19 @@ async function calculateBudgetBases(
     const selectedCtc = selectedPayrollRow
       ? previousCtc(selectedPayrollRow)
       : null;
-    // Latest cycle in history (any type) for the configurable budget base.
-    // Configured fields must come from the exact Payroll_Data row selected for this employee's previous-cycle source. The old sharedSource || prior expression skipped same-year New Joiner rows and could calculate a different field sum from the cycle HR was inspecting.
-    const latestRow = selectedPayrollRow;
+    // Configurable Budget Base fields are selected from the employee's
+    // applicable prior payroll cycle, not automatically from the shared
+    // location-cycle row used by the Appraisal Sheet's Previous Total Rewards.
+    // For Annual 2026, for example, HR's selected fields must read India -
+    // Annual 2025. Same-year New Joiner payroll remains the correct source for
+    // employees who joined during the current appraisal year.
+    const latestRow =
+      sameYearNewJoiner?.row ||
+      priorAnnual?.row ||
+      prior?.row ||
+      sharedSource?.row ||
+      currentPayroll?.row ||
+      null;
     if (sharedSource && selectedCtc !== null && selectedCtc > 0)
       return { value: selectedCtc, source: "shared", latestRow };
     if (sameYearNewJoiner && selectedCtc !== null && selectedCtc > 0)
