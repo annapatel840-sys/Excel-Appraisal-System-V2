@@ -10153,7 +10153,8 @@ async function calculateBudgetBases(
       ? previousCtc(selectedPayrollRow)
       : null;
     // Latest cycle in history (any type) for the configurable budget base.
-    const latestRow = (sharedSource || prior)?.row || null;
+    // Configured fields must come from the exact Payroll_Data row selected for this employee's previous-cycle source. The old sharedSource || prior expression skipped same-year New Joiner rows and could calculate a different field sum from the cycle HR was inspecting.
+    const latestRow = selectedPayrollRow;
     if (sharedSource && selectedCtc !== null && selectedCtc > 0)
       return { value: selectedCtc, source: "shared", latestRow };
     if (sameYearNewJoiner && selectedCtc !== null && selectedCtc > 0)
