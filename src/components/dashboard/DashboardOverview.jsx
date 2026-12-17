@@ -514,6 +514,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   const [unit, setUnit] = useState("n"); // n = numbers, p = percent
   const [tab, setTab] = useState("s"); // s = summary, a = recent activity
   const [ratingView, setRatingView] = useState("s");
+  const [panel, setPanel] = useState("b"); // b = budget, r = ratings
   const [budgetView, setBudgetView] = useState("t"); // t table, b bars, c columns
   const [open, setOpen] = useState({}); // expanded budget rows
   const [list, setList] = useState(null); // { title, rows }
@@ -886,6 +887,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
     const next = !hlOver;
     setHlOver(next);
     if (!next) return;
+    setPanel("b");
     setBudgetView("t");
     setTimeout(() => {
       const el = document.querySelector("tr.ov-hl") || document.getElementById("ov-budget");
@@ -1652,47 +1654,34 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
             </div>
           ))}
 
-          <div className="tile" style={{ marginTop: 12 }}>
+          <div className="tile" id="ov-budget" style={{ marginTop: 12 }}>
             <div
               style={{
                 display: "flex",
+                flexWrap: "wrap",
                 alignItems: "center",
                 justifyContent: "space-between",
                 gap: 8,
-                marginBottom: 8,
+                marginBottom: 10,
               }}
             >
-              <small>Ratings summary</small>
-              <Toggle
-                value={ratingView}
-                onChange={setRatingView}
-                options={[
-                  ["s", "Bar"],
-                  ["c", "Columns"],
-                  ["d", "Donut"],
-                ]}
-              />
-            </div>
-            {ratingsBody}
-            <div className="dl" style={{ marginTop: 8 }}>
-              <b>{promos}</b> promotions{" "}
-              <span className="mut">
-                ({n ? ((promos / n) * 100).toFixed(1) : 0}% of {inr(n)} people)
-              </span>
-            </div>
-          </div>
-
-          <div className="tile" id="ov-budget" style={{ marginTop: 12 }}>
-            <div className="cmsel">
-              <span style={{ fontWeight: 700, color: "var(--navy)" }}>
-                {CMM ? "Budget" : `Budget by ${L0.n}`}
-              </span>
-              {L1 ? (
-                <span className="mut" style={{ fontSize: 11.5 }}>
-                  Click a row to open its {L1.n}s
-                </span>
-              ) : null}
-              <span style={{ marginLeft: "auto" }}>
+              <div className="stabs" style={{ margin: 0 }}>
+                {[
+                  ["b", CMM ? "Budget" : `Budget by ${L0.n}`],
+                  ["r", "Ratings summary"],
+                ].map(([k, label]) => (
+                  <button
+                    key={k}
+                    type="button"
+                    className={`stab${panel === k ? " on" : ""}`}
+                    aria-pressed={panel === k}
+                    onClick={() => setPanel(k)}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+              {panel === "b" ? (
                 <Toggle
                   value={budgetView}
                   onChange={setBudgetView}
@@ -1702,9 +1691,38 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                     ["t", "Table"],
                   ]}
                 />
-              </span>
+              ) : (
+                <Toggle
+                  value={ratingView}
+                  onChange={setRatingView}
+                  options={[
+                    ["s", "Bar"],
+                    ["c", "Columns"],
+                    ["d", "Donut"],
+                  ]}
+                />
+              )}
             </div>
-            {budgetBody}
+            {panel === "b" ? (
+              <>
+                {L1 ? (
+                  <div className="mut" style={{ fontSize: 11.5, marginBottom: 8 }}>
+                    Click a row to open its {L1.n}s
+                  </div>
+                ) : null}
+                {budgetBody}
+              </>
+            ) : (
+              <>
+                {ratingsBody}
+                <div className="dl" style={{ marginTop: 8 }}>
+                  <b>{promos}</b> promotions{" "}
+                  <span className="mut">
+                    ({n ? ((promos / n) * 100).toFixed(1) : 0}% of {inr(n)} people)
+                  </span>
+                </div>
+              </>
+            )}
           </div>
 
           {list ? (
