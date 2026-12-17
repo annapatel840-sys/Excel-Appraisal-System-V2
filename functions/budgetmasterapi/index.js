@@ -9299,23 +9299,22 @@ async function calculateBudgetBases(
       if (!employeeId || !countsTowardExceptionalBudget(employeeId)) return;
       const consolidated = consolidatedByEmployee.get(employeeId);
       const hike = n(firstValue(row, ["hike_amount", "hikeAmount"]));
-      if (!consolidated) {
-        utilizationByEmployee.set(employeeId, hike);
-        return;
-      }
-      const pbDeltaRaw = firstValue(consolidated, ["pb_delta", "pbDelta"]);
-      const rbDeltaRaw = firstValue(consolidated, ["rb_delta", "rbDelta"]);
-      const totalDeltaRaw = firstValue(consolidated, ["total_bonus_delta", "totalBonusDelta"]);
-      const hasSeparateDeltas =
-        (pbDeltaRaw !== "" && pbDeltaRaw !== null && pbDeltaRaw !== undefined) ||
-        (rbDeltaRaw !== "" && rbDeltaRaw !== null && rbDeltaRaw !== undefined) ||
-        (totalDeltaRaw !== "" && totalDeltaRaw !== null && totalDeltaRaw !== undefined);
-      const bonusDelta = hasSeparateDeltas
-        ? n(totalDeltaRaw !== "" && totalDeltaRaw !== null && totalDeltaRaw !== undefined
-            ? totalDeltaRaw
-            : n(pbDeltaRaw) + n(rbDeltaRaw))
-        : n(firstValue(consolidated, ["budget_delta", "budgetDelta"])) - n(firstValue(consolidated, ["hike_amount", "hikeAmount"]));
-      utilizationByEmployee.set(employeeId, hike + bonusDelta);
+      // Exceptional utilisation is exactly the approved employee's Hike +
+      // New PB + New RB. Prefer the dedicated Exceptional appraisal values;
+      // use the consolidated Bonus_Details values only for older rows where
+      // the appraisal columns have not yet been populated.
+      const appraisalPB = firstValue(row, ["new_pb", "newPB"]);
+      const appraisalRB = firstValue(row, ["new_rb", "newRB"]);
+      const hasAppraisalBonus =
+        (appraisalPB !== "" && appraisalPB !== null && appraisalPB !== undefined) ||
+        (appraisalRB !== "" && appraisalRB !== null && appraisalRB !== undefined);
+      const newPB = hasAppraisalBonus
+        ? n(appraisalPB)
+        : n(firstValue(consolidated, ["pb_new_amount", "pb_new", "pbNewAmount"]));
+      const newRB = hasAppraisalBonus
+        ? n(appraisalRB)
+        : n(firstValue(consolidated, ["rb_new_amount", "rb_new", "rbNewAmount"]));
+      utilizationByEmployee.set(employeeId, hike + newPB + newRB);
     });
     const utilizedByTechEd = new Map();
     for (const [employeeId, utilized] of utilizationByEmployee) {
