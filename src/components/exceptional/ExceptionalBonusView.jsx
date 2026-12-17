@@ -10,6 +10,7 @@ import { ExceptionalPayoutGrid } from "./ExceptionalPayoutGrid";
 import { ReviewButtons } from "./ExceptionalReview";
 import { ExceptionalStatusTag } from "./ExceptionalStatusTag";
 import {
+  employmentStatusOf,
   appraisalStatusOf,
   canReview,
   canSendForApproval,
