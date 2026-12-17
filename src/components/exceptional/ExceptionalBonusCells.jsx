@@ -74,52 +74,62 @@ export function payrollAmountOf(last, kind = "PB") {
  * 
  */
 
-export function ExceptionalBonusCurrent({ kind = "PB", summary, amount = null, annualAmount = undefined, installment = null }) {
-  // When annualAmount is supplied, preserve the old split display. The
-  // temporary Payroll_Data mapping passes only amount so the previous-cycle
-  // Performance Bonus / Retention Bonus is shown on its own, never combined
-  // with pb_to_be_paid / rb_to_be_paid.
+// Payment months for a PB instalment count (Payroll_Data.pb_installment).
+// Any other count has no fixed schedule, so it shows a dash.
+const INSTALMENT_MONTHS = {
+  1: "May",
+  2: "May, Nov",
+  4: "May, Aug, Nov & Feb",
+};
+const instalmentMonths = (installment) => INSTALMENT_MONTHS[Number(installment)] || "";
+
+// Previous-cycle PB / RB cell of the Exceptional Detailed Screen.
+//   left box  : "<PB|RB> To Be Paid"  = previous Payroll_Data pb/rb_to_be_paid
+//               (not shown at all when the previous cycle has none)
+//   right box : "<PB|RB> Paid This FY"
+//   caption   : "Paid X · Pending Y" (same wording as the earlier split view)
+//   PB only   : Month box (replaces "Inst."), sized to the number of months.
+// Paid / Pending still use the earlier calculation; it will be redefined later.
+export function ExceptionalBonusCurrent({ kind = "PB", summary, toBePaid = null, installment = null }) {
   const L = summary?.ledger || {};
   const has = (v) => v !== null && v !== undefined;
-  const fromPayroll = has(amount);
-  const showAnnualSplit = fromPayroll && annualAmount !== undefined;
-  const archived = fromPayroll ? Number(amount) || 0 : Number(summary?.committed) || 0;
-  const forThisYear = showAnnualSplit
-    ? Number(annualAmount) || 0
-    : Number(summary?.annual) || 0;
-  const agreed = showAnnualSplit ? archived + forThisYear : archived;
-  const paid = showAnnualSplit
-    ? (has(L.paid) ? L.paid : Number(summary?.paid) || 0)
-    : 0;
-  const pending = showAnnualSplit
-    ? Math.max(0, agreed - paid)
-    : 0;
+  const toBePaidAmount = has(toBePaid) ? Number(toBePaid) || 0 : 0;
+  const showToBePaid = toBePaidAmount > 0;
+  const paid = has(L.paid) ? L.paid : Number(summary?.paid) || 0;
+  const pending = Math.max(0, toBePaidAmount - paid);
   const count =
     installment !== null && installment !== undefined && installment !== ""
       ? installment
       : has(L.installmentNo)
         ? L.installmentNo
         : countOf(summary);
+  const months = instalmentMonths(count);
+  const label = { ...sub, margin: "0 0 2px" };
   return (
-    <div style={{ display: "flex", gap: 6 }}>
-      <Cell flex="1 1 0" note={showAnnualSplit ? "Paid " + inr(paid) + " · Pending " + inr(pending) : "Previous-cycle Payroll_Data bonus"}>
-        {showAnnualSplit ? (
-          <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 5 }}>
+    <div style={{ display: "flex", gap: 6, alignItems: "flex-start" }}>
+      <Cell flex="1 1 0" note={"Paid " + inr(paid) + " · Pending " + inr(pending)}>
+        <div style={{ display: "grid", gridTemplateColumns: showToBePaid ? "1fr 1fr" : "1fr", gap: 5 }}>
+          {showToBePaid ? (
             <div>
-              <div style={{ ...sub, margin: "0 0 2px" }}>Last archived</div>
-              <ReadBox>{inr(archived)}</ReadBox>
+              <div style={label}>{kind} To Be Paid</div>
+              <ReadBox>{inr(toBePaidAmount)}</ReadBox>
             </div>
-            <div>
-              <div style={{ ...sub, margin: "0 0 2px" }}>For this year</div>
-              <ReadBox>{inr(forThisYear)}</ReadBox>
-            </div>
+          ) : null}
+          <div>
+            <div style={label}>{kind} Paid This FY</div>
+            <ReadBox>{inr(paid)}</ReadBox>
           </div>
-        ) : <ReadBox>{inr(archived)}</ReadBox>}
+        </div>
       </Cell>
       {kind === "PB" ? (
-        <Cell width={56} note="Inst.">
-          <ReadBox center>{count || "—"}</ReadBox>
-        </Cell>
+        // Width follows the text: "May" is narrow, "May, Aug, Nov & Feb" wide.
+        <div style={{ flex: "0 0 auto", minWidth: 56 }}>
+          <div style={label}>&nbsp;</div>
+          <div style={{ ...box, justifyContent: "center", whiteSpace: "nowrap", width: "auto" }}>
+            {months || "—"}
+          </div>
+          <div style={sub}>Month</div>
+        </div>
       ) : null}
     </div>
   );

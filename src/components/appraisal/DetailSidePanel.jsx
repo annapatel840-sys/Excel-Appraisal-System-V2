@@ -4,6 +4,7 @@ import { memo, useMemo, useRef, useState } from "react";
 import { buildChangeLog, subtreeOf, TYPE_LABEL, dateText } from "@/lib/budget-engine";
 import { manualEditedEmpIds } from "@/lib/dashboard-overview";
 import { cycleKey } from "@/lib/employee-feedback";
+import { isExceptionRecord } from "@/lib/history-exceptions";
 import {
   HL_COLORS,
   HL_FIELDS,
@@ -376,7 +377,7 @@ function DetailSidePanelView({
 
       <div className="rp-body">
         {tab === "info" ? (
-          <InfoTab employee={employee} info={info} />
+          <InfoTab employee={employee} info={info} history={history} />
         ) : tab === "feedback" ? (
           <FeedbackTab
             employee={employee}
@@ -398,7 +399,7 @@ export const DetailSidePanel = memo(DetailSidePanelView);
    INFO
 ============================================================ */
 
-function InfoTab({ employee, info }) {
+function InfoTab({ employee, info, history = [] }) {
   if (!employee) return <Empty>Select an employee to see their info.</Empty>;
 
   const order = { red: 0, amber: 1, green: 2 };
@@ -415,6 +416,26 @@ function InfoTab({ employee, info }) {
           </div>
         ))}
       </div>
+
+      {/* Every closed cycle this employee was part of, newest first. */}
+      <div className="rp-fbh">Previous Appraisal Cycles</div>
+      {history.length ? (
+        <div className="rp-ig" style={{ gridTemplateColumns: "1fr" }}>
+          {history.map((rec, i) => {
+            const newBase = num(rec.newBasePay) || num(rec.payrollNewBasePay);
+            const hike = num(rec.hikeAmount);
+            const hikePct = num(rec.hikePct);
+            return (
+              <div key={`${rec.cycleName}-${i}`} className="rp-it">
+                <span>{`${rec.cycleName} · ${isExceptionRecord(rec) ? "Exceptional" : "Annual"}`}</span>
+                <b>{`New Base Pay ${inr(newBase)} · Hike ${inr(hike)}${hikePct ? ` (${hikePct}%)` : ""}`}</b>
+              </div>
+            );
+          })}
+        </div>
+      ) : (
+        <div className="rp-muted">No Previous Appraisal Cycles.</div>
+      )}
 
       <div className="rp-fbh">Flags · {nCheck} to check</div>
       {flags.length ? (

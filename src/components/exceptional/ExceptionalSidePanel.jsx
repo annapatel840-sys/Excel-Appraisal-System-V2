@@ -434,15 +434,26 @@ function InfoTab({
     proRata,
   };
   const details = [
-    ["Org. exp as on 1st Jan", employee.wissenExperience, "orgExp"],
-    ["Total Experience as on 1st Jan", employee.totalExperience, "totalExp"],
-    ["Date of Joining", employee.doj, "doj"],
-    ["Manager Rating (last cycle)", employee.managerRating, "rating"],
-    ["RR% (last cycle)", employee.rrPercent, "rr"],
-    ["Gross Margin (last cycle)", employee.grossMargin, "grossMargin"],
+    ["Org. Exp As On 1st Jan", employee.wissenExperience, "orgExp"],
+    ["Total Experience As On 1st Jan", employee.totalExperience, "totalExp"],
+    ["Date Of Joining", employee.doj, "doj"],
+    ["Manager Rating (Last Cycle)", employee.managerRating, "rating"],
+    ["RR% (Last Cycle)", employee.rrPercent, "rr"],
+    ["Gross Margin (Last Cycle)", employee.grossMargin, "grossMargin"],
     ["Client Rating", employee.clientRating, "clientRating"],
     ["Last Appraisal", employee.lastAppraisalDate, "lastAppraisal"],
   ];
+  // Title Case for every label / heading in this tab ("PB" / "FY" stay as typed).
+  const titleCase = (text) =>
+    String(text ?? "").replace(/(^|[\s(/\-–])([a-z])/g, (_, lead, ch) => lead + ch.toUpperCase());
+  // Every closed cycle this employee was part of, newest first.
+  const cycleList = (history || []).map((rec) => ({
+    name: rec.cycleName,
+    type: isExceptionRecord(rec) ? "Exceptional" : "Annual",
+    newBasePay: Number(rec.newBasePay) || Number(rec.payrollNewBasePay) || 0,
+    hike: Number(rec.hikeAmount) || 0,
+    hikePct: Number(rec.hikePct) || 0,
+  }));
 
   // Bonus this FY before this request: what is paid, what is pending and when.
   const bonusLines = ["PB", "RB"].map((code) => {
@@ -469,8 +480,8 @@ function InfoTab({
               : { flex: "0 0 auto", width: "calc((100% - 6px) / 2)" }
           }
         >
-          <em>Approval stage</em>
-          <b>{stageText || "Draft · not sent"}</b>
+          <em>Approval Stage</em>
+          <b>{stageText || "Draft · Not Sent"}</b>
         </div>
         {approvalEmployee ? (
           <div style={{ flex: "1 1 0", minWidth: 0 }}>
@@ -479,27 +490,7 @@ function InfoTab({
         ) : null}
       </div>
 
-      <div className="xp-sh">Key facts</div>
-      {warnings.length || facts.length ? (
-        <div className="xp-kf">
-          {warnings.map((w, i) => (
-            <div key={`w${i}`} className="xp-k xp-k-w">
-              <em>⚠ Warning</em>
-              <b>{w.t}</b>
-            </div>
-          ))}
-          {facts.map((f, i) => (
-            <div key={`f${i}`} className={`xp-k xp-k-${f[0]}`}>
-              <em>{f[1]}</em>
-              <b>{f[2]}</b>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="xp-none">Nothing unusual for this employee.</div>
-      )}
-
-      <div className="xp-sh">Employee details</div>
+      <div className="xp-sh">Employee Details</div>
       <div className="xp-cards">
         {details.map(([label, value, key]) => {
           const lv = levelFor(rules, ctx, key);
@@ -510,15 +501,54 @@ function InfoTab({
             </div>
           );
         })}
+      </div>
+
+      <div className="xp-sh">Previous Appraisal Cycles</div>
+      {cycleList.length ? (
+        <div className="xp-kf">
+          {cycleList.map((c, i) => (
+            <div key={`${c.name}-${i}`} className="xp-k">
+              <em>{`${c.name} · ${c.type}`}</em>
+              <b>
+                {`New Base Pay ${inr(c.newBasePay)} · Hike ${inr(c.hike)}${c.hikePct ? ` (${c.hikePct}%)` : ""}`}
+              </b>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="xp-none">No Previous Appraisal Cycles.</div>
+      )}
+
+      <div className="xp-sh">Key Facts</div>
+      {warnings.length || facts.length ? (
+        <div className="xp-kf">
+          {warnings.map((w, i) => (
+            <div key={`w${i}`} className="xp-k xp-k-w">
+              <em>⚠ Warning</em>
+              <b>{w.t}</b>
+            </div>
+          ))}
+          {facts.map((f, i) => (
+            <div key={`f${i}`} className={`xp-k xp-k-${f[0]}`}>
+              <em>{titleCase(f[1])}</em>
+              <b>{f[2]}</b>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="xp-none">Nothing Unusual For This Employee.</div>
+      )}
+
+      <div className="xp-cards" style={{ marginTop: 10 }}>
         <div className="xp-card xp-wide">
-          <em>Bonus this FY (before this request)</em>
+          <em>Bonus This FY (Before This Request)</em>
           <table className="xp-bg">
             <thead>
               <tr>
                 <th />
                 <th>Paid</th>
                 <th>Pending</th>
-                <th>Months / criteria</th>
+                <th>Months / Criteria</th>
               </tr>
             </thead>
             <tbody>
@@ -540,18 +570,18 @@ function InfoTab({
         </div>
       </div>
 
-      <div className="rp-fbh">Flags · {flags.filter((f) => f.level !== "green").length} to check</div>
+      <div className="rp-fbh">Flags · {flags.filter((f) => f.level !== "green").length} To Check</div>
       {flags.length ? (
         <ul className="rp-flags">
           {flags.map((f, i) => (
             <li key={`${f.title}-${i}`} className={`rp-fl rp-fl-${f.level}`}>
-              <b>{f.title}</b>
+              <b>{titleCase(f.title)}</b>
               <span>{f.text}</span>
             </li>
           ))}
         </ul>
       ) : (
-        <div className="rp-muted">Nothing to flag.</div>
+        <div className="rp-muted">Nothing To Flag.</div>
       )}
     </>
   );

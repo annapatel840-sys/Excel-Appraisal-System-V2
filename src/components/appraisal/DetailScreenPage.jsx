@@ -2953,9 +2953,11 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                     // Exceptional cycle as its own column, then Proposed.
                     // With no Annual cycle in history, fall back to the newest
                     // closed cycle so the screen never shows an empty Current.
-                    const last = exceptionalMode
-                      ? normalPrior[0] || priorCycles[0]
-                      : normalPrior[0];
+                    // Annual and Exceptional now both show ONE previous panel:
+                    // the employee's most recent closed cycle, titled with its
+                    // cycle name + "(Current)". Older cycles are listed in the
+                    // side panel's "Previous Appraisal Cycles" section instead.
+                    const last = priorCycles[0];
                     // Exception cycles NEWER than the current (last normal)
                     // cycle, oldest first: each gets its own column between
                     // Current and Proposed. Older exceptions (before the last
@@ -2969,10 +2971,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                     //   .slice(0, lastAt)
                     //   .filter(isExceptionRecord)
                     //   .reverse();
-                    const excRecs = priorCycles
-                      .slice(0, lastAt)
-                      .filter(isExceptionRecord)
-                      .reverse();
+                    // No separate Exceptional columns any more (single previous
+                    // panel); the empty list keeps every excEach(...) call a no-op.
+                    const excRecs = [];
                     // When the previous cycle is shown in its own Exceptional
                     // column, the Current column must not borrow its values.
                     const hasExcColumns = exceptionalMode && excRecs.length > 0;
@@ -3045,8 +3046,8 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                         <FieldHead>Description</FieldHead>
                         {/* Original: <FieldHead>Current</FieldHead> */}
                         <FieldHead>
-                          {exceptionalMode && !hasExcColumns && last?.cycleName
-                            ? last.cycleName
+                          {last?.cycleName
+                            ? `${last.cycleName} (Current)`
                             : "Current"}
                         </FieldHead>
                         {excRecs.map((rec, i) => (
@@ -3199,7 +3200,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.performanceBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent summary={exceptionalPrevPBSummary} amount={Number(last?.performanceBonus) || (hasExcColumns ? 0 : Number(exceptionalAppraisalRecord.previous_year_performance_bonus)) || 0} installment={last?.pbInstallment || null} /* Payroll_Data: previous Performance Bonus only */ />}
+                            prev={<ExceptionalBonusCurrent summary={exceptionalPrevPBSummary} toBePaid={last?.pbToBePaid} installment={last?.pbInstallment || null} /* Payroll_Data: previous cycle pb_to_be_paid + pb_installment (shown as months) */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalPBSummary} />}
                           >
                             <ExceptionalBonusProposed
@@ -3388,7 +3389,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                             exc={excEach((rec) => (
                               <ReadOnlyInput value={excVal(rec.retentionBonus)} />
                             ))}
-                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalPrevRBSummary} amount={Number(last?.payrollRetentionBonus) || (hasExcColumns ? 0 : Number(exceptionalAppraisalRecord.previous_year_retention_bonus)) || 0} /* Payroll_Data: previous Retention Bonus only */ />}
+                            prev={<ExceptionalBonusCurrent kind="RB" summary={exceptionalPrevRBSummary} toBePaid={last?.rbToBePaid} /* Payroll_Data: previous cycle rb_to_be_paid */ />}
                             diff={<ExceptionalBonusDiff summary={exceptionalRBSummary} />}
                           >
                             <ExceptionalBonusProposed
