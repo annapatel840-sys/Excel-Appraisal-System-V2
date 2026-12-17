@@ -265,8 +265,9 @@ export function ExceptionalDetailPage() {
       return;
     }
     const [result, requestRows] = await Promise.all([
-      payrollCycleRequest("exceptional-data", { fresh: true, query: { cycleId } }),
-      payrollCycleRequest("exceptional-requests", { fresh: true, query: { cycleId } }).catch((error) => {
+      // The screen's own data: do not wait behind the shared reads in the queue.
+      payrollCycleRequest("exceptional-data", { fresh: true, query: { cycleId }, priority: "high" }),
+      payrollCycleRequest("exceptional-requests", { fresh: true, query: { cycleId }, priority: "high" }).catch((error) => {
         // Without the request list "Send for approval" stays disabled, so say why.
         showNotice(error?.message || "Unable to load the Exceptional approval requests.");
         return [];

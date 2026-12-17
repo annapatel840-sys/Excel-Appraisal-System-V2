@@ -30,11 +30,14 @@ if (typeof window !== "undefined") {
   ].forEach((eventName) => window.addEventListener(eventName, invalidatePayrollCycleReads));
 }
 
-async function sendPayrollCycleRequest(url, resource, method, body, attempt = 0) {
+async function sendPayrollCycleRequest(url, resource, method, body, attempt = 0, priority = "") {
   const response = await catalystFetch(url, {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
+    // "high": a read the screen is waiting on skips catalystFetch's
+    // 2-request queue (writes always queue).
+    ...(priority ? { priority } : {}),
   });
 
   let payload;
@@ -53,7 +56,7 @@ async function sendPayrollCycleRequest(url, resource, method, body, attempt = 0)
       const next = new URL(url.toString());
       if (attempt >= 1) next.searchParams.delete("gz");
       await new Promise((resolve) => setTimeout(resolve, 500 * (attempt + 1)));
-      return sendPayrollCycleRequest(next, resource, method, body, attempt + 1);
+      return sendPayrollCycleRequest(next, resource, method, body, attempt + 1, priority);
     }
     // Not JSON: usually a platform error page (timeout, crash, size limit).
     // Say what came back so the cause can be found.
@@ -77,7 +80,7 @@ async function sendPayrollCycleRequest(url, resource, method, body, attempt = 0)
 
 export async function payrollCycleRequest(
   resource,
-  { method = "GET", body, query = {}, fresh = false } = {},
+  { method = "GET", body, query = {}, fresh = false, priority = "" } = {},
 ) {
   // Advanced I/O function URLs do not include /execute.
   const url = new URL(catalystFunctionUrl("payrollcycleapi"));
@@ -94,13 +97,13 @@ export async function payrollCycleRequest(
 
   const isSharedRead =
     String(method).toUpperCase() === "GET" && !body && SHARED_READ_RESOURCES.has(resource);
-  if (!isSharedRead) return sendPayrollCycleRequest(url, resource, method, body);
+  if (!isSharedRead) return sendPayrollCycleRequest(url, resource, method, body, 0, priority);
 
   const key = url.toString();
   const shared = sharedReads.get(key);
   if (!fresh && shared && Date.now() - shared.startedAt <= SHARED_READ_MS) return shared.promise.then(copyOf);
   const entry = { startedAt: Date.now(), promise: null };
-  entry.promise = sendPayrollCycleRequest(url, resource, method, body).catch((error) => {
+  entry.promise = sendPayrollCycleRequest(url, resource, method, body, 0, priority).catch((error) => {
     // A failed read is never shared; the next caller tries again.
     if (sharedReads.get(key) === entry) sharedReads.delete(key);
     throw error;

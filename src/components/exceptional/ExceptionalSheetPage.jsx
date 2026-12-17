@@ -197,13 +197,17 @@ export function ExceptionalSheetPage() {
     setDataError("");
     try {
       const [result, requestRows] = await Promise.all([
+        // The sheet's own data: do not wait behind the shared roster /
+        // budget / audit reads in the request queue.
         payrollCycleRequest("exceptional-data", {
           fresh: true,
           query: { cycleId },
+          priority: "high",
         }),
         payrollCycleRequest("exceptional-requests", {
           fresh: true,
           query: { cycleId },
+          priority: "high",
         }).catch(() => []),
       ]);
       setData({
