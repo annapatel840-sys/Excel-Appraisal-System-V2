@@ -131,6 +131,7 @@ export function ExceptionalSheetPage() {
   const notesRootRef = useRef(null);
   const [data, setData] = useState({ appraisal: [], bonuses: [] });
   const [historyBaseByEmployee, setHistoryBaseByEmployee] = useState({});
+  const [historyBaseLoading, setHistoryBaseLoading] = useState(true);
   const syncedBasePayRef = useRef(new Set());
   const [requests, setRequests] = useState([]);
   const [isMatrixApprover, setIsMatrixApprover] = useState(false);
@@ -198,6 +199,7 @@ export function ExceptionalSheetPage() {
       return;
     }
     setDataError("");
+    setHistoryBaseLoading(true);
     try {
       const [result, requestRows] = await Promise.all([
         // The sheet's own data: do not wait behind the shared roster /
@@ -243,9 +245,11 @@ export function ExceptionalSheetPage() {
       .filter(([key, id]) => key && id)).entries()];
     if (!employeeIds.length) {
       setHistoryBaseByEmployee({});
+      setHistoryBaseLoading(false);
       return undefined;
     }
     let cancelled = false;
+    setHistoryBaseLoading(true);
     Promise.all(employeeIds.map(async ([employeeKey, employeeId]) => {
       try {
         // Keep the original Employee ID casing used by the Detailed Screen API.
@@ -261,6 +265,7 @@ export function ExceptionalSheetPage() {
     })).then((entries) => {
       if (!cancelled) {
         setHistoryBaseByEmployee(Object.fromEntries(entries.filter(([, value]) => value > 0)));
+        setHistoryBaseLoading(false);
       }
     });
     return () => { cancelled = true; };
@@ -956,6 +961,7 @@ export function ExceptionalSheetPage() {
             tab={tab}
             data={{ ...reportData, requests }}
             cycleName={currentCycleName}
+            basePayLoading={historyBaseLoading}
             onSave={saveExceptionalRecord}
             readOnly={true}
             onEmployeeOpen={openExceptionalDetail}
