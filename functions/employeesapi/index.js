@@ -1719,6 +1719,8 @@ function ctcFromComponents(row) {
     "new_rb",
     "newRB",
     "retention_bonus",
+    "joining_bonus",
+    "joiningBonus",
   ];
   const hasComponents = fields.some(
     (key) =>
@@ -1759,7 +1761,8 @@ function ctcFromComponents(row) {
             row?.performance_bonus,
         );
   const retention = num(row?.new_rb ?? row?.newRB ?? row?.retention_bonus);
-  return base + hike + pb + retention;
+  const joining = num(row?.joining_bonus ?? row?.joiningBonus);
+  return base + hike + pb + retention + joining;
 }
 
 function currentTotalCtc(row) {
