@@ -3479,7 +3479,7 @@ async function enrichPreviousAppraisalValues(
     ).trim();
     const previousCtcValues = previousCtcColumns.map((column) =>
       Number(
-        String(sourceRow?.[column] ?? "").replace(/[₹,\\s]/g, ""),
+        String(sourceRow?.[column] ?? "").replace(/[₹,\s]/g, ""),
       ),
     );
     const existingPreviousCtcMatches =
