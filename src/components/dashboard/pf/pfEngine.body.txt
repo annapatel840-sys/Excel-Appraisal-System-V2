@@ -1427,7 +1427,7 @@ function ckFIdx(f){var m=/^[px](\d+)$/.exec(String(f));if(m&&CKXC[+m[1]])return 
 function ckFLab(f){var a=CKRF.filter(function(x){return x[0]===f;})[0];if(a)return a[1];var i=ckFIdx(f);return i>=0?CKXC[i][0]:f;}
 function ckCatItems(cid,card,cur){var out=[],seen={},c=CK.cat.l.filter(function(y){return y.id===cid;})[0];
  if(!c)return out;
- (c.items||[]).forEach(function(lb){var i=-1,j;for(j=0;j<CKXC.length;j++)if(CKXC[j][0]===lb){i=j;break;}if(i<0||CKXC[i][1]!=="n")return;var k=ckFKey(i);if(cur&&ckFIdx(cur)===i)k=cur;if(k==="trp"&&card==="hike"&&cur!=="trp")return;if(seen[k])return;seen[k]=1;out.push([k,CKXC[i][0]]);});
+ (c.items||[]).forEach(function(lb){var i=-1,j;for(j=0;j<CKXC.length;j++)if(CKXC[j][0]===lb){i=j;break;}if(i<0||CKXC[i][1]!=="n")return;var k=ckFKey(i);if(cur&&ckFIdx(cur)===i)k=cur;if(seen[k])return;seen[k]=1;out.push([k,CKXC[i][0]]);});
  return out;}
 function ckCatOf(f){var i=ckFIdx(f);if(i<0)return "_";var lb=CKXC[i][0],c=CK.cat.l.filter(function(y){return (y.items||[]).indexOf(lb)>=0;})[0];return c?c.id:"_";}
 function ckCatList(card,cur){var l=CK.cat.l.filter(function(c){return ckCatItems(c.id,card,cur).length;}).map(function(c){return [c.id,c.name];});if(ckCatOf(cur)==="_")l.push(["_","Uncategorised"]);return l;}
