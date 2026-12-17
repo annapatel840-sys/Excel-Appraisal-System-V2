@@ -964,16 +964,16 @@
     "newCTC",
   ]);
   if (raw !== "" && raw !== null && raw !== undefined) {
-    const parsed = Number(String(raw).replace(/[₹,\\s]/g, ""));
+    const parsed = Number(String(raw).replace(/[₹,\s]/g, ""));
     return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   }
 
-  // Fallback only when the stored Payroll_Data total is blank/invalid.
-  // Formula: (Current Annual Base Pay + Hike Amount) + Performance Bonus
+  // Rebuild only when Payroll_Data has no usable stored total.
+  // Formula: Current Annual Base Pay + Hike + Performance Bonus
   // + Retention Bonus + Joining Bonus.
   const pick = (names) => firstValue(record, names);
-  const nValue = (value) => {
-    const parsed = Number(String(value ?? 0).replace(/[₹,\\s]/g, ""));
+  const number = (value) => {
+    const parsed = Number(String(value ?? 0).replace(/[₹,\s]/g, ""));
     return Number.isFinite(parsed) ? parsed : 0;
   };
   const baseRaw = pick([
@@ -984,12 +984,12 @@
     "basePay",
   ]);
   if (baseRaw === "" || baseRaw === null || baseRaw === undefined) return null;
-  const base = nValue(baseRaw);
-  const hike = nValue(pick(["hike_amount", "hikeAmount", "current_hike_amount"]));
+  const base = number(baseRaw);
+  const hike = number(pick(["hike_amount", "hikeAmount", "current_hike_amount"]));
   const newBaseRaw = pick(["new_base_pay", "newBasePay"]);
   const newBase =
-    newBaseRaw !== "" && newBaseRaw !== null && newBaseRaw !== undefined && nValue(newBaseRaw) > 0
-      ? nValue(newBaseRaw)
+    newBaseRaw !== "" && newBaseRaw !== null && newBaseRaw !== undefined && number(newBaseRaw) > 0
+      ? number(newBaseRaw)
       : base + hike;
   const totalPbRaw = pick(["total_pb", "totalPB"]);
   const allocatedPbRaw = pick([
@@ -1005,12 +1005,10 @@
   ]);
   const performanceBonus =
     totalPbRaw !== "" && totalPbRaw !== null && totalPbRaw !== undefined
-      ? nValue(totalPbRaw)
-      : nValue(allocatedPbRaw) + nValue(offeredPbRaw);
-  const retention = nValue(
-    pick(["new_rb", "newRB", "retention_bonus"]),
-  );
-  const joining = nValue(pick(["joining_bonus", "joiningBonus"]));
+      ? number(totalPbRaw)
+      : number(allocatedPbRaw) + number(offeredPbRaw);
+  const retention = number(pick(["new_rb", "newRB", "retention_bonus"]));
+  const joining = number(pick(["joining_bonus", "joiningBonus"]));
   return newBase + performanceBonus + retention + joining;
 }
 
