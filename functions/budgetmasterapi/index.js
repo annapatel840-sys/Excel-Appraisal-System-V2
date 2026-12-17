@@ -12829,7 +12829,9 @@ module.exports = async function (req, res) {
       .toLowerCase();
 
     if (resource === "budgetconfig") {
-      if (a?.role !== "locationHr" && !isHR(a.user)) {
+      if (
+        !(a?.role === "hr" || a?.role === "locationHr" || isHR(a?.user))
+      ) {
         throw new access.HttpError(
           403,
           "Only HR can change the Budget Configuration.",
