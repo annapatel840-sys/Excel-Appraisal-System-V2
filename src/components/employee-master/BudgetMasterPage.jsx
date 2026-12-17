@@ -9429,8 +9429,8 @@ const BUDGET_MASTER_CSS = `
 .bm-modal-box h3{margin:0 0 8px;color:var(--navy);font-size:15px;font-weight:800}
 .bm-modal-box p{margin:0 0 6px;color:var(--ink);font-size:13px;line-height:1.5}
 .bm-modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
-.bm-btn-danger{background:var(--err);border-color:var(--err);color:#fff;font-weight:800}
-.bm-btn-danger:hover:not(:disabled){background:#a93226}
+.bm-btn.bm-btn-danger{background:var(--err);border-color:var(--err);color:#fff;font-weight:800}
+.bm-btn.bm-btn-danger:hover:not(:disabled){background:#a93226}
 .bm-info-btn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:1px solid var(--info-border);border-radius:50%;background:var(--info-bg);color:var(--info);font-size:11px;font-weight:800;line-height:1;cursor:pointer;padding:0}
 .bm-info-pop{margin:8px 0 0 22px;max-width:640px;border:1px solid var(--info-border);border-radius:8px;background:#F4F8FF;color:var(--info);padding:8px 10px;line-height:1.5}
 .bm-pans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
