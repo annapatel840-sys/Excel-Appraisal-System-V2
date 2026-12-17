@@ -1331,7 +1331,7 @@ export function HrDashboardPage({ onNavigate, canOpen }) {
       out = `<b>${byScreen.elig.length}</b> employees need action in Eligibility List › Action needed.`;
     } else if (/deleg/.test(q)) {
       const d = byScreen.del;
-      out = `<b>${d.length}</b> in Delegation: ${d.filter((r) => T(r[2]) === "No Comp Manager").length} with no Comp Manager, ${d.filter((r) => T(r[2]) === "Comp Manager inactive").length} with an inactive Comp Manager.`;
+      out = `<b>${d.length}</b> in Delegation: ${d.filter((r) => T(r[2]) === "No Comp Manager").length} with no Comp Manager, ${d.filter((r) => T(r[2]) === "Comp Manager inactive").length} with an inactive Comp Manager, ${d.filter((r) => T(r[2]) === "Awaiting Appraisal Sheet").length} waiting for the Appraisal Sheet to be generated.`;
     } else if (/letter/.test(q)) {
       const l = byScreen.let;
       out = `<b>${l.length}</b> letters need action: ${l.filter((r) => T(r[2]) === "Failed").length} failed, ${l.filter((r) => T(r[2]) === "Reviewed").length} reviewed and ready to send, ${l.filter((r) => T(r[2]) === "Alert").length} with the sheet changed after the letter was made.`;
