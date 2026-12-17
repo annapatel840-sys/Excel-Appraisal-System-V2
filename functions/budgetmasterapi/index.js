@@ -1147,8 +1147,31 @@ function parseBudgetBaseFields(raw) {
 // selected history row used for Previous Total Rewards.
 function budgetBaseHistoryFields(row) {
   const out = {};
+  const aliases = {
+    performance_bonus: ["performance_bonus", "performanceBonus"],
+    hike_amount: ["hike_amount", "hikeAmount", "current_hike_amount"],
+    retention_bonus: ["retention_bonus", "new_rb", "newRB"],
+    target_performance_agreed: [
+      "target_performance_bonus_for_next_year",
+      "target_performance_agreed",
+      "target_pb_next_year",
+    ],
+    joining_bonus: ["joining_bonus", "joiningBonus"],
+    rb_to_be_paid: ["rb_to_be_paid", "rbToBePaid"],
+    pb_to_be_paid: ["pb_to_be_paid", "pbToBePaid"],
+    current_annual_base_pay: [
+      "current_annual_base_pay",
+      "currentAnnualBasePay",
+      "current_base_pay",
+      "base_pay",
+      "basePay",
+    ],
+  };
   BUDGET_BASE_FIELD_KEYS.forEach((key) => {
-    out[key] = row ? n(value(row, BUDGET_BASE_FIELD_COLUMNS[key])) : 0;
+    out[key] =
+      !row ? 0 :
+      key === "performance_bonus" ? payrollPerformanceBonus(row) :
+      n(firstValue(row, aliases[key] || [BUDGET_BASE_FIELD_COLUMNS[key]]));
   });
   return out;
 }
@@ -2052,31 +2075,30 @@ function currentCtc(row) {
   return base + hike + pb + retention;
 }
 
-function previousCtc(record) {
-  // Payroll_Data.total_ctc_with_rewards is authoritative. Do not silently
-  // replace a corrected stored total with a reconstruction from components.
-  const raw = firstValue(record, [
-    "total_ctc_with_rewards",
-    "total_CTC_with_rewards",
-    "totalCTCWithRewards",
-    "total_ctc",
-    "new_ctc",
-    "newCTC",
-  ]);
-  if (raw !== "" && raw !== null && raw !== undefined) {
-    const parsed = Number(String(raw).replace(/[₹,\s]/g, ""));
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
-  }
+function payrollPerformanceBonus(record) {
+  const direct = firstValue(record, ["performance_bonus", "performanceBonus"]);
+  if (direct !== "" && direct !== null && direct !== undefined)
+    return n(direct);
+  const totalPb = firstValue(record, ["total_pb", "totalPB"]);
+  if (totalPb !== "" && totalPb !== null && totalPb !== undefined)
+    return n(totalPb);
+  return (
+    n(firstValue(record, [
+      "allocated_pb_amount",
+      "allocatedPBAmount",
+      "allocated_pb",
+      "target_pb_allocated_for_may",
+    ])) +
+    n(firstValue(record, [
+      "new_pb_to_be_offered",
+      "newPBToBeOffered",
+    ]))
+  );
+}
 
-  // Rebuild only when Payroll_Data has no usable stored total.
-  // Formula: Current Annual Base Pay + Hike + Performance Bonus
-  // + Retention Bonus + Joining Bonus.
-  const pick = (names) => firstValue(record, names);
-  const number = (value) => {
-    const parsed = Number(String(value ?? 0).replace(/[₹,\s]/g, ""));
-    return Number.isFinite(parsed) ? parsed : 0;
-  };
-  const baseRaw = pick([
+function previousCtc(record) {
+  if (!record) return null;
+  const baseRaw = firstValue(record, [
     "current_annual_base_pay",
     "currentAnnualBasePay",
     "current_base_pay",
@@ -2084,32 +2106,27 @@ function previousCtc(record) {
     "basePay",
   ]);
   if (baseRaw === "" || baseRaw === null || baseRaw === undefined) return null;
-  const base = number(baseRaw);
-  const hike = number(pick(["hike_amount", "hikeAmount", "current_hike_amount"]));
-  const newBaseRaw = pick(["new_base_pay", "newBasePay"]);
-  const newBase =
-    newBaseRaw !== "" && newBaseRaw !== null && newBaseRaw !== undefined && number(newBaseRaw) > 0
-      ? number(newBaseRaw)
-      : base + hike;
-  const totalPbRaw = pick(["total_pb", "totalPB"]);
-  const allocatedPbRaw = pick([
-    "allocated_pb_amount",
-    "allocatedPBAmount",
-    "allocated_pb",
-    "target_pb_allocated_for_may",
-  ]);
-  const offeredPbRaw = pick([
-    "new_pb_to_be_offered",
-    "newPBToBeOffered",
-    "performance_bonus",
-  ]);
-  const performanceBonus =
-    totalPbRaw !== "" && totalPbRaw !== null && totalPbRaw !== undefined
-      ? number(totalPbRaw)
-      : number(allocatedPbRaw) + number(offeredPbRaw);
-  const retention = number(pick(["new_rb", "newRB", "retention_bonus"]));
-  const joining = number(pick(["joining_bonus", "joiningBonus"]));
-  return newBase + performanceBonus + retention + joining;
+
+  // Previous Total Rewards must be calculated from the same five Payroll_Data
+  // components on the Appraisal Sheet and in Budget Master:
+  // Current Annual Base Pay + Hike Amount + Performance Bonus
+  // + Retention Bonus + Joining Bonus. The stored total is not used here,
+  // because it can be stale or inconsistent with its component columns.
+  const base = n(baseRaw);
+  const hike = n(firstValue(record, [
+    "hike_amount",
+    "hikeAmount",
+    "current_hike_amount",
+  ]));
+  const performanceBonus = payrollPerformanceBonus(record);
+  const retention = n(firstValue(record, [
+    "retention_bonus",
+    "new_rb",
+    "newRB",
+  ]));
+  const joining = n(firstValue(record, ["joining_bonus", "joiningBonus"]));
+  const total = base + hike + performanceBonus + retention + joining;
+  return Number.isFinite(total) && total > 0 ? total : null;
 }
 
 function readField(row, candidates) {
