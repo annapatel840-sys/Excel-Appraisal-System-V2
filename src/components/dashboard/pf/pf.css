@@ -438,3 +438,7 @@
 .pfx .ag.ckfz th[data-ckfl] .cres,.pfx .ag.ckfz th:last-child .cres{right:0}
 /* The pinned footer bar only follows the table. */
 .pfx .ckhs{overscroll-behavior:contain}
+/* Flags column is auto-sized to its widest chip and cannot be resized */
+.pfx .ag.ckfz th[data-ckfl] .cres{display:none!important}
+.pfx .ag.ckfz td[data-ckfl] .src{white-space:nowrap}
+.pfx .ag.ckfz td[data-ckfl]{min-width:0!important}
