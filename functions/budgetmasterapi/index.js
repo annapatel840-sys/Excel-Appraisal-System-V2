@@ -9265,6 +9265,21 @@ async function calculateBudgetBases(
         );
       return String(firstValue(linked, ["emp_id", "employee_id", "empId"]) || parts[0] || raw).trim();
     };
+    // Budget_Distribution may store the Tech-Ed lookup as Employee_Master
+    // ROWID while the employee-side assignment resolves to a business ID.
+    // Canonicalise both to the Employee ID before rolling up utilisation.
+    const canonicalTechEdKey = (raw) => {
+      const text = referenceText(raw);
+      if (!text) return "";
+      const parts = text.split(/\s+-\s+/);
+      const linked = masterByRowId.get(text) ||
+        masterByEmployeeId.get(parts[0].toLowerCase()) ||
+        masterEmployeeRows.find((employee) =>
+          String(firstValue(employee, ["emp_name", "employee_name", "name"]) || "").trim().toLowerCase() ===
+          (parts.length > 1 ? parts.slice(1).join(" - ") : text).toLowerCase(),
+        );
+      return ownerKey(firstValue(linked, ["emp_id", "employee_id", "empId"]) || parts[0] || text);
+    };
     // Exceptional budget is consumed only after the final HR approval.
     // Draft, pending, in-approval, sent-back, rejected and withdrawn requests
     // do not consume the organisation or Tech-Ed allocation.
@@ -9335,7 +9350,7 @@ async function calculateBudgetBases(
     const distributionTable = app.datastore().table(TABLES.distribution);
     let orgUtilized = 0;
     for (const row of bundle.techEd) {
-      const techKey = ownerKey(row.appraiser_tech_ed_id);
+      const techKey = canonicalTechEdKey(row.appraiser_tech_ed_id);
       const utilized = utilizedByTechEd.get(techKey) || 0;
       orgUtilized += utilized;
       if (Math.abs(n(row.total_utilization) - utilized) > 0.01) {
