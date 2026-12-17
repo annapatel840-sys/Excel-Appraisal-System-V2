@@ -3477,23 +3477,18 @@ async function enrichPreviousAppraisalValues(
         sourceRow?.target_pb_criteria ??
         "",
     ).trim();
-    const existingPreviousCtcRaw = firstNonEmpty(
-      sourceRow || {},
-      [
-        ...previousCtcColumns,
-        "previousAppraisalTotalCtcWithRewards",
-      ].filter(Boolean),
+    const previousCtcValues = previousCtcColumns.map((column) =>
+      Number(
+        String(sourceRow?.[column] ?? "").replace(/[₹,\\s]/g, ""),
+      ),
     );
-    // Same parsing as payrollAmount in the mapping above (not in scope here).
-    const previousCtcNumber = Number(
-      String(existingPreviousCtcRaw).replace(/[₹,\s]/g, ""),
-    );
-    const existingPreviousCtc =
-      existingPreviousCtcRaw === ""
-        ? null
-        : Number.isFinite(previousCtcNumber)
-          ? previousCtcNumber
-          : 0;
+    const existingPreviousCtcMatches =
+      previousCtcColumns.length > 0 &&
+      previousCtcValues.every(
+        (value) =>
+          Number.isFinite(value) &&
+          value === Math.round(Number(desiredPreviousCtc)),
+      );
     const update = { ROWID: rowId };
     if (
       existingDate !== String(desiredDate ?? "").trim() &&
@@ -3525,7 +3520,7 @@ async function enrichPreviousAppraisalValues(
       previousCtcColumns.length &&
       Number.isFinite(Number(desiredPreviousCtc)) &&
       Number(desiredPreviousCtc) > 0 &&
-      existingPreviousCtc !== Math.round(Number(desiredPreviousCtc))
+      !existingPreviousCtcMatches
     ) {
       // Payroll_Data's corrected Total CTC is the canonical value. Update
       // every matching Appraisal_Sheet alias so no screen/budget reader sees
