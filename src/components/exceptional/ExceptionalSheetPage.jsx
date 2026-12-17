@@ -780,13 +780,54 @@ export function ExceptionalSheetPage() {
       budgetBar={<ExceptionalBudgetBar budget={exceptionalBudget} loading={budgetLoading} />}
       renderBody={(grid, { rows, showHistory, setShowHistory, historyGrid }) => {
         const historyEmp = activeEmployee
-          ? {
-              ...activeEmployee,
-              id: "exceptional-history-" + String(activeEmployee.empId || activeEmployee.emp_id || ""),
-              empId: String(activeEmployee.empId || activeEmployee.emp_id || ""),
-              name: activeEmployee.name || activeEmployee.employee_name || "",
-              currentAnnualBasePay: Number(activeEmployee.currentAnnualBasePay ?? activeEmployee.current_annual_base_pay ?? activeEmployee.current_base_pay ?? 0) || 0,
-            }
+          ? (() => {
+              const employeeId = String(activeEmployee.empId || activeEmployee.emp_id || "");
+              const employeeKey = empKey(activeEmployee);
+              const appraisalRecord = reportData.appraisal.find((item) => empKey(item) === employeeKey) || {};
+              const bonusRecords = (data.bonuses || []).filter((item) => empKey(item) === employeeKey);
+              const summaryRow = {
+                ...activeEmployee,
+                empId: employeeId,
+                appraisalRecord,
+                bonusRecords: [
+                  ...(data.historyBonuses || []).filter((item) => empKey(item) === employeeKey),
+                  ...bonusRecords,
+                ],
+                consolidatedBonus: (data.consolidatedBonus || []).find((item) =>
+                  empKey(item) === employeeKey &&
+                  String(item.appraisal_cycle_id?.ROWID || item.appraisal_cycle_id?.rowid || item.appraisal_cycle_id?.id || item.appraisal_cycle_id || "") === String(cycleId)),
+                previousCycle: data.previousCycle || null,
+              };
+              const pb = getExceptionalBonusSummary(summaryRow, "PB");
+              const rb = getExceptionalBonusSummary(summaryRow, "RB");
+              const currentAnnualBasePay =
+                Number(historyBaseByEmployee[employeeKey]) ||
+                Number(appraisalRecord.current_annual_base_pay ?? appraisalRecord.currentAnnualBasePay ??
+                  activeEmployee.currentAnnualBasePay ?? activeEmployee.current_annual_base_pay ?? activeEmployee.current_base_pay) || 0;
+              const hikeAmount = Number(appraisalRecord.hike_amount ?? activeEmployee.hikeAmount) || 0;
+              const newPB = Number(appraisalRecord.new_pb ?? pb.newAmount) || 0;
+              const newRB = Number(appraisalRecord.new_rb ?? rb.newAmount) || 0;
+              const targetPB = Number(
+                appraisalRecord.target_pb_next_year ?? appraisalRecord.targetPBNextYear ??
+                appraisalRecord.target_pb ?? activeEmployee.targetPBNextYear ?? 0
+              ) || 0;
+              return {
+                ...activeEmployee,
+                id: "exceptional-history-" + employeeId,
+                empId: employeeId,
+                name: activeEmployee.name || activeEmployee.employee_name || "",
+                // Feed the same live fields used by Annual's history panel.
+                // The Exceptional Detailed Screen remains the source of truth.
+                currentAnnualBasePay,
+                hikeAmount,
+                hikePct: currentAnnualBasePay ? (hikeAmount / currentAnnualBasePay) * 100 : 0,
+                newBaseSalary: currentAnnualBasePay + hikeAmount,
+                allocatedPBAmount: 0,
+                newPBToBeOffered: newPB,
+                newRB,
+                targetPBNextYear: targetPB,
+              };
+            })()
           : null;
         const exceptionalHistoryGrid = historyGrid
           ? cloneElement(historyGrid, {
