@@ -7727,6 +7727,8 @@ function previousCtc(record) {
     "new_rb",
     "newRB",
     "retention_bonus",
+    "joining_bonus",
+    "joiningBonus",
   ];
   const hasComponents = componentFields.some((name) => {
     const rawValue = firstValue(record, [name]);
@@ -7769,7 +7771,10 @@ function previousCtc(record) {
   const retention = n(
     firstValue(record, ["new_rb", "newRB", "retention_bonus"]),
   );
-  return base + hike + pb + retention;
+  const joining = n(
+    firstValue(record, ["joining_bonus", "joiningBonus"]),
+  );
+  return base + hike + pb + retention + joining;
 }
 
 function readField(row, candidates) {
@@ -9354,7 +9359,22 @@ async function calculateBudgetBases(
       const employeeId = employeeIdOf(row).toLowerCase();
       if (employeeId) exceptionalStatusByEmployee.set(employeeId, String(row.appraisal_status || "").trim().toLowerCase());
     });
+    // Approval status alone is not enough: an employee made Inactive in
+    // Employee_Master must release Exceptional utilisation immediately, while
+    // retaining their appraisal/approval records for reactivation.
+    const isCurrentlyActive = (employeeId) => {
+      const masterEmployee = masterByEmployeeId.get(String(employeeId || "").toLowerCase());
+      const appraisal = exceptionalAppraisals.find((row) =>
+        exceptionalAliases.has(cycleReference(row.appraisal_cycle_id).trim().toLowerCase()) &&
+        employeeIdOf(row).toLowerCase() === String(employeeId || "").toLowerCase(),
+      );
+      const liveStatus =
+        firstValue(masterEmployee, ["emp_status", "status", "employee_status"]) ||
+        firstValue(appraisal, ["emp_status", "status", "employee_status"]);
+      return String(liveStatus || "").trim().toLowerCase() === "active";
+    };
     const countsTowardExceptionalBudget = (employeeId) =>
+      isCurrentlyActive(employeeId) &&
       COUNTED_EXCEPTIONAL_STATUSES.has(exceptionalStatusByEmployee.get(employeeId) || "draft");
     // Recalculate each approved employee from the current source fields.
     // Do not trust Bonus_Details.budget_delta as the sole source: it can be
@@ -10412,9 +10432,12 @@ async function calculateBudgetBases(
     // because it is the roster for this cycle. Fall back to Employee_Master only
     // for legacy sheet rows without a status; this still excludes employees
     // whose master record was made Inactive before the sheet captured status.
+    // Employee_Master is the live source of employment status. A generated
+    // Appraisal_Sheet row can retain the status captured when it was created,
+    // so always prefer the current master value when deciding budget inclusion.
     const rawStatus = String(
-      firstValue(row, ["emp_status", "status", "employee_status"]) ||
-        firstValue(masterRow, ["emp_status", "status", "employee_status"]) ||
+      firstValue(masterRow, ["emp_status", "status", "employee_status"]) ||
+        firstValue(row, ["emp_status", "status", "employee_status"]) ||
         "",
     )
       .trim()
