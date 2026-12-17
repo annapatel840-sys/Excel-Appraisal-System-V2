@@ -56,7 +56,7 @@ import { useCurrentCycleName } from "@/lib/current-cycle";
 import { useNotices, withPreviewBudgetNotice } from "@/lib/notices";
 import { cycleKey, useEmployeeFeedback } from "@/lib/employee-feedback";
 import { ExceptionalStatusTag } from "@/components/exceptional/ExceptionalStatusTag";
-import { APPROVAL_STAGE_LABEL, canReview, canonicalStatus, currentStageOf, isSystemWithdrawn } from "@/components/exceptional/exceptional-status";
+import { APPROVAL_STAGE_LABEL, canReview, canonicalStatus, currentStageOf, isSystemWithdrawn, isInactiveEmployee } from "@/components/exceptional/exceptional-status";
 import { ExceptionalBonusCurrent, ExceptionalBonusProposed, ExceptionalBonusDiff } from "@/components/exceptional/ExceptionalBonusCells";
 import { useColumnResize } from "@/lib/use-column-resize";
 import { useSelectedLocation } from "@/lib/location-store";
@@ -1554,10 +1554,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
   const hid = (key) => access.isHidden(key);
   // Exceptional: once the appraisal is sent (or finished) the sheet is read-only.
   const exceptionalLockRef = useRef(false);
-  const canEditF = (key) => detailEditable && !exceptionalLockRef.current && access.canEditField(key);
-  const hikeEditable = canEditF("hikeAmount") && canEditF("hikePct");
-  const titleEditable =
-    canEditF("newTitle") && canEditF("eligibleForPromotion");
+  const canEditF = (key) => detailEditable && !exceptionalLockRef.current && access.canEditField(key) && !inactiveEmployee;
   const [blockedMsg, setBlockedMsg] = useState("");
 
   const isCompManagerPreview =
@@ -1739,6 +1736,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
       ? preferredIndex
       : 0;
   const baseEmployee = rows[Math.min(activeIndex, rows.length - 1)] || rows[0];
+  const inactiveEmployee = exceptionalMode && isInactiveEmployee(baseEmployee);
+  const hikeEditable = canEditF("hikeAmount") && canEditF("hikePct");
+  const titleEditable = canEditF("newTitle") && canEditF("eligibleForPromotion");
   const exceptionalAppraisalRecord = useMemo(() => {
     if (!exceptionalMode || !baseEmployee) return {};
     const key = String(baseEmployee.empId || "").trim().toLowerCase();
@@ -2816,14 +2816,14 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                       <>
                         <b
                           className="text-[14px]"
-                          style={{ color: "#fff", letterSpacing: "-.01em" }}
+                          style={{ color: inactiveEmployee ? "#FF6B6B" : "#fff", letterSpacing: "-.01em" }}
                         >
                           {employee.name}
                         </b>{" "}
                         ·{" "}
                       </>
                     )}
-                    <span className="font-bold" style={{ color: "#7CE0C3" }}>
+                    <span className="font-bold" style={{ color: inactiveEmployee ? "#FF6B6B" : "#7CE0C3" }}>
                       {employee.empId ?? "—"}
                     </span>
                     {hid("designation")
@@ -2906,7 +2906,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                 </div>
               </div>
 
-              {(blockedMsg || !detailEditable) && (
+              {(blockedMsg || !detailEditable || inactiveEmployee) && (
                 <div
                   role={blockedMsg ? "alert" : "status"}
                   className="shrink-0 px-3 py-1.5 text-[13px] font-semibold"
@@ -2916,8 +2916,9 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                     borderBottom: `1px solid ${LINE}`,
                   }}
                 >
-                  {blockedMsg ||
-                    "View only: you can see this screen but not change anything on it."}
+                  {blockedMsg || (inactiveEmployee
+                    ? "Inactive employee · read only: all appraisal and bonus fields are locked until the employee is active again."
+                    : "View only: you can see this screen but not change anything on it.")}
                 </div>
               )}
 
@@ -3784,7 +3785,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                         {!canSendNow && sendHint ? (
                           <span className="text-[11.5px]" style={{ color: MUTED }}>{sendHint}</span>
                         ) : null}
-                        {canSendNow && !readOnlyCycle && detailEditable ? (
+                        {canSendNow && !readOnlyCycle && detailEditable && !inactiveEmployee ? (
                           <button
                             type="button"
                             onMouseDown={(event) => event.preventDefault()}
@@ -3861,7 +3862,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
                         ) : null}
                       </>
                     )}
-                    {exceptionalMode && onExceptionalWithdraw && !readOnlyCycle && detailEditable &&
+                    {exceptionalMode && onExceptionalWithdraw && !readOnlyCycle && detailEditable && !inactiveEmployee &&
                       ["in approval", "sent back"].includes(currentExceptionalRequestStatus.toLowerCase()) && (
                         <button
                           type="button"
