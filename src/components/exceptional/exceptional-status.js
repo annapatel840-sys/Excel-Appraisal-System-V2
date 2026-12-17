@@ -143,15 +143,30 @@ export const canReview = (employee) =>
   requestStatusOf(employee) === "in approval" && employee?.requestRecord?.can_review !== false;
 
 // Exceptional budget impact: approved hike + new PB + new RB.
+export function employmentStatusOf(employee) {
+  const values = [
+    employee?.status,
+    employee?.employmentStatus,
+    employee?.employeeStatus,
+    employee?.employment_status,
+    employee?.employee_status,
+    employee?.emp_status,
+    employee?.rawEmployee?.status,
+    employee?.rawEmployee?.employmentStatus,
+    employee?.rawEmployee?.employeeStatus,
+    employee?.rawEmployee?.employment_status,
+    employee?.rawEmployee?.employee_status,
+    employee?.rawEmployee?.emp_status,
+  ];
+  return String(values.find((value) => value !== undefined && value !== null && String(value).trim() !== "") || "")
+    .trim()
+    .toLowerCase();
+}
+
+export const isInactiveEmployee = (employee) => employmentStatusOf(employee) === "inactive";
+
 export function exceptionalDeltaOf(employee, getSummary) {
-  const employmentStatus = String(
-    employee?.status ??
-      employee?.employmentStatus ??
-      employee?.employeeStatus ??
-      employee?.employment_status ??
-      employee?.employee_status ??
-      "",
-  ).trim().toLowerCase();
+  const employmentStatus = employmentStatusOf(employee);
   // Keep inactive employees visible in the report, but release their entire
   // Exceptional budget impact until Employee_Master marks them Active again.
   if (employmentStatus === "inactive") return 0;
