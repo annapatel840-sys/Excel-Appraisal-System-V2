@@ -458,17 +458,26 @@ function InfoTab({
 
   return (
     <>
-      <div className="xp-cards">
-        <div className="xp-card">
+      {/* The stage card is 23% narrower than a normal half-width card so the
+          approval status and "Approved by …" lines sit beside it, not under it. */}
+      <div style={{ display: "flex", alignItems: "flex-start", gap: 6 }}>
+        <div
+          className="xp-card"
+          style={
+            approvalEmployee
+              ? { flex: "0 0 auto", width: "calc((100% - 6px) / 2 * 0.77)" }
+              : { flex: "0 0 auto", width: "calc((100% - 6px) / 2)" }
+          }
+        >
           <em>Approval stage</em>
           <b>{stageText || "Draft · not sent"}</b>
         </div>
+        {approvalEmployee ? (
+          <div style={{ flex: "1 1 0", minWidth: 0 }}>
+            <ExceptionalApprovalTrail employee={approvalEmployee} />
+          </div>
+        ) : null}
       </div>
-      {approvalEmployee ? (
-        <div style={{ marginTop: 6 }}>
-          <ExceptionalApprovalTrail employee={approvalEmployee} />
-        </div>
-      ) : null}
 
       <div className="xp-sh">Key facts</div>
       {warnings.length || facts.length ? (
