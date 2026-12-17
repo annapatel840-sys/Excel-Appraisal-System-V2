@@ -20528,9 +20528,15 @@ async function routeRequest(req, res, identity, resource, a) {
           row.reporting_manager ?? row.reporting_manager_id,
       );
       const previousPayroll = previousPayrollByEmployee.get(empId.toLowerCase()) || {};
+      // Payroll uploads/older archived cycles can have Current Annual Base
+      // Pay populated while the derived new_base_pay column is blank. Prefer
+      // the finalized New Base Pay, then fall back to the archived payroll
+      // base-pay fields rather than silently returning 0.
       const previousNewBasePay = Number(
         previousPayroll.new_base_pay ?? previousPayroll.newBasePay ??
-        previousPayroll.new_base_salary ?? previousPayroll.newBaseSalary ?? 0
+        previousPayroll.new_base_salary ?? previousPayroll.newBaseSalary ??
+        previousPayroll.current_annual_base_pay ?? previousPayroll.currentAnnualBasePay ??
+        previousPayroll.base_pay ?? previousPayroll.current_base_pay ?? 0
       ) || 0;
       const previousPerformanceBonus = Number(
         previousPayroll.performance_bonus ?? previousPayroll.performanceBonus ?? 0
