@@ -1526,7 +1526,7 @@ export function DetailScreenPage({ onViewBudget, renderBeforeHistory, exceptiona
               ROWID: undefined,
               id: record.emp_id,
               name: record.employee_name || record.name || "",
-              status: "Active",
+              status: record.status || record.employmentStatus || record.employeeStatus || record.employment_status || record.employee_status || record.emp_status || "Active",
               eligible_status: "eligible",
             },
             index,
