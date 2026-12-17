@@ -356,6 +356,59 @@ export function ExceptionalSheetPage() {
         if (result?.success === false) {
           throw new Error(result?.message || "Exceptional data was not saved.");
         }
+        // New PB / New RB are saved as Bonus_Details records. Recalculate the
+        // Exceptional_Appraisal_Sheet totals after those writes as well as after
+        // an appraisal-field edit, so the report always reflects the latest detail entry.
+        if (recordType === "BONUS") {
+          const incomingRecords = Array.isArray(record.records) ? record.records : [record];
+          const sourceRecord = incomingRecords.find((item) => item?.emp_id || item?.empId) || {};
+          const employeeKey = String(sourceRecord.emp_id || sourceRecord.empId || "").trim().toLowerCase();
+          if (employeeKey) {
+            const employeeBonuses = data.bonuses.filter((item) => empKey(item) === employeeKey);
+            const employeeAppraisal = data.appraisal.find((item) => empKey(item) === employeeKey) || {};
+            const baseEmployee = rows.find((item) => empKey(item) === employeeKey) || {};
+            const summaryRow = {
+              ...baseEmployee,
+              empId: sourceRecord.emp_id || sourceRecord.empId,
+              appraisalRecord: employeeAppraisal,
+              bonusRecords: [
+                ...(data.historyBonuses || []).filter((item) => empKey(item) === employeeKey),
+                ...employeeBonuses,
+                ...incomingRecords.filter((item) => empKey(item) === employeeKey),
+              ],
+              consolidatedBonus: (data.consolidatedBonus || []).find((item) =>
+                empKey(item) === employeeKey &&
+                String(item.appraisal_cycle_id?.ROWID || item.appraisal_cycle_id?.rowid || item.appraisal_cycle_id?.id || item.appraisal_cycle_id || "") === String(cycleId)),
+              previousCycle: data.previousCycle || null,
+            };
+            const pb = getExceptionalBonusSummary(summaryRow, "PB");
+            const rb = getExceptionalBonusSummary(summaryRow, "RB");
+            const currentAnnualBasePay = Number(employeeAppraisal.current_annual_base_pay ?? employeeAppraisal.currentAnnualBasePay ?? baseEmployee.currentAnnualBasePay ?? baseEmployee.current_annual_base_pay ?? 0) || 0;
+            const hike = Number(employeeAppraisal.hike_amount) || 0;
+            const newBasePay = currentAnnualBasePay + hike;
+            const totalCTCWithRewards =
+              newBasePay + (Number(pb.newAmount) || 0) + (Number(rb.newAmount) || 0) +
+              (Number(rb.committed) || 0) + (Number(rb.annual) || 0) +
+              (Number(pb.committed) || 0) + (Number(pb.annual) || 0);
+            await payrollCycleRequest("exceptional-data", {
+              method: "POST",
+              body: {
+                cycleId,
+                recordType: "APPRAISAL",
+                records: [{
+                  emp_id: sourceRecord.emp_id || sourceRecord.empId,
+                  current_annual_base_pay: currentAnnualBasePay,
+                  new_base_salary: newBasePay,
+                  last_archived_pb_to_be_paid: Number(pb.committed) || 0,
+                  pb_for_this_year: Number(pb.annual) || 0,
+                  new_pb: Number(pb.newAmount) || 0,
+                  new_rb: Number(rb.newAmount) || 0,
+                  total_ctc_with_rewards: totalCTCWithRewards,
+                }],
+              },
+            });
+          }
+        }
         if (recordType === "APPRAISAL" && record.hike_amount !== undefined) {
           const employeeKey = String(record.emp_id || "")
             .trim()
