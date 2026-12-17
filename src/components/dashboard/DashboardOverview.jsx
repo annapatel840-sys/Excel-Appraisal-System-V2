@@ -560,6 +560,10 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   const used = parts.total;
   const usedPct = allocated ? (used / allocated) * 100 : 0;
   const avgHike = avgHikePct(rows);
+  // Total Rewards Hike needs last cycle's Total CTC with Rewards; people without it are left out.
+  const trRows = rows.filter((r) => num(r.previousAppraisalTotalCtcWithRewards) > 0);
+  const avgTotalReward = avgBy(trRows, totalRewardsHikePct) || 0;
+  const totalRewardAmount = trRows.reduce((s, r) => s + totalRewardsHikeAmount(r), 0);
   const promos = rows.filter(isPromoted).length;
 
   // The levels this login may look at: HR sees Tech-ED then Comp Manager,
@@ -1001,6 +1005,19 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
     </div>,
   );
   tiles.push(
+    <div className="tile" key="trh">
+      <small>Total Reward average hike % (per person)</small>
+      <b className="big">
+        {avgTotalReward.toFixed(2)}
+        <span className="un">%</span>
+      </b>
+      <div className="sub gap">
+        Across {inr(trRows.length)} people · total rewards hike amount{" "}
+        {fmMoney(totalRewardAmount)}
+      </div>
+    </div>,
+  );
+  tiles.push(
     <div className="tile" key="pbt">
       <small>PB vs Target PB</small>
       <b
@@ -1062,7 +1079,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
       </div>,
     );
   }
-  const tileRows = balanceRows(tiles, 5);
+  const tileRows = balanceRows(tiles, 6);
 
   /* ---- ratings tile ---- */
   const ratingsBody =
