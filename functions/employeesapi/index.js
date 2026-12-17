@@ -2937,15 +2937,23 @@ async function enrichPreviousAppraisalValues(
       };
       const pbRaw = pick(["performance_bonus"]);
       const rbRaw = pick(["retention_bonus"]);
-      if (pbRaw === "" || pbRaw === undefined || rbRaw === "" || rbRaw === undefined) return null;
+      const joiningRaw = pick(["joining_bonus", "joiningBonus"]);
+      const newBaseRaw = pick(["new_base_pay", "newBasePay"]);
+      const hikeRaw = pick(["hike_amount", "hikeAmount"]);
       const base = n(pick(["current_annual_base_pay", "base_pay", "basePay"]));
       if (!(base > 0)) return null;
-      const newBaseRaw = pick(["new_base_pay", "newBasePay"]);
+      // Rebuild the historic Total CTC whenever the payroll row has any of its
+      // reward components. Requiring BOTH PB and RB left older rows unchanged
+      // when one bonus column was blank, which also omitted Joining Bonus.
+      const hasRewardComponents = [pbRaw, rbRaw, joiningRaw, newBaseRaw, hikeRaw].some(
+        (value) => value !== "" && value !== undefined && value !== null,
+      );
+      if (!hasRewardComponents) return null;
       const newBase =
         newBaseRaw !== "" && newBaseRaw !== undefined && n(newBaseRaw) > 0
           ? n(newBaseRaw)
-          : base + n(pick(["hike_amount", "hikeAmount"]));
-      return newBase + n(pick(["joining_bonus", "joiningBonus"])) + n(pbRaw) + n(rbRaw);
+          : base + n(hikeRaw);
+      return newBase + n(joiningRaw) + n(pbRaw) + n(rbRaw);
     })();
     const payrollCtcParsed =
       payrollPartsCtc !== null
