@@ -20547,7 +20547,7 @@ async function routeRequest(req, res, identity, resource, a) {
         previousPayroll.new_base_salary ?? previousPayroll.newBaseSalary ??
         previousPayroll.current_annual_base_pay ?? previousPayroll.currentAnnualBasePay ??
         previousPayroll.base_pay ?? previousPayroll.current_base_pay ?? 0
-      ) || 0;
+      ) || Number(row.current_annual_base_pay ?? row.currentAnnualBasePay ?? 0) || 0;
       const previousPerformanceBonus = Number(
         previousPayroll.performance_bonus ?? previousPayroll.performanceBonus ?? 0
       ) || 0;
@@ -21055,7 +21055,10 @@ async function routeRequest(req, res, identity, resource, a) {
         /bonus payout upload/i.test(String(source.source || ""));
       const lockedRow = appraisalRows.find((row) =>
         cycleMatches(row) && referenceId(row.employee_id) === String(master.ROWID || master.rowid || ""));
-      if (!isPayoutUpload && lockedRow && ["pending approval", "in approval", "approved", "rejected", "cancelled"]
+      const isDerivedBasePaySync = recordType === "APPRAISAL" &&
+        Object.keys(source).every((key) => ["emp_id", "empId", "current_annual_base_pay"].includes(key)) &&
+        source.current_annual_base_pay !== undefined && source.current_annual_base_pay !== null;
+      if (!isPayoutUpload && !isDerivedBasePaySync && lockedRow && ["pending approval", "in approval", "approved", "rejected", "cancelled"]
         .includes(String(lockedRow.appraisal_status || "").trim().toLowerCase())) {
         throw new ApiError("Employee " + (master.emp_id || empId) + " is locked: the appraisal is " +
           String(lockedRow.appraisal_status).trim() + ". It can be edited again only if it is sent back.", 409);
