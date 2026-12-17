@@ -137,24 +137,24 @@ import { CELL, EMP_COL_WIDTH, FOOT, FROZEN_SHADOW, GROUP, GROUP_ROW_HEIGHT, Grid
 const fmt = (value) =>
   new Intl.NumberFormat("en-IN", { maximumFractionDigits: 0 }).format(Number(value) || 0);
 const PB = [
-  ["Committed this FY", "", "committed"],
+  ["PB to be Paid", "", "committed"],
   ["PB for This Year", "", "annual"],
   ["Paid", "actual from Bonus Payout Upload", "paid"],
-  ["Due", "Committed this FY + PB for This Year - Paid", "due"],
+  ["Due", "PB to be Paid + PB for This Year - Paid", "due"],
   ["New", "from Detailed Screen", "newAmount"],
 ];
 const RB = [
-  ["Committed this FY", "", "committed"],
+  ["RB to be Paid", "", "committed"],
   ["RB for This Year", "", "annual"],
   ["Paid", "actual from Bonus Payout Upload", "paid"],
-  ["Due", "Committed this FY + RB for This Year - Paid", "due"],
+  ["Due", "RB to be Paid + RB for This Year - Paid", "due"],
   ["New", "from Detailed Screen", "newAmount"],
 ];
 const ALL = [
   ["Committed this FY", "", "committed"],
   ["For This Year", "", "annual"],
   ["Paid", "actual from Bonus Payout Upload", "paid"],
-  ["Due", "Committed this FY + For This Year - Paid", "due"],
+  ["Due", "PB/RB to be Paid + For This Year - Paid", "due"],
   ["New", "from Detailed Screen", "newAmount"],
 ];
 const STATUS_W = 112;
@@ -215,7 +215,10 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
   const pageLines = lines.slice((pager.page - 1) * pager.pageSize, pager.page * pager.pageSize);
   const headings = [...PB, ...RB, ...ALL];
   const totals = Array.from({ length: headings.length }, (_, index) =>
-    lines.reduce((sum, line) => sum + (Number(line.values[index + 2]) || 0), 0),
+    lines.reduce((sum, line) => {
+      const inactive = String(line.employee?.status ?? line.employee?.employmentStatus ?? line.employee?.employeeStatus ?? line.employee?.employment_status ?? line.employee?.employee_status ?? "").trim().toLowerCase() === "inactive";
+      return sum + (inactive ? 0 : Number(line.values[index + 2]) || 0);
+    }, 0),
   );
 
   const filterKeyOf = (index) => (index < 5 ? "pb" + index : index < 10 ? "rb" + (index - 5) : "all" + (index - 10));
@@ -254,16 +257,17 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
             {lines.length === 0 && employees.length > 0 && <tr><td colSpan={18} className="px-4 py-8 text-center text-xs text-slate-500">No employees match the current filters.</td></tr>}
             {pageLines.map(({ employee, values }, rowIndex) => {
               const bg = rowBg(rowIndex);
+              const inactive = String(employee?.status ?? employee?.employmentStatus ?? employee?.employeeStatus ?? employee?.employment_status ?? employee?.employee_status ?? "").trim().toLowerCase() === "inactive";
               return (
-                <tr key={employee.empId} style={{ background: bg }}>
-                  <td className={CELL + " sticky left-0 z-30 text-left"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW }}>
-                    <button type="button" onClick={() => onEmployeeInfo?.(employee)} className="block max-w-full truncate text-left font-extrabold text-[#1559A6] hover:underline" title={employee.empId + " - " + employee.name}>
+                <tr key={employee.empId} style={{ background: bg }} title={inactive ? "Inactive in Employee Master — excluded from Exceptional budget usage until reactivated." : undefined}>
+                  <td className={CELL + " sticky left-0 z-30 text-left"} style={{ backgroundColor: bg, boxShadow: FROZEN_SHADOW, color: inactive ? "#B42318" : undefined }}>
+                    <button type="button" onClick={() => onEmployeeInfo?.(employee)} className="block max-w-full truncate text-left font-extrabold hover:underline" style={{ color: inactive ? "#B42318" : "#1559A6" }} title={employee.empId + " - " + employee.name}>
                       {employee.empId} - {employee.name}
                     </button>
-                    <div className="mt-px truncate text-[10.5px] font-normal text-[#556880]">{employee.designation || "—"}</div>
+                    <div className="mt-px truncate text-[10.5px] font-normal" style={{ color: inactive ? "#B42318" : "#556880" }}>{employee.designation || "—"}</div>
                   </td>
                   {values.map((value, index) => (
-                    <td key={index} className={CELL + (index < 2 ? " text-left" : " text-right")} style={index >= 2 ? groupCellStyle(index - 2, rowIndex) : undefined}>
+                    <td key={index} className={CELL + (index < 2 ? " text-left" : " text-right")} style={{ ...(index >= 2 ? groupCellStyle(index - 2, rowIndex) : {}), color: inactive ? "#B42318" : undefined }}>
                       {index === 1 ? <ExceptionalStatusTag status={value} label={value} /> : index >= 2 ? fmt(value) : value}
                     </td>
                   ))}
