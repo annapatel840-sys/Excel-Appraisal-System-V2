@@ -141,10 +141,10 @@ export function ExceptionalMonthGrid({ employees = [], kind, cycleName, getSumma
         Monthly scheduled amounts · {kind}
       </div>
       <div className="exc-scroll max-h-[calc(100dvh-300px)] min-h-[260px] overflow-auto">
-        <table className="table-fixed border-separate border-spacing-0 text-xs" style={{ width: 270 + 210 + 12 * 100 }}>
+        <table className="table-fixed border-separate border-spacing-0 text-xs" style={{ width: 270 + 105 + 12 * 100 }}>
           <colgroup>
             <col style={{ width: 270 }} />
-            <col style={{ width: 210 }} />
+            <col style={{ width: 105 }} />
             {FY_MONTHS.map((month) => <col key={month} style={{ width: 100 }} />)}
           </colgroup>
           <thead className="sticky top-0 z-[100]">
