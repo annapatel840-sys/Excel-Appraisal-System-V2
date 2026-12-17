@@ -2991,8 +2991,8 @@ async function enrichPreviousAppraisalValues(
         : payrollPartsCtc !== null
           ? payrollPartsCtc
           : ctcFromComponents(selectedPayroll || {});
-    // Prefer a matching shared-cycle value, then a complete New Joiner row;
-    // incomplete payroll totals must not override valid Annual history.
+    // Use the selected authoritative Payroll_Data row for this employee;
+    // only fall back to other historical sources when its total is unavailable.
     const previousCtc =
       selectedPayrollSource &&
       Number.isFinite(payrollCtcParsed) &&
