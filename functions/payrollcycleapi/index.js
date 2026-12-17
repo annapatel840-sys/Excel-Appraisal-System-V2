@@ -20512,11 +20512,16 @@ async function routeRequest(req, res, identity, resource, a) {
     let priorCycle = null;
     const previousPayrollByEmployee = new Map();
     const enrichExceptionalAppraisalRow = (row) => {
-      const empId = String(row.emp_id || row.employee_id || "").trim();
+      const rawEmployeeId = String(row.emp_id || row.employee_id || "").trim();
+      // Older Exceptional rows may store Employee_Master ROWID in emp_id;
+      // newer rows store the business Employee ID. Resolve both forms before
+      // looking up the archived Payroll_Data row.
       const master =
-        masterByEmpIdForPanel.get(empId.toLowerCase()) ||
+        masterByEmpIdForPanel.get(rawEmployeeId.toLowerCase()) ||
+        masterByRowIdForPanel.get(referenceId(row.emp_id)) ||
         masterByRowIdForPanel.get(referenceId(row.employee_id)) ||
         {};
+      const empId = String(master.emp_id || master.employee_id || rawEmployeeId).trim();
       const compManager = resolvePersonForPanel(
         master.comp_manager ?? master.comp_manager_id ?? row.comp_manager ?? row.comp_manager_id,
       );
