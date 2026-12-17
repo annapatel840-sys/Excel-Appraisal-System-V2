@@ -57,7 +57,7 @@ export function payrollAmountOf(last, kind = "PB") {
 // Pending = amount - paid. With a Payroll_Data `amount` that is the whole rule
 // (paid = uploaded payouts); without one the older Bonus_Details logic is kept.
 // The previous-cycle panel uses this pending calculation; proposed New PB/RB is independent.
-export /* TEMPORARILY DISABLED: previous Bonus_Details pending calculation.
+/* TEMPORARILY DISABLED: previous Bonus_Details pending calculation.
  * function pendingOf(summary, amount = null) {
  *   const L = summary?.ledger || {};
  *   const paid = L.paid !== null && L.paid !== undefined ? L.paid : Number(summary?.paid) || 0;
