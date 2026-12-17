@@ -1038,7 +1038,7 @@ function ExceptionalAppraisalGrid({
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{employee.designation || "—"}</div>
                   </td>
                   <td className={C}>{employmentOf(employee) || "—"}</td>
-                  <td className={C + " text-right tabular-nums"}>{basePayLoading && currentBaseOf(employee, record) <= 0 ? "Loading…" : currentBaseOf(employee, record) > 0 ? money(currentBaseOf(employee, record)) : "—"}</td>
+                  <td className={C + " text-right tabular-nums"}>{basePayLoading ? "Loading…" : currentBaseOf(employee, record) > 0 ? money(currentBaseOf(employee, record)) : "—"}</td>
                   <td className={C + " text-right tabular-nums"}>
                     <div>{money(record.hike_amount)}</div>
                     <div className="mt-px text-[10.5px] font-normal text-[#556880]">{hikePercent !== "" ? hikePercent + "%" : "—"} · {effective || "—"}</div>
@@ -1047,7 +1047,7 @@ function ExceptionalAppraisalGrid({
                   <td className={C + " text-right tabular-nums"}><div>{money(newBonusOf(employee, "RB", record))}</div><div className="text-[10.5px] font-normal text-[#556880]">{record.rb_month || rb.requestRecords?.[0]?.payment_month || "—"}</div></td>
                   <td className={C + " text-right tabular-nums"}>{record.target_pb_next_year == null || record.target_pb_next_year === "" ? "—" : money(record.target_pb_next_year)}</td>
                   <td className={C}>{record.target_pb_criteria || "—"}</td>
-                  <td className={C + " text-right tabular-nums"}>{basePayLoading && newBaseOf(employee, record) <= 0 ? "Loading…" : newBaseOf(employee, record) > 0 ? money(newBaseOf(employee, record)) : "—"}</td>
+                  <td className={C + " text-right tabular-nums"}>{basePayLoading ? "Loading…" : newBaseOf(employee, record) > 0 ? money(newBaseOf(employee, record)) : "—"}</td>
                   <td className={C + " text-right tabular-nums"}>{money(pb.committed)}</td>
                   <td className={C + " text-right tabular-nums"}>{money(pb.annual)}</td>
                   <td className={C + " text-right tabular-nums"}>{money(rb.committed)}</td>
