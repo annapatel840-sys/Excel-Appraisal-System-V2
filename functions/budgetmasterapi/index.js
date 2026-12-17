@@ -2052,63 +2052,8 @@ function currentCtc(row) {
 }
 
 function previousCtc(record) {
-  // Match employeesapi's authoritative payroll-parts calculation even when a
-  // stored total exists but omitted Joining Bonus. Only rebuild when both PB
-  // and RB source columns and a usable base pay are present.
-  const payrollBase = firstValue(record, [
-    "current_annual_base_pay",
-    "currentAnnualBasePay",
-    "current_base_pay",
-    "base_pay",
-    "basePay",
-  ]);
-  const totalPbRaw = firstValue(record, ["total_pb", "totalPB"]);
-  const allocatedPbRaw = firstValue(record, [
-    "allocated_pb_amount",
-    "allocatedPBAmount",
-    "allocated_pb",
-    "target_pb_allocated_for_may",
-  ]);
-  const offeredPbRaw = firstValue(record, [
-    "new_pb_to_be_offered",
-    "newPBToBeOffered",
-    "performance_bonus",
-  ]);
-  const payrollRB = firstValue(record, ["new_rb", "newRB", "retention_bonus"]);
-  const payrollJoining = firstValue(record, ["joining_bonus", "joiningBonus"]);
-  const payrollNewBase = firstValue(record, ["new_base_pay", "newBasePay"]);
-  const payrollHike = firstValue(record, ["hike_amount", "hikeAmount"]);
-  const parsedPayrollBase = n(payrollBase);
-  const hasRewardComponents = [
-    totalPbRaw,
-    allocatedPbRaw,
-    offeredPbRaw,
-    payrollRB,
-    payrollJoining,
-    payrollNewBase,
-    payrollHike,
-  ].some((value) => value !== "" && value !== null && value !== undefined);
-  if (
-    payrollBase !== "" &&
-    payrollBase !== null &&
-    payrollBase !== undefined &&
-    parsedPayrollBase > 0 &&
-    hasRewardComponents
-  ) {
-    const newBase =
-      payrollNewBase !== "" &&
-      payrollNewBase !== null &&
-      payrollNewBase !== undefined &&
-      n(payrollNewBase) > 0
-        ? n(payrollNewBase)
-        : parsedPayrollBase + n(payrollHike);
-    const pb =
-      totalPbRaw !== "" && totalPbRaw !== null && totalPbRaw !== undefined
-        ? n(totalPbRaw)
-        : n(allocatedPbRaw) + n(offeredPbRaw);
-    return newBase + pb + n(payrollRB) + n(payrollJoining);
-  }
-
+  // Payroll_Data.total_ctc_with_rewards is authoritative. Do not silently
+  // replace a corrected stored total with a reconstruction from components.
   const raw = firstValue(record, [
     "total_ctc_with_rewards",
     "total_CTC_with_rewards",
@@ -2119,81 +2064,51 @@ function previousCtc(record) {
   ]);
   if (raw !== "" && raw !== null && raw !== undefined) {
     const parsed = Number(String(raw).replace(/[₹,\s]/g, ""));
-    // employeesapi ignores a payroll row with a non-numeric stored total too.
-    if (Number.isFinite(parsed)) return parsed;
-    return null;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
   }
 
-  // Payroll rows may not persist the computed total column. Recreate the same
-  // Total CTC with Rewards formula from that historical row's own values.
-  const componentFields = [
+  // Rebuild only when Payroll_Data has no usable stored total.
+  // Formula: Current Annual Base Pay + Hike + Performance Bonus
+  // + Retention Bonus + Joining Bonus.
+  const pick = (names) => firstValue(record, names);
+  const number = (value) => {
+    const parsed = Number(String(value ?? 0).replace(/[₹,\s]/g, ""));
+    return Number.isFinite(parsed) ? parsed : 0;
+  };
+  const baseRaw = pick([
     "current_annual_base_pay",
     "currentAnnualBasePay",
     "current_base_pay",
     "base_pay",
     "basePay",
-    "hike_amount",
-    "hikeAmount",
-    "current_hike_amount",
+  ]);
+  if (baseRaw === "" || baseRaw === null || baseRaw === undefined) return null;
+  const base = number(baseRaw);
+  const hike = number(pick(["hike_amount", "hikeAmount", "current_hike_amount"]));
+  const newBaseRaw = pick(["new_base_pay", "newBasePay"]);
+  const newBase =
+    newBaseRaw !== "" && newBaseRaw !== null && newBaseRaw !== undefined && number(newBaseRaw) > 0
+      ? number(newBaseRaw)
+      : base + hike;
+  const totalPbRaw = pick(["total_pb", "totalPB"]);
+  const allocatedPbRaw = pick([
     "allocated_pb_amount",
     "allocatedPBAmount",
     "allocated_pb",
     "target_pb_allocated_for_may",
+  ]);
+  const offeredPbRaw = pick([
     "new_pb_to_be_offered",
     "newPBToBeOffered",
     "performance_bonus",
-    "total_pb",
-    "new_rb",
-    "newRB",
-    "retention_bonus",
-    "joining_bonus",
-    "joiningBonus",
-  ];
-  const hasComponents = componentFields.some((name) => {
-    const rawValue = firstValue(record, [name]);
-    return rawValue !== "" && rawValue !== null && rawValue !== undefined;
-  });
-  if (!hasComponents) return null;
-  const base = n(
-    firstValue(record, [
-      "current_annual_base_pay",
-      "currentAnnualBasePay",
-      "current_base_pay",
-      "base_pay",
-      "basePay",
-    ]),
-  );
-  const hike = n(
-    firstValue(record, ["hike_amount", "hikeAmount", "current_hike_amount"]),
-  );
-  const storedTotalPb = firstValue(record, ["total_pb", "totalPB"]);
-  const pb =
-    storedTotalPb !== "" &&
-    storedTotalPb !== null &&
-    storedTotalPb !== undefined
-      ? n(storedTotalPb)
-      : n(
-          firstValue(record, [
-            "allocated_pb_amount",
-            "allocatedPBAmount",
-            "allocated_pb",
-            "target_pb_allocated_for_may",
-          ]),
-        ) +
-        n(
-          firstValue(record, [
-            "new_pb_to_be_offered",
-            "newPBToBeOffered",
-            "performance_bonus",
-          ]),
-        );
-  const retention = n(
-    firstValue(record, ["new_rb", "newRB", "retention_bonus"]),
-  );
-  const joining = n(
-    firstValue(record, ["joining_bonus", "joiningBonus"]),
-  );
-  return base + hike + pb + retention + joining;
+  ]);
+  const performanceBonus =
+    totalPbRaw !== "" && totalPbRaw !== null && totalPbRaw !== undefined
+      ? number(totalPbRaw)
+      : number(allocatedPbRaw) + number(offeredPbRaw);
+  const retention = number(pick(["new_rb", "newRB", "retention_bonus"]));
+  const joining = number(pick(["joining_bonus", "joiningBonus"]));
+  return newBase + performanceBonus + retention + joining;
 }
 
 function readField(row, candidates) {
