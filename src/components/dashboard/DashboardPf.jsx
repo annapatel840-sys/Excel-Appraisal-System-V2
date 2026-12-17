@@ -110,16 +110,29 @@ function DashboardPfInner() {
   const busy = prev.loading || !cyclesLoaded;
   // The people carry the current cycle only until everything is read (no made-up zeros).
   const withHistory = !busy;
+  // "Last promoted" looks through the whole history, so it needs every finished cycle's effective date
+  // (the Payroll Master cycle list) and the year of the cycle being appraised now.
+  const currentCycle = useMemo(() => {
+    const when = String(cycleInfo?.effective || cycleInfo?.end || "").slice(0, 10);
+    return {
+      key: currentKey,
+      name: cycleName,
+      when: String(cycleInfo?.effective || "").slice(0, 10),
+      year: Number((when.match(/^\d{4}/) || [])[0]) || new Date().getFullYear(),
+    };
+  }, [cycleInfo, currentKey, cycleName]);
   const people = useMemo(
     () =>
       toPfPeople(rows, {
         historyOf: withHistory ? prev.historyOf : null,
         cycles: withHistory ? cycles : [],
         excCycles: withHistory ? excCycles : [],
+        allCycles: compareCycles,
+        currentCycle,
         currentKey,
       }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [rows, cycles, excCycles, withHistory, currentKey],
+    [rows, cycles, excCycles, compareCycles, currentCycle, withHistory, currentKey],
   );
   const cycleNames = useMemo(() => cycles.map((c) => c.name), [cycles]);
   const cycleDates = useMemo(() => cycles.map((c) => c.when || ""), [cycles]);

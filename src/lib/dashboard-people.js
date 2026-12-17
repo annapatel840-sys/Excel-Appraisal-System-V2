@@ -2,7 +2,7 @@
 // Previous cycles come from each person's own history (the same read the Detailed Screen uses).
 // A cycle with no history record for that person counts as 0 (hike, PB, RB, amounts), never blank.
 import { COLUMNS, hikeAmount as calcHikeAmount, totalRewardsHikeAmount } from "@/lib/appraisal-data";
-import { calcHikePct, cycleKeyOf, hasAtRisk, isPromoted, num, pctOfBase, ratingOf, recordHikePct } from "@/lib/dashboard-overview";
+import { bareCycleName, calcHikePct, cycleKeyOf, hasAtRisk, isPromoted, num, pctOfBase, ratingOf, recordHikePct } from "@/lib/dashboard-overview";
 import { toNum } from "@/lib/dashboard-analysis";
 
 const text = (v) => String(v ?? "").trim();
@@ -64,6 +64,47 @@ function matchRecords(hist, cycles, currentKey) {
     }
   });
   return found;
+}
+
+/* Last promotion, read from the person's whole history (every earlier cycle, not only the last 3).
+   Walk back from the newest cycle to the first one whose designation differs from the designation now;
+   the cycle right after it is where the current designation began, and that cycle's effective date
+   (Payroll Master / cycle master) is the "Last promoted" date. When the differing cycle is the newest one
+   in the history, the next cycle is the one being appraised now.
+   Returns null while the history is not read yet; { st: "never" } when the designation never changed
+   (shown as "Not yet promoted", 0 years); otherwise { st: "ok", date, cyc, years }.
+   ctx.allCycles   every finished cycle: { key, name, when (effective date) }
+   ctx.currentCycle  { key, name, when, year } of the cycle being appraised now  */
+const normDesg = (v) => text(v).toLowerCase().replace(/\s+/g, " ");
+const yearOfDate = (d) => (String(d || "").match(/^(\d{4})/) || [])[1] || "";
+
+function lastPromotion(r, hist, ctx) {
+  if (!hist) return null;
+  const now = normDesg(r.designation);
+  const cycleOf = new Map((ctx.allCycles || []).map((c) => [c.key, c]));
+  const recs = hist
+    .filter((h) => !ctx.currentKey || cycleKeyOf(h.cycleName) !== ctx.currentKey)
+    .map((h, i) => {
+      const c = cycleOf.get(cycleKeyOf(h.cycleName));
+      const when = text(c?.when).slice(0, 10);
+      const yrs = [...yearsOfRecord(h)].map(Number).filter(Boolean);
+      const t = when ? new Date(`${when}T00:00:00`).getTime() : yrs.length ? new Date(Math.max(...yrs), 0, 1).getTime() : 0;
+      return { h, when, t, i, desg: normDesg(h.designation) };
+    })
+    .filter((x) => x.desg && x.desg !== "—" && x.desg !== "-")
+    // oldest first; the history comes newest first, so equal dates keep the older record first
+    .sort((a, b) => a.t - b.t || b.i - a.i);
+  if (!now || !recs.length) return { st: "never" };
+  let k = recs.length - 1;
+  while (k >= 0 && recs[k].desg === now) k -= 1;
+  if (k < 0) return { st: "never" }; // the designation was always the same
+  const next = recs[k + 1];
+  const cur = ctx.currentCycle || {};
+  const date = next ? next.when : text(cur.when).slice(0, 10);
+  const cyc = next ? bareCycleName(next.h.cycleName) : text(cur.name);
+  const fromYear = Number(yearOfDate(date) || yearOfKey(cyc)) || 0;
+  const toYear = Number(cur.year) || new Date().getFullYear();
+  return { st: "ok", date, cyc, years: fromYear ? Math.max(0, toYear - fromYear) : 0 };
 }
 
 function sheetValues(r) {
@@ -169,6 +210,7 @@ export function toPfPeople(rows, ctx = {}) {
       cyc: 1 + recs.filter(Boolean).length,
       ex: { e26: exc, e25: 0 },
       prev,
+      lp: lastPromotion(r, hist, ctx),
     };
   });
 }
