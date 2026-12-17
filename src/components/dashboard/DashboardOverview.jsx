@@ -521,6 +521,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   const [tab, setTab] = useState("s"); // s = summary, a = recent activity
   const [ratingView, setRatingView] = useState("s");
   const [panel, setPanel] = useState("b"); // b = budget, r = ratings, p = promotion
+  const [promoView, setPromoView] = useState("y"); // y = promoted, n = not promoted
   const [budgetView, setBudgetView] = useState("t"); // t table, b bars, c columns
   const [open, setOpen] = useState({}); // expanded budget rows
   const [list, setList] = useState(null); // { title, rows }
@@ -862,6 +863,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
       return withPrev.length ? `${avgBy(withPrev, totalRewardsHikePct).toFixed(2)}%` : "—";
     })(),
   });
+  const promoStats = groupStats(rows.filter((r) => isPromoted(r) === (promoView === "y")));
 
   /* ---- compare with previous Annual cycles (same people only) ---- */
   const compareCycles = useCompareCycles();
@@ -1152,8 +1154,8 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                   </span>
                 </div>
                 <b>{inr(st.count)} people</b>
-                <span className="mut">{st.hike} Avg Hike</span>
-                <span className="mut">{st.reward} Avg Total Reward Hike</span>
+                <span className="mut">{st.hike} avg hike</span>
+                <span className="mut">{st.reward} avg total reward hike</span>
               </div>
             );
           })}
@@ -1727,7 +1729,16 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                     ["t", "Table"],
                   ]}
                 />
-              ) : panel === "p" ? null : (
+              ) : panel === "p" ? (
+                <Toggle
+                  value={promoView}
+                  onChange={setPromoView}
+                  options={[
+                    ["y", "Promoted"],
+                    ["n", "Not Promoted"],
+                  ]}
+                />
+              ) : (
                 <Toggle
                   value={ratingView}
                   onChange={setRatingView}
@@ -1750,33 +1761,44 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
               </>
             ) : panel === "p" ? (
               <div className="prm">
-                <h4 className="ovw-h">Promotion Metrics</h4>
-                <div className="prm-rows">
+                <h4 className="ovw-h">Promotion Metrics &amp; Success Rate</h4>
+                <div className="prm-top">
                   {[
-                    ["Promoted", rows.filter(isPromoted)],
-                    ["Not Promoted", rows.filter((r) => !isPromoted(r))],
-                  ].map(([title, group]) => {
-                    const st = groupStats(group);
-                    return (
-                      <div key={title} className="prm-row">
-                        <div>
-                          <b>{title}</b>
-                          <span>
-                            {inr(st.count)} people ·{" "}
-                            {n ? ((st.count / n) * 100).toFixed(1) : 0}% of scope
-                          </span>
-                        </div>
-                        <div>
-                          <span>Avg Hike</span>
-                          <b>{st.hike}</b>
-                        </div>
-                        <div>
-                          <span>Avg Total Reward Hike</span>
-                          <b>{st.reward}</b>
-                        </div>
+                    ["y", "Total Promoted", promos],
+                    ["n", "Not Promoted", n - promos],
+                  ].map(([k, title, count]) => (
+                    <div key={k} className={`prm-col${promoView === k ? " on" : ""}`}>
+                      <div className="prm-label">
+                        <span>{title}</span>
+                        {k === "y" ? <em>{inr(count)} Approved</em> : null}
                       </div>
-                    );
-                  })}
+                      <b>{inr(count)} people</b>
+                      <small>{n ? ((count / n) * 100).toFixed(1) : 0}% of scope</small>
+                    </div>
+                  ))}
+                  <div className="prm-col">
+                    <div className="prm-label">
+                      <strong>{inr(promos)} Promoted</strong>
+                      <strong>{inr(n)} People</strong>
+                    </div>
+                    <div className="prm-track">
+                      <i style={{ width: `${n ? (promos / n) * 100 : 0}%` }} />
+                    </div>
+                    <small>{n ? ((promos / n) * 100).toFixed(1) : 0}% promotion rate</small>
+                  </div>
+                </div>
+                <div className="prm-box">
+                  {[
+                    ["Avg Hike", promoStats.hike],
+                    ["Avg Total Reward Hike", promoStats.reward],
+                  ].map(([title, value]) => (
+                    <div key={title}>
+                      <span>
+                        {title} for {promoView === "y" ? "Promoted" : "Not Promoted"}
+                      </span>
+                      <b>{value}</b>
+                    </div>
+                  ))}
                 </div>
               </div>
             ) : (
