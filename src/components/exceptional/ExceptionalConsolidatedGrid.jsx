@@ -268,7 +268,7 @@ export function ExceptionalConsolidatedGrid({ employees = [], cycleName, getSumm
                   </td>
                   {values.map((value, index) => (
                     <td key={index} className={CELL + (index < 2 ? " text-left" : " text-right")} style={{ ...(index >= 2 ? groupCellStyle(index - 2, rowIndex) : {}), color: inactive ? "#B42318" : undefined }}>
-                      {index === 1 ? <ExceptionalStatusTag status={value} label={value} /> : index >= 2 ? fmt(value) : value}
+                      {index === 1 ? (inactive ? value : <ExceptionalStatusTag status={value} label={value} />) : index >= 2 ? fmt(value) : value}
                     </td>
                   ))}
                 </tr>
