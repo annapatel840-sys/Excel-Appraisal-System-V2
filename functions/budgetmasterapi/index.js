@@ -2105,7 +2105,20 @@ function previousCtc(record) {
     "base_pay",
     "basePay",
   ]);
-  if (baseRaw === "" || baseRaw === null || baseRaw === undefined) return null;
+  if (baseRaw === "" || baseRaw === null || baseRaw === undefined) {
+    // Match employeesapi when component data is unavailable: use the stored
+    // aggregate only as a fallback, never ahead of a complete component formula.
+    const stored = firstValue(record, [
+      "total_ctc_with_rewards",
+      "total_CTC_with_rewards",
+      "totalCTCWithRewards",
+      "total_ctc",
+      "new_ctc",
+      "newCTC",
+    ]);
+    const parsed = n(stored);
+    return parsed > 0 ? parsed : null;
+  }
 
   // Previous Total Rewards must be calculated from the same five Payroll_Data
   // components on the Appraisal Sheet and in Budget Master:
