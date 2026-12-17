@@ -7702,25 +7702,30 @@ function previousCtc(record) {
   ]);
   const payrollPB = firstValue(record, ["performance_bonus"]);
   const payrollRB = firstValue(record, ["retention_bonus"]);
+  const payrollJoining = firstValue(record, ["joining_bonus", "joiningBonus"]);
+  const payrollNewBase = firstValue(record, ["new_base_pay", "newBasePay"]);
+  const payrollHike = firstValue(record, ["hike_amount", "hikeAmount"]);
   const parsedPayrollBase = n(payrollBase);
+  const hasRewardComponents = [
+    payrollPB,
+    payrollRB,
+    payrollJoining,
+    payrollNewBase,
+    payrollHike,
+  ].some((value) => value !== "" && value !== null && value !== undefined);
   if (
     payrollBase !== "" &&
     payrollBase !== null &&
     payrollBase !== undefined &&
     parsedPayrollBase > 0 &&
-    payrollPB !== "" &&
-    payrollPB !== null &&
-    payrollPB !== undefined &&
-    payrollRB !== "" &&
-    payrollRB !== null &&
-    payrollRB !== undefined
+    hasRewardComponents
   ) {
-    const newBaseRaw = firstValue(record, ["new_base_pay", "newBasePay"]);
+    const newBaseRaw = payrollNewBase;
     const newBase =
       newBaseRaw !== "" && newBaseRaw !== null && newBaseRaw !== undefined && n(newBaseRaw) > 0
         ? n(newBaseRaw)
         : parsedPayrollBase +
-          n(firstValue(record, ["hike_amount", "hikeAmount"]));
+          n(payrollHike);
     return (
       newBase +
       n(firstValue(record, ["joining_bonus", "joiningBonus"])) +
