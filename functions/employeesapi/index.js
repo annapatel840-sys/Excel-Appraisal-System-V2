@@ -1715,7 +1715,7 @@ function ctcFromComponents(row) {
     return undefined;
   };
   const num = (value) => {
-    const parsed = Number(String(value ?? 0).replace(/[₹,\\s]/g, ""));
+    const parsed = Number(String(value ?? 0).replace(/[₹,\s]/g, ""));
     return Number.isFinite(parsed) ? parsed : 0;
   };
   const baseRaw = pick([
