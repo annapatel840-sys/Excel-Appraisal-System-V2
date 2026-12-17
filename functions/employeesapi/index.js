@@ -3432,10 +3432,16 @@ async function enrichPreviousAppraisalValues(
     }
     return "";
   };
-  const previousCtcColumn = liveColumn(
-    "previous_year_CTC_with_rewards",
+  // Keep every supported Previous Total Rewards alias in sync. Different
+  // Appraisal_Sheet screens/API readers may use different historical names.
+  const previousCtcColumns = [
+    "Previous_Appraisal_total_CTC_with_rewards",
     "previous_appraisal_total_ctc_with_rewards",
-  );
+    "previous_year_CTC_with_rewards",
+    "previous_year_ctc_with_rewards",
+  ]
+    .map((name) => liveColumn(name))
+    .filter((name, index, all) => name && all.indexOf(name) === index);
   const targetCriteriaColumn = liveColumn(
     "target_PB_criteria",
     "target_pb_criteria",
@@ -3474,9 +3480,7 @@ async function enrichPreviousAppraisalValues(
     const existingPreviousCtcRaw = firstNonEmpty(
       sourceRow || {},
       [
-        previousCtcColumn,
-        "previous_appraisal_total_ctc_with_rewards",
-        "Previous_Appraisal_total_CTC_with_rewards",
+        ...previousCtcColumns,
         "previousAppraisalTotalCtcWithRewards",
       ].filter(Boolean),
     );
@@ -3518,12 +3522,17 @@ async function enrichPreviousAppraisalValues(
     // screens read the same per-employee number on subsequent requests.
     // previous_year_CTC_with_rewards is a bigint column: store whole rupees.
     if (
-      previousCtcColumn &&
+      previousCtcColumns.length &&
       Number.isFinite(Number(desiredPreviousCtc)) &&
       Number(desiredPreviousCtc) > 0 &&
       existingPreviousCtc !== Math.round(Number(desiredPreviousCtc))
     ) {
-      update[previousCtcColumn] = Math.round(Number(desiredPreviousCtc));
+      // Payroll_Data's corrected Total CTC is the canonical value. Update
+      // every matching Appraisal_Sheet alias so no screen/budget reader sees
+      // an older duplicate column.
+      previousCtcColumns.forEach((column) => {
+        update[column] = Math.round(Number(desiredPreviousCtc));
+      });
     }
     if (Object.keys(update).length > 1) lookupUpdates.push(update);
   }
