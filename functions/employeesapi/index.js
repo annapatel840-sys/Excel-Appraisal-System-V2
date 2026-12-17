@@ -2964,17 +2964,13 @@ async function enrichPreviousAppraisalValues(
     // Prefer a matching shared-cycle value, then a complete New Joiner row;
     // incomplete payroll totals must not override valid Annual history.
     const previousCtc =
-      sharedSourcePayroll &&
+      selectedPayrollSource &&
       Number.isFinite(payrollCtcParsed) &&
       payrollCtcParsed > 0
         ? payrollCtcParsed
-        : sameYearNewJoinerPayroll &&
-            Number.isFinite(payrollCtcParsed) &&
-            payrollCtcParsed > 0
-          ? payrollCtcParsed
-          : prior && Number.isFinite(prior.value) && prior.value > 0
-            ? prior.value
-            : currentTotalCtc(employee);
+        : prior && Number.isFinite(prior.value) && prior.value > 0
+          ? prior.value
+          : currentTotalCtc(employee);
     const previousCycleName = selectedPayrollCycle
       ? historyCycleName(selectedPayrollCycle)
       : prior
