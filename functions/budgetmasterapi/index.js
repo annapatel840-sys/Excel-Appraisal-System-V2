@@ -5684,7 +5684,7 @@ async function calculateBudgetBases(
     bundle.diagnostics = {
       ...(bundle.diagnostics || {}),
       budgetBaseSource:
-        "all current-cycle generated Appraisal_Sheet employees using the same enriched Previous_Appraisal_total_CTC_with_rewards values returned by the Appraisal Sheet; no Active/Eligible filter",
+        "current-cycle generated Appraisal_Sheet employees who are Active and Eligible, using the same five-component Previous_Appraisal_total_CTC_with_rewards values returned by the Appraisal Sheet",
       budgetBaseSheetRows: currentAppraisalRows.length,
       budgetBaseGeneratedEmployees: orgBaseRows.length,
       budgetBaseRosterEmployees: appraisalSheetEmployees.length,
