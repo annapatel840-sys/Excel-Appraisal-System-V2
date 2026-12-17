@@ -9424,6 +9424,13 @@ const BUDGET_MASTER_CSS = `
 .bm-cfg-foot{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:10px}
 .bm-cfg-note{color:var(--muted);font-size:11.5px}
 .bm-cfg-note.warn{color:#7a4b00;font-weight:700}
+.bm-modal{position:fixed;inset:0;z-index:1000;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(16,42,67,.45)}
+.bm-modal-box{width:min(460px,100%);border-radius:12px;background:#fff;box-shadow:0 18px 48px rgba(16,42,67,.28);padding:18px 20px 16px}
+.bm-modal-box h3{margin:0 0 8px;color:var(--navy);font-size:15px;font-weight:800}
+.bm-modal-box p{margin:0 0 6px;color:var(--ink);font-size:13px;line-height:1.5}
+.bm-modal-foot{display:flex;justify-content:flex-end;gap:8px;margin-top:14px}
+.bm-btn-danger{background:var(--err);border-color:var(--err);color:#fff;font-weight:800}
+.bm-btn-danger:hover:not(:disabled){background:#a93226}
 .bm-info-btn{display:inline-flex;align-items:center;justify-content:center;width:18px;height:18px;border:1px solid var(--info-border);border-radius:50%;background:var(--info-bg);color:var(--info);font-size:11px;font-weight:800;line-height:1;cursor:pointer;padding:0}
 .bm-info-pop{margin:8px 0 0 22px;max-width:640px;border:1px solid var(--info-border);border-radius:8px;background:#F4F8FF;color:var(--info);padding:8px 10px;line-height:1.5}
 .bm-pans{display:grid;grid-template-columns:1fr 1fr;gap:12px}
@@ -9758,6 +9765,7 @@ function HRApplyBudget() {
   const [cfgInfoOpen, setCfgInfoOpen] = useState(false);
   const [cfgSaving, setCfgSaving] = useState(false);
   const [cfgNotice, setCfgNotice] = useState("");
+  const [cfgConfirmOpen, setCfgConfirmOpen] = useState(false);
   const [origSnap, setOrigSnap] = useState(() => readOriginalSnapshots());
   const [history, setHistory] = useState({});
   const [auditState, setAuditState] = useState(() => readBudgetAudit());
@@ -10968,7 +10976,7 @@ function HRApplyBudget() {
     });
   }
 
-  async function calculateBudgetBase() {
+  async function calculateBudgetBase(confirmed = false) {
     const cycleId = String(
       selectedCycle ||
         activeCycle?.id ||
@@ -10985,14 +10993,12 @@ function HRApplyBudget() {
       return;
     }
     const willClear = baseConfigured && cfgChanged && hasAllocations;
-    if (
-      willClear &&
-      typeof window !== "undefined" &&
-      !window.confirm(
-        "Changing the budget fields clears the Org % and every Tech-ED allocation for this cycle. You will need to apply them again.\n\nContinue?",
-      )
-    )
+    // Ask in the app's own dialog before clearing allocations.
+    if (willClear && confirmed !== true) {
+      setCfgConfirmOpen(true);
       return;
+    }
+    setCfgConfirmOpen(false);
     setCfgSaving(true);
     setError("");
     setCfgNotice("");
@@ -11435,12 +11441,58 @@ function HRApplyBudget() {
                 !activeCycle ||
                 !cfgValid
               }
-              onClick={calculateBudgetBase}
+              onClick={() => calculateBudgetBase()}
             >
               {cfgSaving ? "Calculating…" : "Calculate Budget"}
             </button>
           </div>
         </div>
+        {cfgConfirmOpen ? (
+          <div
+            className="bm-modal"
+            onMouseDown={(event) => {
+              if (event.target === event.currentTarget)
+                setCfgConfirmOpen(false);
+            }}
+            onKeyDown={(event) => {
+              if (event.key === "Escape") setCfgConfirmOpen(false);
+            }}
+          >
+            <div
+              className="bm-modal-box"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="bm-cfg-confirm-title"
+              aria-describedby="bm-cfg-confirm-text"
+            >
+              <h3 id="bm-cfg-confirm-title">Change budget fields?</h3>
+              <div id="bm-cfg-confirm-text">
+                <p>
+                  Changing the budget fields clears the Org % and every
+                  Tech-ED allocation for <b>{cycleLabel}</b>.
+                </p>
+                <p>You will need to apply them again.</p>
+              </div>
+              <div className="bm-modal-foot">
+                <button
+                  type="button"
+                  className="bm-btn"
+                  autoFocus
+                  onClick={() => setCfgConfirmOpen(false)}
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  className="bm-btn bm-btn-danger"
+                  onClick={() => calculateBudgetBase(true)}
+                >
+                  Clear and recalculate
+                </button>
+              </div>
+            </div>
+          </div>
+        ) : null}
 
         <div className="bm-pans">
           <div className="bm-pan">
