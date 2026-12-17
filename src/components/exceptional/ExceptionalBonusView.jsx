@@ -955,7 +955,8 @@ function ExceptionalAppraisalGrid({
   const SELECT_CSS = `
 .exc-sel > td { box-shadow: inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }
 .exc-sel > td:first-child { box-shadow: inset 5px 0 0 #102a43, inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }
-.exc-sel > td:last-child { box-shadow: inset -2px 0 0 #102a43, inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }\n.exc-inactive-row > td, .exc-inactive-row > td * { color: #B42318 !important; }`;
+.exc-sel > td:last-child { box-shadow: inset -2px 0 0 #102a43, inset 0 2px 0 #102a43, inset 0 -2px 0 #102a43 !important; }
+.exc-inactive-row > td, .exc-inactive-row > td * { color: #B42318 !important; }`;
   const rowBg = (index) => (index % 2 ? "#E8EDF4" : "#ffffff");
   const appraisalColumnWidths = [
     280, 130, 175, 165, 160, 160, 180, 220, 165, 185,
