@@ -373,4 +373,10 @@
 @media (max-width: 720px) {
   .ovw .donut-wrap { grid-template-columns: 1fr; justify-items: center; row-gap: 10px; }
   .ovw .donut-wrap > svg, .ovw .donut-wrap > .sleg { grid-column: 1; justify-self: center; }
-}
+}/* Coloured top border on the Summary cards (left to right). */
+.ovw .balrow > .tile { border-top: 4px solid #8fb0ee; }
+.ovw .balrow > .tile:nth-child(2) { border-top-color: #bf9bea; }
+.ovw .balrow > .tile:nth-child(3) { border-top-color: #f2cc7a; }
+.ovw .balrow > .tile:nth-child(4) { border-top-color: #86d3cb; }
+.ovw .balrow > .tile:nth-child(5) { border-top-color: #bcc3cd; }
+.ovw .balrow > .tile:nth-child(6) { border-top-color: #f0a3a3; }

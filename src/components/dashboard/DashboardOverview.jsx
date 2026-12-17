@@ -1674,14 +1674,17 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
               <div className="stabs" style={{ margin: 0 }}>
                 {[
                   ["b", CMM ? "Budget" : `Budget by ${L0.n}`],
-                  ["r", "Ratings summary"],
+                  ["r", "Ratings Summary"],
                 ].map(([k, label]) => (
                   <button
                     key={k}
                     type="button"
                     className={`stab${panel === k ? " on" : ""}`}
                     aria-pressed={panel === k}
-                    onClick={() => setPanel(k)}
+                    onClick={() => {
+                      setPanel(k);
+                      if (k === "r") setList(null); // the People table belongs to the budget tab
+                    }}
                   >
                     {label}
                   </button>
