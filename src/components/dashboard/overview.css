@@ -400,18 +400,20 @@
 .ovw .rat-body .seg { height: 34px; }
 .ovw .rat-body .seg i { font-size: 12px; }
 .ovw .rat-card { background: #fff; }
-.ovw .pm { border-top: 1px solid #e5e7eb; padding-top: 12px; }
-.ovw .pm-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 24px; margin-top: 14px; }
-.ovw .pm-col { display: flex; flex-direction: column; gap: 4px; border-bottom: 2px solid transparent; padding-bottom: 8px; }
-.ovw .pm-col.on { border-bottom-color: #4F4DCC; }
-.ovw .pm-col > b { font-size: 20px; color: #111827; }
-.ovw .pm-col small { font-size: 11.5px; color: var(--muted); }
-.ovw .pm-label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: #4b5563; }
-.ovw .pm-label em { font-style: normal; font-size: 11px; font-weight: 600; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 1px 8px; }
-.ovw .pm-label strong { color: #111827; }
-.ovw .pm-track { height: 8px; border-radius: 99px; background: #e5e7eb; overflow: hidden; margin: 6px 0 2px; }
-.ovw .pm-track i { display: block; height: 100%; border-radius: 99px; background: #4F4DCC; }
-.ovw .pm-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top: 12px; border: 1px solid #e5e7eb; border-radius: 8px; background: #f9fafb; }
-.ovw .pm-box > div { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; font-size: 12px; color: #4b5563; }
-.ovw .pm-box > div + div { border-left: 1px solid #e5e7eb; }
-.ovw .pm-box b { font-size: 20px; color: #111827; }
+.ovw .prm { border-top: 1px solid #e5e7eb; padding-top: 12px; }
+.ovw .prm-top { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 24px; margin-top: 14px; }
+.ovw .prm-col { display: flex; flex-direction: column; gap: 4px; border-bottom: 2px solid transparent; padding-bottom: 8px; }
+.ovw .prm-col.on { border-bottom-color: #4F4DCC; }
+.ovw .prm-col > b { font-size: 20px; color: #111827; }
+.ovw .prm-col small { font-size: 11.5px; color: var(--muted); }
+.ovw .prm-label { display: flex; justify-content: space-between; align-items: center; gap: 8px; font-size: 12px; color: #4b5563; }
+.ovw .prm-label em { font-style: normal; font-size: 11px; font-weight: 600; color: #047857; background: #ecfdf5; border: 1px solid #a7f3d0; border-radius: 6px; padding: 1px 8px; }
+.ovw .prm-label strong { color: #111827; }
+.ovw .prm-track { height: 8px; border-radius: 99px; background: #e5e7eb; overflow: hidden; margin: 6px 0 2px; }
+.ovw .prm-track i { display: block; height: 100%; border-radius: 99px; background: #4F4DCC; }
+.ovw .prm-box { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); margin-top: 12px; border: 1px solid #e5e7eb; border-radius: 8px; background: #f9fafb; }
+.ovw .prm-box > div { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; font-size: 12px; color: #4b5563; }
+.ovw .prm-box > div + div { border-left: 1px solid #e5e7eb; }
+.ovw .prm-box b { font-size: 20px; color: #111827; }
+.ovw .prm small { text-transform: none; letter-spacing: 0; font-weight: 400; }
+.ovw .rat-name small { text-transform: none; letter-spacing: 0; font-weight: 400; }

@@ -1155,6 +1155,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                 </div>
                 <b>{inr(st.count)} people</b>
                 <span className="mut">{st.hike} avg hike</span>
+                <span className="mut">{st.reward} avg total reward hike</span>
               </div>
             );
           })}
@@ -1759,15 +1760,15 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                 {budgetBody}
               </>
             ) : panel === "p" ? (
-              <div className="pm">
+              <div className="prm">
                 <h4 className="ovw-h">Promotion Metrics &amp; Success Rate</h4>
-                <div className="pm-top">
+                <div className="prm-top">
                   {[
                     ["y", "Total Promoted", promos],
                     ["n", "Not Promoted", n - promos],
                   ].map(([k, title, count]) => (
-                    <div key={k} className={`pm-col${promoView === k ? " on" : ""}`}>
-                      <div className="pm-label">
+                    <div key={k} className={`prm-col${promoView === k ? " on" : ""}`}>
+                      <div className="prm-label">
                         <span>{title}</span>
                         {k === "y" ? <em>{inr(count)} Approved</em> : null}
                       </div>
@@ -1775,18 +1776,18 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                       <small>{n ? ((count / n) * 100).toFixed(1) : 0}% of scope</small>
                     </div>
                   ))}
-                  <div className="pm-col">
-                    <div className="pm-label">
+                  <div className="prm-col">
+                    <div className="prm-label">
                       <strong>{inr(promos)} Promoted</strong>
                       <strong>{inr(n)} People</strong>
                     </div>
-                    <div className="pm-track">
+                    <div className="prm-track">
                       <i style={{ width: `${n ? (promos / n) * 100 : 0}%` }} />
                     </div>
                     <small>{n ? ((promos / n) * 100).toFixed(1) : 0}% promotion rate</small>
                   </div>
                 </div>
-                <div className="pm-box">
+                <div className="prm-box">
                   {[
                     ["Avg Hike", promoStats.hike],
                     ["Avg Total Reward Hike", promoStats.reward],
