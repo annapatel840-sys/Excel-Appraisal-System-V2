@@ -60,6 +60,14 @@ const Cap = ({ children, style }) => <span className="cap" style={style}>{childr
 
 /* ---------------- bar charts ---------------- */
 
+/* One accent colour per main card (by its position in Settings, so cards you add later get the next colour).
+   Its sub-cards use the same colour. */
+const CK_PALETTE = ["#2563EB", "#16A34A", "#9333EA", "#EA580C", "#DC2626", "#0891B2", "#CA8A04", "#DB2777", "#4F46E5", "#0D9488"];
+const ckColor = (cfg, id) => {
+  const i = (cfg.cards || []).findIndex((d) => d.id === id);
+  return CK_PALETTE[(i < 0 ? 0 : i) % CK_PALETTE.length];
+};
+
 const Bar = ({ pct, color = NAVY }) => (
   <span className="ck-trk"><span style={{ width: `${pct}%`, background: color }} /></span>
 );
@@ -250,7 +258,7 @@ const hasHikeFlag = (x, fc) =>
 
 // One tile per flag that is switched on, built from the same list as the card total, so every
 // person counted in the total sits under at least one tile.
-function FlagCards({ hikes, n, cfg, fc, setFc }) {
+function FlagCards({ hikes, n, cfg, fc, setFc, color }) {
   const H = cfg.hk;
   const on_ = (k) => (cfg.cc.hike.f || {})[k] !== 0;
   const tiles = [];
@@ -263,7 +271,7 @@ function FlagCards({ hikes, n, cfg, fc, setFc }) {
   }
   return (
     <>
-      <div className="ck-fcards">
+      <div className="ck-fcards" style={{ "--ck-c": color }}>
         {tiles.map(([k, label]) => {
           const c = hikes.filter((x) => hasHikeFlag(x, k)).length;
           const on = fc === k;
@@ -282,12 +290,12 @@ function FlagCards({ hikes, n, cfg, fc, setFc }) {
 }
 
 // Bonus flags: one tile per flag that is switched on; click to list only those people.
-function BonusFlags({ items, n, cfg, fc, setFc }) {
+function BonusFlags({ items, n, cfg, fc, setFc, color }) {
   const ks = [...Object.keys(BONUS_FLAGS), "rule"].filter((k) => cfg.cc.bonus.f[k] !== 0 && (k !== "rule" || items.some((x) => x.tk.indexOf("rule") >= 0)));
   if (!ks.length) return null;
   return (
     <>
-      <div className="ck-fcards">
+      <div className="ck-fcards" style={{ "--ck-c": color }}>
         {ks.map((k) => {
           const c = items.filter((x) => x.tk.indexOf(k) >= 0).length;
           const on = fc === k;
@@ -688,7 +696,7 @@ export function DashboardChecks({ exportRef }) {
               // the number is only shown once that is done (it used to climb, e.g. 44 to 70).
               const wait = d.id === "hike" && needHist && prev.loading;
               return (
-                <div style={{ cursor: "pointer" }} key={d.id} className={`tile click${on ? " hl sel" : ""}`} onClick={() => { setSel(d.id); setShow(25); setFltState(null); setFcState(""); }}>
+                <div style={{ cursor: "pointer", "--ck-c": ckColor(cfg, d.id) }} key={d.id} className={`tile click${on ? " hl sel" : ""}`} onClick={() => { setSel(d.id); setShow(25); setFltState(null); setFcState(""); }}>
                   <small>{d.title}</small>
                   <b>{wait ? "…" : pm ? `${nScope ? ((n / nScope) * 100).toFixed(1) : 0}%` : n}</b>
                   <div className="mut ck-sub">{wait ? `counting · earlier cycles ${prev.progress.done} of ${prev.progress.total}` : pm ? `${n} of ${nScope} people` : d.id === "promo" ? `${C.promoted} promoted · ${n} fail` : "people to check"}</div>
@@ -698,8 +706,8 @@ export function DashboardChecks({ exportRef }) {
           </div>
 
           {OUT ? <HikeChart S={S} hikes={HK ? C.hike : C.bonus} title={HK ? "Hike outliers" : "Bonus outliers"} cfg={cfg} flt={flt} setFlt={setFlt} hx={hx} setHx={(f) => { setHx(f); setShow(25); }} setCfg={setCfg} /> : CKMO[curId] ? <MeasureChart card={curId} S={S} cfg={cfg} flt={flt} setFlt={setFlt} setCfg={setCfg} /> : <CountChart card={curId} S={S} rows={C[curId] || []} cfg={cfg} flt={flt} setFlt={setFlt} setCfg={setCfg} />}
-          {HK ? <FlagCards hikes={C.hike} n={nScope} cfg={cfg} fc={fc} setFc={setFc} /> : null}
-          {BN ? <BonusFlags items={C.bonus} n={nScope} cfg={cfg} fc={fc} setFc={setFc} /> : null}
+          {HK ? <FlagCards hikes={C.hike} n={nScope} cfg={cfg} fc={fc} setFc={setFc} color={ckColor(cfg, curId)} /> : null}
+          {BN ? <BonusFlags items={C.bonus} n={nScope} cfg={cfg} fc={fc} setFc={setFc} color={ckColor(cfg, curId)} /> : null}
           <ExtraCharts card={curId} S={S} rows={C[curId] || []} cfg={cfg} />
 
           <div className="ck-sec">

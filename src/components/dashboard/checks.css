@@ -11,10 +11,17 @@
 .ckx .tile.click { cursor: pointer; padding: 12px 14px; }
 .ckx .tile.hl { background: #fff; }
 .ckx .ck-sub { font-size: 11px; margin-top: 2px; }
-.ckx .ck-fcards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-top: 12px; }
+/* Sub-cards always fit the window width: they share the row equally and wrap onto the next row, never scroll sideways. */
+.ckx .ck-fcards { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 12px; width: 100%; box-sizing: border-box; }
+.ckx .ck-fcards .tile { min-width: 0; width: auto; flex: none; overflow-wrap: anywhere; }
+.ckx .ck-fcards .tile small { overflow-wrap: normal; word-break: normal; }
+/* Colour: top border of each main card; its sub-cards use the same colour (--ck-c is set per card) */
+.ckx .ckg .tile, .ckx .ck-fcards .tile { border-top: 4px solid var(--ck-c, #1d3b5e); }
+.ckx .ckg .tile small, .ckx .ck-fcards .tile small { color: var(--ck-c, inherit); }
+.ckx .ckg .tile.sel, .ckx .ck-fcards .tile.sel { background: color-mix(in srgb, var(--ck-c, #1d3b5e) 8%, #fff); border-color: var(--ck-c, #1d3b5e); box-shadow: 0 0 0 1px var(--ck-c, #1d3b5e); }
 .ckx .ck-fcards .tile { padding: 10px 14px; }
 @media (max-width: 900px) { .ckx .ckg { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
-@media (max-width: 560px) { .ckx .ckg, .ckx .ck-fcards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .ckx .ckg { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 
 /* ---- charts ---- */
 .ckx .ck-box { margin-top: 12px; padding: 12px 16px; background: #fff; }
