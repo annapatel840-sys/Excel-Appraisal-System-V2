@@ -72,7 +72,10 @@
 //   const isTechEd = role.includes("teched");
 // //   // Comp Managers get Budget Distribution in the top menu instead of
 //   // HR Operations.
-//   const isCompManager = role.includes("compmanager");
+//   const isCompManager =
+    role.includes("compmgr") ||
+    role.includes("compmanager") ||
+    role.includes("compensationmanager");
 //   const isHR =
 //     role === "hr" ||
 //     role === "humanresources" ||
