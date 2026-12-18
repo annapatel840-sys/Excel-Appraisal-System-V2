@@ -45,6 +45,7 @@ const MENU = [
       ["team-changes", "Team Changes"],
       ["delegation", "Delegation"],
       ["letters", "Letters"],
+      ["budget-distribution", "Budget Distribution"],
       ["exceptional-matrix", "Approval Matrix"],
       ["exceptional-config", "Configuration"],
     ],
