@@ -411,3 +411,13 @@
 .ovw .prm-row > div:first-child { background: #f9fafb; }
 .ovw .prm-row > div:first-child > b { font-size: 14px; color: #111827; }
 .ovw .prm-row > div + div > b { font-size: 20px; color: #111827; }
+/* Ratings Summary tab: two separate columns, Ratings Summary (left) and Promotion Metrics (right) */
+.ovw .rs-two { display: grid; grid-template-columns: minmax(0, 1.7fr) minmax(0, 1fr); gap: 16px; align-items: stretch; }
+.ovw .rs-col { min-width: 0; border: 1px solid #e5e7eb; border-radius: 10px; padding: 14px 16px; background: #fff; }
+.ovw .rs-col .rat-head, .ovw .rs-col .prm { border-top: 0; padding-top: 0; }
+.ovw .rs-col .rat-cards { grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); }
+.ovw .rs-col .prm-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ovw .rs-col .prm-row > div:first-child { grid-column: 1 / -1; border-bottom: 1px solid #e5e7eb; }
+.ovw .rs-col .prm-row > div + div { border-left: 0; }
+.ovw .rs-col .prm-row > div:nth-child(3) { border-left: 1px solid #e5e7eb; }
+@media (max-width: 1100px) { .ovw .rs-two { grid-template-columns: minmax(0, 1fr); } }

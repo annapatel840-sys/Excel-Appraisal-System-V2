@@ -576,7 +576,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
   const [unit, setUnit] = useState("n"); // n = numbers, p = percent
   const [tab, setTab] = useState("s"); // s = summary, a = recent activity
   const [ratingView, setRatingView] = useState("s");
-  const [panel, setPanel] = useState("b"); // b = budget, r = ratings, p = promotion
+  const [panel, setPanel] = useState("b"); // b = budget, r = ratings + promotion metrics (two columns)
   const [budgetView, setBudgetView] = useState("t"); // t table, b bars, c columns
   const [open, setOpen] = useState({}); // expanded budget rows
   const [list, setList] = useState(null); // { title, rows }
@@ -1757,7 +1757,6 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                 {[
                   ["b", CMM ? "Budget" : `Budget by ${L0.n}`],
                   ["r", "Ratings Summary"],
-                  ["p", "Promotion Metrics"],
                 ].map(([k, label]) => (
                   <button
                     key={k}
@@ -1783,7 +1782,7 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                     ["t", "Table"],
                   ]}
                 />
-              ) : panel === "p" ? null : (
+              ) : (
                 <Toggle
                   value={ratingView}
                   onChange={setRatingView}
@@ -1804,49 +1803,52 @@ export function DashboardOverview({ cmp: cmpProp, onCmpChange } = {}) {
                 ) : null}
                 {budgetBody}
               </>
-            ) : panel === "p" ? (
-              <div className="prm">
-                <h4 className="ovw-h">Promotion Metrics</h4>
-                <div className="prm-rows">
-                  {[
-                    ["Promoted", rows.filter(isPromoted)],
-                    ["Not Promoted", rows.filter((r) => !isPromoted(r))],
-                  ].map(([title, group]) => {
-                    const st = groupStats(group);
-                    return (
-                      <div key={title} className="prm-row">
-                        <div>
-                          <b>{title}</b>
-                          <span>
-                            {inr(st.count)} people ·{" "}
-                            {n ? ((st.count / n) * 100).toFixed(1) : 0}% of scope
-                          </span>
-                        </div>
-                        <div>
-                          <span>Avg Hike</span>
-                          <b>{st.hike}</b>
-                        </div>
-                        <div>
-                          <span>Avg Total Reward Hike</span>
-                          <b>{st.reward}</b>
-                        </div>
-                      </div>
-                    );
-                  })}
+            ) : (
+              <div className="rs-two">
+                <div className="rs-col">
+                  <div className="rat-head">
+                    <h4 className="ovw-h">
+                      Rating Distribution by Count &amp; % ({inr(n)} People)
+                    </h4>
+                    <span className="mut">
+                      <b>{promos}</b> promotions ({n ? ((promos / n) * 100).toFixed(1) : 0}%)
+                    </span>
+                  </div>
+                  <div className="rat-body">{ratingsBody}</div>
+                </div>
+                <div className="rs-col">
+                  <div className="prm">
+                    <h4 className="ovw-h">Promotion Metrics</h4>
+                    <div className="prm-rows">
+                      {[
+                        ["Promoted", rows.filter(isPromoted)],
+                        ["Not Promoted", rows.filter((r) => !isPromoted(r))],
+                      ].map(([title, group]) => {
+                        const st = groupStats(group);
+                        return (
+                          <div key={title} className="prm-row">
+                            <div>
+                              <b>{title}</b>
+                              <span>
+                                {inr(st.count)} people ·{" "}
+                                {n ? ((st.count / n) * 100).toFixed(1) : 0}% of scope
+                              </span>
+                            </div>
+                            <div>
+                              <span>Avg Hike</span>
+                              <b>{st.hike}</b>
+                            </div>
+                            <div>
+                              <span>Avg Total Reward Hike</span>
+                              <b>{st.reward}</b>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
                 </div>
               </div>
-            ) : (
-              <>
-                <div className="rat-head">
-                  <h4 className="ovw-h">
-                    Rating Distribution by Count &amp; % ({inr(n)} People)
-                  </h4>
-                  <span className="mut">
-                    <b>{promos}</b> promotions ({n ? ((promos / n) * 100).toFixed(1) : 0}%)
-                  </span>
-                </div>
-                <div className="rat-body">{ratingsBody}</div>
-              </>
             )}
           </div>
 
