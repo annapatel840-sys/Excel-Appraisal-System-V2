@@ -45,7 +45,7 @@ Existing tables read: `Employee_Master` (emp_id, emp_name, email_id, emp_status 
 | appraisalSheet | Appraisal Sheet | Compensation | | edit,edit,edit | route `/sheet` |
 | detailScreen | Detailed Screen | Compensation | | edit,edit,edit | route `/detail-screen` |
 | budgetAllocation | Budget Master | Compensation | | edit,edit,edit | route `/budget-master` and HR Ops tab `budget-master` |
-| budgetDistribution | Budget Distribution | Compensation | | edit,edit,edit | HR Ops tab `budget-distribution` |
+| budgetDistribution | Budget Distribution | Compensation | | edit,edit,edit | standalone route `/budget-distribution` for Tech-ED and Comp Manager |
 | teamChanges | Team Changes | Compensation | | view,view,view | HR Ops tab `team-changes` |
 | delegation | Delegation | Compensation | | edit,edit,none | HR Ops tab `delegation` |
 | employeeMaster | Employee Master · Eligibility List | HR Operations | yes | — | HR Ops tabs `roster`, `eligibility` |
