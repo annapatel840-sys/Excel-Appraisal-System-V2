@@ -4010,6 +4010,7 @@ export function EmployeeMaster() {
   }, [role, requestBudgetData]);
 
   const isTechEd = role.includes("teched");
+  const isCompManager = role.includes("compmanager") || access.role === "compMgr";
   // UI gating only (the backend enforces authorization). Roster/status and
   // eligibility writes are for HR and App Administrator; others read only.
   const isRoleHR =
@@ -6805,7 +6806,7 @@ export function EmployeeMaster() {
             ====================================================== */}
 
         <HrOperationsNav
-          bare={isTechEd}
+          bare={isTechEd || isCompManager}
           activeTab={activeTab}
           isTabVisible={isTabVisible}
           onSelect={goToTab}
