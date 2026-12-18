@@ -43,7 +43,6 @@ const MENU = [
       ["payroll-upload", "Upload"],
       ["historical-import", "Historical Import"],
       ["team-changes", "Team Changes"],
-      ["budget-distribution", "Budget Distribution"],
       ["delegation", "Delegation"],
       ["letters", "Letters"],
       ["exceptional-matrix", "Approval Matrix"],
