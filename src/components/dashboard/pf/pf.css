@@ -274,7 +274,13 @@
 .pfx .ag tbody tr.data:hover td{background:#EAF2FF!important}
 .pfx .ag td.rl{font-weight:800;color:#102a43!important}
 .pfx .ag tr.tot td{background:#DFE8F3!important;border-top:2px solid #102a43!important;font-weight:800;height:36px}
-.pfx .ckft{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px;margin-top:10px}
+/* Sub-cards share the full window width (auto-fit, no empty columns) and wrap to the next row; no sideways scroll */
+.pfx .ckft{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin-top:10px;width:100%;box-sizing:border-box}
+.pfx .ckft .tile{min-width:0!important;width:auto;flex:none}
+/* Card colours: --ck-c is set on each main card and on the block holding its sub-cards, so a sub-card (including ones added in Settings) always matches its main card */
+.pfx .ckg .tile,.pfx .ckft .tile{border-top:4px solid var(--ck-c,#1d3b5e)!important}
+.pfx .ckg .tile small,.pfx .ckft .tile small{color:var(--ck-c,var(--muted))}
+.pfx .ckg .tile.hl,.pfx .ckft .tile.hl{outline-color:var(--ck-c,#1d3b5e)!important;background:color-mix(in srgb,var(--ck-c,#1d3b5e) 8%,#fff)}
 .pfx .ckft .tile{padding:6px 10px!important;min-height:0}
 .pfx .ckft .tile small{font-size:10.5px;line-height:1.2}
 .pfx .ckft .tile b{font-size:17px;line-height:1.2}
